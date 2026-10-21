@@ -141,3 +141,18 @@ Prefer one milestone at a time. If asked for planning or read-only inspection, *
 ## 10. What to do when starting Purchasing work
 
 First check whether the shared React app, ASP.NET Core API, auth, and database infrastructure are actually initialized. If missing, explain the prerequisite and coordinate it; **do not independently create a competing second application**. Request the relevant Purchasing Figma frame/spec, SRS acceptance criteria, and approved API/DB contracts before building functional screens.
+
+## 11. Frontend best practices
+
+These are approved principles for shared frontend work. Specific library choices, API contracts, authentication details, and design tokens still need the relevant team agreement.
+
+- **Reusable components:** Put UI elements used across modules in `src/frontend/src/components/` and shared page shells in `layouts/`. Keep feature-specific components with their owning module. Give components clear, typed props and avoid copying the same UI into several modules.
+- **Shared design system:** Reuse approved colors, typography, spacing, controls, and interaction patterns through shared styles and components. Follow approved Figma designs when available, and coordinate new shared patterns before adding them.
+- **Organized file structure:** Keep application setup and routing in `app/`, shared API code in `services/`, and each feature's pages, components, and types under its own `modules/<module>/` directory. Keep public interfaces clear when modules need to share data.
+- **Clean code:** Use descriptive names, small focused components and functions, and TypeScript types for props and API data. Remove duplication when a shared abstraction is useful; do not add abstractions before they serve a real need.
+- **Responsive design:** Make layouts work on mobile, tablet, and desktop screens. Use flexible sizing and layout rules, and check navigation, forms, tables, and dialogs at narrow widths.
+- **Consistent coding standards:** Follow the project's existing React and TypeScript naming, formatting, and linting conventions. Agree on a new convention or tool with the team before applying it across shared code.
+- **Routing:** Define shared routes and navigation in `app/`, with feature pages owned by their modules. Use role-aware route guards for the user experience while enforcing permissions in the backend.
+- **State management:** Keep local UI state close to the component that owns it. Share state only where several parts of the app need it, and agree on a state-management library before adding one. Keep server data synchronized through the shared API layer.
+- **Authentication:** Use a shared frontend flow for login state, protected routes, and expired sessions. Do not store secrets in frontend code or treat frontend checks as authorization; the API must validate JWTs and roles.
+- **API integration:** Use a shared, typed service layer built with Fetch or Axios after the team chooses one. Centralize base URL configuration, request authentication, error handling, and response types. Match endpoints and data shapes to approved backend contracts.
