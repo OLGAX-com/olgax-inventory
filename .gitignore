@@ -1,0 +1,48 @@
+﻿# Dependencies
+node_modules/
+
+# Vite and frontend build output
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Node and package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# .NET build output and test results
+[Bb]in/
+[Oo]bj/
+TestResults/
+artifacts/
+publish/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code local settings
+.vscode/
+
+# Local environment configuration and secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+secrets.json
+**/secrets.json
+*.pfx
+*.p12
+
+# Docker and local container data
+*.pid
+*.log
+docker-compose.override.yml
+infrastructure/postgres/data/
+infrastructure/postgres/pgdata/
