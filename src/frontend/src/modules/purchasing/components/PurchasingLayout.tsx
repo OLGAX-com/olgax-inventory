@@ -7,9 +7,9 @@ import { FigmaIcon } from './FigmaIcon'
 function Brand({ mobile = false }: { mobile?: boolean }) {
   return <div className="p01-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX" /><div><strong>AUREVIX</strong><span>PURCHASING {mobile ? 'WORKSPACE' : 'CLOUD'}</span></div></div>
 }
-export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search, onSearch, children, screen = 'P01', onNavigate, onNotifications, onReset }: {
+export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search, onSearch, children, screen = 'P01', searchEnabled = true, onNavigate, onNotifications, onReset }: {
   user: User; theme: Theme; onThemeChange: (theme: Theme) => void; onLogout: () => void
-  search: string; onSearch: (search: string) => void; children: ReactNode; screen?: ScreenId; onNavigate?: (route: PurchasingRoute) => void; onNotifications?: () => void; onReset?: () => void
+  search: string; onSearch: (search: string) => void; children: ReactNode; screen?: ScreenId; searchEnabled?: boolean; onNavigate?: (route: PurchasingRoute) => void; onNotifications?: () => void; onReset?: () => void
 }) {
   const toggleTheme = () => onThemeChange(theme === 'light' ? 'dark' : 'light')
   const reviewOrders = () => document.getElementById('p01-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -29,7 +29,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
         <div className="p01-desktop-heading"><strong>Colombo Purchasing Center</strong><span>Multi-branch inventory management</span></div>
         <div className="p01-mobile-brand"><Brand mobile /></div>
         <div className="p01-header-actions">
-          <label className="p01-header-search"><FigmaIcon name="search" theme={theme} /><span className="p01-sr-only">Search workspace orders</span><input type="search" placeholder="Search workspace..." value={search} onChange={e => onSearch(e.target.value)} /></label>
+          <label className="p01-header-search"><FigmaIcon name="search" theme={theme} /><span className="p01-sr-only">Search current Purchasing list</span><input type="search" disabled={!searchEnabled} title={searchEnabled ? undefined : 'Search is available on Purchasing list screens'} placeholder="Search workspace..." value={search} onChange={e => onSearch(e.target.value)} /></label>
           <button className="p01-notifications" aria-label="Purchasing notifications" disabled={!onNotifications} onClick={onNotifications}><span className="p01-desktop-icon"><FigmaIcon name="bell" theme={theme} /></span><span className="p01-mobile-icon"><FigmaIcon name="alerts" theme={theme} mobile /></span></button>
           <button className="p01-theme" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={toggleTheme}><FigmaIcon name="theme" theme={theme} /></button>
           <details className="p01-profile"><summary aria-label="Account menu"><span className="p01-avatar"><FigmaIcon name="avatar" theme={theme} /></span><span className="p01-profile-copy"><strong>{user.username}</strong><span>Purchasing Manager</span></span><span className="p01-chevron"><FigmaIcon name="chevron" theme={theme} /></span><span className="p01-me">ME</span></summary>

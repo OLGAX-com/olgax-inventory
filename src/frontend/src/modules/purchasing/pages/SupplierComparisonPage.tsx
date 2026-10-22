@@ -11,7 +11,7 @@ export function SupplierComparisonPage({ data, route, navigate, search, onSearch
   const product = products.find(item => item.id === productId) ?? products[0]
   const offers = data.offers.filter(offer => offer.productId === product?.id && (!supplier || offer.supplierId === supplier))
   const selected = offers.find(offer => offer.id === selectedId)
-  const prepare = () => { if (selected) navigate({ screen: 'P04', productId: selected.productId, supplierId: selected.supplierId, offerId: selected.id, warehouseId: route.warehouseId, alertId: route.alertId, proposalId: route.proposalId }) }
+  const prepare = () => { if (selected) navigate({ screen: 'P04', productId: selected.productId, supplierId: selected.supplierId, offerId: selected.id, warehouseId: route.warehouseId, alertId: data.alerts.find(alert => alert.id === route.alertId && alert.productId === selected.productId)?.id, proposalId: data.proposals.find(proposal => proposal.id === route.proposalId && proposal.productId === selected.productId)?.id }) }
   const compare = () => {
     const chosen = offers.filter(offer => checked.includes(offer.id))
     notify({ title: chosen.length ? 'Selected supplier offers' : 'Select offers to compare', message: chosen.length ? <ul className="p-linked-list">{chosen.map(offer => <li key={offer.id}><strong>{supplierName(data, offer.supplierId)}</strong><p>{offer.unitPriceLkr === null ? 'Not quoted' : `${formatLkr(Number(offer.unitPriceLkr))} per ${product?.unit}`} - {offer.availableQuantity === null ? 'Availability unconfirmed' : `${offer.availableQuantity} available`}</p></li>)}</ul> : 'Use the comparison checkboxes first. Selection does not approve a supplier or place an order.' })

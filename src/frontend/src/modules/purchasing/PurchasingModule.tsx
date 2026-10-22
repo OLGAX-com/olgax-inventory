@@ -70,7 +70,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
   const ready = view.status === 'ready' ? view.snapshot : null
   const props = ready ? { data: ready.data, route, navigate, search, onSearch: setSearch, notify: setDialog, service: adapter, onChanged: refresh, onDirty: (value: boolean) => { dirty.current = value } } : null
   return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={() => guard(() => { history.replaceState(null, '', location.pathname); onLogout() })}
-    screen={route.screen} onNavigate={navigate} onNotifications={notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
+    screen={route.screen} searchEnabled={!['P03', 'P04', 'P05'].includes(route.screen)} onNavigate={navigate} onNotifications={notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}`}>
       <p className="p01-eyebrow">PURCHASING / {route.screen}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>

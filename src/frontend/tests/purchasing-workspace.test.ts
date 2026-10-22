@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { workspaceData } from '../src/modules/purchasing/mocks/workspaceData.ts'
 import { createDemoWorkspaceService, createWorkspaceService, PURCHASING_STORAGE_KEY } from '../src/modules/purchasing/services/workspaceService.ts'
 import { validateDraft, draftSubtotal, priceToCents } from '../src/modules/purchasing/utils/drafts.ts'
-import { csvText, parsePurchasingRoute, routeHash } from '../src/modules/purchasing/utils/workspace.ts'
+import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src/modules/purchasing/utils/workspace.ts'
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
@@ -27,6 +27,11 @@ test('workspace fixture references, totals, receipts, and counts are coherent', 
   for (const offer of data.offers) { assert.ok(data.suppliers.some(item => item.id === offer.supplierId)); assert.ok(data.products.some(item => item.id === offer.productId)) }
   assert.equal(data.orders.filter(item => item.outstanding).length, 12)
   assert.equal(data.alerts.length, data.lowStockCandidates.length)
+  data.alerts.forEach(alert => {
+    const candidate = data.lowStockCandidates.find(item => item.id === alert.id)!
+    assert.equal(candidate.sku, data.products.find(product => product.id === alert.productId)!.sku)
+    assert.equal(candidate.location, data.warehouses.find(warehouse => warehouse.id === alert.warehouseId)!.name)
+  })
 })
 test('draft validation uses exact cents and rejects invalid dates, quantities, duplicate products, and references', () => {
   assert.deepEqual(validateDraft(draft(), workspaceData), {})
@@ -112,4 +117,28 @@ test('weekly activity keeps future drafts and earlier records consistent with th
   const orders = [...workspaceData.orders, { ...workspaceData.orders[0], id: 'future-draft', createdOn: '2027-01-05' }]
   const weeks = getWeeklyOrderCounts({ ...workspaceData, orders })
   assert.equal(weeks.reduce((count, week) => count + week.count, 0), orders.length)
+})
+
+test('dashboard queue filters match the same explicit record flags as their counts', () => {
+  assert.equal(ordersForQueue(workspaceData.orders, 'review').length, 5)
+  assert.equal(ordersForQueue(workspaceData.orders, 'replies').length, 3)
+  assert.equal(ordersForQueue(workspaceData.orders, 'receipts').length, 3)
+  assert.ok(ordersForQueue(workspaceData.orders, 'replies').every(order => order.supplierResponse !== null))
+  assert.deepEqual(parsePurchasingRoute('#/purchasing/P08?queue=unknown'), { screen: 'P08' })
+  assert.deepEqual(parsePurchasingRoute(routeHash({ screen: 'P08', queue: 'review' })), { screen: 'P08', queue: 'review' })
+})
+
+test('every accepted draft input is restorable, including source-reference limits', async () => {
+  const storage = memory(), service = createDemoWorkspaceService(() => storage)
+  await assert.rejects(service.saveDraft({ ...draft(), sourceReference: 'x'.repeat(101) }), /Check the draft details/)
+  await service.saveDraft({ ...draft(), sourceReference: 'x'.repeat(100) })
+  assert.equal((await createDemoWorkspaceService(() => storage).getWorkspace()).storageWarning, null)
+})
+test('restoration rejects impossible timestamps without changing stored content', async () => {
+  const storage = memory(), service = createDemoWorkspaceService(() => storage)
+  await service.saveDraft(draft())
+  const data = JSON.parse(storage.getItem(PURCHASING_STORAGE_KEY)!)
+  data.drafts[0].createdAt = '2026-02-30T09:00:00Z'
+  storage.setItem(PURCHASING_STORAGE_KEY, JSON.stringify(data))
+  assert.ok((await createDemoWorkspaceService(() => storage).getWorkspace()).storageWarning)
 })
