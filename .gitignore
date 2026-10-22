@@ -46,3 +46,27 @@ secrets.json
 docker-compose.override.yml
 infrastructure/postgres/data/
 infrastructure/postgres/pgdata/
+
+# Node / React
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# .NET
+**/bin/
+**/obj/
+
+# IDE
+.vs/
+.vscode/
+
+# Temporary files
+*.backup
+*.bak
+*.tmp
+
+# Secrets
+secrets.json
+
