@@ -1,0 +1,7 @@
+import type { DialogContent } from '../components/FeedbackDialog'
+import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../domain'
+export type PageProps = {
+  data: PurchasingData; route: PurchasingRoute; navigate: (route: PurchasingRoute) => void
+  search: string; onSearch: (value: string) => void; notify: (content: DialogContent) => void
+  service: PurchasingWorkspaceService; onChanged: () => Promise<void>; onDirty: (dirty: boolean) => void
+}

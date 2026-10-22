@@ -1,0 +1,25 @@
+import type { PageProps } from './pageTypes'
+import { Metrics, Panel, DefinitionList, Badge, Information, RestrictedActions, ActionBar } from '../components/WorkspaceUI'
+import { orderStatuses } from '../types'
+import { dateLabel, findProduct, supplierName } from '../utils/workspace'
+import { formatLkr } from '../utils/dashboard'
+
+export function OrderDetailsPage({ data, route, navigate, notify }: PageProps) {
+  const order = data.orders.find(item => item.id === route.orderId) ?? (!route.orderId ? data.orders[0] : undefined)
+  if (!order) return <Panel title="Order not found"><p>The order may have been removed by Reset Demo Data.</p><button onClick={() => navigate({ screen: 'P01' })}>Back to orders</button></Panel>
+  const showHistory = () => notify({ title: `Order history - ${order.reference}`, message: <ol className="p-history-events">{order.history.map(event => <li key={event.id}><strong>{event.title}</strong><p>{dateLabel(event.at)} - {event.actor}</p><p>{event.note}</p></li>)}</ol> })
+  return <>
+    <Metrics items={[{ label: 'PO reference', value: order.reference, note: order.origin === 'local' ? 'Local simulated draft' : 'Fictional purchase order' }, { label: 'Order lines', value: order.lines.length, note: 'Product variants in this order' }, { label: 'Current status', value: order.status, note: 'No status transitions are performed' }]} />
+    <div className="p01-columns p-two-column"><Panel title="Purchase order lifecycle" subtitle="Read-only stages. Only recorded events are shown as recorded."><ol className="p-lifecycle">{orderStatuses.map((status, index) => <li key={status}><span>{index + 1}</span><strong>{status}</strong><Badge>{order.status === status ? 'Current' : order.history.some(event => event.title === status) ? 'Recorded' : 'Not recorded'}</Badge></li>)}</ol></Panel>
+      <Panel title="Order information" subtitle="Supplier, destination, and document context."><DefinitionList items={[
+        ['Supplier', supplierName(data, order.supplierId)], ['Destination', order.warehouse], ['Order date', dateLabel(order.createdOn)], ['Expected delivery', dateLabel(order.expectedOn)], ['Record amount', `${formatLkr(order.totalLkr)} - ${order.origin === 'local' ? 'line subtotal only' : 'supplied fixture total'}`], ['Source reference', order.sourceReference ?? 'None'],
+      ]} /></Panel></div>
+    <div className="p01-columns p-two-column"><Panel title="Ordered items and receiving progress" subtitle="Receipt values are read-only fixture evidence owned by Warehouse."><div className="p-table-wrap"><table className="p-table"><thead><tr><th>Item</th><th>Ordered</th><th>Received</th><th>Remaining</th></tr></thead><tbody>{order.lines.map(line => <tr key={line.productId}><td>{findProduct(data, line.productId)?.name}</td><td>{line.quantity}</td><td>{line.receivedQuantity ?? 'Not reported'}</td><td>{line.receivedQuantity === null ? 'Not confirmed' : line.quantity - line.receivedQuantity}</td></tr>)}</tbody></table></div><Information title="Purchase notes"><p>{order.notes || 'No notes recorded.'}</p></Information></Panel>
+      <Panel title="Approval and supplier response" subtitle="Supplier response is separate from purchase order status."><DefinitionList items={[
+        ['Approval permission', 'Not granted by demo role selection'], ['Supplier response', order.supplierResponse?.status ?? 'Not recorded'], ['Response notes', order.supplierResponse?.note ?? 'No response received'], ['Warehouse receiving', 'Read-only source records; no stock posting here'],
+      ]} /><button onClick={showHistory}>Review approval / order history</button></Panel></div>
+    <div className="p01-columns p-two-column"><Panel title="Supplier delivery updates" subtitle="Supplier-reported events do not confirm physical receipt.">{order.deliveries.length ? <ul className="p-history-events">{order.deliveries.map(event => <li key={event.id}><strong>{event.status}</strong><p>{dateLabel(event.at)}</p><p>{event.note}</p></li>)}</ul> : <p className="p01-empty">No delivery updates recorded.</p>}</Panel><Panel title="Digital documents" subtitle="Metadata previews only; no actual supplier document is available.">{data.notifications.filter(item => item.orderId === order.id && item.kind === 'Invoice').map(item => <Information key={item.id} title={item.documentReference ?? item.title}><p>{item.body}</p><button disabled>Download invoice unavailable</button></Information>)}{!data.notifications.some(item => item.orderId === order.id && item.kind === 'Invoice') && <p className="p01-empty">No digital documents recorded.</p>}</Panel></div>
+    <RestrictedActions />
+    <ActionBar title="PO review and next actions" note="Draft editing is local only; authority is never inferred from a role label."><button onClick={() => navigate({ screen: 'P01' })}>Back to orders</button><button onClick={() => navigate({ screen: 'P08', orderId: order.id })}>View history</button><button className="p01-primary" disabled={order.status !== 'Draft'} onClick={() => navigate({ screen: 'P04', orderId: order.id })}>Edit draft</button></ActionBar>
+  </>
+}

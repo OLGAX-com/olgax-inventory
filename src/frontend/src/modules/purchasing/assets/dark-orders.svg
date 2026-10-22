@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Lucide / cart" clip-path="url(#clip0_0_11)">
+<path id="Vector" d="M7.91667 16.625C7.91667 17.0622 7.56223 17.4167 7.125 17.4167C6.68777 17.4167 6.33333 17.0622 6.33333 16.625C6.33333 16.1878 6.68777 15.8333 7.125 15.8333C7.56223 15.8333 7.91667 16.1878 7.91667 16.625Z" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke="#60A5FA"/>
+<path id="Vector_2" d="M16.625 16.625C16.625 17.0622 16.2706 17.4167 15.8333 17.4167C15.3961 17.4167 15.0417 17.0622 15.0417 16.625C15.0417 16.1878 15.3961 15.8333 15.8333 15.8333C16.2706 15.8333 16.625 16.1878 16.625 16.625Z" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke="#60A5FA"/>
+<path id="Vector_3" d="M0.791667 0.791667H3.95833L4.75059 4.75M4.75059 4.75L6.08 11.3921C6.15165 11.7525 6.34645 12.0768 6.63099 12.3093C6.91554 12.5419 7.27211 12.6682 7.63958 12.6667H15.3583C15.7258 12.6682 16.0824 12.5419 16.3669 12.3093C16.6515 12.0768 16.8463 11.7525 16.9179 11.3921L18.2083 4.75H4.75059ZM4.75059 4.75H4.75" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke="#60A5FA"/>
+</g>
+<defs>
+<clipPath id="clip0_0_11">
+<rect width="19" height="19" fill="white"/>
+</clipPath>
+</defs>
+</svg>
