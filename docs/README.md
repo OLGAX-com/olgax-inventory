@@ -38,3 +38,5 @@ The PDFs and DOCX files are **outside this Git repository** and are not copied h
 - The SRS embeds low-resolution overviews of the class/ER/use-case diagrams (PDF pp. 37, 40, 45, 51–52). Original standalone diagrams remain the place to inspect fine detail visually before database design.
 - The UI DOCX contains desktop Light illustrations only; its own introduction says mobile screenshots are absent from that export. The live Figma file exposes mobile frames, but its exact revision and stakeholder sign-off were not verified.
 - No final permission matrix, physical schema, API contract, measured test results, or formal SRS approval was supplied in the inspected sources.
+
+For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real API and database requirements remain applicable to real mode.
