@@ -22,6 +22,8 @@ Before implementation, use these in order:
 
 Reference documents may not exist on disk or be accessible to Codex automatically. **If a needed document, diagram, or Figma frame is unavailable, request it or ask for a verified specification. Never claim to have inspected inaccessible sources.** Distinguish *confirmed requirement*, *proposed decision*, and *unresolved question*.
 
+Start with [`docs/README.md`](docs/README.md) for the source register and citation limits. Its links cover requirements, architecture/data, Purchasing, design references, and open decisions. These summaries do not replace current code or final team-approved specifications.
+
 Known reference names (not guaranteed present in this repository):
 - `IT_27_Team Lumina.pdf` — interim report and embedded SRS.
 - `Aurevix - IMS Project Presentation2_compressed.pdf` — project presentation.
