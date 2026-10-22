@@ -10,6 +10,8 @@ This is a source-traced guide to the **intended** AUREVIX Inventory Management S
 4. [Design references](design-references.md) for screen IDs and the live Figma file.
 5. [Open decisions](open-decisions.md) before implementing workflows, permissions, or migrations.
 
+For running the current login scaffold locally, see [Local development setup](local-development.md).
+
 ## Evidence and status
 
 The revised SRS calls itself **Version 1.0-RC, Stakeholder Review Candidate**. Its PDF page 2 says classes **B** (source-supported baseline) and **A** (recorded stakeholder planning decision) form the *current review baseline*; **V** diagram-derived details require reconciliation, **E** engineering elaborations need approval, and **OPEN** means a decision is missing. Formal sign-off is not evidenced. In these files, **baseline** means B/A in that review candidate, not that a feature is built or finally signed off. See SRS PDF pp. 1–2 and Appendix C, pp. 54–58.

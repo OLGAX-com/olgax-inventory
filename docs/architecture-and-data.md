@@ -4,7 +4,7 @@
 
 The sources propose a React/Vite/TypeScript single-page client, ASP.NET Core Web API, PostgreSQL with EF Core, and ASP.NET Core Identity/JWT. SignalR chat/notifications, barcode libraries, report exporters and Docker deployment are planned or proposed integrations. Exact runtime, packages, deployment host, email provider and API routes are not settled by the SRS. [IR Ch. 3, PDF pp. 18–21; PRES p. 10; SRS §§2.4, 3.3–3.4, PDF pp. 9, 11–12; §9, pp. 45–46]
 
-At repository commit `dcab646`, code contains a React login scaffold and one .NET API with Identity/JWT and an initial **Identity** migration. This is a time-specific code observation, not evidence that the full ER model below exists. Reinspect code on each new task. The API project currently targets `net8.0`; the presentation says “.NET 8 or 9,” while root `AGENTS.md` records .NET 10 only as a maintainer preference. No final shared version decision is evidenced. [CODE `src/backend/Aurevix.Api/Aurevix.Api.csproj`; PRES p. 10; SRS TBD-17, PDF p. 57]
+At repository commit `dcab646`, code contained a React login scaffold and one .NET API with Identity/JWT and an initial **Identity** migration. This is a time-specific code observation, not evidence that the full ER model below exists. Reinspect code on each new task. PRES p. 10 proposed “.NET 8 or 9,” but the team confirmed .NET 10 on 2026-10-22; the API project now targets `net10.0` with compatible EF Core 10 packages. Hosting choices in SRS TBD-17 remain open. [CODE `src/backend/Aurevix.Api/Aurevix.Api.csproj`; PRES p. 10; SRS TBD-17, PDF p. 57; team decision supplied in chat]
 
 ## Cross-module handoffs
 
