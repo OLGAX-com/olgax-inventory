@@ -158,3 +158,11 @@ These are approved principles for shared frontend work. Specific library choices
 - **State management:** Keep local UI state close to the component that owns it. Share state only where several parts of the app need it, and agree on a state-management library before adding one. Keep server data synchronized through the shared API layer.
 - **Authentication:** Use a shared frontend flow for login state, protected routes, and expired sessions. Do not store secrets in frontend code or treat frontend checks as authorization; the API must validate JWTs and roles.
 - **API integration:** Use a shared, typed service layer built with Fetch or Axios after the team chooses one. Centralize base URL configuration, request authentication, error handling, and response types. Match endpoints and data shapes to approved backend contracts.
+
+## 12. Frontend demo and real modes
+
+- The existing SPA supports explicit `VITE_APP_MODE=demo|real`; real remains the default. Preserve backend authentication, EF Core, PostgreSQL, and Docker work.
+- Demo authentication is simulated: label it clearly, validate only public fictional demo credentials, issue no fake JWTs, and make no API calls. Keep demo and real sessions distinct; never fall back to demo after a real API failure.
+- Keep fictional fixtures outside UI components and use typed replaceable services. VITE configuration is public build-time data, never a place for secrets.
+- Milestone 1 covers simulated login for seven roles and the existing account dashboard only. Module workflows and browser persistence need separate scope approval; respect module ownership.
+- See `docs/demo-mode.md` for local commands, Vercel settings, verification, and the separate unmerged .NET 10 compatibility branch.

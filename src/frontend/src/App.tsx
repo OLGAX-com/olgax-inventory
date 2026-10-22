@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import './App.css'
 
-type User = { id: string; username: string; roles: string[] }
-type LoginReply = { accessToken?: string; message?: string }
-type Session = { accessToken: string; user: User }
+import { appMode } from './app/config'
+import { authService } from './app/services'
+import { DemoBanner } from './components/DemoBanner'
+import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
+import type { Session } from './services/auth'
+
+const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
 
 const asset = (name: string) => `/figma-assets/${name}`
@@ -35,26 +39,11 @@ function App() {
     setError('')
     setNotice('')
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), password }),
-      })
-      const reply: LoginReply = await response.json()
-      if (!response.ok) {
-        setError(reply.message || 'Invalid username or password.')
-        return
-      }
-      if (!reply.accessToken) throw new Error('The login response did not contain an access token.')
-
-      // Verify the JWT with the protected API before showing a dashboard.
-      const profileResponse = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${reply.accessToken}` },
-      })
-      if (!profileResponse.ok) throw new Error('Could not verify the login session.')
-      const user: User = await profileResponse.json()
+      const nextSession = await authService.signIn(isDemo
+        ? { mode: 'demo', username, password }
+        : { mode: 'real', username, password })
       setPassword('')
-      setSession({ accessToken: reply.accessToken, user })
+      setSession(nextSession)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Connection failed. Please try again.')
     } finally {
@@ -65,18 +54,14 @@ function App() {
   async function verifyAccess() {
     if (!session) return
     try {
-      const response = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${session.accessToken}` },
-      })
-      if (response.status === 401) {
+      const user = await authService.verify(session)
+      if (!user) {
         setSession(null)
         setVerification('')
         setError('Session expired. Please sign in again.')
         return
       }
-      if (!response.ok) throw new Error('Unable to verify access.')
-      const user: User = await response.json()
-      setVerification(`Verified: ${user.username} (${user.roles.join(', ')})`)
+      setVerification(`${session.mode === 'demo' ? 'Simulated session' : 'Verified'}: ${user.username} (${user.roles.join(', ')})`)
     } catch {
       setVerification('Could not reach the API.')
     }
@@ -89,6 +74,7 @@ function App() {
 
     return (
       <main className="aurevix-dashboard">
+        {isDemo && <DemoBanner />}
         <header className="aurevix-dashboard-header">
           <strong>AUREVIX</strong>
           <button type="button" onClick={() => {
@@ -98,14 +84,14 @@ function App() {
           }}>Logout</button>
         </header>
         <section className="aurevix-dashboard-content">
-          <p className="aurevix-success">Login Successful</p>
+          <p className="aurevix-success">{isDemo ? 'Demo role selected' : 'Login Successful'}</p>
           <h1>{dashboardName}</h1>
           <p>Welcome back, <strong>{session.user.username}</strong>!</p>
           <div className="aurevix-profile-card">
             <h2>Your Account</h2>
             <p>Username: {session.user.username}</p>
             <p>Roles: {session.user.roles.join(', ')}</p>
-            <button type="button" onClick={verifyAccess}>Verify API Access</button>
+            <button type="button" onClick={verifyAccess}>{isDemo ? 'View demo session' : 'Verify API Access'}</button>
             {verification && <p role="status">{verification}</p>}
           </div>
           <p className="aurevix-demo-note">Dashboard modules will be added next.</p>
@@ -133,15 +119,15 @@ function App() {
           <div className="aurevix-feature-caption">Protected workspace</div>
           <div className="aurevix-feature-list">
             <div className="aurevix-feature">
-              <img src={asset('package.svg')} alt="" aria-hidden="true" />
+              <img src={asset(theme === 'dark' ? 'login-dark-package.svg' : 'package.svg')} alt="" aria-hidden="true" />
               <span>Central product catalog</span>
             </div>
             <div className="aurevix-feature">
-              <img src={asset('building.svg')} alt="" aria-hidden="true" />
+              <img src={asset(theme === 'dark' ? 'login-dark-building.svg' : 'building.svg')} alt="" aria-hidden="true" />
               <span>Multi-branch visibility</span>
             </div>
             <div className="aurevix-feature">
-              <img src={asset('shield.svg')} alt="" aria-hidden="true" />
+              <img src={asset(theme === 'dark' ? 'login-dark-shield.svg' : 'shield.svg')} alt="" aria-hidden="true" />
               <span>Role-based access</span>
             </div>
           </div>
@@ -149,15 +135,25 @@ function App() {
       </aside>
 
       <section className="aurevix-auth-workspace" aria-label="Sign in">
+        {isDemo && (
+          <aside className="aurevix-login-demo-info" aria-label="Demo authentication notice">
+            <strong>Demo Mode</strong> - simulated authentication, not a security mechanism.
+            <details>
+              <summary>Fictional demo accounts</summary>
+              <p>Public demo password: <code>{demoPassword}</code>. Never use it for a real account.</p>
+              <ul>{demoUsers.map(({ role, label, username }) => <li key={role}><code>{username}</code> ? {label}</li>)}</ul>
+            </details>
+          </aside>
+        )}
         <div className="aurevix-auth-card">
-          <span className="aurevix-security-badge">✦ &nbsp; AUREVIX SECURE ACCESS</span>
+          <span className="aurevix-security-badge"><span className="aurevix-desktop-badge">{'\u2726'} AUREVIX </span>SECURE ACCESS</span>
           <h2>Welcome back</h2>
           <p className="aurevix-auth-subtitle">Sign in securely to your AUREVIX workspace</p>
 
           <form className="aurevix-auth-form" onSubmit={signIn}>
             <div className="aurevix-form-field">
               <label htmlFor="username">
-                <img src={asset('user.svg')} alt="" aria-hidden="true" />
+                <img src={asset(theme === 'dark' ? 'login-dark-user.svg' : 'login-user.svg')} alt="" aria-hidden="true" />
                 Username
               </label>
               <input
@@ -174,7 +170,7 @@ function App() {
 
             <div className="aurevix-form-field aurevix-password-field">
               <label htmlFor="password">
-                <img src={asset('lock.svg')} alt="" aria-hidden="true" />
+                <img src={asset(theme === 'dark' ? 'login-dark-lock.svg' : 'login-lock.svg')} alt="" aria-hidden="true" />
                 Password
               </label>
               <div className="aurevix-password-box">
@@ -195,7 +191,7 @@ function App() {
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                 >
-                  <img src={asset('eye.svg')} alt="" aria-hidden="true" />
+                  <img src={asset('login-eye.svg')} alt="" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -211,15 +207,20 @@ function App() {
             {notice && <p className="aurevix-form-notice" role="status">{notice}</p>}
 
             <button className="aurevix-signin-button" type="submit" disabled={loading}>
-              <span>{loading ? 'Signing in…' : 'Sign in'}</span>
-              <img src={asset('arrow.svg')} alt="" aria-hidden="true" />
+              <span>{loading ? 'Signing in...' : 'Sign in'}</span>
+              <img src={asset(theme === 'dark' ? 'login-dark-arrow.svg' : 'arrow.svg')} alt="" aria-hidden="true" />
             </button>
           </form>
 
-          <p className="aurevix-trust-note">🔒 &nbsp; Protected sign-in for authorized team members.</p>
+          <p className="aurevix-trust-note"><span className="aurevix-desktop-trust">{'\uD83D\uDD12'} Protected sign-in for authorized team members.</span><span className="aurevix-mobile-trust">Use an authorized AUREVIX account</span></p>
         </div>
 
-        <p className="aurevix-auth-footer">AUREVIX · Secure administration workspace</p>
+        <aside className="aurevix-mobile-safety">
+          <h2><img src={asset('login-mobile-shield.svg')} alt="" />Account security</h2>
+          <p>Password policies and access restrictions</p>
+          <p>Protect your account with a strong password.</p>
+        </aside>
+        <p className="aurevix-auth-footer">AUREVIX {'\u00b7'} Secure administration workspace</p>
         <button
           className="aurevix-theme-switch"
           type="button"
