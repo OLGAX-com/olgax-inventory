@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Session } from '../../services/auth'
+import type { Theme } from './types'
+import type { PurchasingRoute, PurchasingWorkspaceService, WorkspaceSnapshot } from './domain'
+import { createWorkspaceService } from './services/workspaceService'
+import { parsePurchasingRoute, routeHash, screenNames } from './utils/workspace'
+import { emptyFilters } from './utils/dashboard'
+import { PurchasingLayout } from './components/PurchasingLayout'
+import { FeedbackDialog, type DialogContent } from './components/FeedbackDialog'
+import { DashboardContent } from './PurchasingDashboard'
+import { LowStockPage } from './pages/LowStockPage'
+import { ReportsPage } from './pages/ReportsPage'
+import { PurchaseOrderEditor } from './pages/PurchaseOrderEditor'
+import { OrderDetailsPage } from './pages/OrderDetailsPage'
+import { SupplierComparisonPage } from './pages/SupplierComparisonPage'
+import { ProposalsPage } from './pages/ProposalsPage'
+import { HistoryPage } from './pages/HistoryPage'
+import './workspace.css'
+
+
+type LoadState = ({ status: 'loading' } | { status: 'error' } | { status: 'ready'; snapshot: WorkspaceSnapshot }) & { mode: Session['mode'] }
+export function PurchasingModule({ session, theme, onThemeChange, onLogout, service }: {
+  session: Session; theme: Theme; onThemeChange: (theme: Theme) => void; onLogout: () => void; service?: PurchasingWorkspaceService
+}) {
+  const adapter = useMemo(() => service ?? createWorkspaceService(session.mode), [service, session.mode])
+  const [state, setState] = useState<LoadState>({ status: 'loading', mode: session.mode })
+  const [attempt, setAttempt] = useState(0)
+  const [route, setRoute] = useState(() => parsePurchasingRoute(location.hash))
+  const [search, setSearch] = useState(''), [filters, setFilters] = useState(emptyFilters)
+  const [dialog, setDialog] = useState<DialogContent | null>(null)
+  const dirty = useRef(false), currentHash = useRef(routeHash(route))
+  useEffect(() => {
+    let active = true
+    adapter.getWorkspace().then(snapshot => { if (active) setState({ status: 'ready', snapshot, mode: session.mode }) })
+      .catch(() => { if (active) setState({ status: 'error', mode: session.mode }) })
+    return () => { active = false }
+  }, [adapter, attempt, session.mode])
+  useEffect(() => {
+    const change = () => {
+      const next = parsePurchasingRoute(location.hash)
+      if (dirty.current && routeHash(next) !== currentHash.current) {
+        history.replaceState(null, '', currentHash.current)
+        setDialog({ title: 'Unsaved draft changes', message: 'Discard these unsaved edits and leave the editor?', primary: { label: 'Discard edits', run: () => { dirty.current = false; location.hash = routeHash(next); setDialog(null) } }, secondary: { label: 'Keep editing', run: () => setDialog(null) } })
+        return
+      }
+      currentHash.current = routeHash(next); setRoute(next); setSearch(''); setFilters(emptyFilters)
+      window.scrollTo(0, 0)
+    }
+    const unload = (event: BeforeUnloadEvent) => { if (dirty.current) { event.preventDefault(); event.returnValue = '' } }
+    window.addEventListener('hashchange', change); window.addEventListener('beforeunload', unload)
+    return () => { window.removeEventListener('hashchange', change); window.removeEventListener('beforeunload', unload) }
+  }, [])
+  useEffect(() => {
+    if (!document.querySelector('.p-dialog[open]')) document.querySelector<HTMLElement>('.p01-content h1')?.focus({ preventScroll: true })
+  }, [route])
+  const guard = (action: () => void) => {
+    if (!dirty.current) { action(); return }
+    setDialog({ title: 'Unsaved draft changes', message: 'Discard these unsaved edits?', primary: { label: 'Discard edits', run: () => { dirty.current = false; setDialog(null); action() } }, secondary: { label: 'Keep editing', run: () => setDialog(null) } })
+  }
+  const navigate = (next: PurchasingRoute) => guard(() => { location.hash = routeHash(next) })
+  const refresh = async () => setState({ status: 'ready', snapshot: await adapter.getWorkspace(), mode: session.mode })
+  const view = state.mode === session.mode ? state : { status: 'loading' as const }
+  const reset = () => setDialog({ title: 'Reset Purchasing demo data?', message: 'This removes only Purchasing drafts and review notes in this browser. Login, theme, and other modules are preserved. This cannot be undone.', primary: { label: 'Reset Demo Data', run: () => {
+    void adapter.resetDemoData().then(snapshot => { dirty.current = false; setState({ status: 'ready', snapshot, mode: session.mode }); setDialog(null); navigate({ screen: 'P01' }) }).catch(() => setDialog({ kind: 'error', title: 'Reset unavailable', message: 'The service could not reset demo data.' }))
+  } }, secondary: { label: 'Cancel', run: () => setDialog(null) } })
+  const notifications = () => {
+    if (view.status !== 'ready') return
+    setDialog({ title: 'Purchasing notifications', label: 'READ-ONLY FICTIONAL INBOX', message: <div className="p-notification-list">{view.snapshot.data.notifications.length ? view.snapshot.data.notifications.map(item => <article key={item.id}><strong>{item.title}</strong><p>{item.body}</p>{item.documentReference && <p>Document reference: {item.documentReference}. No real document attached.</p>}<button onClick={() => { setDialog(null); navigate({ screen: 'P05', orderId: item.orderId }) }}>View order</button></article>) : <p>No notifications.</p>}</div> })
+  }
+  const ready = view.status === 'ready' ? view.snapshot : null
+  const props = ready ? { data: ready.data, route, navigate, search, onSearch: setSearch, notify: setDialog, service: adapter, onChanged: refresh, onDirty: (value: boolean) => { dirty.current = value } } : null
+  return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={() => guard(() => { history.replaceState(null, '', location.pathname); onLogout() })}
+    screen={route.screen} onNavigate={navigate} onNotifications={notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
+    search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
+    <main className={`p01-content p-content p-screen-${route.screen}`}>
+      <p className="p01-eyebrow">PURCHASING / {route.screen}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
+      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : 'Purchasing Manager workspace'}</p>
+      <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>
+      {ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
+      {view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
+      {view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
+      {ready && route.screen === 'P01' && <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />}
+      {ready && route.screen === 'P02' && <LowStockPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P03' && <ReportsPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P06' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P07' && <ProposalsPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P08' && <HistoryPage key={routeHash(route)} {...props!} />}
+
+    </main>
+    {dialog && <FeedbackDialog content={dialog} onClose={() => setDialog(null)} />}
+  </PurchasingLayout>
+}

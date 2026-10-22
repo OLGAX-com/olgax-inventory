@@ -6,6 +6,7 @@ import { authService } from './app/services'
 import { DemoBanner } from './components/DemoBanner'
 import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
 import type { Session } from './services/auth'
+import { PurchasingModule } from './modules/purchasing/PurchasingModule'
 
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
@@ -65,6 +66,14 @@ function App() {
     } catch {
       setVerification('Could not reach the API.')
     }
+  }
+
+  if (session?.mode === 'demo' && session.user.roles.includes('PurchasingManager')) {
+    return <PurchasingModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
+      setSession(null)
+      setVerification('')
+      setError('')
+    }} />
   }
 
   if (session) {
