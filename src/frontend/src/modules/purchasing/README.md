@@ -110,11 +110,23 @@ node tests/purchasing.browser.mjs
 node tests/purchasing-workspace.browser.mjs
 ```
 
-The first checks the original P01, six other roles and empty/error/REAL fixtures. The second checks all eight screens, widths 320/390/768/900/1024/1440, 32 theme screenshots, draft/notes persistence and reset, navigation, empty searches, corrupt storage, CSV download and isolated loading/error/empty/REAL fixtures. They clear only the dedicated test profile's localhost preview data. Screenshots are under `%TEMP%/aurevix-purchasing-complete-review/`. Tests use ports 4173/4175; run them sequentially. REAL regression uses a separately built bundle and intercepted synthetic login/me responses, not a live backend test.
+The first checks the original P01, six other roles and empty/error/REAL fixtures. The second checks all eight screens, widths 320/390/768/900/1024/1440, 32 theme screenshots, draft/notes persistence and reset, navigation, empty searches, corrupt storage, CSV download and isolated loading/error/empty/REAL fixtures. They clear only the dedicated test profile's localhost preview data. Screenshots are under `%TEMP%/aurevix-purchasing-complete-review/`. Tests use ports 4173/4175; run them sequentially. REAL regression uses `tests/purchasing-real.browser.mjs` with a separately built REAL production bundle previewed on port 4174, intercepted synthetic login/me responses and the same dedicated Chrome instance. It checks rejected login, verified profile and expired-session handling without contacting a live backend.
+
+```powershell
+$env:VITE_APP_MODE = 'real'
+npm.cmd run build -- --outDir "$env:TEMP/aurevix-purchasing-final-review/real-dist"
+npm.cmd run preview -- --host 127.0.0.1 --port 4174 --strictPort --outDir "$env:TEMP/aurevix-purchasing-final-review/real-dist"
+# In another terminal, from src/frontend:
+node tests/purchasing-real.browser.mjs
+```
+
+The browser tests also verify work-queue record counts, duplicate-line error focus, dialog Escape handling and preservation of source context when comparing a different product. Each CSV check uses a new temporary download folder, preventing a stale file from making a failed download appear successful. Strict TypeScript can be checked without changing shared configuration using `./node_modules/.bin/tsc.cmd --noEmit --project tsconfig.app.json --strict`.
+
+Review corrections: the 100-entry storage limit counts first-time fixture overrides; source-reference validation is consistent on save and restore; impossible stored timestamps are rejected. Charts include recent weekly counts and an Earlier bucket for older records, so future local drafts remain counted. Dashboard queue links use the same fixture flags as their totals. Form errors expose field associations and receive focus after rendering; route headings receive focus; blank dialog padding does not dismiss the dialog. Search is explicitly unavailable on screens without list search. Legacy P01 wrapper/service/fixture exports remain used by regression tests; production uses PurchasingModule. All 36 local SVG slots are referenced. The identical Light/Dark avatar exports are retained intentionally for the theme asset naming contract.
 
 ## File inventory for this completion milestone
 
-The earlier uncommitted P01 files remain in place. Relative to that P01 snapshot:
+The P01 foundation remains in place. The following inventory compares the complete module with the original P01 snapshot:
 
 | Change | Module-relative file |
 | --- | --- |
@@ -144,4 +156,4 @@ The earlier uncommitted P01 files remain in place. Relative to that P01 snapshot
 
 Outside the module: `src/frontend/src/App.tsx` changes only the prior approved Purchasing entry's import/component from PurchasingDashboard to PurchasingModule. `src/frontend/tests/purchasing-workspace.test.ts` and `src/frontend/tests/purchasing-workspace.browser.mjs` are new verification files. The prior P01 tests and assets are retained. `src/frontend/.gitignore` and shared App.css are byte-for-byte unchanged from this task's starting snapshot.
 
-Verification: lint, 13 Node tests, DEMO and REAL production builds, original P01/other-role browser checks, and the all-screen workflow checks passed. REAL authentication was checked with intercepted synthetic responses; a live ASP.NET/Identity integration and actual supplier documents remain untested. No containers, migrations, remote database connections, commits, pushes, merges or deployments were performed.
+Verification: lint, 18 Node tests, DEMO and REAL production builds, original P01/other-role browser checks, and the all-screen workflow checks passed. REAL authentication was checked with intercepted synthetic responses; a live ASP.NET/Identity integration and actual supplier documents remain untested. Verification does not start containers, run migrations, or connect to remote databases.

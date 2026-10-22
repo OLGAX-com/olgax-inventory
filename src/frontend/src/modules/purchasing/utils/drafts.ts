@@ -25,6 +25,7 @@ export function validateDraft(input: DraftInput, data: PurchasingData): Record<s
   const errors: Record<string, string> = {}
   if (!data.suppliers.some(supplier => supplier.id === input.supplierId)) errors.supplierId = 'Select a demo supplier.'
   if (!data.warehouses.some(warehouse => warehouse.id === input.warehouseId)) errors.warehouseId = 'Select a destination warehouse.'
+  if (input.sourceReference !== undefined && (typeof input.sourceReference !== 'string' || input.sourceReference.length > 100)) errors.sourceReference = 'Use at most 100 characters for the source reference.'
   if (typeof input.notes !== 'string' || input.notes.length > 2000) errors.notes = 'Use at most 2,000 characters.'
   if (typeof input.expectedOn !== 'string' || (input.expectedOn !== '' && (!/^\d{4}-\d{2}-\d{2}$/.test(input.expectedOn) || Number.isNaN(Date.parse(input.expectedOn)) || new Date(input.expectedOn).toISOString().slice(0, 10) !== input.expectedOn))) errors.expectedOn = 'Enter a valid delivery date.'
   if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 50) { errors.lines = 'Add between 1 and 50 product lines.'; return errors }

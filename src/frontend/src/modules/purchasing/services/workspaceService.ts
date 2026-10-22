@@ -7,7 +7,10 @@ export const PURCHASING_STORAGE_KEY = 'aurevix.purchasing.demo.v1'
 type StoredDraft = { id: string; reference: string; createdAt: string; updatedAt: string; input: DraftInput }
 type Envelope = { version: 1; drafts: StoredDraft[]; reviewNotes: Record<string, string> }
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const validDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value))
+function validDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(value) || !Number.isFinite(Date.parse(value))) return false
+  return new Date(value).toISOString() === (value.includes('.') ? value : value.replace('Z', '.000Z'))
+}
 function validInput(value: unknown): value is DraftInput {
   return record(value) && ['supplierId', 'warehouseId', 'expectedOn', 'notes'].every(key => typeof value[key] === 'string')
     && (value.sourceReference === undefined || (typeof value.sourceReference === 'string' && value.sourceReference.length <= 100))
