@@ -149,8 +149,10 @@ function App() {
             <strong>Demo Mode</strong> - simulated authentication, not a security mechanism.
             <details>
               <summary>Fictional demo accounts</summary>
-              <p>Public demo password: <code>{demoPassword}</code>. Never use it for a real account.</p>
-              <ul>{demoUsers.map(({ role, label, username }) => <li key={role}><code>{username}</code> ? {label}</li>)}</ul>
+              <div className="aurevix-demo-popover">
+                <p>Public demo password: <code>{demoPassword}</code>. Never use it for a real account.</p>
+                <ul>{demoUsers.map(({ role, label, username }) => <li key={role}><code>{username}</code> — {label}</li>)}</ul>
+              </div>
             </details>
           </aside>
         )}
