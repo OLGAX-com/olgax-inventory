@@ -1,0 +1,50 @@
+/* Figma inventory screen 41:1300 — scoped to the Branch Manager inventory route only. */
+.bm-inventory-page{min-width:0}
+.bm-inventory-page .bm-inventory-card{background:var(--bm-surface);border:1px solid var(--bm-border);border-radius:15px;box-shadow:0 6px 18px -4px rgba(20,46,87,.09);padding:20px;min-width:0;color:var(--bm-ink)}
+.bm-inventory-toolbar{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:46px;margin-bottom:16px}
+.bm-inventory-heading{flex:0 0 auto}
+.bm-inventory-heading h2{font-size:20px;font-weight:700;line-height:25px;letter-spacing:-.25px}
+.bm-inventory-heading p{font-size:13px;color:var(--bm-muted);margin-top:3px}
+.bm-inventory-controls{display:flex;gap:12px;align-items:center;min-width:0}
+.bm-inventory-search{height:44px;width:240px;min-width:160px;display:flex;gap:10px;align-items:center;color:#64748b;border:1px solid #cbd5e1;border-radius:10px;background:var(--bm-surface);padding:0 16px}
+.bm-inventory-search svg{flex:0 0 auto}
+.bm-inventory-search input{width:100%;min-width:0;flex:1;outline:none;border:0;background:transparent;color:var(--bm-ink);font-size:12px!important}
+.bm-inventory-search input::placeholder{color:#94a3b8}
+.bm-inventory-location{width:180px;height:44px;flex:0 0 180px;padding:0 16px;border:1px solid var(--bm-border);border-radius:11px;background:var(--bm-surface);color:var(--bm-ink);font-size:12px;cursor:pointer}
+.bm-inventory-export{flex:0 0 180px;height:46px;display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid #cbd5e1;border-radius:11px;background:var(--bm-surface);color:#2563eb;font-weight:700!important;font-size:13px!important}
+.bm-inventory-export:hover{background:#eff6ff;border-color:#93c5fd}
+.bm-inventory-active-filter{display:flex;align-items:center;gap:10px;margin:0 0 11px;font-size:12px;color:var(--bm-muted)}
+.bm-inventory-active-filter button,.bm-inventory-no-results button{background:none;border:0;padding:4px 5px;color:var(--bm-blue);font-size:12px;text-decoration:underline}
+.bm-inventory-table-scroll{width:100%;overflow-x:auto;scrollbar-width:thin}
+.bm-inventory-table{min-width:820px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.bm-inventory-columns,.bm-inventory-row{display:grid;grid-template-columns:minmax(200px,1.27fr) minmax(110px,.9fr) minmax(160px,1fr) minmax(130px,.9fr) minmax(185px,1.21fr);align-items:center;gap:10px}
+.bm-inventory-columns{min-height:35px;border-radius:9px;background:#f0f4f8;color:#475569;font-size:11px;padding:0 16px;margin-bottom:8px}
+.bm-inventory-row{min-height:52px;padding:5px 16px;border:1px solid var(--bm-border);border-radius:8px;background:var(--bm-surface)}
+.bm-inventory-row>span{min-width:0}
+.bm-inventory-product{display:flex;flex-direction:column;gap:5px}
+.bm-inventory-product strong{font-weight:500;font-size:13px}
+.bm-inventory-product small{font-size:11px;color:var(--bm-muted)}
+.bm-inventory-sku{font-size:12px;color:#475569}
+.bm-inventory-status{display:flex;align-items:center;text-align:left;justify-content:flex-start;width:128px;height:25px;border:0;border-radius:6px;padding:0 10px;font-size:11px!important;font-weight:500!important;transition:filter .15s ease}
+.bm-inventory-status:hover{filter:brightness(.96)}
+.bm-inventory-status:focus-visible{outline:2px solid var(--bm-blue);outline-offset:2px}
+.bm-inventory-status[aria-pressed="true"]{outline:2px solid var(--bm-blue);outline-offset:1px}
+.bm-inventory-status--available{color:#0d9488;background:#e7f8f3}
+.bm-inventory-status--low-stock{color:#a66a14;background:#fff5e5}
+.bm-inventory-status--out-of-stock{color:#c62828;background:#fef2f2}
+.bm-inventory-row .bm-inventory-zero,.bm-inventory-note-warning{color:#dc2626}
+.bm-inventory-note-empty{color:#64748b}
+.bm-inventory-no-results{border:1px dashed var(--bm-border);border-radius:9px;padding:25px 16px;color:var(--bm-muted);font-size:13px}
+.bm-inventory-footer{min-height:30px;margin-top:14px;display:flex;align-items:center;gap:8px;color:var(--bm-muted);font-size:12px;line-height:1.5}
+.bm-inventory-green-dot{width:8px;height:8px;background:#0d9488;border-radius:50%;flex:0 0 8px}
+.bm-shell--dark .bm-inventory-columns{background:#233249;color:#c9d5e7}
+.bm-shell--dark .bm-inventory-sku{color:#adbbd0}
+.bm-shell--dark .bm-inventory-status--available{background:#184c42;color:#91ebd2}
+.bm-shell--dark .bm-inventory-status--low-stock{background:#51401f;color:#ffd895}
+.bm-shell--dark .bm-inventory-status--out-of-stock{background:#492b34;color:#ffb7c0}
+.bm-shell--dark .bm-inventory-export{border-color:var(--bm-border);color:#8db5ff}
+.bm-shell--dark .bm-inventory-export:hover{background:#283b56}
+.bm-shell--dark .bm-inventory-search{border-color:var(--bm-border)}
+@media(max-width:1340px){.bm-inventory-controls{gap:9px}.bm-inventory-search{width:210px}.bm-inventory-location,.bm-inventory-export{flex-basis:155px;width:155px}}
+@media(max-width:1080px){.bm-inventory-toolbar{align-items:flex-start;flex-wrap:wrap}.bm-inventory-controls{width:100%}.bm-inventory-search{flex:1;width:auto}.bm-inventory-location,.bm-inventory-export{flex-basis:160px}}
+@media(max-width:680px){.bm-inventory-page .bm-inventory-card{padding:15px}.bm-inventory-controls{flex-wrap:wrap;gap:9px}.bm-inventory-search{width:100%;flex-basis:100%}.bm-inventory-location,.bm-inventory-export{flex:1 1 130px}.bm-inventory-heading h2{font-size:19px}.bm-inventory-footer{font-size:11px}}

@@ -1,0 +1,46 @@
+/* Branch Manager notifications: Figma frames 442:2388, 442:2421, 975:10017, 975:10035 */
+.bm-shell .bm-np-anchor{position:relative;display:flex;align-items:center}
+.bm-shell .bm-np-panel{--np-ink:#17243a;--np-muted:#64748b;--np-border:#dfe7f1;--np-surface:#fff;--np-item:#f8fafd;--np-item-border:#e7ecf3;--np-chip:#eaf2ff;--np-link:#2563eb;--np-del-bg:#eef2f7;--np-del-border:#e2e8f0;--np-del-color:#64748b;--np-empty-bg:#f7f9fc;position:absolute;top:calc(100% + 12px);right:0;width:402px;max-width:calc(100vw - 24px);padding:19px 15px 23px;background:var(--np-surface);border:1px solid var(--np-border);border-radius:15px;box-shadow:0 14px 30px rgba(9,23,46,.20);color:var(--np-ink);z-index:200;font-family:Inter,Arial,sans-serif;font-size:12px;line-height:1.32;max-height:min(540px,calc(100dvh - 100px));overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
+.bm-shell--dark .bm-np-panel{--np-ink:#f8fafc;--np-muted:#9aacc4;--np-border:#3b4d67;--np-surface:#202e43;--np-item:#273a55;--np-item-border:#344761;--np-chip:#243d61;--np-link:#7db7ff;--np-del-bg:#34465f;--np-del-border:#455c7c;--np-del-color:#9aacc4;--np-empty-bg:#263a57;box-shadow:0 14px 30px rgba(9,23,46,.42)}
+.bm-shell .bm-np-heading{height:64px;position:relative;padding:0 5px}
+.bm-shell .bm-np-title-line{display:flex;gap:12px;align-items:center;min-height:25px}
+.bm-shell .bm-np-title-line h2{font-size:19px;font-weight:600;line-height:24px;margin:0;letter-spacing:0;color:var(--np-ink)}
+.bm-shell .bm-np-count{display:inline-flex;align-items:center;justify-content:center;padding:0 9px;height:24px;border-radius:12px;background:var(--np-chip);color:var(--np-link);font-size:10px;font-weight:600;white-space:nowrap}
+.bm-shell .bm-np-heading p{color:var(--np-muted);font-size:12px;margin:4px 0 0;font-weight:400}
+.bm-shell .bm-np-close{position:absolute;top:-10px;right:-4px;width:35px;height:35px;background:var(--np-surface);border:1px solid var(--np-border);border-radius:50%;color:var(--np-muted);font-size:22px;font-weight:500;line-height:1;display:grid;place-items:center;padding:0}
+.bm-shell--dark .bm-np-close{background:#31445e}
+.bm-shell .bm-np-divider{height:1px;background:var(--np-border);margin:0 4px 13px}
+.bm-shell .bm-np-list{display:flex;flex-direction:column;gap:9px}
+.bm-shell .bm-np-card{position:relative;height:96px;border-radius:10px;border:1px solid var(--np-item-border);background:var(--np-item);overflow:hidden;box-sizing:border-box;flex-shrink:0}
+.bm-shell .bm-np-card:before{content:"";position:absolute;top:9px;bottom:10px;left:0;width:3px;border-radius:2px;background:var(--np-accent)}
+.bm-shell .bm-np-card--stock{--np-accent:#e59b33;--np-icon-color:#ee9c24;--np-icon-bg:#fff2dd}
+.bm-shell .bm-np-card--request{--np-accent:#2563eb;--np-icon-color:#367ef7;--np-icon-bg:#eaf2ff}
+.bm-shell .bm-np-card--expiry{--np-accent:#e05a65;--np-icon-color:#ec6672;--np-icon-bg:#fff0f1}
+.bm-shell--dark .bm-np-card{--np-icon-bg:#35445d}
+.bm-shell .bm-np-card-icon{position:absolute;top:15px;left:13px;width:31px;height:31px;border-radius:9px;display:grid;place-items:center;background:var(--np-icon-bg);color:var(--np-icon-color)}
+.bm-shell .bm-np-icon-asset{position:relative;display:inline-grid;place-items:center;width:20px;height:20px;flex:none}
+.bm-shell .bm-np-icon-asset>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.bm-shell .bm-np-card-text{position:absolute;inset:9px 34px 6px 54px;min-width:0}
+.bm-shell .bm-np-card-text h3{font-size:12px;font-weight:600;line-height:17px;color:var(--np-ink);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm-shell .bm-np-card-text p{margin:5px 0 0;white-space:pre-line;color:var(--np-muted);font-weight:400;font-size:11px;line-height:1.35}
+.bm-shell .bm-np-card-text time{position:absolute;bottom:0;left:0;color:var(--np-link);font-size:10px;font-weight:500}
+.bm-shell .bm-np-card--read{opacity:.76}
+.bm-shell .bm-np-trash{position:absolute;right:7px;top:6px;width:26px;height:26px;padding:0;background:var(--np-del-bg);border:1px solid var(--np-del-border);border-radius:8px;color:var(--np-del-color);display:grid;place-items:center}
+.bm-shell .bm-np-trash .bm-np-icon-asset{width:15px;height:15px}
+.bm-shell .bm-np-trash:hover{color:#dc2626;border-color:#ef9fa8}
+.bm-shell .bm-np-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:22px 4px 0;padding-top:8px;border-top:1px solid var(--np-border);min-height:44px;box-sizing:border-box}
+.bm-shell .bm-np-footer>span{color:var(--np-muted);font-size:11px;line-height:1.35;min-width:0;white-space:nowrap}
+.bm-shell .bm-np-footer-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.bm-shell .bm-np-clear{border:0;background:none;color:var(--np-muted);font-size:10px;text-decoration:underline;text-underline-offset:2px;padding:7px 2px}
+.bm-shell .bm-np-clear:hover{color:var(--np-link)}
+.bm-shell .bm-np-read{height:35px;width:133px;border:0;border-radius:8px;background:var(--np-chip);color:var(--np-link);font-size:11px;font-weight:600;white-space:nowrap}
+.bm-shell--dark .bm-np-read{background:#284c78}
+.bm-shell .bm-np-read:disabled{opacity:.45}
+.bm-shell .bm-np-empty{height:88px;border-radius:10px;background:var(--np-empty-bg);margin:17px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.bm-shell .bm-np-empty .bm-np-icon-asset{width:25px;height:25px;color:#178d50;margin-bottom:1px}
+.bm-shell .bm-np-empty strong{font-size:13px;font-weight:600;color:var(--np-ink);line-height:17px}
+.bm-shell .bm-np-empty>span:last-child{font-size:10px;color:var(--np-muted);font-weight:600;line-height:14px}
+.bm-shell .bm-np-footer--empty{margin-top:21px;justify-content:flex-start;min-height:30px;padding-top:12px}
+@media(max-width:900px){.bm-shell .bm-np-panel{max-height:calc(100dvh - 105px)}}
+@media(max-width:760px){.bm-shell .bm-np-panel{position:fixed;top:76px;right:12px;left:12px;width:auto;max-width:none;max-height:calc(100dvh - 92px)}}
+@media(max-width:430px){.bm-shell .bm-np-footer{flex-wrap:wrap;gap:5px}.bm-shell .bm-np-footer-actions{width:100%;justify-content:flex-end}.bm-shell .bm-np-card-text h3{font-size:11px}.bm-shell .bm-np-card-text p{font-size:10px}}
