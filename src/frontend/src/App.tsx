@@ -7,6 +7,7 @@ import { DemoBanner } from './components/DemoBanner'
 import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
 import type { Session } from './services/auth'
 import { PurchasingModule } from './modules/purchasing/PurchasingModule'
+import { BranchManagerModule } from './modules/branch/BranchManagerModule'
 
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
@@ -70,6 +71,14 @@ function App() {
 
   if (session?.mode === 'demo' && session.user.roles.includes('PurchasingManager')) {
     return <PurchasingModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
+      setSession(null)
+      setVerification('')
+      setError('')
+    }} />
+  }
+
+  if (session?.mode === 'demo' && session.user.roles.includes('BranchManager')) {
+    return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
       setSession(null)
       setVerification('')
       setError('')
