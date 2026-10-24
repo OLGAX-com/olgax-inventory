@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Lucide / shopping-cart" clip-path="url(#clip0_0_161)">
+<path id="Vector" d="M8.75 18.375C8.75 18.8582 8.35825 19.25 7.875 19.25C7.39175 19.25 7 18.8582 7 18.375C7 17.8918 7.39175 17.5 7.875 17.5C8.35825 17.5 8.75 17.8918 8.75 18.375Z" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke="#0F766E"/>
+<path id="Vector_2" d="M18.375 18.375C18.375 18.8582 17.9832 19.25 17.5 19.25C17.0168 19.25 16.625 18.8582 16.625 18.375C16.625 17.8918 17.0168 17.5 17.5 17.5C17.9832 17.5 18.375 17.8918 18.375 18.375Z" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke="#0F766E"/>
+<path id="Vector_3" d="M0.875 0.875H4.375L5.25065 5.25M5.25065 5.25L6.72 12.5913C6.7992 12.9896 7.0145 13.348 7.32899 13.6051C7.64349 13.8621 8.03759 14.0017 8.44375 14H16.975C17.3812 14.0017 17.7753 13.8621 18.0898 13.6051C18.4043 13.348 18.6196 12.9896 18.6988 12.5913L20.125 5.25H5.25065ZM5.25065 5.25H5.25" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke="#0F766E"/>
+</g>
+<defs>
+<clipPath id="clip0_0_161">
+<rect width="21" height="21" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -28,7 +28,7 @@ ws.addEventListener('message', async e=>{
  const path=new URL(request.url).pathname
  const rejected=path.endsWith('/login') && JSON.parse(request.postData).password === 'wrong'
  const status=rejected || (path.endsWith('/me') && expired) ? 401 : 200
- const body=path.endsWith('/login') ? (rejected ? { message:'Invalid username or password.' } : { accessToken:'test-only-token' }) : { id:'fixture',username:'fixture-user',roles:['PurchasingManager'] }
+ const body=path.endsWith('/login') ? (rejected ? { message:'Invalid username or password.' } : { accessToken:'test-only-token' }) : { id:'fixture',username:'fixture-user',roles:[process.env.AUREVIX_TEST_ROLE || 'PurchasingManager'] }
  await call('Fetch.fulfillRequest',{requestId,responseCode:status,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(body)).toString('base64')})
 })
 await call('Fetch.enable',{patterns:[{urlPattern:'*/api/*',requestStage:'Request'}]})
@@ -39,6 +39,7 @@ assert.equal(await evaluate("document.querySelector('.aurevix-login-demo-info') 
 await fill('test-only-input');await new Promise(r=>setTimeout(r,150))
 assert.equal(await evaluate("!!document.querySelector('.aurevix-profile-card')"),true)
 assert.equal(await evaluate("!!document.querySelector('.p01')"),false)
+assert.equal(await evaluate("!!document.querySelector('.aurevix-admin')"),false)
 await evaluate("document.querySelector('.aurevix-profile-card button').click()")
 await new Promise(r=>setTimeout(r,150))
 assert.match(await evaluate("document.querySelector('[role=status]').textContent"),/Verified: fixture-user/)

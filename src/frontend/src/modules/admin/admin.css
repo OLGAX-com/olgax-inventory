@@ -1,0 +1,171 @@
+/* Approved Desktop Light: tMWWOQTDuH2XsolSOPMaKH, node 25:2.
+   Responsive flow and Dark adapt the existing app's palette. No global selectors. */
+.aurevix-admin { min-height: max(1510px, 100dvh); }
+.aurevix-admin .av-dashboard-workspace { background: linear-gradient(var(--dashboard-surface) 0 86px, var(--dashboard-page) 86px); }
+.aurevix-admin .av-dashboard-header { max-width: 1010px; }
+.aurevix-admin .av-admin-icon { display: block; flex: none; max-width: none; }
+.aurevix-admin .av-admin-brand { display: flex; align-items: center; gap: 12px; margin: 18px 22px 0; padding-bottom: 20px; border-bottom: 1px solid var(--dashboard-border); }
+.aurevix-admin .av-admin-brand > img { flex: none; object-fit: contain; border-radius: 12px; }
+.aurevix-admin .av-admin-brand strong { display: block; font-size: 21px; font-weight: 600; }
+.aurevix-admin .av-admin-brand span { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-menu-toggle { display: none; }
+.aurevix-admin .av-admin-nav { padding: 0 20px 16px; }
+.aurevix-admin .av-admin-workspace-label { margin: 23px 6px 9px; font-size: 12px; font-weight: 600; color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-nav > button { display: flex; align-items: center; gap: 13px; position: relative; width: 100%; min-height: 43px; margin-top: 6px; padding: 10px 17px; border: 0; border-radius: 10px; background: none; color: var(--dashboard-copy); text-align: left; font-size: 13px; font-weight: 500; }
+.aurevix-admin .av-admin-nav > button[aria-current] { background: var(--dashboard-tint); color: var(--dashboard-primary); font-weight: 600; }
+.aurevix-admin .av-admin-nav > button[aria-current]::before { content: ''; position: absolute; left: 0; width: 3px; height: 23px; border-radius: 2px; background: var(--dashboard-primary); }
+.aurevix-admin .av-admin-sidebar-footer { margin: auto 22px 20px; padding-top: 16px; border-top: 1px solid var(--dashboard-border); }
+.aurevix-admin .av-admin-sidebar-footer > button { display: flex; align-items: center; gap: 10px; min-height: 42px; width: 100%; padding: 10px 14px; border: 0; border-radius: 8px; background: none; color: var(--dashboard-error); font-size: 14px; font-weight: 600; }
+.aurevix-admin .av-admin-sidebar-footer .av-admin-icon { transform: rotate(180deg); }
+.aurevix-admin .av-admin-header-title { min-width: 150px; margin-right: auto; }
+.aurevix-admin .av-admin-header-title > span { display: block; margin-bottom: 6px; color: var(--dashboard-muted); font-size: 12px; }
+.aurevix-admin .av-admin-header-title > strong { display: block; font-size: 19px; font-weight: 600; }
+.aurevix-admin .av-admin-search { display: flex; align-items: center; gap: 10px; width: 270px; min-width: 120px; height: 44px; padding: 0 15px; border-radius: 11px; background: var(--dashboard-subtle); }
+.aurevix-admin .av-admin-search input { min-width: 0; width: 100%; border: 0; background: none; color: var(--dashboard-copy); font-size: 12px; }
+.aurevix-admin .av-admin-search input::placeholder { color: var(--dashboard-copy); opacity: 1; }
+.aurevix-admin .av-admin-header-actions { display: flex; align-items: center; gap: 12px; }
+.aurevix-admin .av-admin-notifications { display: block; border: 0; padding: 0; border-radius: 11px; background: transparent; }
+.aurevix-admin .av-admin-theme { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 11px; background: var(--dashboard-subtle); }
+/* Keep the original slate SVG legible on the Dark theme's control tile. */
+.aurevix-admin.av-dashboard-layout--dark .av-admin-theme { background: var(--dashboard-copy); }
+.aurevix-admin .av-admin-account { position: relative; margin-left: 10px; }
+.aurevix-admin .av-admin-account summary { display: flex; align-items: center; gap: 12px; list-style: none; cursor: pointer; border-radius: 8px; }
+.aurevix-admin .av-admin-account summary::-webkit-details-marker { display: none; }
+.aurevix-admin .av-admin-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--dashboard-teal-tint); color: var(--dashboard-teal); font-size: 14px; font-weight: 600; }
+.aurevix-admin .av-admin-account-label { min-width: 77px; }
+.aurevix-admin .av-admin-account-label strong { display: block; font-size: 13px; font-weight: 600; }
+.aurevix-admin .av-admin-account-label > span { display: block; margin-top: 5px; font-size: 12px; color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-account-menu { position: absolute; z-index: 10; top: calc(100% + 15px); right: 0; width: min(240px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--dashboard-border); border-radius: 12px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); overflow-wrap: anywhere; }
+.aurevix-admin .av-admin-account-menu > p { margin-top: 8px; font-size: 12px; color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-account-menu button { margin-top: 16px; padding: 10px 16px; border: 1px solid var(--dashboard-border); border-radius: 8px; background: var(--dashboard-subtle); color: var(--dashboard-error); }
+.aurevix-admin .av-admin-content { min-width: 0; padding: 28px 12px 100px 32px; }
+.aurevix-admin .av-admin-eyebrow { color: var(--dashboard-teal); font-size: 12px; font-weight: 600; }
+.aurevix-admin h1 { margin-top: 16px; font-size: 32px; line-height: 1.3; font-weight: 600; }
+.aurevix-admin .av-admin-subtitle { margin-top: 2px; color: var(--dashboard-copy); font-size: 14px; line-height: 1.3; }
+.aurevix-admin .av-admin-demo-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 28px; min-height: 42px; padding: 11px 14px; border-radius: 10px; background: var(--dashboard-tint); color: var(--dashboard-primary); font-size: 12px; line-height: 1.5; }
+.aurevix-admin .av-admin-demo-notice > strong { font-weight: 600; }
+.aurevix-admin .av-admin-demo-notice > span { color: var(--dashboard-copy); margin-left: auto; }
+.aurevix-admin .av-admin-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 23px; }
+.aurevix-admin .av-admin-analytics-heading { margin-top: 21px; }
+.aurevix-admin .av-admin-analytics-heading > p { color: var(--dashboard-copy); font-size: 12px; font-weight: 600; }
+.aurevix-admin .av-admin-analytics-heading > h2 { margin-top: 7px; font-size: 20px; line-height: 1.3; font-weight: 600; }
+.aurevix-admin .av-admin-analytics-grid { display: grid; grid-template-columns: minmax(0, 690fr) minmax(0, 415fr); gap: 21px; margin-top: 15px; }
+.aurevix-admin .av-admin-movement { display: grid; grid-template-columns: minmax(0, 528fr) minmax(120px, 134fr); align-items: center; gap: 9px; min-width: 0; min-height: 332px; padding: 9px 18px 14px 0; border: 1px solid var(--dashboard-border); border-radius: 16px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
+.aurevix-admin .av-admin-chart { min-width: 0; padding-bottom: 5px; border: 1px solid var(--dashboard-border); border-radius: 14px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
+.aurevix-admin .av-admin-chart-heading { display: flex; justify-content: space-between; gap: 12px; min-height: 77px; padding: 18px 20px 0; }
+.aurevix-admin .av-admin-chart-heading h2 { font-size: 17px; line-height: 1.4; font-weight: 600; }
+.aurevix-admin .av-admin-chart-heading p { margin-top: 7px; color: var(--dashboard-copy); font-size: 12px; }
+.aurevix-admin .av-admin-period { display: flex; flex: none; align-items: center; align-self: flex-start; gap: 0; min-height: 34px; padding: 8px 10px; border-radius: 8px; background: var(--dashboard-subtle); font-size: 12px; white-space: nowrap; }
+.aurevix-admin .av-admin-chart-viewport { position: relative; overflow: hidden; }
+.aurevix-admin .av-admin-chart-native { position: absolute; top: 0; left: 0; width: 528px; height: 205px; transform-origin: top left; }
+.aurevix-admin .av-admin-chart-grid { position: absolute; left: 21px; height: 1px; width: 482px; background: var(--dashboard-grid); }
+.aurevix-admin .av-admin-chart-bar { position: absolute; width: 23px; border-radius: 5px; background: var(--dashboard-teal-tint); }
+.aurevix-admin .av-admin-chart-trend { position: absolute; top: -77px; left: -1px; }
+.aurevix-admin .av-admin-chart-dates { display: flex; justify-content: space-between; gap: 10px; padding: 3px 26px 0; color: var(--dashboard-muted); font-size: 12px; }
+.aurevix-admin .av-admin-stock-flow { align-self: center; min-height: 250px; padding: 18px 15px; border-radius: 11px; background: var(--dashboard-subtle); }
+.aurevix-admin .av-admin-stock-flow h3 { font-size: 12px; font-weight: 600; color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-stock-flow > strong { display: block; margin-top: 17px; font-size: 24px; font-weight: 600; color: var(--dashboard-teal); }
+.aurevix-admin .av-admin-stock-flow > p { margin-top: 8px; font-size: 12px; color: var(--dashboard-copy); }
+.aurevix-admin .av-admin-stock-flow > div { display: flex; align-items: center; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--dashboard-border); }
+.aurevix-admin .av-admin-stock-flow b { font-size: 20px; font-weight: 600; }
+.aurevix-admin .av-admin-low-stock { position: relative; min-height: 332px; }
+.aurevix-admin .av-admin-low-stock .av-dashboard-panel-heading { padding-top: 6px; }
+.aurevix-admin .av-admin-low-stock h2 { font-size: 18px; }
+.aurevix-admin .av-admin-attention { display: flex; align-items: center; gap: 7px; position: absolute; top: 16px; right: 22px; padding: 9px 18px; border-radius: 16px; background: var(--dashboard-warning-tint); color: var(--dashboard-warning); font-size: 12px; font-weight: 600; }
+.aurevix-admin .av-admin-low-stock-list { display: grid; gap: 18px; margin-top: 43px; }
+.aurevix-admin .av-admin-detail-grid { display: grid; grid-template-columns: minmax(0, 513fr) minmax(0, 592fr); gap: 21px; margin-top: 22px; }
+.aurevix-admin .av-admin-top-sellers, .aurevix-admin .av-admin-recent-activity { min-height: 294px; padding-top: 18px; padding-bottom: 18px; }
+.aurevix-admin .av-admin-seller-list { display: grid; gap: 24px; padding: 0; margin-top: 35px; list-style: none; }
+.aurevix-admin .av-admin-seller-list > li { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.aurevix-admin .av-admin-seller-list .av-dashboard-icon-tile { width: 38px; height: 38px; border-radius: 11px; }
+.aurevix-admin .av-admin-seller-copy { flex: 1; min-width: 0; }
+.aurevix-admin .av-admin-seller-copy > strong { display: block; font-size: 13px; font-weight: 600; }
+.aurevix-admin .av-admin-seller-copy > span { display: block; margin-top: 6px; color: var(--dashboard-muted); font-size: 12px; }
+.aurevix-admin .av-admin-seller-list .av-summary-meter { display: flex; align-items: center; gap: 5px; flex: 0 1 190px; min-width: 70px; }
+.aurevix-admin .av-admin-seller-list .av-summary-meter-label { order: 1; margin: 0; font-size: 12px; }
+.aurevix-admin .av-admin-seller-list .av-summary-meter-label > span:first-child { display: none; }
+.aurevix-admin .av-admin-seller-list .av-summary-meter-track { flex: 1; height: 8px; }
+.aurevix-admin .av-admin-activity-list { padding: 0; margin-top: 20px; list-style: none; }
+.aurevix-admin .av-admin-activity-featured { display: flex; align-items: center; gap: 17px; width: min(100%, 440px); min-height: 94px; padding: 14px 16px; border: 1px solid var(--dashboard-border); border-radius: 14px; box-shadow: var(--dashboard-shadow); }
+.aurevix-admin .av-admin-activity-featured > .av-dashboard-icon-tile { width: 48px; height: 48px; border-radius: 13px; }
+.aurevix-admin .av-admin-activity-featured > div { flex: 1; min-width: 0; }
+.aurevix-admin .av-admin-activity-featured strong { font-size: 13px; line-height: 1.5; font-weight: 600; }
+.aurevix-admin .av-admin-activity-featured p { margin-top: 6px; font-size: 12px; color: var(--dashboard-copy); }
+.aurevix-admin .av-admin-activity-time { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--dashboard-muted); font-size: 11px; }
+.aurevix-admin .av-admin-activity-compact { display: flex; align-items: center; gap: 12px; margin-top: 10px; min-height: 38px; padding: 9px 10px; border-radius: 9px; background: var(--dashboard-subtle); font-size: 11px; }
+.aurevix-admin .av-admin-activity-compact strong { font-size: 11px; font-weight: 600; }
+.aurevix-admin .av-admin-activity-compact > span { margin-left: auto; font-size: 11px; color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-activity-compact + .av-admin-activity-compact { margin-top: 5px; }
+.aurevix-admin .av-admin-quick-actions { margin-top: 23px; min-height: 194px; }
+.aurevix-admin .av-admin-quick-action-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+.aurevix-admin .av-admin-quick-action-grid > button { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 73px; padding: 12px; border: 0; border-radius: 12px; background: var(--dashboard-subtle); color: var(--dashboard-text); text-align: left; }
+.aurevix-admin .av-admin-quick-action-grid > button:first-child { background: var(--dashboard-tint); }
+.aurevix-admin .av-admin-quick-action-grid .av-dashboard-icon-tile { width: 38px; height: 38px; border-radius: 10px; background: var(--dashboard-card); }
+.aurevix-admin .av-admin-quick-action-grid strong { display: block; font-size: 11px; line-height: 1.5; font-weight: 600; }
+.aurevix-admin .av-admin-quick-action-grid small { display: block; margin-top: 6px; color: var(--dashboard-muted); font-size: 11px; }
+.aurevix-admin .av-admin-action-arrow { position: absolute; top: 4px; right: 10px; }
+.aurevix-admin .av-admin-load-state { padding: 28px; margin-top: 24px; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); }
+.aurevix-admin .av-admin-load-state p { margin: 12px 0; }
+.aurevix-admin .av-admin-load-state button { padding: 10px 16px; border: 1px solid var(--dashboard-border); border-radius: 8px; background: var(--dashboard-tint); color: var(--dashboard-primary); }
+@media (max-width: 1350px) {
+  .aurevix-admin .av-admin-search { width: 200px; }
+  .aurevix-admin .av-admin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .aurevix-admin .av-admin-analytics-grid { grid-template-columns: minmax(0, 1fr); }
+  .aurevix-admin .av-admin-low-stock { min-height: 0; }
+  .aurevix-admin .av-admin-low-stock-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 30px; }
+  .aurevix-admin .av-admin-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .aurevix-admin .av-admin-quick-action-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .aurevix-admin .av-admin-search { display: none; }
+  .aurevix-admin .av-admin-content { padding-right: 24px; padding-left: 24px; }
+}
+@media (max-width: 900px) {
+  .aurevix-admin { min-height: 100dvh; }
+  .aurevix-admin .av-admin-brand { margin: 0; padding: 16px; border-bottom: 0; }
+  .aurevix-admin .av-admin-menu-toggle { display: block; margin-left: auto; padding: 10px 12px; border: 1px solid var(--dashboard-border); border-radius: 8px; background: var(--dashboard-subtle); color: var(--dashboard-text); }
+  .aurevix-admin .av-admin-nav:not(.av-admin-nav--open), .aurevix-admin .av-admin-sidebar-footer { display: none; }
+  .aurevix-admin .av-admin-workspace-label { margin-top: 8px; }
+  .aurevix-admin .av-admin-content { padding: 24px 16px 48px; }
+  .aurevix-admin h1 { font-size: 28px; }
+  .aurevix-admin .av-admin-subtitle { font-size: 13px; }
+  .aurevix-admin .av-admin-demo-notice > span { flex-basis: 100%; margin-left: 0; }
+  .aurevix-admin .av-admin-kpis { gap: 12px; }
+  .aurevix-admin .av-admin-activity-compact { flex-wrap: wrap; }
+  .aurevix-admin .av-admin-activity-compact > span { flex-basis: 100%; margin-left: 30px; }
+}
+@media (max-width: 600px) {
+  .aurevix-admin .av-admin-header-title { min-width: 0; }
+  .aurevix-admin .av-admin-header-title > strong { font-size: 16px; }
+  .aurevix-admin .av-admin-header-actions { gap: 8px; }
+  .aurevix-admin .av-admin-account { margin-left: 0; }
+  .aurevix-admin .av-admin-account-label, .aurevix-admin .av-admin-account summary > .av-admin-icon, .aurevix-admin .av-admin-notifications { display: none; }
+  .aurevix-admin .av-admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aurevix-admin .av-summary-card { padding-left: 12px; padding-right: 12px; }
+  .aurevix-admin .av-summary-card h2 { max-width: calc(100% - 37px); min-height: 32px; font-size: 10px; overflow-wrap: anywhere; }
+  .aurevix-admin .av-summary-card > .av-dashboard-icon-tile { right: 8px; }
+  .aurevix-admin .av-summary-card > strong { font-size: 30px; }
+  .aurevix-admin .av-summary-card > p { font-size: 11px; }
+  .aurevix-admin .av-admin-movement { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 14px; }
+  .aurevix-admin .av-admin-chart-heading { flex-wrap: wrap; padding: 16px 12px 0; gap: 10px; min-height: 85px; }
+  .aurevix-admin .av-admin-chart-heading h2 { font-size: 16px; }
+  .aurevix-admin .av-admin-period { font-size: 11px; }
+  .aurevix-admin .av-admin-stock-flow { min-height: 0; padding: 16px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .aurevix-admin .av-admin-stock-flow > h3, .aurevix-admin .av-admin-stock-flow > strong, .aurevix-admin .av-admin-stock-flow > p:first-of-type { grid-column: 1; }
+  .aurevix-admin .av-admin-stock-flow > strong { margin-top: 10px; }
+  .aurevix-admin .av-admin-stock-flow > div { grid-column: 2; grid-row: 1 / 3; align-self: end; margin: 0; padding: 0; border: 0; }
+  .aurevix-admin .av-admin-stock-flow > p:last-of-type { grid-column: 2; }
+  .aurevix-admin .av-dashboard-panel { padding: 18px; }
+  .aurevix-admin .av-admin-low-stock .av-dashboard-panel-heading { padding-top: 0; }
+  .aurevix-admin .av-admin-attention { position: static; padding: 7px 10px; font-size: 11px; }
+  .aurevix-admin .av-admin-low-stock-list { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .aurevix-admin .av-admin-seller-list { gap: 22px; margin-top: 26px; }
+  .aurevix-admin .av-admin-seller-list > li { flex-wrap: wrap; gap: 10px; }
+  .aurevix-admin .av-admin-seller-list .av-summary-meter { flex-basis: 100%; margin-left: 48px; }
+  .aurevix-admin .av-admin-activity-featured { gap: 10px; padding: 12px; }
+  .aurevix-admin .av-admin-activity-featured > .av-admin-icon { display: none; }
+  .aurevix-admin .av-admin-activity-featured strong { font-size: 12px; }
+  .aurevix-admin .av-admin-activity-featured p { font-size: 11px; }
+  .aurevix-admin .av-admin-quick-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+  .aurevix-admin .av-admin-quick-action-grid > button { flex-wrap: wrap; gap: 10px; }
+}

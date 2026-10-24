@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Notification button">
+<rect width="44" height="44" rx="11" fill="#F1F5F9"/>
+<g id="Lucide / bell">
+<path id="Vector" d="M26.75 19C26.75 17.6076 26.1969 16.2723 25.2123 15.2877C24.2277 14.3031 22.8924 13.75 21.5 13.75C20.1076 13.75 18.7723 14.3031 17.7877 15.2877C16.8031 16.2723 16.25 17.6076 16.25 19C16.25 25.125 13.625 25.125 13.625 26.875H29.375C29.375 25.125 26.75 25.125 26.75 19Z" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" stroke="#475569"/>
+<path id="Vector_2" d="M19.75 30.375H23.25" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" stroke="#475569"/>
+</g>
+<circle id="Unread indicator" cx="31.5" cy="10.5" r="3.5" fill="#B91C1C"/>
+</g>
+</svg>

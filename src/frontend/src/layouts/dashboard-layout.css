@@ -1,0 +1,105 @@
+/* Figma semantic colors, shared Inter, and the existing application's dark palette.
+   Everything is scoped to this opt-in layout; Login and Purchasing keep their CSS. */
+.av-dashboard-layout {
+  --dashboard-page: #f8fafc;
+  --dashboard-surface: #fff;
+  --dashboard-card: #fff;
+  --dashboard-subtle: #f1f5f9;
+  --dashboard-border: #e2e8f0;
+  --dashboard-text: #0f172a;
+  --dashboard-copy: #475569;
+  --dashboard-muted: #64748b;
+  --dashboard-primary: #2563eb;
+  --dashboard-tint: #eff6ff;
+  --dashboard-teal: #0f766e;
+  --dashboard-teal-tint: #e7f8f3;
+  --dashboard-warning: #a35a08;
+  --dashboard-warning-tint: #fff5e5;
+  --dashboard-error: #b91c1c;
+  --dashboard-grid: #e8eff6;
+  --dashboard-shadow: 0 6px 18px -4px rgb(20 46 87 / 9%);
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--dashboard-page);
+  color: var(--dashboard-text);
+  font: 400 13px/1.3 'Aurevix Inter', Inter, sans-serif;
+  color-scheme: light;
+}
+.av-dashboard-layout--dark {
+  --dashboard-page: #0b1220;
+  --dashboard-surface: #1e293b;
+  --dashboard-card: #25344b;
+  --dashboard-subtle: #273549;
+  --dashboard-border: #31445e;
+  --dashboard-text: #f8fafc;
+  --dashboard-copy: #cbd5e1;
+  --dashboard-muted: #94a3b8;
+  --dashboard-primary: #60a5fa;
+  --dashboard-tint: #192f4b;
+  --dashboard-teal: #2dd4bf;
+  --dashboard-teal-tint: #143d38;
+  --dashboard-warning: #fde68a;
+  --dashboard-warning-tint: #40341b;
+  --dashboard-error: #fca5a5;
+  --dashboard-grid: #30415b;
+  color-scheme: dark;
+}
+.av-dashboard-layout :where(h1, h2, h3, p, figure, ul) { margin: 0; }
+.av-dashboard-layout :where(button, input, select) { font: inherit; }
+.av-dashboard-layout :where(button, input, summary, select, a):focus-visible {
+  outline: 3px solid var(--dashboard-primary);
+  outline-offset: 3px;
+}
+.av-dashboard-layout button { cursor: pointer; }
+.av-dashboard-layout button:disabled { cursor: not-allowed; }
+.av-dashboard-sidebar {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dashboard-surface);
+  border-right: 1px solid var(--dashboard-border);
+}
+.av-dashboard-workspace { min-width: 0; }
+.av-dashboard-header {
+  min-height: 86px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 24px;
+  background: var(--dashboard-surface);
+  border: 1px solid var(--dashboard-border);
+  border-radius: 14px;
+  box-shadow: var(--dashboard-shadow);
+}
+.av-dashboard-skip {
+  position: absolute;
+  z-index: 20;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-180%);
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--dashboard-card);
+  color: var(--dashboard-primary);
+}
+.av-dashboard-skip:focus { transform: none; }
+.av-dashboard-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 1200px) and (min-width: 901px) {
+  .av-dashboard-layout { grid-template-columns: 220px minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .av-dashboard-layout { display: block; }
+  .av-dashboard-sidebar { border-right: 0; border-bottom: 1px solid var(--dashboard-border); }
+  .av-dashboard-header { flex-wrap: wrap; gap: 16px; border-radius: 0; padding: 16px; }
+}
