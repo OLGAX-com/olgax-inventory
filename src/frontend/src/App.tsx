@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import './App.css'
+import ForgotPasswordPage from './components/ForgotPasswordPage'
 
 import { appMode } from './app/config'
 import { authService } from './app/services'
@@ -8,6 +9,7 @@ import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
 import type { Session } from './services/auth'
 import { PurchasingModule } from './modules/purchasing/PurchasingModule'
 import { BranchManagerModule } from './modules/branch/BranchManagerModule'
+import { BranchStaffModule } from './modules/branchStaff/BranchStaffModule'
 
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
@@ -25,6 +27,7 @@ const dashboardNames: Record<string, string> = {
 
 function App() {
   const [theme, setTheme] = useState<Theme>('light')
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -69,6 +72,10 @@ function App() {
     }
   }
 
+  if (!session && forgotPasswordOpen) {
+    return <ForgotPasswordPage theme={theme} onThemeChange={setTheme} onBack={() => setForgotPasswordOpen(false)} />
+  }
+
   if (session?.mode === 'demo' && session.user.roles.includes('PurchasingManager')) {
     return <PurchasingModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
       setSession(null)
@@ -79,6 +86,15 @@ function App() {
 
   if (session?.mode === 'demo' && session.user.roles.includes('BranchManager')) {
     return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
+      setSession(null)
+      setVerification('')
+      setError('')
+    }} />
+  }
+
+  // Branch Staff is a separate frontend-only role, leaving other portals intact.
+  if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
+    return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
       setSession(null)
       setVerification('')
       setError('')
@@ -217,10 +233,7 @@ function App() {
             </div>
 
             <div className="aurevix-form-links">
-              <button type="button" onClick={() => {
-                setError('')
-                setNotice('Password reset is not yet available. Please contact your system administrator.')
-              }}>Forgot password?</button>
+              <button type="button" onClick={() => setForgotPasswordOpen(true)}>Forgot password?</button>
             </div>
 
             {error && <p className="aurevix-form-error" role="alert">{error}</p>}
