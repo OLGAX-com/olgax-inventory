@@ -1,0 +1,42 @@
+// Exact SVG exports from approved Figma node 25:2. Keep native asset dimensions.
+const asset = (file: string, width: number, height = width) => ({ src: `/figma-assets/admin/${file}.svg`, width, height })
+
+export const adminAssets = {
+  logout: asset('d91d2', 21),
+  dashboard: asset('11309', 19),
+  products: asset('6182e', 19),
+  users: asset('1a2bf', 19),
+  branches: asset('13043', 19),
+  reports: asset('74765', 19),
+  settings: asset('2542f', 19),
+  chat: asset('b7741', 20),
+  search: asset('254bc', 19),
+  notifications: asset('4a2bb', 44),
+  theme: asset('5bc4c', 21),
+  accountChevron: asset('ca120', 17),
+  overview: asset('72346', 18),
+  totalProducts: asset('39902', 21),
+  lowStock: asset('ab06a', 21),
+  pendingOrders: asset('5db8a', 21),
+  movements: asset('28ec2', 21),
+  activeBranches: asset('f5d21', 21),
+  periodChevron: asset('0dc50', 16),
+  trend: asset('6d001', 528, 308),
+  activity: asset('e0b1b', 21),
+  attention: asset('8b179', 7),
+  firstSeller: asset('638c5', 20),
+  seller: asset('70a35', 20),
+  inventoryActivity: asset('619f4', 24),
+  clock: asset('fe343', 11),
+  activityArrow: asset('9ce3e', 18),
+  orderActivity: asset('cae9d', 18),
+  permissionActivity: asset('686a8', 18),
+  manageUsers: asset('5fe58', 20),
+  actionArrow: asset('f2608', 14),
+  manageBranches: asset('3e5fc', 20),
+  productCatalog: asset('bb93f', 20),
+  permissions: asset('76301', 20),
+  viewReports: asset('7cc1c', 20),
+} as const
+
+export type AdminIconName = keyof typeof adminAssets

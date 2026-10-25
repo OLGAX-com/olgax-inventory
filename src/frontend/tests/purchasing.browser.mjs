@@ -22,7 +22,8 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms))
 const waitFor=async expression=>{for(let n=0;n<100;n++){if(await evaluate(expression))return;await pause(50)}throw new Error('Timed out: '+expression)}
 const setInput=(selector,value,select=false)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(${select?'HTMLSelectElement':'HTMLInputElement'}.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('${select?'change':'input'}',{bubbles:true}))})()`)
 const login=async username=>{await waitFor('!!document.querySelector("#username")');await setInput('#username',username);await setInput('#password','DemoOnly!27');await evaluate('document.querySelector("form").requestSubmit()')}
-for(const username of ['demo.nethmi','demo.kavindu','demo.ishara','demo.pasindu','demo.senuri','demo.malith']){
+await login('demo.nethmi');await waitFor('document.querySelectorAll("[data-admin-kpi]").length===5');assert.equal(await evaluate('!!document.querySelector(".p01")'),false);await evaluate('document.querySelector(".av-admin-sidebar-footer button").click()')
+for(const username of ['demo.kavindu','demo.ishara','demo.pasindu','demo.senuri','demo.malith']){
  await login(username);await waitFor('!!document.querySelector(".aurevix-profile-card")');assert.equal(await evaluate('!!document.querySelector(".p01")'),false);await evaluate('document.querySelector(".aurevix-dashboard-header button").click()')
 }
 await login('demo.dinuki');await waitFor('document.querySelectorAll(".p01-order").length===4')
