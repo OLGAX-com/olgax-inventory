@@ -1,7 +1,7 @@
 import type { DashboardData, PurchaseOrderSummary } from './types.ts'
 
 export type QueueFilter = 'review' | 'replies' | 'receipts'
-export type ScreenId = 'P01' | 'P02' | 'P03' | 'P04' | 'P05' | 'P06' | 'P07' | 'P08' | 'P10Settings' | 'P11'
+export type ScreenId = 'P01' | 'P02' | 'P03' | 'P04' | 'P05' | 'P06' | 'P07' | 'P08' | 'P09' | 'P10Settings' | 'P11'
 export type PurchasingRoute = { screen: ScreenId; section?: 'profile' | 'security'; orderId?: string; deliveryId?: string; productId?: string; warehouseId?: string; supplierId?: string; offerId?: string; proposalId?: string; alertId?: string; queue?: QueueFilter }
 export type Product = { id: string; sku: string; name: string; unit: string; category: string }
 export type Warehouse = { id: string; name: string }

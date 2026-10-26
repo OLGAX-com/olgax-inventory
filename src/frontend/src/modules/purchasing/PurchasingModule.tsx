@@ -15,6 +15,7 @@ import { OrderDetailsPage } from './pages/OrderDetailsPage'
 import { SupplierComparisonPage } from './pages/SupplierComparisonPage'
 import { ProposalsPage } from './pages/ProposalsPage'
 import { HistoryPage } from './pages/HistoryPage'
+import { PrivateChatPage } from './chat/PrivateChatPage'
 import './workspace.css'
 import { DeliveryTrackingPage } from './delivery/DeliveryTrackingPage'
 import { AccountWorkspace } from './account/AccountWorkspace'
@@ -78,12 +79,12 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
     screen={route.screen} searchEnabled={!['P03', 'P04', 'P05', 'P10Settings'].includes(route.screen)} onNavigate={navigate} onNotifications={notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
-      <p className="p01-eyebrow">PURCHASING / {route.screen}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
-      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P10Settings' ? route.section === 'security' ? 'Account security, appearance and preferences for your purchasing role.' : 'Profile, contact information and assigned purchasing access.' : route.screen === 'P11' ? 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.' : 'Purchasing Manager workspace'}</p>
-      <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>
-      {ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
-      {view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
-      {view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
+      <p className="p01-eyebrow">{route.screen === 'P09' ? 'PURCHASING WORKSPACE / PRIVATE CHAT' : `PURCHASING / ${route.screen}`}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
+      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P09' ? 'Contact suppliers and authorized teams about purchase orders and deliveries.' : route.screen === 'P10Settings' ? route.section === 'security' ? 'Account security, appearance and preferences for your purchasing role.' : 'Profile, contact information and assigned purchasing access.' : route.screen === 'P11' ? 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.' : 'Purchasing Manager workspace'}</p>
+      {route.screen !== 'P09' && <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>}
+      {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
+      {route.screen !== 'P09' && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
+      {route.screen !== 'P09' && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
       {ready && route.screen === 'P01' && <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />}
       {ready && route.screen === 'P02' && <LowStockPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P03' && <ReportsPage key={routeHash(route)} {...props!} />}
@@ -91,6 +92,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} mode={session.mode} {...props!} />}
       {ready && route.screen === 'P06' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && <ProposalsPage key={routeHash(route)} {...props!} />}
+      {route.screen === 'P09' && <PrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onSearch={setSearch} />}
       {ready && route.screen === 'P08' && <HistoryPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P11' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
       {route.screen === 'P10Settings' && <AccountWorkspace key={route.screen} session={session} section={route.section} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}

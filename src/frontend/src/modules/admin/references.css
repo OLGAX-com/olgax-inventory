@@ -1,0 +1,88 @@
+/* Updated A08 34:904 / 34:1078, 1175 forms and 1176 action menus. */
+.av-admin-access--references { --reference-row: #f1f5f9; --reference-search: #f1f5f9; --reference-search-border: #dbe4f0; }
+.aurevix-admin.av-admin-access.av-admin-access--references.av-dashboard-layout--dark { --reference-row: #273549; --reference-search: #334155; --reference-search-border: #435570; --access-blue-bg: #193c65; }
+.av-admin-access--references .av-reference-content { padding: 30px 28px 84px 34px; }
+.av-admin-access--references .av-reference-content:focus { outline: none; }
+.av-admin-access--references .av-reference-back { width: 276px; min-height: 37px; padding: 9px 12px; border-radius: 8px; justify-content: center; }
+.av-admin-access--references .av-access-heading-actions { margin-bottom: 10px; }
+.av-admin-access--references .av-reference-preview { min-height: 40px; display: flex; align-items: center; gap: 12px; padding: 10px 13px; margin-top: 23px; border-radius: 10px; background: var(--dashboard-tint); color: var(--dashboard-copy); font-size: 12px; }
+.av-admin-access--references .av-reference-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; margin-top: 26px; }
+.av-admin-access--references .av-reference-section { min-width: 0; min-height: 634px; display: flex; flex-direction: column; padding: 18px 14px 35px; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
+.av-admin-access--references .av-reference-section-heading { display: flex; align-items: center; gap: 13px; padding: 0 4px; }
+.av-admin-access--references .av-reference-section-heading h2 { font-size: 19px; font-weight: 600; line-height: 1.3; }
+.av-admin-access--references .av-reference-section-caption { padding-left: 4px; margin-top: 14px; color: var(--dashboard-copy); font-size: 12px; }
+.av-admin-access--references .av-reference-search { display: flex; align-items: center; gap: 10px; padding: 0 10px; min-height: 39px; margin-top: 12px; border: 1px solid var(--reference-search-border); border-radius: 8px; background: var(--reference-search); }
+.av-admin-access--references .av-reference-search input { width: 100%; min-width: 0; font-size: 11px; border: 0; background: transparent; color: var(--dashboard-text); }
+.av-admin-access--references .av-reference-list { height: 358px; margin-top: 18px; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: var(--dashboard-border) transparent; scrollbar-gutter: stable; }
+.av-admin-access--references .av-reference-list:focus-visible { outline: 3px solid var(--dashboard-primary); outline-offset: 3px; }
+.av-admin-access--references .av-reference-list > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 73px 30px; align-items: start; gap: 10px; min-height: 73px; padding: 9px 13px; border-radius: 10px; background: var(--reference-row); }
+.av-admin-access--references .av-reference-list > li + li { margin-top: 22px; }
+.av-admin-access--references .av-reference-record-copy { min-width: 0; }
+.av-admin-access--references .av-reference-record-copy strong { display: block; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.av-admin-access--references .av-reference-record-copy p { margin-top: 5px; font-size: 12px; color: var(--dashboard-copy); overflow-wrap: anywhere; }
+.av-admin-access--references .av-reference-record-copy small { display: block; margin-top: 5px; font-size: 10px; color: var(--dashboard-muted); overflow-wrap: anywhere; }
+.av-admin-access--references .av-reference-list .av-access-badge { min-width: 73px; min-height: 23px; padding: 4px 8px; margin-top: 2px; font-size: 11px; }
+.av-admin-access--references .av-reference-trigger { height: 28px; width: 30px; border: 0; border-radius: 7px; background: var(--access-blue-bg); color: var(--dashboard-primary); font-size: 18px; line-height: 1; }
+.av-admin-access--references .av-reference-section .av-reference-add { min-height: 41px; margin: auto 3px 0; padding: 11px 13px; border-radius: 10px; }
+.av-admin-access--references .av-reference-list > .av-reference-empty { display: block; color: var(--dashboard-muted); font-size: 12px; padding: 20px 12px; }
+.av-admin-access--references .av-reference-form { min-height: min(699px, calc(100dvh - 32px)); }
+.av-admin-access--references .av-reference-form > form { margin-top: 30px; }
+.av-admin-access--references .av-reference-fields { display: grid; gap: 26.4px; }
+.av-admin-access--references .av-reference-fields .av-access-field input, .av-admin-access--references .av-reference-fields .av-access-field select { min-height: 51px; font-size: 11px; }
+.av-admin-access--references .av-reference-form--units .av-reference-fields > :last-child { margin-top: -10px; }
+.av-admin-access--references .av-reference-status { position: relative; display: block; flex: none; min-width: 0; min-height: 113px; margin: 25px 0 0; padding: 38px 13px 13px; border: 0; border-radius: 12px; background: var(--reference-search); }
+.av-admin-access--references .av-reference-status legend { position: absolute; top: 12px; left: 13px; padding: 0; font-size: 13px; font-weight: 600; }
+.av-admin-access--references .av-reference-status > div { display: flex; gap: 13px; }
+.av-admin-access--references .av-reference-status label { display: flex; position: relative; align-items: center; gap: 11px; min-width: 0; width: 155px; min-height: 31px; border: 1px solid var(--reference-search-border); border-radius: 9px; padding: 6px 11px; font-size: 12px; color: var(--dashboard-copy); }
+.av-admin-access--references .av-reference-status label.is-selected { border-color: var(--dashboard-primary); background: var(--access-blue-bg); color: var(--dashboard-primary); }
+.av-admin-access--references .av-reference-status input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.av-admin-access--references .av-reference-status label:has(input:focus-visible) { outline: 3px solid var(--dashboard-primary); outline-offset: 3px; }
+.av-admin-access--references .av-reference-status > p { margin-top: 15px; font-size: 10px; color: var(--dashboard-muted); }
+.av-admin-access--references .av-reference-status > .av-access-field-error { color: var(--dashboard-error); }
+.av-admin-access--references .av-reference-form--units .av-reference-status { margin-top: 15px; }
+.av-admin-access--references .av-reference-form .av-access-dialog-actions { padding-top: 17px; }
+.av-admin-access--references .av-reference-form .av-access-dialog-actions .av-access-primary { justify-content: flex-start; }
+.av-admin-access--references .av-reference-actions { width: min(310px, calc(100vw - 32px)); min-height: 305px; position: fixed; margin: 0; padding: 15px 15px 8px; border-radius: 12px; }
+.av-admin-access--references .av-reference-actions::backdrop { background: #06132c30; }
+.av-admin-access--references .av-reference-actions > header h2 { font-size: 16px; padding-right: 35px; overflow-wrap: anywhere; }
+.av-admin-access--references .av-reference-actions > header p { font-size: 11px; margin-top: 7px; }
+.av-admin-access--references .av-reference-menu-close { position: absolute; top: 12px; right: 15px; width: 29px; height: 29px; border: 0; border-radius: 7px; background: var(--reference-search); color: var(--dashboard-muted); font-size: 19px; }
+.av-admin-access--references .av-reference-action-list { display: grid; gap: 5px; margin-top: 18px; }
+.av-admin-access--references .av-reference-action-list button { min-height: 42px; padding: 11px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--dashboard-text); text-align: left; font-size: 12px; font-weight: 500; }
+.av-admin-access--references .av-reference-action-list button:nth-child(even) { background: var(--reference-search); }
+.av-admin-access--references .av-reference-action-list button.av-reference-deactivate { color: var(--dashboard-error); }
+.av-admin-access--references .av-reference-actions > p { margin-top: 18px; font-size: 10px; color: var(--dashboard-muted); }
+.av-admin-access--references .av-reference-details dl { display: grid; gap: 14px; margin: 25px 0; }
+.av-admin-access--references .av-reference-details dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; }
+.av-admin-access--references .av-reference-details dt { color: var(--dashboard-muted); }
+.av-admin-access--references .av-reference-details dd { margin: 0; overflow-wrap: anywhere; }
+.av-admin-access--references .av-reference-details h3 { margin-top: 24px; font-size: 16px; }
+.av-admin-access--references .av-reference-details ul { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 15px; }
+.av-admin-access--references .av-reference-details li { display: grid; grid-template-columns: minmax(0, 1fr) 77px; gap: 6px 10px; padding: 12px; border-radius: 8px; background: var(--reference-search); }
+.av-admin-access--references .av-reference-details li strong, .av-admin-access--references .av-reference-details li > span:not(.av-access-badge) { grid-column: 1; overflow-wrap: anywhere; }
+.av-admin-access--references .av-reference-details li > span:not(.av-access-badge) { font-size: 11px; color: var(--dashboard-muted); }
+.av-admin-access--references .av-reference-details li .av-access-badge { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.av-admin-access--references .av-reference-details > p, .av-admin-access--references .av-reference-confirm > p { margin-top: 20px; color: var(--dashboard-copy); line-height: 1.6; }
+.av-admin-access--references .av-reference-details > button { align-self: flex-start; margin-top: 24px; }
+.av-admin-access--references .av-reference-confirm .av-access-dialog-actions { margin-top: 25px; }
+.av-admin-access--references.av-dashboard-layout--dark :is(.av-reference-actions, .av-reference-form) { --dashboard-card: #253449; --dashboard-border: #435570; }
+@media (max-width: 1280px) {
+  .av-admin-access--references .av-reference-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .av-admin-access--references .av-reference-content { padding: 26px 16px 48px; }
+}
+@media (max-width: 700px) {
+  .av-admin-access--references .av-reference-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .av-admin-access--references .av-reference-back { width: 100%; }
+  .av-admin-access--references .av-reference-section { min-height: 610px; }
+  .av-admin-access--references .av-reference-list > li { grid-template-columns: minmax(0, 1fr) 65px 30px; padding: 9px; gap: 7px; }
+  .av-admin-access--references .av-reference-list .av-access-badge { min-width: 65px; }
+  .av-admin-access--references .av-reference-record-copy p { font-size: 11px; }
+  .av-admin-access--references .av-reference-actions { padding: 15px 15px 8px; }
+  .av-admin-access--references .av-reference-details dl > div { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .av-admin-access--references .av-reference-form .av-access-dialog-actions { padding-top: 25px; }
+  .av-admin-access--references .av-reference-status label { width: 50%; padding-inline: 8px; gap: 8px; }
+}

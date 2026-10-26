@@ -1,8 +1,18 @@
-# Purchasing Manager frontend (P01-P08 and desktop P10-P11)
+# Purchasing Manager frontend (P01-P11)
+
+## Integration of main into the Purchasing feature branch
+
+The pending merge combines feature commit `c8ebcec` with `origin/main` at `c2c1f27`. P09 comes from the existing main history (PR #12); it was not cherry-picked or separately merged again. Incoming Admin users/roles, product/reference management and shared-layout work are retained unchanged.
+
+The module entry, navigation, route types/names and this README required manual conflict resolution. P09 keeps its independent service/loading/error/demo notices and mobile Chat navigation; P10 retains one Settings entry, section URLs, legacy Profile-link normalization and unsaved-edit protection; P11 retains delivery/PO links. A duplicate `demoPassword` import in an automatically merged browser test was removed. The former P09-only test assumption that P10/P11 were unavailable was updated for the approved integrated workspace.
+
+`tests/purchasing-integration.browser.mjs` exercises low stock -> comparison -> saved draft, then Chat -> unified Settings -> Delivery Tracking -> PO details in one demo session. It verifies reload persistence, both themes, independent account/chat/draft resets, logout and zero API requests. It uses the same dedicated test Chrome/preview setup as the other Purchasing browser scripts and writes screenshots to `%TEMP%/aurevix-purchasing-integration-review/`.
+
+Storage keys remain distinct: `aurevix.purchasing.demo.v1` for drafts/review notes; `aurevix.purchasing.account.demo.v1.<identity>` for account presentation data; `aurevix.purchasing.private-chat.v1:<identity>:<username>` for local chat messages. No migration, backend, real delivery, password change or shared cross-user persistence is introduced. REAL authentication remains shared; unavailable Purchasing adapters reject rather than substitute mocks.
 
 ## P11 Order Delivery Tracking
 
-P11 is a desktop-only, read-only DEMO page at `#/purchasing/P11`, available from Purchasing navigation and relevant P05 purchase-order details. It uses the committed P10 foundation; P09 remains on its separate branch. No authentication, teammate-module, backend, migrations, database, Docker, API or SignalR implementation is changed.
+P11 is a desktop-only, read-only DEMO page at `#/purchasing/P11`, available from Purchasing navigation and relevant P05 purchase-order details. It uses the committed P10 foundation; P09 is integrated from main alongside P10 and P11. No authentication, teammate-module, backend, migrations, database, Docker, API or SignalR implementation is changed.
 
 Directly inspected Figma Light `1398:3575` and Dark `1398:3932`, including prototype reactions and all twelve delivery/invoice overlays (`1399:3575` through the explicitly linked `1399:3877` variants). Implemented policy banner, four summary cards, incoming-delivery table, selected delivery, workflow, reference/ETA/discrepancy notes, tracking dialogs and invoice previews. The existing header search matches delivery/PO/product/supplier/warehouse/status text and filters both tables; summary cards always describe the complete dataset. Both tables provide empty states; service loading/error/retry and explicit REAL-unavailable states are supported. Dialogs reuse the native Purchasing feedback dialog with P11-local styles and Escape/focus handling.
 
@@ -23,7 +33,7 @@ Invoices are HTML sample previews, not real documents or finalized accounts. The
 
 P11 introduces **no localStorage writes** because delivery/receipt/invoice evidence is read-only. Selection uses local page state or typed `deliveryId` / `orderId` hash parameters. Existing Purchasing drafts, profile settings and browser persistence remain unchanged. Browser demonstration data is not shared and does not represent supplier/Warehouse activity performed in the app.
 
-Visual differences from Figma: existing compact shell and History/Profile navigation are retained, P09 is absent by request, and fictional records/amounts use existing POs. Read-only clarifications, a PO link and non-final credit wording add some height. Native dialog close/focus controls are retained. Desktop layout, colors, typography, cards, table structure, exact icons and Light/Dark states follow P11. Mobile navigation is unchanged; a direct P11 URL explains desktop availability instead of introducing a mobile design.
+Visual differences from Figma: existing compact shell and History/Settings navigation are retained, P09 navigation is integrated, and fictional records/amounts use existing POs. Read-only clarifications, a PO link and non-final credit wording add some height. Native dialog close/focus controls are retained. Desktop layout, colors, typography, cards, table structure, exact icons and Light/Dark states follow P11. Mobile navigation is unchanged; a direct P11 URL explains desktop availability instead of introducing a mobile design.
 
 Run the app using the existing DEMO command above, then choose **Delivery Tracking**. Verification commands from `src/frontend`:
 
@@ -41,9 +51,9 @@ Task 3 verification: 31 Node tests, strict TypeScript, Purchasing lint, DEMO/REA
 
 ## P10 Settings: My Profile and Security & Appearance
 
-Desktop DEMO **Settings** opens **My Profile** by default at `#/purchasing/P10Settings`. The internal **Security & Appearance** section uses `#/purchasing/P10Settings?section=security`; `?section=profile` explicitly selects My Profile. The old `#/purchasing/P10` bookmark is normalized to Settings/My Profile and is no longer a standalone screen or sidebar entry. P09 remains on its separate branch by user request; it was not copied or merged into this feature branch.
+Desktop DEMO **Settings** opens **My Profile** by default at `#/purchasing/P10Settings`. The internal **Security & Appearance** section uses `#/purchasing/P10Settings?section=security`; `?section=profile` explicitly selects My Profile. The old `#/purchasing/P10` bookmark is normalized to Settings/My Profile and is no longer a standalone screen or sidebar entry. P09 is integrated through the merge of origin/main.
 
-Directly inspected Figma frames: Profile Light `1383:3575`, Profile Dark `1383:3844`, Settings Light `1383:4113`, Settings Dark `1383:4368`. Prototype actions and their eight Light/Dark feedback overlays were also inspected. Local exported navigation icons, existing fonts/logo/shell and module dialogs are reused. The sidebar keeps History and one Settings entry; Profile is an internal Settings section. P09 Chat remains separate. P11 desktop tracking is documented below. The existing compact header, explicit demo banner, fictional identity, accessible native date/select controls, storage/reset notices and working forms differ from the static prototype. No mobile designs were created or changed; P10 content and entry points are desktop-only, with an explanatory notice on a direct narrow-screen URL.
+Directly inspected Figma frames: Profile Light `1383:3575`, Profile Dark `1383:3844`, Settings Light `1383:4113`, Settings Dark `1383:4368`. Prototype actions and their eight Light/Dark feedback overlays were also inspected. Local exported navigation icons, existing fonts/logo/shell and module dialogs are reused. The sidebar keeps History and one Settings entry; Profile is an internal Settings section. P09 Chat is available in the same workspace. P11 desktop tracking is documented above. The existing compact header, explicit demo banner, fictional identity, accessible native date/select controls, storage/reset notices and working forms differ from the static prototype. No mobile designs were created or changed; P10 content and entry points are desktop-only, with an explanatory notice on a direct narrow-screen URL.
 
 `account/model.ts` defines the fictional account and validation; `account/service.ts` handles versioned, identity-scoped storage. `AccountPages.tsx` implements photo, personal/contact details, administrator-managed read-only employment/access fields, account settings, theme choices and password preview. `AccountWorkspace.tsx` coordinates save/reset feedback, theme restoration and navigation. Styles stay in `account/account.css`.
 
@@ -84,6 +94,7 @@ This module extends the existing React application. Only PurchasingManager **DEM
 | P05 Details | Recorded lifecycle events, item/receipt evidence, separate supplier response and delivery previews, document metadata, history dialog; only Draft editing enabled |
 | P06 Supplier comparison | Product/category/supplier/search filters, checkbox comparison dialog, explicit offer selection, quoted LKR prices/availability/validity, draft handoff |
 | P07 Suggestions/proposals | Source/status/urgency/search filters, selected evidence, browser review notes, comparison/draft handoff; no accept/reject mutation |
+| P09 Private Chat | Username lookup in an explicit fictional allowlist, one-to-one conversations, unread sample counts, local outgoing messages, identity-scoped persistence/reset; no cross-user delivery |
 | P08 History/performance | Historical/all-activity scope, search/status/supplier/period filters, selected details, descriptive supplier counts, CSV download |
 
 The connected path is **low stock -> compare offers -> explicitly select an offer -> prepare/edit Draft -> details -> history**. Proposal preparation does not accept a proposal. Notifications are a fictional read-only buyer inbox; invoice references have no downloadable real documents. No supplier or Warehouse workflow is implemented.
@@ -228,3 +239,53 @@ The P01 foundation remains in place. The following inventory compares the comple
 Outside the module: `src/frontend/src/App.tsx` changes only the prior approved Purchasing entry's import/component from PurchasingDashboard to PurchasingModule. `src/frontend/tests/purchasing-workspace.test.ts` and `src/frontend/tests/purchasing-workspace.browser.mjs` are new verification files. The prior P01 tests and assets are retained. `src/frontend/.gitignore` and shared App.css are byte-for-byte unchanged from this task's starting snapshot.
 
 Verification: lint, 18 Node tests, DEMO and REAL production builds, original P01/other-role browser checks, and the all-screen workflow checks passed. REAL authentication was checked with intercepted synthetic responses; a live ASP.NET/Identity integration and actual supplier documents remain untested. Verification does not start containers, run migrations, or connect to remote databases.
+
+## P09 Private Chat
+
+Design sources: Desktop Light [1361:3868](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=1361-3868) and Desktop Dark [1361:4548](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=1361-4548), inspected directly. No P09 mobile frame was supplied: the responsive list/detail view is an adaptation, not a claimed mobile Figma implementation. Existing Purchasing desktop density, theme/logout and History navigation are retained; Unified Settings (P10) and Delivery Tracking (P11) are integrated in this workspace; their desktop-only behavior is preserved.
+
+Open `#/purchasing/P09` using the Purchasing demo session, or choose **Chat** in the sidebar / mobile **More** menu. The contact directory, avatars, selected conversation, message bubbles and composer follow the supplied frames. Sample names and messages are fictional copies of design examples, not records from real user accounts. Chat quantities/dates are illustrative text and do not update authoritative POs or stock. Previews are derived from actual messages rather than the inconsistent preview sentence in the static frame. Extra demo/local-only labels, failure states and reset controls are intentional. Small-text contrast is increased slightly, including a darker blue for outgoing messages and dark-theme primary buttons.
+
+Files: `chat/types.ts` defines the replaceable service contract; `chat/fixtures.ts` owns fictional contacts and messages; `chat/service.ts` handles demo persistence and explicit REAL unavailability; `chat/PrivateChatPage.tsx` and `chat/privateChat.css` implement the page. Route additions are in `domain.ts` and `utils/workspace.ts`; module entry and owned navigation are in `PurchasingModule.tsx` and `components/PurchasingLayout.tsx`. Two exported Figma chat SVGs are local assets. No dependency was added and no teammate chat hooks/components, shared authentication, App.tsx, backend, database or SignalR configuration was changed.
+
+### Demo boundaries and persistence
+
+- The demo directory is an explicit fictional allowlist, not the complete registered-user directory or a production permission matrix. Lookup matches username, case-insensitively, with an optional leading `@`. Self contacts are excluded. New chat reopens an existing contact thread instead of creating duplicates.
+- Four seeded conversations match the design. The selected fixture retains its two sample unread messages until explicitly opened; opening clears the local unread count. This is not a server read receipt. No incoming replies, online state or cross-user delivery are simulated.
+- **Send** saves an outgoing message locally, labelled **Local only ? not delivered**. Composer drafts are in memory, separate for each contact, and are not persisted until Send. Failed sends retain the text. Demo limits are 2,000 characters and 200 messages per contact; these are local safety limits, not finalized backend policy.
+- Versioned storage keys begin `aurevix.purchasing.private-chat.v1:` and include the demo user's ID and username. They contain messages and local unread counts only, never passwords/JWTs. Shape, ownership, contact references, duplicate IDs, message size, timestamps, origin and unread bounds are validated. Sample incoming messages must match fixtures; restored local messages must be outgoing.
+- Invalid or unreadable saved data is not silently overwritten. The warning explains that changes remain in memory until reset. Quota errors keep the current session usable and disclose the failure.
+- **Reset Chat Demo** requires confirmation and removes only this identity's chat key. Purchasing draft reset remains separate. Neither reset clears other module/identity data. If storage cannot be cleared, a warning explains that old messages may return.
+- Browser storage is neither shared nor an access-control boundary. It can be read/modified by scripts on the same origin. Use fictional content only. There is no end-to-end encryption claim.
+
+### REAL integration dependencies
+
+`PrivateChatService` provides load, authorized username search, open, send, mark-read and reset operations. The REAL adapter rejects every operation explicitly and never calls a guessed endpoint or substitutes demo records. P09 does not change the existing shared App routing: REAL users retain the current account screen until the shared owner integrates real Purchasing routes.
+
+Before enabling REAL chat, coordinate with authentication/shared chat/Supplier owners on:
+
+1. Server-enforced directory visibility (TBD-03/14) and authenticated participant-only conversation/message access. A user-supplied role or contact ID must never grant permission.
+2. Approved DTOs, identity mapping, one-to-one uniqueness, history pagination, length limits, server timestamps and unread/read-cursor semantics.
+3. Message submission acknowledgement, retry/idempotency and error contracts; only an actual server acknowledgement may report a real send.
+4. Authenticated SignalR hub/event contracts, group membership checks, reconnection and logout cleanup. Hub routes and event names remain undecided.
+5. Retention, privacy, notification visibility and deployment policies. No chat endpoint, hub, package or database schema has been invented here.
+
+### P09 verification
+
+From `src/frontend`, with existing dependencies:
+
+```powershell
+node --test tests/*.test.ts
+./node_modules/.bin/eslint.cmd src/modules/purchasing
+./node_modules/.bin/tsc.cmd --noEmit --project tsconfig.app.json --strict
+$env:VITE_APP_MODE = 'demo'
+npm.cmd run build
+npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
+# In another terminal, with a dedicated headless Chrome profile on port 9227:
+node tests/purchasing-chat.browser.mjs
+node tests/purchasing-workspace.browser.mjs
+```
+
+The isolated `tests/chatFixture.tsx` entry exercises loading, failure/retry, empty conversations, search failure, send failure, denied/corrupt storage and REAL unavailability; it is not imported into production. Browser tests use fictional demo credentials imported from the shared fixture, inspect zero API requests and preserve unrelated storage keys. Run browser tests sequentially; the fixture server uses port 4175. P09 screenshots are written to `%TEMP%/aurevix-p09-review/`. Live cross-account delivery and SignalR cannot be tested until the shared backend exists. Run `VITE_APP_MODE=real` production build separately to verify compilation; this does not make chat available.
+
+P09 verification result: all 30 Node tests pass (including nine chat tests), Purchasing-only lint and strict TypeScript pass, and DEMO/REAL production builds pass. P09 and P01-P08 browser suites pass, including zero demo API requests. Repository-wide lint currently reports 17 pre-existing errors in Branch, Branch Staff and Supplier; those files were not modified. The existing production bundle-size warning remains.
