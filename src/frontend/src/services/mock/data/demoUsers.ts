@@ -1,5 +1,5 @@
 // Public, fictional demo inputs only. Never use these as real credentials.
-export const demoPassword = 'DemoOnly!27'
+export const demoPassword = 'OLGAX'
 
 // Fictional identities for presentation only; these are not real accounts.
 export const demoUsers = [
@@ -9,5 +9,5 @@ export const demoUsers = [
   { role: 'PurchasingManager', label: 'Purchasing Manager', username: 'demo.dinuki', password: demoPassword },
   { role: 'WarehouseManager', label: 'Warehouse Manager', username: 'demo.pasindu', password: demoPassword },
   { role: 'WarehouseStaff', label: 'Warehouse Staff', username: 'demo.senuri', password: demoPassword },
-  { role: 'Supplier', label: 'Supplier', username: 'demo.malith', password: demoPassword },
+  { role: 'Supplier', label: 'Supplier', username: 'amaya.nawarathne', password: demoPassword },
 ] as const
