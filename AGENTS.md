@@ -120,7 +120,7 @@ Do not turn suggested examples into official rules. Mark mock data and temporary
 ## 8. Git and safe execution
 
 - Before changes, inspect `git status`, the current branch, and relevant project files.
-- Use **short-lived task-specific branches**; do not create feature work on `main` by default.
+- Use **short-lived task-specific branches**; **never commit or push directly to `main`**.
 - The shared foundation has previously been developed using `feature/project-foundation`; check current Git history rather than relying on that historical snapshot.
 - Prefer **Pull Requests and teammate review** for feature/module changes, in line with the OLGAX handbook. Never assume permission to bypass branch protections.
 - **Do not push, merge, force-push, reset, discard changes, delete branches, or alter remote settings without explicit user authorization for that action.**

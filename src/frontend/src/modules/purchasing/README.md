@@ -1,4 +1,4 @@
-# Purchasing Manager frontend (P01-P08)
+# Purchasing Manager frontend (P01-P09)
 
 This module extends the existing React application. Only PurchasingManager **DEMO** sessions enter it through the approved App.tsx integration. Shared login/password handling, JWT verification, logout state, other roles, backend, migrations and Docker are preserved. REAL login remains on the existing shared account screen. The replaceable REAL Purchasing adapter explicitly rejects operations until approved API contracts exist; it never falls back to mocks or invents endpoints.
 
@@ -13,6 +13,7 @@ This module extends the existing React application. Only PurchasingManager **DEM
 | P05 Details | Recorded lifecycle events, item/receipt evidence, separate supplier response and delivery previews, document metadata, history dialog; only Draft editing enabled |
 | P06 Supplier comparison | Product/category/supplier/search filters, checkbox comparison dialog, explicit offer selection, quoted LKR prices/availability/validity, draft handoff |
 | P07 Suggestions/proposals | Source/status/urgency/search filters, selected evidence, browser review notes, comparison/draft handoff; no accept/reject mutation |
+| P09 Private Chat | Username lookup in an explicit fictional allowlist, one-to-one conversations, unread sample counts, local outgoing messages, identity-scoped persistence/reset; no cross-user delivery |
 | P08 History/performance | Historical/all-activity scope, search/status/supplier/period filters, selected details, descriptive supplier counts, CSV download |
 
 The connected path is **low stock -> compare offers -> explicitly select an offer -> prepare/edit Draft -> details -> history**. Proposal preparation does not accept a proposal. Notifications are a fictional read-only buyer inbox; invoice references have no downloadable real documents. No supplier or Warehouse workflow is implemented.
@@ -157,3 +158,53 @@ The P01 foundation remains in place. The following inventory compares the comple
 Outside the module: `src/frontend/src/App.tsx` changes only the prior approved Purchasing entry's import/component from PurchasingDashboard to PurchasingModule. `src/frontend/tests/purchasing-workspace.test.ts` and `src/frontend/tests/purchasing-workspace.browser.mjs` are new verification files. The prior P01 tests and assets are retained. `src/frontend/.gitignore` and shared App.css are byte-for-byte unchanged from this task's starting snapshot.
 
 Verification: lint, 18 Node tests, DEMO and REAL production builds, original P01/other-role browser checks, and the all-screen workflow checks passed. REAL authentication was checked with intercepted synthetic responses; a live ASP.NET/Identity integration and actual supplier documents remain untested. Verification does not start containers, run migrations, or connect to remote databases.
+
+## P09 Private Chat
+
+Design sources: Desktop Light [1361:3868](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=1361-3868) and Desktop Dark [1361:4548](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=1361-4548), inspected directly. No P09 mobile frame was supplied: the responsive list/detail view is an adaptation, not a claimed mobile Figma implementation. Existing Purchasing desktop density, theme/logout and History navigation are retained; Profile/Settings/Delivery Tracking from the surrounding design are outside this task and have not been implemented.
+
+Open `#/purchasing/P09` using the Purchasing demo session, or choose **Chat** in the sidebar / mobile **More** menu. The contact directory, avatars, selected conversation, message bubbles and composer follow the supplied frames. Sample names and messages are fictional copies of design examples, not records from real user accounts. Chat quantities/dates are illustrative text and do not update authoritative POs or stock. Previews are derived from actual messages rather than the inconsistent preview sentence in the static frame. Extra demo/local-only labels, failure states and reset controls are intentional. Small-text contrast is increased slightly, including a darker blue for outgoing messages and dark-theme primary buttons.
+
+Files: `chat/types.ts` defines the replaceable service contract; `chat/fixtures.ts` owns fictional contacts and messages; `chat/service.ts` handles demo persistence and explicit REAL unavailability; `chat/PrivateChatPage.tsx` and `chat/privateChat.css` implement the page. Route additions are in `domain.ts` and `utils/workspace.ts`; module entry and owned navigation are in `PurchasingModule.tsx` and `components/PurchasingLayout.tsx`. Two exported Figma chat SVGs are local assets. No dependency was added and no teammate chat hooks/components, shared authentication, App.tsx, backend, database or SignalR configuration was changed.
+
+### Demo boundaries and persistence
+
+- The demo directory is an explicit fictional allowlist, not the complete registered-user directory or a production permission matrix. Lookup matches username, case-insensitively, with an optional leading `@`. Self contacts are excluded. New chat reopens an existing contact thread instead of creating duplicates.
+- Four seeded conversations match the design. The selected fixture retains its two sample unread messages until explicitly opened; opening clears the local unread count. This is not a server read receipt. No incoming replies, online state or cross-user delivery are simulated.
+- **Send** saves an outgoing message locally, labelled **Local only ? not delivered**. Composer drafts are in memory, separate for each contact, and are not persisted until Send. Failed sends retain the text. Demo limits are 2,000 characters and 200 messages per contact; these are local safety limits, not finalized backend policy.
+- Versioned storage keys begin `aurevix.purchasing.private-chat.v1:` and include the demo user's ID and username. They contain messages and local unread counts only, never passwords/JWTs. Shape, ownership, contact references, duplicate IDs, message size, timestamps, origin and unread bounds are validated. Sample incoming messages must match fixtures; restored local messages must be outgoing.
+- Invalid or unreadable saved data is not silently overwritten. The warning explains that changes remain in memory until reset. Quota errors keep the current session usable and disclose the failure.
+- **Reset Chat Demo** requires confirmation and removes only this identity's chat key. Purchasing draft reset remains separate. Neither reset clears other module/identity data. If storage cannot be cleared, a warning explains that old messages may return.
+- Browser storage is neither shared nor an access-control boundary. It can be read/modified by scripts on the same origin. Use fictional content only. There is no end-to-end encryption claim.
+
+### REAL integration dependencies
+
+`PrivateChatService` provides load, authorized username search, open, send, mark-read and reset operations. The REAL adapter rejects every operation explicitly and never calls a guessed endpoint or substitutes demo records. P09 does not change the existing shared App routing: REAL users retain the current account screen until the shared owner integrates real Purchasing routes.
+
+Before enabling REAL chat, coordinate with authentication/shared chat/Supplier owners on:
+
+1. Server-enforced directory visibility (TBD-03/14) and authenticated participant-only conversation/message access. A user-supplied role or contact ID must never grant permission.
+2. Approved DTOs, identity mapping, one-to-one uniqueness, history pagination, length limits, server timestamps and unread/read-cursor semantics.
+3. Message submission acknowledgement, retry/idempotency and error contracts; only an actual server acknowledgement may report a real send.
+4. Authenticated SignalR hub/event contracts, group membership checks, reconnection and logout cleanup. Hub routes and event names remain undecided.
+5. Retention, privacy, notification visibility and deployment policies. No chat endpoint, hub, package or database schema has been invented here.
+
+### P09 verification
+
+From `src/frontend`, with existing dependencies:
+
+```powershell
+node --test tests/*.test.ts
+./node_modules/.bin/eslint.cmd src/modules/purchasing
+./node_modules/.bin/tsc.cmd --noEmit --project tsconfig.app.json --strict
+$env:VITE_APP_MODE = 'demo'
+npm.cmd run build
+npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
+# In another terminal, with a dedicated headless Chrome profile on port 9227:
+node tests/purchasing-chat.browser.mjs
+node tests/purchasing-workspace.browser.mjs
+```
+
+The isolated `tests/chatFixture.tsx` entry exercises loading, failure/retry, empty conversations, search failure, send failure, denied/corrupt storage and REAL unavailability; it is not imported into production. Browser tests use fictional demo credentials imported from the shared fixture, inspect zero API requests and preserve unrelated storage keys. Run browser tests sequentially; the fixture server uses port 4175. P09 screenshots are written to `%TEMP%/aurevix-p09-review/`. Live cross-account delivery and SignalR cannot be tested until the shared backend exists. Run `VITE_APP_MODE=real` production build separately to verify compilation; this does not make chat available.
+
+P09 verification result: all 30 Node tests pass (including nine chat tests), Purchasing-only lint and strict TypeScript pass, and DEMO/REAL production builds pass. P09 and P01-P08 browser suites pass, including zero demo API requests. Repository-wide lint currently reports 17 pre-existing errors in Branch, Branch Staff and Supplier; those files were not modified. The existing production bundle-size warning remains.

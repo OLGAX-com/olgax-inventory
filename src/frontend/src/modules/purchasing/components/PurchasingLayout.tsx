@@ -13,11 +13,11 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
 }) {
   const toggleTheme = () => onThemeChange(theme === 'light' ? 'dark' : 'light')
   const reviewOrders = () => document.getElementById('p01-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  return <div className={`p01 p01--${theme}`}>
+  return <div className={`p01 p01--${theme}${screen === 'P09' ? ' p01--private-chat' : ''}`}>
     <aside className="p01-sidebar">
       <Brand /><p className="p01-workspace-label">WORKSPACE</p>
       <nav aria-label="Purchasing navigation">{([
-        ['Orders', 'orders', 'P01'], ['Low Stock', 'alerts', 'P02'], ['Reports', 'reports', 'P03'], ['Create PO', 'create', 'P04'], ['Suppliers', 'suppliers', 'P06'], ['Proposals', 'proposals', 'P07'], ['History', 'reports', 'P08'],
+        ['Orders', 'orders', 'P01'], ['Low Stock', 'alerts', 'P02'], ['Reports', 'reports', 'P03'], ['Create PO', 'create', 'P04'], ['Suppliers', 'suppliers', 'P06'], ['Proposals', 'proposals', 'P07'], ['History', 'reports', 'P08'], ['Chat', 'chat', 'P09'],
       ] as const).map(([label, icon, target]) => <button key={label} className={(screen === target || screen === 'P05' && target === 'P01') ? 'p01-active' : ''} aria-current={screen === target ? 'page' : undefined}
         disabled={!onNavigate && target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: target }) : reviewOrders()}>
         <FigmaIcon name={icon} theme={theme} /><span>{label}</span></button>)}</nav>
@@ -41,7 +41,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
     </div>
     <nav className="p01-bottom-nav" aria-label="Mobile purchasing navigation">
       {([['Orders', 'orders', 'P01'], ['Alerts', 'bell', 'P02'], ['Reports', 'reports', 'P03']] as const).map(([label, icon, target]) => <button key={target} aria-current={screen === target ? 'page' : undefined} disabled={!onNavigate && target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: target }) : reviewOrders()}><FigmaIcon name={icon} theme={theme} mobile /><span>{label}</span></button>)}
-      <details><summary><FigmaIcon name="menu" theme={theme} mobile /><span>More</span></summary><div>{onNavigate && ([['Create PO', 'P04'], ['Suppliers', 'P06'], ['Proposals', 'P07'], ['History', 'P08']] as const).map(([label, target]) => <button key={target} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); onNavigate({ screen: target }) }}>{label}</button>)}<button onClick={toggleTheme}>Switch theme</button>{onReset && <button onClick={onReset}>Reset Demo Data</button>}<button onClick={onLogout}>Logout</button></div></details>
+      <details><summary><FigmaIcon name="menu" theme={theme} mobile /><span>More</span></summary><div>{onNavigate && ([['Create PO', 'P04'], ['Suppliers', 'P06'], ['Proposals', 'P07'], ['History', 'P08'], ['Chat', 'P09']] as const).map(([label, target]) => <button key={target} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); onNavigate({ screen: target }) }}>{label}</button>)}<button onClick={toggleTheme}>Switch theme</button>{onReset && <button onClick={onReset}>Reset Demo Data</button>}<button onClick={onLogout}>Logout</button></div></details>
     </nav>
   </div>
 }
