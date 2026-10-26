@@ -1,3 +1,4 @@
+import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
 // Requires a DEMO production preview on 4173 and headless Chrome debugging on 9227.
 import { writeFile, mkdir, readdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -11,7 +12,7 @@ const evaluate=async expression=>{const r=await call('Runtime.evaluate',{express
 const pause=ms=>new Promise(r=>setTimeout(r,ms))
 const waitFor=async expression=>{for(let n=0;n<100;n++){if(await evaluate(expression))return;await pause(50)}throw new Error('Timed out: '+expression)}
 const setInput=(selector,value,select=false)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(${select?'HTMLSelectElement':'HTMLInputElement'}.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('${select?'change':'input'}',{bubbles:true}))})()`)
-const login=async username=>{await waitFor('!!document.querySelector("#username")');await setInput('#username',username);await setInput('#password','DemoOnly!27');await evaluate('document.querySelector("form").requestSubmit()')}
+const login=async username=>{await waitFor('!!document.querySelector("#username")');await setInput('#username',username);await setInput('#password',demoPassword);await evaluate('document.querySelector("form").requestSubmit()')}
 const folder=process.env.TEMP+'/aurevix-purchasing-complete-review/';await mkdir(folder,{recursive:true});const downloadsFolder=folder+'downloads-'+Date.now();await mkdir(downloadsFolder,{recursive:true})
 const screenshot=async name=>{const r=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});await writeFile(folder+name,Buffer.from(r.data,'base64'))}
 const click=async text=>{await evaluate(`(()=>{const e=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)} && e.getBoundingClientRect().width && !e.disabled);if(!e)throw new Error('Button missing: '+${JSON.stringify(text)});e.click()})()`);await pause(80)}
