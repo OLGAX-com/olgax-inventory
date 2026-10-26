@@ -19,6 +19,7 @@ export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, a
   onLogout: () => void; activePage?: AdminPage; onNavigate?: (page: AdminPage) => void; assetTheme?: DashboardTheme
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const productsActive = activePage === 'products' || activePage === 'references'
   const navigate = (page: AdminPage) => {
     if (page !== activePage) { onNavigate?.(page); setMenuOpen(false); return }
     const content = document.getElementById('admin-dashboard-content')
@@ -35,12 +36,12 @@ export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, a
     <nav id="admin-workspace-navigation" className={`av-admin-nav${menuOpen ? ' av-admin-nav--open' : ''}`} aria-label="Admin navigation">
       <p className="av-admin-workspace-label">WORKSPACE</p>
       {navigation.map(({ label, icon }, index) => {
-        const target = index === 0 ? 'dashboard' : index === 2 ? 'users' : null
+        const target = index === 0 ? 'dashboard' : index === 1 ? 'products' : index === 2 ? 'users' : null
         const enabled = target !== null && (target === 'dashboard' || !!onNavigate)
-        const active = target === 'dashboard' ? activePage === 'dashboard' : target === 'users' && activePage !== 'dashboard'
+        const active = target === 'products' ? productsActive : target === 'users' ? activePage === 'users' || activePage === 'roles' : target !== null && target === activePage
         return <button key={label} type="button" aria-current={active ? 'page' : undefined} disabled={!enabled}
           aria-describedby={enabled ? undefined : 'admin-navigation-note'} title={enabled ? undefined : `${label} is not available in this demo`} onClick={target ? () => navigate(target) : undefined}>
-          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : assetTheme && index === 2 ? 'usersActive' : icon} theme={assetTheme} /><span>{label}</span>
+          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : productsActive && index === 1 ? 'productsActive' : productsActive && index === 2 ? 'usersInactive' : assetTheme && index === 2 ? 'usersActive' : icon} theme={assetTheme} /><span>{label}</span>
         </button>
       })}
       <p id="admin-navigation-note" className="av-dashboard-sr-only">Additional screens are not available in this demo.</p>
