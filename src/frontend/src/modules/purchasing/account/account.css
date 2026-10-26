@@ -1,0 +1,87 @@
+/* P10 desktop frames 1383:3575, 3844, 4113, 4368. Scoped to Purchasing. */
+.p10-desktop { display:none; }
+.p10-mobile-notice { padding:24px; border:1px solid var(--p-border); border-radius:12px; background:var(--p-card); }
+@media(min-width:901px) {
+  .p10-mobile-notice { display:none; }
+  .p10-desktop { display:block; }
+  .p10-account { display:grid; gap:24px; margin-top:28px; }
+  .p10-panel { padding:22px; background:var(--p-surface); border:1px solid var(--p-border); border-radius:14px; min-width:0; }
+  .p10-panel h2 { font-size:20px; font-weight:600; }
+  .p10-description { margin-top:10px!important; color:var(--p-muted); font-size:12px; }
+  .p10-grid { display:grid; gap:16px 36px; }
+  .p10-panel>.p10-grid { margin-top:30px; }
+  .p10-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .p10-three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .p10-four { grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px 18px; }
+  .p10-field { display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--p-muted); min-width:0; }
+  .p10-field input,.p10-field select { width:100%; height:44px; border:1px solid var(--p-border); border-radius:8px; background:var(--p-surface); color:var(--p-text); padding:0 13px; font-size:13px; min-width:0; }
+  .p01--dark .p10-field input,.p01--dark .p10-field select { color-scheme:dark; }
+  .p01--dark .p10-profile .p10-field input,.p01--dark .p10-profile .p10-field select { background:#25344b; border-color:#475569; }
+  .p10-field input[readonly] { background:var(--p-field); }
+  .p10-field input::placeholder { color:var(--p-muted); }
+  .p10-field input[aria-invalid=true] { border-color:#dc2626; }
+  .p10-error { color:#b91c1c; margin-top:8px!important; font-size:12px; }
+  .p01--dark .p10-error { color:#fca5a5; }
+  .p10-photo-row { display:flex; align-items:center; gap:22px; margin-top:25px; }
+  .p10-avatar { display:inline-flex; align-items:center; justify-content:center; width:78px; height:78px; flex-shrink:0; border-radius:50%; overflow:hidden; background:#dbeafe; color:#2563eb; font-size:23px; font-weight:600; }
+  .p01--dark .p10-avatar { background:#1d3d60; color:#60a5fa; }
+  .p10-avatar img { width:100%; height:100%; object-fit:cover; }
+  .p10-buttons { display:flex; gap:12px; }
+  .p10-buttons button { background:transparent; min-width:122px; height:42px; }
+  .p10-buttons button:disabled { opacity:.55; }
+  .p10-photo-row p { margin-top:16px; color:var(--p-muted); font-size:11px; }
+  .p10-contact { min-height:306px; }
+  .p10-actions { display:flex; justify-content:space-between; align-items:center; gap:24px; min-height:110px; }
+  .p10-actions strong { font-size:13px; font-weight:500; }
+  .p10-actions p { margin-top:14px; color:var(--p-muted); font-size:12px; max-width:540px; }
+  .p10-account-summary { display:flex; align-items:center; gap:20px; padding:20px 0; border-bottom:1px solid var(--p-border); }
+  .p10-account-summary+.p10-grid { margin-top:20px; }
+  .p10-account-summary .p10-avatar { width:69px; height:69px; font-size:20px; }
+  .p10-account-summary strong { font-size:18px; font-weight:600; }
+  .p10-account-summary p { margin-top:8px; color:var(--p-muted); font-size:12px; }
+  .p10-account-summary>span:last-child { margin-left:auto; background:var(--p-green-bg); color:var(--p-green); padding:7px 24px; border-radius:7px; font-size:11px; }
+  .p10-note { color:var(--p-muted); font-size:11px; margin-top:14px!important; }
+  .p10-themes { border:0; padding:0; margin:30px 0 4px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+  .p10-theme-option { display:flex; flex-direction:column; padding:14px; min-height:211px; border:1px solid var(--p-border); border-radius:11px; cursor:pointer; }
+  .p10-theme-option.p10-selected { border-color:var(--p-primary); background:var(--p-tint); box-shadow:0 0 0 1px var(--p-primary); }
+  .p10-theme-title { margin-top:18px; font-size:15px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+  .p10-theme-option input { accent-color:var(--p-button); width:19px; height:19px; }
+  .p10-theme-option>span:last-child { font-size:11px; color:var(--p-muted); margin-top:14px; }
+  .p10-mini { height:103px; position:relative; overflow:hidden; background:#f8fafc; border:1px solid #c8ddff; border-radius:7px; }
+  .p10-mini i { position:absolute; inset:0 0 auto; height:19px; background:#e2e8f0; }
+  .p10-mini b { position:absolute; inset:19px auto 0 0; width:19%; background:#edf2f7; }
+  .p10-mini em { position:absolute; top:37px; left:25%; width:34%; height:47px; background:white; border-radius:5px; }
+  .p10-mini em:last-child { left:62%; width:33%; }
+  .p10-mini em:before { content:''; display:block; margin:13px 10px; height:6px; width:60%; border-radius:2px; background:#2563eb; }
+  .p10-mini-dark { background:#0b1220; border-color:#94a3b8; }
+  .p10-mini-dark i,.p10-mini-dark em { background:#25344b; }
+  .p10-mini-dark b { background:#1e293b; }
+  .p10-mini-dark em:before { background:#60a5fa; }
+  .p10-password { position:relative; }
+  .p10-password input { padding-right:70px; }
+  .p10-password button { position:absolute; right:10px; top:0; height:44px; background:none; border:0; padding:0 8px; color:var(--p-primary); font-weight:500; }
+  .p10-password-help { padding:14px; background:var(--p-field); border-radius:8px; font-size:11px; }
+  .p10-password-help p { color:var(--p-muted); margin-top:10px; }
+  .p10-password-actions { display:flex; align-items:center; justify-content:space-between; gap:20px; border-top:1px solid var(--p-border); margin-top:30px; padding-top:18px; }
+  .p10-password-actions p { color:var(--p-muted); font-size:12px; }
+  .p01 .p-screen-P10Settings { position:relative; padding:24px 30px 70px; }
+  .p01 .p-screen-P10Settings>h1 { margin:0; line-height:34px; }
+  .p01 .p-screen-P10Settings>.p01-subtitle { margin-top:9px!important; line-height:17px; min-height:34px; }
+  .p-screen-P10Settings[data-settings-section="profile"]>.p01-subtitle { max-width:360px; }
+  .p-screen-P10Settings>.p01-demo-notice { display:none; }
+  .p01 .p10-sections { display:flex; gap:12px; align-items:center; height:58px; margin-top:11px; }
+  .p01 .p10-sections button { display:flex; position:relative; align-items:center; gap:13px; width:224px; height:44px; padding:0 15px; background:var(--p-surface); color:var(--p-copy); border:0; border-radius:10px; font-weight:600; font-size:12px; text-align:left; }
+  .p01 .p10-sections button:last-child { width:236px; }
+  .p01 .p10-sections button[aria-current] { background:var(--p-tint); color:var(--p-primary); }
+  .p10-sections button[aria-current]:before { content:''; position:absolute; left:0; top:10px; width:3px; height:24px; background:var(--p-primary); border-radius:2px; }
+  .p10-account-badge { position:absolute; right:30px; top:44px; padding:7px 12px; min-width:167px; background:var(--p-tint); color:var(--p-primary); font-size:10px; border-radius:7px; text-align:center; }
+  .p-screen-P10Settings[data-settings-section="profile"] .p10-account-badge { min-width:205px; }
+  .p10-reset { margin-top:18px; }
+  .p01--dark .p10-settings .p10-panel { background:#25344b; border-color:#94a3b8; }
+  .p01--dark .p10-settings .p10-field input { background:#25344b; border-color:#94a3b8; }
+  .p-screen-P10Settings { background:#f7f9fc; }
+  .p01--dark .p-screen-P10Settings { background:#0b1220; }
+  .p-screen-P10Settings>.p01-eyebrow { display:none; }
+  .p-screen-P10Settings h1 { margin-top:0; font-size:28px; }
+  .p-screen-P10Settings>.p01-subtitle { font-size:14px; color:var(--p-muted); }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '../../services/auth'
 import type { Theme } from './types'
 import type { PurchasingRoute, PurchasingWorkspaceService, WorkspaceSnapshot } from './domain'
@@ -17,6 +17,8 @@ import { ProposalsPage } from './pages/ProposalsPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { PrivateChatPage } from './chat/PrivateChatPage'
 import './workspace.css'
+import { DeliveryTrackingPage } from './delivery/DeliveryTrackingPage'
+import { AccountWorkspace } from './account/AccountWorkspace'
 
 
 type LoadState = ({ status: 'loading' } | { status: 'error' } | { status: 'ready'; snapshot: WorkspaceSnapshot }) & { mode: Session['mode'] }
@@ -30,6 +32,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
   const [search, setSearch] = useState(''), [filters, setFilters] = useState(emptyFilters)
   const [dialog, setDialog] = useState<DialogContent | null>(null)
   const dirty = useRef(false), currentHash = useRef(routeHash(route))
+  const onAccountDirty = useCallback((value: boolean) => { dirty.current = value }, [])
   useEffect(() => {
     let active = true
     adapter.getWorkspace().then(snapshot => { if (active) setState({ status: 'ready', snapshot, mode: session.mode }) })
@@ -41,12 +44,14 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       const next = parsePurchasingRoute(location.hash)
       if (dirty.current && routeHash(next) !== currentHash.current) {
         history.replaceState(null, '', currentHash.current)
-        setDialog({ title: 'Unsaved draft changes', message: 'Discard these unsaved edits and leave the editor?', primary: { label: 'Discard edits', run: () => { dirty.current = false; location.hash = routeHash(next); setDialog(null) } }, secondary: { label: 'Keep editing', run: () => setDialog(null) } })
+        setDialog({ title: 'Unsaved changes', message: 'Discard these unsaved edits and leave this page?', primary: { label: 'Discard edits', run: () => { dirty.current = false; location.hash = routeHash(next); setDialog(null) } }, secondary: { label: 'Keep editing', run: () => setDialog(null) } })
         return
       }
+      if (/^#\/purchasing\/P10(?:\?|$)/.test(location.hash)) history.replaceState(null, '', routeHash(next))
       currentHash.current = routeHash(next); setRoute(next); setSearch(''); setFilters(emptyFilters)
       window.scrollTo(0, 0)
     }
+    if (/^#\/purchasing\/P10(?:\?|$)/.test(location.hash)) history.replaceState(null, '', currentHash.current)
     const unload = (event: BeforeUnloadEvent) => { if (dirty.current) { event.preventDefault(); event.returnValue = '' } }
     window.addEventListener('hashchange', change); window.addEventListener('beforeunload', unload)
     return () => { window.removeEventListener('hashchange', change); window.removeEventListener('beforeunload', unload) }
@@ -56,7 +61,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
   }, [route])
   const guard = (action: () => void) => {
     if (!dirty.current) { action(); return }
-    setDialog({ title: 'Unsaved draft changes', message: 'Discard these unsaved edits?', primary: { label: 'Discard edits', run: () => { dirty.current = false; setDialog(null); action() } }, secondary: { label: 'Keep editing', run: () => setDialog(null) } })
+    setDialog({ title: 'Unsaved changes', message: 'Discard these unsaved edits?', primary: { label: 'Discard edits', run: () => { dirty.current = false; setDialog(null); action() } }, secondary: { label: 'Keep editing', run: () => setDialog(null) } })
   }
   const navigate = (next: PurchasingRoute) => guard(() => { location.hash = routeHash(next) })
   const refresh = async () => setState({ status: 'ready', snapshot: await adapter.getWorkspace(), mode: session.mode })
@@ -71,11 +76,11 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
   const ready = view.status === 'ready' ? view.snapshot : null
   const props = ready ? { data: ready.data, route, navigate, search, onSearch: setSearch, notify: setDialog, service: adapter, onChanged: refresh, onDirty: (value: boolean) => { dirty.current = value } } : null
   return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={() => guard(() => { history.replaceState(null, '', location.pathname); onLogout() })}
-    screen={route.screen} searchEnabled={!['P03', 'P04', 'P05'].includes(route.screen)} onNavigate={navigate} onNotifications={notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
+    screen={route.screen} searchEnabled={!['P03', 'P04', 'P05', 'P10Settings'].includes(route.screen)} onNavigate={navigate} onNotifications={notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
-    <main className={`p01-content p-content p-screen-${route.screen}`}>
+    <main className={`p01-content p-content p-screen-${route.screen}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
       <p className="p01-eyebrow">{route.screen === 'P09' ? 'PURCHASING WORKSPACE / PRIVATE CHAT' : `PURCHASING / ${route.screen}`}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
-      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P09' ? 'Contact suppliers and authorized teams about purchase orders and deliveries.' : 'Purchasing Manager workspace'}</p>
+      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P09' ? 'Contact suppliers and authorized teams about purchase orders and deliveries.' : route.screen === 'P10Settings' ? route.section === 'security' ? 'Account security, appearance and preferences for your purchasing role.' : 'Profile, contact information and assigned purchasing access.' : route.screen === 'P11' ? 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.' : 'Purchasing Manager workspace'}</p>
       {route.screen !== 'P09' && <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>}
       {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {route.screen !== 'P09' && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
@@ -84,11 +89,13 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P02' && <LowStockPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P03' && <ReportsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} {...props!} />}
-      {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} mode={session.mode} {...props!} />}
       {ready && route.screen === 'P06' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {route.screen === 'P09' && <PrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onSearch={setSearch} />}
       {ready && route.screen === 'P08' && <HistoryPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P11' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
+      {route.screen === 'P10Settings' && <AccountWorkspace key={route.screen} session={session} section={route.section} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}
 
     </main>
     {dialog && <FeedbackDialog content={dialog} onClose={() => setDialog(null)} />}
