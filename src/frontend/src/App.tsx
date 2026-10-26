@@ -11,6 +11,7 @@ import { PurchasingModule } from './modules/purchasing/PurchasingModule'
 import { AdminDashboard } from './modules/admin/AdminDashboard'
 import { BranchManagerModule } from './modules/branch/BranchManagerModule'
 import { BranchStaffModule } from './modules/branchStaff/BranchStaffModule'
+import { SupplierModule } from './modules/supplier/SupplierModule'
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
 
@@ -108,6 +109,14 @@ if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
     setError('')
   }} />
 }
+
+  if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
+    return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
+      setSession(null)
+      setVerification('')
+      setError('')
+    }} />
+  }
 
   if (session) {
     const dashboardName = session.user.roles
