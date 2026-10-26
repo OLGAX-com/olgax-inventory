@@ -4,15 +4,18 @@ import type { PurchasingData, PurchasingRoute, ScreenId, StockAlert, QueueFilter
 export const screenNames: Record<ScreenId, string> = {
   P01: 'Purchase Order Dashboard', P02: 'Low-Stock Notification Center', P03: 'Purchasing Reports',
   P04: 'Create/Edit Purchase Order', P05: 'PO Details & Approval', P06: 'Supplier Catalog & Price Comparison',
-  P07: 'Purchase Suggestions & Supplier Proposals', P08: 'Purchase History & Supplier Performance', P10: 'My Profile', P10Settings: 'Settings', P11: 'Order Delivery Tracking',
+  P07: 'Purchase Suggestions & Supplier Proposals', P08: 'Purchase History & Supplier Performance', P10Settings: 'Settings', P11: 'Order Delivery Tracking',
 }
 const routeKeys = ['orderId', 'deliveryId', 'productId', 'warehouseId', 'supplierId', 'offerId', 'proposalId', 'alertId'] as const
 export function parsePurchasingRoute(hash: string): PurchasingRoute {
   const [path, search = ''] = hash.replace(/^#/, '').split('?')
-  const screen = path?.replace('/purchasing/', '') as ScreenId
+  const requestedScreen = path?.replace('/purchasing/', '')
+  const screen = (requestedScreen === 'P10' ? 'P10Settings' : requestedScreen) as ScreenId
   const route: PurchasingRoute = { screen: Object.hasOwn(screenNames, screen) ? screen : 'P01' }
   const query = new URLSearchParams(search)
   for (const key of routeKeys) { const value = query.get(key); if (value && value.length <= 120) route[key] = value }
+  const section = query.get('section')
+  if (route.screen === 'P10Settings' && (section === 'profile' || section === 'security')) route.section = section
   const queue = query.get('queue')
   if (queue === 'review' || queue === 'replies' || queue === 'receipts') route.queue = queue
   return route
@@ -20,6 +23,7 @@ export function parsePurchasingRoute(hash: string): PurchasingRoute {
 export function routeHash(route: PurchasingRoute) {
   const query = new URLSearchParams()
   for (const key of routeKeys) if (route[key]) query.set(key, route[key])
+  if (route.screen === 'P10Settings' && route.section) query.set('section', route.section)
   if (route.queue) query.set('queue', route.queue)
   return `#/purchasing/${route.screen}${query.size ? `?${query}` : ''}`
 }

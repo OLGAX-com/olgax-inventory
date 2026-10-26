@@ -2,6 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ageFromBirth, initialAccount, passwordPreviewErrors, validateAccount } from '../src/modules/purchasing/account/model.ts'
 import { ACCOUNT_STORAGE_PREFIX, createDemoAccountService, validPhoto } from '../src/modules/purchasing/account/service.ts'
+import { parsePurchasingRoute, routeHash } from '../src/modules/purchasing/utils/workspace.ts'
+
+test('Settings defaults to My Profile, supports section links and preserves old Profile bookmarks', () => {
+  assert.deepEqual(parsePurchasingRoute('#/purchasing/P10Settings'), { screen: 'P10Settings' })
+  assert.deepEqual(parsePurchasingRoute('#/purchasing/P10'), { screen: 'P10Settings' })
+  for (const section of ['profile', 'security'] as const) {
+    const route = { screen: 'P10Settings' as const, section }
+    assert.deepEqual(parsePurchasingRoute(routeHash(route)), route)
+  }
+  assert.deepEqual(parsePurchasingRoute('#/purchasing/P10Settings?section=unknown'), { screen: 'P10Settings' })
+  assert.deepEqual(parsePurchasingRoute('#/purchasing/P11?section=security'), { screen: 'P11' })
+})
 
 function storage() {
   const values = new Map<string, string>([['other-module', 'keep']])
