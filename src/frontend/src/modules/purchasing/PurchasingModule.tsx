@@ -16,6 +16,7 @@ import { SupplierComparisonPage } from './pages/SupplierComparisonPage'
 import { ProposalsPage } from './pages/ProposalsPage'
 import { HistoryPage } from './pages/HistoryPage'
 import './workspace.css'
+import { DeliveryTrackingPage } from './delivery/DeliveryTrackingPage'
 import { AccountWorkspace } from './account/AccountWorkspace'
 
 
@@ -76,7 +77,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}`}>
       <p className="p01-eyebrow">PURCHASING / {route.screen}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
-      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P10' ? 'Manage your purchasing profile, contact information and access details.' : route.screen === 'P10Settings' ? 'Manage your purchasing account, appearance and password security.' : 'Purchasing Manager workspace'}</p>
+      <p className="p01-subtitle">{route.screen === 'P01' ? 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P10' ? 'Manage your purchasing profile, contact information and access details.' : route.screen === 'P10Settings' ? 'Manage your purchasing account, appearance and password security.' : route.screen === 'P11' ? 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.' : 'Purchasing Manager workspace'}</p>
       <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>
       {ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
@@ -85,10 +86,11 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P02' && <LowStockPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P03' && <ReportsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} {...props!} />}
-      {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} mode={session.mode} {...props!} />}
       {ready && route.screen === 'P06' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P08' && <HistoryPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P11' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
       {(route.screen === 'P10' || route.screen === 'P10Settings') && <AccountWorkspace key={route.screen} session={session} settings={route.screen === 'P10Settings'} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}
 
     </main>

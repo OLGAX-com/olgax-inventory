@@ -17,7 +17,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
     <aside className="p01-sidebar">
       <Brand /><p className="p01-workspace-label">WORKSPACE</p>
       <nav aria-label="Purchasing navigation">{([
-        ['Orders', 'orders', 'P01'], ['Low Stock', 'alerts', 'P02'], ['Reports', 'reports', 'P03'], ['Create PO', 'create', 'P04'], ['Suppliers', 'suppliers', 'P06'], ['Proposals', 'proposals', 'P07'], ['History', 'reports', 'P08'], ['Profile', 'profile', 'P10'], ['Settings', 'settings', 'P10Settings'],
+        ['Orders', 'orders', 'P01'], ['Low Stock', 'alerts', 'P02'], ['Reports', 'reports', 'P03'], ['Create PO', 'create', 'P04'], ['Suppliers', 'suppliers', 'P06'], ['Proposals', 'proposals', 'P07'], ['History', 'reports', 'P08'], ['Profile', 'profile', 'P10'], ['Settings', 'settings', 'P10Settings'], ['Delivery Tracking', 'delivery-navigation', 'P11'],
       ] as const).map(([label, icon, target]) => <button key={label} className={(screen === target || screen === 'P05' && target === 'P01') ? 'p01-active' : ''} aria-current={screen === target ? 'page' : undefined}
         disabled={!onNavigate && target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: target }) : reviewOrders()}>
         <FigmaIcon name={icon} theme={theme} /><span>{label}</span></button>)}</nav>

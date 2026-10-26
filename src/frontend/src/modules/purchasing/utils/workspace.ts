@@ -4,9 +4,9 @@ import type { PurchasingData, PurchasingRoute, ScreenId, StockAlert, QueueFilter
 export const screenNames: Record<ScreenId, string> = {
   P01: 'Purchase Order Dashboard', P02: 'Low-Stock Notification Center', P03: 'Purchasing Reports',
   P04: 'Create/Edit Purchase Order', P05: 'PO Details & Approval', P06: 'Supplier Catalog & Price Comparison',
-  P07: 'Purchase Suggestions & Supplier Proposals', P08: 'Purchase History & Supplier Performance', P10: 'My Profile', P10Settings: 'Settings',
+  P07: 'Purchase Suggestions & Supplier Proposals', P08: 'Purchase History & Supplier Performance', P10: 'My Profile', P10Settings: 'Settings', P11: 'Order Delivery Tracking',
 }
-const routeKeys = ['orderId', 'productId', 'warehouseId', 'supplierId', 'offerId', 'proposalId', 'alertId'] as const
+const routeKeys = ['orderId', 'deliveryId', 'productId', 'warehouseId', 'supplierId', 'offerId', 'proposalId', 'alertId'] as const
 export function parsePurchasingRoute(hash: string): PurchasingRoute {
   const [path, search = ''] = hash.replace(/^#/, '').split('?')
   const screen = path?.replace('/purchasing/', '') as ScreenId
