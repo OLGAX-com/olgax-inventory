@@ -1,4 +1,32 @@
-# Purchasing Manager frontend (P01-P08)
+# Purchasing Manager frontend (P01-P08 and desktop P10)
+
+## P10 Profile and Settings
+
+Desktop DEMO pages are available from Purchasing navigation: `#/purchasing/P10` (Profile) and `#/purchasing/P10Settings` (Settings). P09 remains on its separate branch by user request; it was not copied or merged into this feature branch.
+
+Directly inspected Figma frames: Profile Light `1383:3575`, Profile Dark `1383:3844`, Settings Light `1383:4113`, Settings Dark `1383:4368`. Prototype actions and their eight Light/Dark feedback overlays were also inspected. Local exported navigation icons, existing fonts/logo/shell and module dialogs are reused. The sidebar keeps History; P09 Chat and out-of-scope P11 are absent. The existing compact header, explicit demo banner, fictional identity, accessible native date/select controls, storage/reset notices and working forms differ from the static prototype. No mobile designs were created or changed; P10 content and entry points are desktop-only, with an explanatory notice on a direct narrow-screen URL.
+
+`account/model.ts` defines the fictional account and validation; `account/service.ts` handles versioned, identity-scoped storage. `AccountPages.tsx` implements photo, personal/contact details, administrator-managed read-only employment/access fields, account settings, theme choices and password preview. `AccountWorkspace.tsx` coordinates save/reset feedback, theme restoration and navigation. Styles stay in `account/account.css`.
+
+Profile and Settings share `aurevix.purchasing.account.demo.v1.<encoded-demo-user-id>`. Only fictional account fields, an optional JPG/PNG data URL and theme are saved. Account aliases do not change shared login credentials, roles, JWTs or authentication. Browser data is local and not shared. Invalid envelopes are preserved until an explicit reset; quota/storage denial gives an honest in-memory warning. The separate account reset preserves Purchasing drafts, messages, other accounts and other modules. The existing Reset Demo Data continues to reset drafts/notes only.
+
+Photos accept JPG/PNG up to 5 MB, check decoded image validity, support removal and are committed only by Save Changes. Browser storage quotas may be lower than the image allowance; that limitation is reported without claiming persistence. Required names/contact fields, email, Sri Lankan mobile input, birth date and account alias are validated. Age derives from birth date. Demo validation is not a final backend or privacy policy; enter fictional information only.
+
+Theme choices preview immediately. Save persists the choice with this account; Cancel or discarding navigation restores its saved theme. Restoring a saved theme happens when opening P10, without changing shared login or other modules. Unsaved profile/settings edits use the existing Purchasing navigation/logout guard.
+
+Password preview follows the visible Figma complexity guidance and matching confirmation. It never checks a current credential, stores password values, calls an API or changes a password. Successful preview clears all three fields. REAL-mode P10 has an explicit unavailable message and no demo fallback; shared REAL authentication remains unchanged. Real profile, identity/email changes, photo storage, password verification and role/access changes require approved Admin-owned contracts and policies.
+
+Run from `src/frontend` in PowerShell:
+
+```powershell
+$env:VITE_APP_MODE = 'demo'
+npm.cmd run dev
+node --test tests/*.test.ts
+npm.cmd run lint
+npm.cmd run build
+```
+
+Sign in with the existing public Purchasing demo account, then choose Profile or Settings. `tests/purchasing-account.test.ts` covers validation/storage; `tests/purchasing-account.browser.mjs` requires a DEMO preview on port 4173 and isolated Chrome debugging on 9227, and captures 1440px screenshots in the system temporary `aurevix-p10-review` directory. Browser tests use fictional local data and should run in a dedicated test browser profile.
 
 This module extends the existing React application. Only PurchasingManager **DEMO** sessions enter it through the approved App.tsx integration. Shared login/password handling, JWT verification, logout state, other roles, backend, migrations and Docker are preserved. REAL login remains on the existing shared account screen. The replaceable REAL Purchasing adapter explicitly rejects operations until approved API contracts exist; it never falls back to mocks or invents endpoints.
 
