@@ -9,6 +9,10 @@ import { AdminIcon } from './components/AdminIcon'
 import { InventoryMovement } from './components/InventoryMovement'
 import { LowStockSummary, QuickActions, RecentActivity, TopSellers } from './components/AdminInsights'
 import './admin.css'
+import { AdminAccessWorkspace } from './AdminAccessWorkspace'
+import { createAdminAccessService } from './services/adminAccessService'
+import { adminPageHash, parseAdminPage } from './utils/access'
+import type { AdminPage } from './accessTypes'
 
 type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: AdminDashboardData }
 
@@ -22,6 +26,24 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   const adapter = useMemo(() => service ?? createAdminDashboardService(session.mode), [service, session.mode])
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [page, setPage] = useState(() => parseAdminPage(location.hash))
+  const accessService = useMemo(() => createAdminAccessService(session.mode), [session.mode])
+  useEffect(() => {
+    const change = () => setPage(parseAdminPage(location.hash))
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  useEffect(() => { document.getElementById('admin-dashboard-content')?.focus({ preventScroll: true }) }, [page])
+  const navigate = (next: AdminPage) => { location.hash = adminPageHash(next) }
+  const logout = () => {
+    if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)
+    onLogout()
+  }
+  const skipToContent = () => {
+    const content = document.getElementById('admin-dashboard-content')
+    content?.scrollIntoView({ block: 'start' })
+    content?.focus({ preventScroll: true })
+  }
   useEffect(() => {
     let active = true
     adapter.getDashboard().then(data => { if (active) setState({ status: 'ready', data }) })
@@ -29,9 +51,15 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
     return () => { active = false }
   }, [adapter, attempt])
 
-  return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content"
-    sidebar={<AdminSidebar onLogout={onLogout} />}
-    header={<AdminHeader user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout} />}>
+  if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
+    sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
+    header={<AdminHeader user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={logout} assetTheme={theme} />}>
+    <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />
+  </DashboardLayout>
+
+  return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}
+    sidebar={<AdminSidebar onLogout={logout} onNavigate={navigate} />}
+    header={<AdminHeader user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={logout} />}>
     <main className="av-admin-content" id="admin-dashboard-content" tabIndex={-1}>
       <p className="av-admin-eyebrow">ADMINISTRATION / OVERVIEW</p>
       <h1>Admin Dashboard</h1>
@@ -39,12 +67,12 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
       <div className="av-admin-demo-notice" role="note"><AdminIcon name="overview" /><strong>INVENTORY OVERVIEW</strong><span><b>DEMO MODE</b> · Fictional data. No live inventory, purchases, or stock changes.</span></div>
       {state.status === 'loading' && <p className="av-admin-load-state" role="status">Loading Admin Dashboard...</p>}
       {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Admin Dashboard unavailable</h2><p>Could not load fictional dashboard data.</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
-      {state.status === 'ready' && <AdminDashboardContent data={state.data} />}
+      {state.status === 'ready' && <AdminDashboardContent data={state.data} onNavigate={navigate} />}
     </main>
   </DashboardLayout>
 }
 
-function AdminDashboardContent({ data }: { data: AdminDashboardData }) {
+function AdminDashboardContent({ data, onNavigate }: { data: AdminDashboardData; onNavigate: (page: AdminPage) => void }) {
   const lowStockTotal = data.lowStock.reduce((total, item) => total + item.items, 0)
   return <>
     <section className="av-admin-kpis" aria-label="Fictional company summary">
@@ -57,6 +85,6 @@ function AdminDashboardContent({ data }: { data: AdminDashboardData }) {
     <div className="av-admin-analytics-heading"><p>INVENTORY ANALYTICS</p><h2>Overview of movement and availability</h2></div>
     <div className="av-admin-analytics-grid"><InventoryMovement data={data} /><LowStockSummary data={data} /></div>
     <div className="av-admin-detail-grid"><TopSellers data={data} /><RecentActivity data={data} /></div>
-    <QuickActions />
+    <QuickActions onNavigate={onNavigate} />
   </>
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
@@ -43,7 +44,7 @@ const setInput = (selector, value) => evaluate(`(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, ${JSON.stringify(value)})
   element.dispatchEvent(new Event('input', { bubbles: true }))
 })()`)
-const login = async (username = 'demo.nethmi', password = 'DemoOnly!27') => {
+const login = async (username = 'demo.nethmi', password = demoPassword) => {
   await waitFor('!!document.querySelector("#username")')
   await setInput('#username', username)
   await setInput('#password', password)
@@ -76,7 +77,9 @@ try {
   await evaluate('document.querySelector(".aurevix-reveal-password").click()')
   assert.equal(await evaluate('document.querySelector("#password").type'), 'password')
   await evaluate('document.querySelector(".aurevix-form-links button").click()')
-  assert.match(await evaluate('document.querySelector(".aurevix-form-notice").textContent'), /Password reset is not yet available/)
+  await waitFor('!!document.querySelector(".av-recovery-back")')
+  await evaluate('document.querySelector(".av-recovery-back").click()')
+  await waitFor('!!document.querySelector("#password")')
   await login('demo.nethmi', 'invalid-fictional-password')
   await waitFor('!!document.querySelector("[role=alert]")')
   assert.equal(await evaluate('!!document.querySelector(".aurevix-admin")'), false)
@@ -86,8 +89,8 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-admin-kpi]")].map(element => element.textContent)'), ['1,284', '38', '12', '246', '3'])
   assert.match(await evaluate('document.querySelector(".av-admin-demo-notice").textContent'), /Fictional data/)
   assert.equal(await evaluate('!!document.querySelector(".aurevix-profile-card, .p01")'), false)
-  assert.equal(await evaluate('document.querySelectorAll(".av-admin-quick-action-grid button:disabled").length'), 6)
-  assert.equal(await evaluate('document.querySelectorAll(".av-admin-nav button:disabled").length'), 6)
+  assert.equal(await evaluate('document.querySelectorAll(".av-admin-quick-action-grid button:disabled").length'), 4)
+  assert.equal(await evaluate('document.querySelectorAll(".av-admin-nav button:disabled").length'), 5)
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-chart-bar").length'), 12)
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-seller-list li").length'), 3)
   // Keep the sidebar explanation accessible without adding a visible layout row.
@@ -104,7 +107,7 @@ try {
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-period select, .av-admin-period button").length'), 0)
   const originalHash = await evaluate('location.hash')
   await evaluate(`(() => {
-    for (const button of document.querySelectorAll('.av-admin-quick-action-grid button, .av-admin-nav button:disabled, .av-admin-notifications')) button.click()
+    for (const button of document.querySelectorAll('.av-admin-quick-action-grid button:disabled, .av-admin-nav button:disabled, .av-admin-notifications')) button.click()
     document.querySelector('.av-admin-period').click()
   })()`)
   assert.equal(await evaluate('location.hash'), originalHash)

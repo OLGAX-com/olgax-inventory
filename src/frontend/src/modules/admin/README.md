@@ -2,6 +2,8 @@
 
 Implemented from the directly inspected [approved Desktop Light frame, node 25:2](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=25-2), including its screenshot, detailed design context, and semantic variables. The repository's Inter fonts and existing logo are reused. The downloaded Figma logo was byte-identical to `public/figma-assets/aurevix-logo.png`; no duplicate logo is retained.
 
+The Admin workspace now also includes **User Accounts** and **Roles & Permissions**, using their inspected Light/Dark designs and dialog prototypes. See [Users & Roles implementation and verification](../../../../../docs/admin-users-roles.md) for navigation, demo actions, source IDs, changed files, and backend boundaries.
+
 ## Scope and behavior
 
 - `App.tsx` enters this screen only for a **demo** session containing `Admin`, after the existing demo PurchasingManager condition. Existing role priority and every real-session destination are preserved.
@@ -9,7 +11,7 @@ Implemented from the directly inspected [approved Desktop Light frame, node 25:2
 - All figures and activity are explicitly fictional. Admin data is a separate presentation snapshot; it does not aggregate or modify Purchasing's browser drafts.
 - Light/Dark uses App's existing in-memory theme. Mobile has a collapsible workspace menu; the account menu provides Logout at every width. Sidebar Logout uses the same callback.
 - The sidebar's unavailable-screen explanation is screen-reader-only and remains connected to the disabled navigation through `aria-describedby`. It adds no visible row below Chat. The existing main overview banner visibly labels all figures as fictional demo data.
-- Unfinished navigation, Quick Actions, global search, and notifications are unavailable. They do not link to invented routes or pretend to perform transactions. The chart's single illustrative period is text rather than an interactive selector; its accessible name and tooltip explicitly explain that period selection is unavailable.
+- Dashboard and Users & Roles navigation are available. The latter opens User Accounts by default; both new pages keep it active. Manage users and Permissions Quick Actions open their corresponding pages. Other navigation/actions, global search, and notifications remain unavailable. The chart's single illustrative period is text rather than an interactive selector; its accessible name and tooltip explicitly explain that period selection is unavailable.
 - No API endpoint, backend permission, schema, package, authentication persistence, or financial/stock workflow was introduced. The REAL service explicitly rejects access rather than returning demo data.
 
 The Light desktop frame is the visual source. Mobile and Dark are responsive adaptations using the existing app palette, not claims that additional approved Figma frames were inspected. The chart's final sample date is Oct 18 rather than the frame's Sep 18 so the fictional Sep 19–Oct 18 range is chronological. Meter fill widths agree with their displayed fixture values. Extra demo/unavailable labels identify the implemented behavior.
@@ -18,10 +20,10 @@ The Light desktop frame is the visual source. Mobile and Dark are responsive ada
 
 | File | Responsibility |
 | --- | --- |
-| `AdminDashboard.tsx` | Demo entry, typed service injection, loading/error/retry, composing sections |
+| `AdminDashboard.tsx` | Demo entry, module-local Dashboard/Users/Roles navigation, typed service injection, loading/error/retry |
 | `types.ts`, `mocks/dashboardData.ts`, `services/adminDashboardService.ts` | Read-only replaceable service and isolated fictional snapshot |
 | `components/AdminChrome.tsx` | Admin sidebar, mobile menu, header, account menu, theme and logout callbacks |
-| `components/AdminInsights.tsx` | Low stock, sellers, activity, unavailable Quick Actions |
+| `components/AdminInsights.tsx` | Low stock, sellers, activity, two available and four unavailable Quick Actions |
 | `components/InventoryMovement.tsx` | Responsive illustrative chart and Stock Flow |
 | `assets.ts`, `components/AdminIcon.tsx` | Typed local SVG references with original exported dimensions |
 | `admin.css` | Admin-only layout and responsive styling |
@@ -94,7 +96,7 @@ $env:VITE_APP_MODE = 'real'
 npm.cmd run build -- --outDir node_modules/.tmp/admin-real-build
 ```
 
-Both production builds, lint, and all **21 Node tests passed**. The main `dist` output remains the demo build for local review. The second build is isolated under the ignored `node_modules/.tmp/` directory.
+The Dashboard milestone passed its 21 Node tests. With Users & Roles, the suite contains **29 passing Node tests**, alongside both production builds and scoped lint. The main `dist` output remains the demo build for local review. The second build is isolated under the ignored `node_modules/.tmp/` directory. See the linked Users & Roles guide for current commands and results.
 
 Browser checks use an isolated headless Chrome profile with remote debugging on 9227. Never use a personal browser profile. Run a demo preview on 4173 and a real preview on 4174:
 

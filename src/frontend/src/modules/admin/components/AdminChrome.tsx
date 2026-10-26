@@ -3,6 +3,7 @@ import type { User } from '../../../services/auth'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { AdminIcon } from './AdminIcon'
 import type { AdminIconName } from '../assets'
+import type { AdminPage } from '../accessTypes'
 
 const navigation: { label: string; icon: AdminIconName }[] = [
   { label: 'Dashboard', icon: 'dashboard' },
@@ -14,9 +15,12 @@ const navigation: { label: string; icon: AdminIconName }[] = [
   { label: 'Chat', icon: 'chat' },
 ]
 
-export function AdminSidebar({ onLogout }: { onLogout: () => void }) {
+export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, assetTheme }: {
+  onLogout: () => void; activePage?: AdminPage; onNavigate?: (page: AdminPage) => void; assetTheme?: DashboardTheme
+}) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const overview = () => {
+  const navigate = (page: AdminPage) => {
+    if (page !== activePage) { onNavigate?.(page); setMenuOpen(false); return }
     const content = document.getElementById('admin-dashboard-content')
     content?.scrollIntoView({ block: 'start' })
     content?.focus({ preventScroll: true })
@@ -30,33 +34,39 @@ export function AdminSidebar({ onLogout }: { onLogout: () => void }) {
     </div>
     <nav id="admin-workspace-navigation" className={`av-admin-nav${menuOpen ? ' av-admin-nav--open' : ''}`} aria-label="Admin navigation">
       <p className="av-admin-workspace-label">WORKSPACE</p>
-      {navigation.map(({ label, icon }, index) => <button key={label} type="button" aria-current={index === 0 ? 'page' : undefined} disabled={index !== 0}
-        aria-describedby={index === 0 ? undefined : 'admin-navigation-note'} title={index === 0 ? undefined : `${label} is not available in this demo`} onClick={index === 0 ? overview : undefined}>
-        <AdminIcon name={icon} /><span>{label}</span>
-      </button>)}
+      {navigation.map(({ label, icon }, index) => {
+        const target = index === 0 ? 'dashboard' : index === 2 ? 'users' : null
+        const enabled = target !== null && (target === 'dashboard' || !!onNavigate)
+        const active = target === 'dashboard' ? activePage === 'dashboard' : target === 'users' && activePage !== 'dashboard'
+        return <button key={label} type="button" aria-current={active ? 'page' : undefined} disabled={!enabled}
+          aria-describedby={enabled ? undefined : 'admin-navigation-note'} title={enabled ? undefined : `${label} is not available in this demo`} onClick={target ? () => navigate(target) : undefined}>
+          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : assetTheme && index === 2 ? 'usersActive' : icon} theme={assetTheme} /><span>{label}</span>
+        </button>
+      })}
       <p id="admin-navigation-note" className="av-dashboard-sr-only">Additional screens are not available in this demo.</p>
     </nav>
-    <div className="av-admin-sidebar-footer"><button type="button" onClick={onLogout}><AdminIcon name="logout" />Logout</button></div>
+    <div className="av-admin-sidebar-footer"><button type="button" onClick={onLogout}><AdminIcon name="logout" theme={assetTheme} />Logout</button></div>
   </>
 }
 
-export function AdminHeader({ user, theme, onThemeChange, onLogout }: {
+export function AdminHeader({ user, theme, onThemeChange, onLogout, assetTheme }: {
   user: User
   theme: DashboardTheme
   onThemeChange: (theme: DashboardTheme) => void
   onLogout: () => void
+  assetTheme?: DashboardTheme
 }) {
   return <>
     <div className="av-admin-header-title"><span>Administration</span><strong>Admin Workspace</strong></div>
     <label className="av-admin-search" title="Global search is not available in this demo">
-      <AdminIcon name="search" /><span className="av-dashboard-sr-only">Global search unavailable in this demo</span>
+      <AdminIcon name="search" theme={assetTheme} /><span className="av-dashboard-sr-only">Global search unavailable in this demo</span>
       <input type="search" placeholder="Search everything..." disabled />
     </label>
     <div className="av-admin-header-actions">
-      <button className="av-admin-notifications" type="button" disabled aria-label="Notifications unavailable in this demo" title="Notifications are not available in this demo"><AdminIcon name="notifications" /></button>
-      <button className="av-admin-theme" type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}><AdminIcon name="theme" /></button>
+      <button className="av-admin-notifications" type="button" disabled aria-label="Notifications unavailable in this demo" title="Notifications are not available in this demo"><AdminIcon name="notifications" theme={assetTheme} /></button>
+      <button className="av-admin-theme" type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}><AdminIcon name="theme" theme={assetTheme} /></button>
       <details className="av-admin-account">
-        <summary aria-label="Admin account menu"><span className="av-admin-avatar">AD</span><span className="av-admin-account-label"><strong>Admin</strong><span>AUREVIX HQ</span></span><AdminIcon name="accountChevron" /></summary>
+        <summary aria-label="Admin account menu"><span className="av-admin-avatar">AD</span><span className="av-admin-account-label"><strong>Admin</strong><span>AUREVIX HQ</span></span><AdminIcon name="accountChevron" theme={assetTheme} /></summary>
         <div className="av-admin-account-menu"><strong>{user.username}</strong><p>Demo Admin account</p><button type="button" onClick={onLogout}>Logout</button></div>
       </details>
     </div>
