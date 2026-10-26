@@ -1,6 +1,7 @@
 // Requires a DEMO production preview on 4173 and headless Chrome debugging on 9227.
 import { writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { demoPassword, demoUsers } from '../src/services/mock/data/demoUsers.ts'
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl)
 await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }))
@@ -21,10 +22,10 @@ const screenshot=async name=>{const r=await call('Page.captureScreenshot',{forma
 const pause=ms=>new Promise(r=>setTimeout(r,ms))
 const waitFor=async expression=>{for(let n=0;n<100;n++){if(await evaluate(expression))return;await pause(50)}throw new Error('Timed out: '+expression)}
 const setInput=(selector,value,select=false)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(${select?'HTMLSelectElement':'HTMLInputElement'}.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('${select?'change':'input'}',{bubbles:true}))})()`)
-const login=async username=>{await waitFor('!!document.querySelector("#username")');await setInput('#username',username);await setInput('#password','DemoOnly!27');await evaluate('document.querySelector("form").requestSubmit()')}
+const login=async username=>{await waitFor('!!document.querySelector("#username")');await setInput('#username',username);await setInput('#password',demoPassword);await evaluate('document.querySelector("form").requestSubmit()')}
 await login('demo.nethmi');await waitFor('document.querySelectorAll("[data-admin-kpi]").length===5');assert.equal(await evaluate('!!document.querySelector(".p01")'),false);await evaluate('document.querySelector(".av-admin-sidebar-footer button").click()')
-for(const username of ['demo.kavindu','demo.ishara','demo.pasindu','demo.senuri','demo.malith']){
- await login(username);await waitFor('!!document.querySelector(".aurevix-profile-card")');assert.equal(await evaluate('!!document.querySelector(".p01")'),false);await evaluate('document.querySelector(".aurevix-dashboard-header button").click()')
+for(const [role,shell,logout] of [['BranchManager','.bm-shell','.bm-logout'],['BranchStaff','.bs-shell','.bs-logout'],['WarehouseManager','.aurevix-profile-card','.aurevix-dashboard-header button'],['WarehouseStaff','.aurevix-profile-card','.aurevix-dashboard-header button'],['Supplier','.sp-shell','.sp-logout']]){
+ await login(demoUsers.find(user=>user.role===role).username);await waitFor('!!document.querySelector('+JSON.stringify(shell)+')');assert.equal(await evaluate('!!document.querySelector(".p01, .aurevix-admin")'),false);await evaluate('document.querySelector('+JSON.stringify(logout)+').click()')
 }
 await login('demo.dinuki');await waitFor('document.querySelectorAll(".p01-order").length===4')
 assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-metric]")].map(e=>Number(e.textContent))'),[12,5,3])
