@@ -49,15 +49,16 @@ export function AdminDialog({ title, subtitle, children, onClose, className = ''
   </dialog>
 }
 
-export function AccessField({ label, value, onChange, children, type = 'text', required = false, error, maxLength, readOnly, autoFocus }: {
+export function AccessField({ label, value, onChange, children, type = 'text', required = false, error, maxLength, readOnly, autoFocus, placeholder }: {
   label: string; value: string; onChange: (value: string) => void; children?: ReactNode; type?: string; required?: boolean
   error?: string; maxLength?: number; readOnly?: boolean; autoFocus?: boolean
+  placeholder?: string
 }) {
   const id = useId(), errorId = `${id}-error`
   const common = { id, value, required, autoFocus, 'aria-invalid': error ? true as const : undefined, 'aria-describedby': error ? errorId : undefined }
   return <div className="av-access-field"><label htmlFor={id}>{label}{required ? ' *' : ''}</label>
     {children ? <select {...common} disabled={readOnly} onChange={event => onChange(event.target.value)}>{children}</select>
-      : <input {...common} type={type} maxLength={maxLength} readOnly={readOnly} placeholder={label === 'Full Name' ? 'Enter full name' : label === 'Work Email' ? 'name@organization.example' : label.startsWith('Role name') ? 'e.g. Stock Auditor' : 'Describe this role'} onChange={event => onChange(event.target.value)} />}
+      : <input {...common} type={type} maxLength={maxLength} readOnly={readOnly} placeholder={placeholder ?? (label === 'Full Name' ? 'Enter full name' : label === 'Work Email' ? 'name@organization.example' : label.startsWith('Role name') ? 'e.g. Stock Auditor' : 'Describe this role')} onChange={event => onChange(event.target.value)} />}
     {error && <p className="av-access-field-error" id={errorId}>{error}</p>}
   </div>
 }

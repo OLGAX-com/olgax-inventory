@@ -4,6 +4,8 @@ Implemented from the directly inspected [approved Desktop Light frame, node 25:2
 
 The Admin workspace now also includes **User Accounts** and **Roles & Permissions**, using their inspected Light/Dark designs and dialog prototypes. See [Users & Roles implementation and verification](../../../../../docs/admin-users-roles.md) for navigation, demo actions, source IDs, changed files, and backend boundaries.
 
+**Product Catalog (A07)** and **Categories, Brands & Units (A08)** are available through Products. Their reciprocal navigation preserves saved demo changes and keeps Products active. A08 adds searchable references, forms, action menus, linked-product protection and descriptive unit conversion notes to the same in-memory service; A07 choices use active references. See [Product Catalog](../../../../../docs/admin-products.md) and [A08 implementation, files and verification](../../../../../docs/admin-references.md). The current Node suite has **52 passing tests**; the earlier milestone results below describe their original scopes.
+
 ## Scope and behavior
 
 - `App.tsx` enters this screen only for a **demo** session containing `Admin`, after the existing demo PurchasingManager condition. Existing role priority and every real-session destination are preserved.
@@ -11,7 +13,7 @@ The Admin workspace now also includes **User Accounts** and **Roles & Permission
 - All figures and activity are explicitly fictional. Admin data is a separate presentation snapshot; it does not aggregate or modify Purchasing's browser drafts.
 - Light/Dark uses App's existing in-memory theme. Mobile has a collapsible workspace menu; the account menu provides Logout at every width. Sidebar Logout uses the same callback.
 - The sidebar's unavailable-screen explanation is screen-reader-only and remains connected to the disabled navigation through `aria-describedby`. It adds no visible row below Chat. The existing main overview banner visibly labels all figures as fictional demo data.
-- Dashboard and Users & Roles navigation are available. The latter opens User Accounts by default; both new pages keep it active. Manage users and Permissions Quick Actions open their corresponding pages. Other navigation/actions, global search, and notifications remain unavailable. The chart's single illustrative period is text rather than an interactive selector; its accessible name and tooltip explicitly explain that period selection is unavailable.
+- Dashboard, Products and Users & Roles navigation are available. Users & Roles opens User Accounts by default; both access pages keep it active. Manage users and Permissions Quick Actions open their corresponding pages. Other navigation/actions, global search, and notifications remain unavailable. The chart's single illustrative period is text rather than an interactive selector; its accessible name and tooltip explicitly explain that period selection is unavailable.
 - No API endpoint, backend permission, schema, package, authentication persistence, or financial/stock workflow was introduced. The REAL service explicitly rejects access rather than returning demo data.
 
 The Light desktop frame is the visual source. Mobile and Dark are responsive adaptations using the existing app palette, not claims that additional approved Figma frames were inspected. The chart's final sample date is Oct 18 rather than the frame's Sep 18 so the fictional Sep 19–Oct 18 range is chronological. Meter fill widths agree with their displayed fixture values. Extra demo/unavailable labels identify the implemented behavior.

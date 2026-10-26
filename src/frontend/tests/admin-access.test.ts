@@ -95,8 +95,8 @@ test('every REAL access operation rejects without network requests or mock fallb
   } finally { globalThis.fetch = original }
 })
 
-test('Admin route parsing accepts only the three local destinations', () => {
-  for (const page of ['dashboard', 'users', 'roles'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
+test('Admin route parsing accepts only the known local destinations', () => {
+  for (const page of ['dashboard', 'users', 'roles', 'products', 'references'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
   for (const hash of ['', '#/admin/unknown', '#/purchasing/P01', '#/admin/users?role=Admin']) assert.equal(parseAdminPage(hash), 'dashboard')
 })
 

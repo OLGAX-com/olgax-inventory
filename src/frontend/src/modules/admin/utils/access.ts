@@ -5,6 +5,8 @@ export const emptyDirectoryFilters: DirectoryFilters = { search: '', roleId: '',
 export function parseAdminPage(hash: string): AdminPage {
   if (hash === '#/admin/users') return 'users'
   if (hash === '#/admin/roles') return 'roles'
+  if (hash === '#/admin/products') return 'products'
+  if (hash === '#/admin/references') return 'references'
   return 'dashboard'
 }
 export const adminPageHash = (page: AdminPage) => `#/admin/${page === 'dashboard' ? 'dashboard' : page}`
