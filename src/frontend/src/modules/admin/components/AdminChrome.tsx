@@ -36,12 +36,12 @@ export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, a
     <nav id="admin-workspace-navigation" className={`av-admin-nav${menuOpen ? ' av-admin-nav--open' : ''}`} aria-label="Admin navigation">
       <p className="av-admin-workspace-label">WORKSPACE</p>
       {navigation.map(({ label, icon }, index) => {
-        const target = index === 0 ? 'dashboard' : index === 1 ? 'products' : index === 2 ? 'users' : null
+        const target = index === 0 ? 'dashboard' : index === 1 ? 'products' : index === 2 ? 'users' : index === 3 ? 'branches' : null
         const enabled = target !== null && (target === 'dashboard' || !!onNavigate)
         const active = target === 'products' ? productsActive : target === 'users' ? activePage === 'users' || activePage === 'roles' : target !== null && target === activePage
         return <button key={label} type="button" aria-current={active ? 'page' : undefined} disabled={!enabled}
           aria-describedby={enabled ? undefined : 'admin-navigation-note'} title={enabled ? undefined : `${label} is not available in this demo`} onClick={target ? () => navigate(target) : undefined}>
-          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : productsActive && index === 1 ? 'productsActive' : productsActive && index === 2 ? 'usersInactive' : assetTheme && index === 2 ? 'usersActive' : icon} theme={assetTheme} /><span>{label}</span>
+          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : productsActive && index === 1 ? 'productsActive' : (productsActive || activePage === 'branches') && index === 2 ? 'usersInactive' : assetTheme && index === 2 ? 'usersActive' : activePage === 'branches' && index === 3 ? 'locationBranch' : icon} theme={assetTheme} /><span>{label}</span>
         </button>
       })}
       <p id="admin-navigation-note" className="av-dashboard-sr-only">Additional screens are not available in this demo.</p>

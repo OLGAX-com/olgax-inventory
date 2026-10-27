@@ -40,3 +40,5 @@ The PDFs and DOCX files are **outside this Git repository** and are not copied h
 - No final permission matrix, physical schema, API contract, measured test results, or formal SRS approval was supplied in the inspected sources.
 
 For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real API and database requirements remain applicable to real mode.
+
+For the implemented A06 frontend demo, its boundaries and verification commands, see [Admin Branches & Warehouses](admin-branches-warehouses.md).

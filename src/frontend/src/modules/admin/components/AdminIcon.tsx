@@ -3,9 +3,11 @@ import { adminAccessAssets, type AdminAccessIconName } from '../accessAssets'
 import { adminProductAssets, type AdminProductIconName } from '../productAssets'
 import { adminReferenceAssets, type AdminReferenceIconName } from '../referenceAssets'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
+import { adminLocationAssets, type AdminLocationIconName } from '../locationAssets'
 
-export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName; className?: string; theme?: DashboardTheme }) {
-  const asset = name in adminReferenceAssets ? adminReferenceAssets[name as AdminReferenceIconName][theme ?? 'light']
+export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName | AdminLocationIconName; className?: string; theme?: DashboardTheme }) {
+  const asset = name in adminLocationAssets ? adminLocationAssets[name as AdminLocationIconName][theme ?? 'light']
+    : name in adminReferenceAssets ? adminReferenceAssets[name as AdminReferenceIconName][theme ?? 'light']
     : name in adminProductAssets ? adminProductAssets[name as AdminProductIconName][theme ?? 'light']
     : theme && name in adminAccessAssets ? adminAccessAssets[name as AdminAccessIconName][theme]
     : name in adminAssets ? adminAssets[name as AdminIconName] : adminAccessAssets[name as AdminAccessIconName].light

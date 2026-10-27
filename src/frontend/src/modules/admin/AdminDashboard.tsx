@@ -16,6 +16,8 @@ import type { AdminPage } from './accessTypes'
 import { AdminProductCatalog } from './AdminProductCatalog'
 import { createAdminProductService } from './services/adminProductService'
 import { AdminReferences } from './AdminReferences'
+import { AdminLocations } from './AdminLocations'
+import { createAdminLocationService } from './services/adminLocationService'
 
 type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: AdminDashboardData }
 
@@ -32,6 +34,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   const [page, setPage] = useState(() => parseAdminPage(location.hash))
   const accessService = useMemo(() => createAdminAccessService(session.mode), [session.mode])
   const productService = useMemo(() => createAdminProductService(session.mode), [session.mode])
+  const locationService = useMemo(() => createAdminLocationService(session), [session])
   useEffect(() => {
     const change = () => setPage(parseAdminPage(location.hash))
     window.addEventListener('hashchange', change)
@@ -58,7 +61,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
     sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
     header={<AdminHeader user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={logout} assetTheme={theme} />}>
-    {page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} /> : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} /> : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
+    {page === 'branches' ? <AdminLocations service={locationService} theme={theme} /> : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} /> : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} /> : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
   </DashboardLayout>
 
   return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}
