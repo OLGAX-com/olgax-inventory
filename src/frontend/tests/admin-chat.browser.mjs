@@ -136,6 +136,38 @@ try {
   assert.equal(await evaluate('document.querySelectorAll(".av-settings-appearance button")[1].getAttribute("aria-pressed")'),'true')
   await chat(); await click('.av-dashboard-skip'); assert.equal(await evaluate('document.activeElement.id'),'admin-dashboard-content')
   assert.equal(await evaluate('location.hash'),'#/admin/chat')
+  // Merge regression: both session-owned features must survive reciprocal navigation.
+  await navigate(4); await waitFor('!!document.querySelector(".av-report-charts")')
+  await click('.av-report-period'); await click('.av-report-option-list button:first-child')
+  await waitFor('document.querySelector(".av-report-period").textContent.includes("Last 7") && !!document.querySelector(".av-report-charts")')
+  await click('.av-report-audit'); await waitFor('!!document.querySelector(".av-audit-events")')
+  assert.equal(await evaluate('location.hash'),'#/admin/audit-logs')
+  assert.equal(await evaluate('document.querySelector(".av-admin-nav [aria-current]").textContent.trim()'),'Reports')
+  await input('.av-audit-search input','PV-DEMO-008')
+  await waitFor('document.querySelectorAll("[data-audit-id]").length === 1')
+  assert.match(await evaluate('document.querySelector(".av-audit-details").textContent'),/PV-DEMO-008/)
+  await chat(); assert.equal(await evaluate('document.querySelector("textarea").value'),'Retained unsent draft')
+  assert.match(await messageText(),/Fictional A11 review message/)
+  assert.equal(await evaluate('document.querySelector(".av-admin-nav [aria-current]").textContent.trim()'),'Chat')
+  await evaluate('history.back()'); await waitFor('!!document.querySelector(".av-audit-events")')
+  assert.equal(await evaluate('document.querySelector(".av-audit-search input").value'),'PV-DEMO-008')
+  assert.equal(await evaluate('document.querySelector("[data-audit-id][aria-pressed=true]").dataset.auditId'),'LOG-002')
+  await click('.av-audit-reports'); await waitFor('!!document.querySelector(".av-report-charts")')
+  assert.match(await evaluate('document.querySelector(".av-report-period").textContent'),/Last 7/)
+  await click('.av-report-audit'); await waitFor('!!document.querySelector(".av-audit-events")')
+  await navigate(5); await waitFor('!!document.querySelector(".av-settings-appearance")')
+  assert.equal(await evaluate('document.querySelector(".av-settings-profile-fields input").value'),'Fictional retained A11 settings draft')
+  await evaluate('document.querySelectorAll(".av-settings-appearance button")[2].click()')
+  for (const theme of ['light','dark']) {
+    await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme}]})
+    await chat(); await waitFor('!!document.querySelector(".av-dashboard-layout--'+theme+'")')
+    await navigate(4); await waitFor('!!document.querySelector(".av-report-charts")')
+    await click('.av-report-audit'); await waitFor('!!document.querySelector(".av-audit-events") && !!document.querySelector(".av-dashboard-layout--'+theme+'")')
+    assert.equal(await evaluate('document.querySelector(".av-audit-search input").value'),'PV-DEMO-008')
+  }
+  await navigate(0); await waitFor('!!document.querySelector(".av-admin-recent-activity")')
+  assert.equal(await evaluate('[...document.querySelectorAll(".av-admin-recent-activity button,.av-admin-recent-activity a")].some(element=>/audit/i.test(element.textContent))'),false)
+  await chat()
   for (const value of [320,768]) {
     await width(value); await modal(); await lookup('nimal'); await waitFor('document.querySelectorAll(".av-a11-lookup-results li").length === 1')
     assert.ok(await evaluate('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'))
@@ -181,7 +213,7 @@ try {
     }
   } finally { await vite.close() }
   assert.equal(api.length,0); assert.deepEqual(errors,[])
-  console.log('PASS A11: direct/sidebar/history/skip navigation; Admin authorization/Purchasing isolation; directory and registered-only lookup; self/duplicate/invalid/no-results; modal cancel/focus/trapped Tab/arrows; unread/selection; local message validation/double-send suppression/previews/drafts; logout/reload resets; storage untouched; A04 drafts + Light/Dark/System/header override; 9 widths × 2 themes + mobile conversation/back; Figma desktop geometry; loading/error/retry/empty/search race/search failure/send failure/REAL unavailable; zero API requests/runtime errors. Screenshots: '+folder)
+  console.log('PASS A11: direct/sidebar/history/skip navigation; Admin authorization/Purchasing isolation; directory and registered-only lookup; self/duplicate/invalid/no-results; modal cancel/focus/trapped Tab/arrows; unread/selection; local message validation/double-send suppression/previews/drafts; logout/reload resets; storage untouched; A04 drafts + Light/Dark/System/header override; A09/A11 state isolation and history, A10 reciprocal navigation/filters, correct sidebar parents, removed Dashboard Audit button; 9 widths × 2 themes + mobile conversation/back; Figma desktop geometry; loading/error/retry/empty/search race/search failure/send failure/REAL unavailable; zero API requests/runtime errors. Screenshots: '+folder)
 } finally {
   if(priorStorage !== undefined) {
     await call('Page.navigate',{url:'http://127.0.0.1:4173/?a11-cleanup'})

@@ -105,8 +105,8 @@ test('Real mode, mismatched adapters and non-Admin roles reject every operation 
   }
   await assert.rejects(createAdminReportService(session, createAdminLocationService(real)).getReport(filters()), /unavailable in REAL mode/)
 })
-test('all Admin routes remain exact, Reports round-trips and no A09 route is introduced', () => {
-  for (const page of ['dashboard', 'users', 'roles', 'products', 'references', 'settings', 'branches', 'reports'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
+test('all Admin routes remain exact and Reports/Audit routes reject unsupported aliases', () => {
+  for (const page of ['dashboard', 'users', 'roles', 'products', 'references', 'settings', 'branches', 'reports', 'audit-logs'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
   for (const hash of ['#/admin/reports/unknown', '#/admin/reports?scope=all', '#/admin/Reports', '#/admin/audit']) assert.equal(parseAdminPage(hash), 'dashboard')
 })
 test('all six A10 SVG assets exist and preserve their exported geometry', async () => {

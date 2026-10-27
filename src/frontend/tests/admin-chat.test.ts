@@ -15,8 +15,8 @@ const actions = (session: Session) => {
 }
 
 test('A11 exact route coexists with all implemented Admin routes and rejects unknown suffixes', () => {
-  for (const page of ['chat', 'dashboard', 'settings', 'branches', 'products', 'references', 'reports', 'users', 'roles'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
-  for (const hash of ['#/admin/chat/other', '#/admin/chat?recipient=other', '#/admin/Chat', '#/admin/audit', '#/purchasing/P09']) assert.equal(parseAdminPage(hash), 'dashboard')
+  for (const page of ['chat', 'audit-logs', 'dashboard', 'settings', 'branches', 'products', 'references', 'reports', 'users', 'roles'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
+  for (const hash of ['#/admin/chat/other', '#/admin/chat?recipient=other', '#/admin/Chat', '#/admin/audit-logs/other', '#/admin/audit-logs?actor=other', '#/admin/audit', '#/purchasing/P09']) assert.equal(parseAdminPage(hash), 'dashboard')
 })
 test('A11 recipient directory uses existing registered identities only and carries no credentials', async () => {
   const snapshot = await createAdminPrivateChatService(identity()).load()
