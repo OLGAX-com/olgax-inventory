@@ -1,3 +1,4 @@
+import { WarehouseManagerPortal } from './modules/warehouse/WarehouseManagerModule';
 import { useState, type FormEvent } from 'react'
 import './App.css'
 import ForgotPasswordPage from './components/ForgotPasswordPage'
@@ -116,6 +117,15 @@ if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
       setVerification('')
       setError('')
     }} />
+  }
+
+  // Warehouse Manager Demo Portal — other roles continue using their existing routes.
+  if (
+    session !== null &&
+    session.mode === 'demo' &&
+    session.user.roles.includes('WarehouseManager')
+  ) {
+    return <WarehouseManagerPortal onLogout={() => setSession(null)} />;
   }
 
   if (session) {
