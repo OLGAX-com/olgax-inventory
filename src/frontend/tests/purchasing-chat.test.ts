@@ -11,10 +11,12 @@ function memory() {
   const values = new Map<string, string>([['another-module', 'preserve'], ['aurevix.purchasing.demo.v1', 'preserve-drafts']])
   return { values, getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) }, removeItem: (key: string) => { values.delete(key) } }
 }
-test('P09 route is dedicated; P10 and P11 remain unavailable', () => {
+test('P09 route coexists with unified Settings and P11 delivery tracking', () => {
   assert.deepEqual(parsePurchasingRoute(routeHash({ screen: 'P09' })), { screen: 'P09' })
-  assert.equal(parsePurchasingRoute('#/purchasing/P10').screen, 'P01')
-  assert.equal(parsePurchasingRoute('#/purchasing/P11').screen, 'P01')
+  assert.equal(parsePurchasingRoute('#/purchasing/P10').screen, 'P10Settings')
+  assert.deepEqual(parsePurchasingRoute('#/purchasing/P10Settings?section=security'), { screen: 'P10Settings', section: 'security' })
+  assert.equal(parsePurchasingRoute('#/purchasing/P11').screen, 'P11')
+  assert.equal(parsePurchasingRoute('#/purchasing/P12').screen, 'P01')
 })
 test('authorized username lookup, self exclusion and idempotent one-to-one creation', async () => {
   const storage = memory(), service = createPrivateChatService({ session, storage: () => storage })

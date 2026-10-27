@@ -44,9 +44,9 @@ const quickActions: { label: string; description: string; icon: AdminIconName }[
 ]
 
 export function QuickActions({ onNavigate }: { onNavigate?: (page: AdminPage) => void }) {
-  return <DashboardPanel title="Quick actions" subtitle="Administrative workflows · not available in this demo" className="av-admin-quick-actions">
+  return <DashboardPanel title="Quick actions" subtitle="Available Admin workflows · other actions are unavailable" className="av-admin-quick-actions">
     <div className="av-admin-quick-action-grid">{quickActions.map(({ label, description, icon }) => {
-      const target = label === 'Manage users' ? 'users' : label === 'Permissions' ? 'roles' : null
+      const target = label === 'Manage users' ? 'users' : label === 'Permissions' ? 'roles' : label === 'Manage branches' ? 'branches' : null
       const available = !!target && !!onNavigate
       return <button key={label} type="button" disabled={!available} aria-label={available ? label : `${label} — unavailable in this demo`} title={available ? undefined : `${label} is not available in this demo`} onClick={() => { if (target) onNavigate?.(target) }}>
       <span className="av-dashboard-icon-tile"><AdminIcon name={icon} /></span><span><strong>{label}</strong><small>{description}</small></span><AdminIcon name="actionArrow" className="av-admin-action-arrow" />

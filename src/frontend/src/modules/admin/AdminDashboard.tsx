@@ -20,6 +20,8 @@ import { AdminAccountSettings } from './AdminAccountSettings'
 import { createAdminSettingsService } from './services/adminSettingsService'
 import { useAdminAppearance } from './hooks/useAdminAppearance'
 import type { SettingsDraft } from './settingsTypes'
+import { AdminLocations } from './AdminLocations'
+import { createAdminLocationService } from './services/adminLocationService'
 
 type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: AdminDashboardData }
 
@@ -40,6 +42,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   const settingsService = useMemo(() => createAdminSettingsService(session, initialTheme), [session, initialTheme])
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
   const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange)
+  const locationService = useMemo(() => createAdminLocationService(session), [session])
   useEffect(() => {
     const change = () => setPage(parseAdminPage(location.hash))
     window.addEventListener('hashchange', change)
@@ -66,7 +69,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
     sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
     header={<AdminHeader user={session.user} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
-    {page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} /> : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} /> : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} /> : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
+    {page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} /> : page === 'branches' ? <AdminLocations service={locationService} theme={theme} /> : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} /> : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} /> : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
   </DashboardLayout>
 
   return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}

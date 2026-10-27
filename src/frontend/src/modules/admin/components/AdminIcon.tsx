@@ -4,9 +4,11 @@ import { adminProductAssets, type AdminProductIconName } from '../productAssets'
 import { adminReferenceAssets, type AdminReferenceIconName } from '../referenceAssets'
 import { adminSettingsAssets, type AdminSettingsIconName } from '../settingsAssets'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
+import { adminLocationAssets, type AdminLocationIconName } from '../locationAssets'
 
-export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName | AdminSettingsIconName; className?: string; theme?: DashboardTheme }) {
+export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName | AdminSettingsIconName | AdminLocationIconName; className?: string; theme?: DashboardTheme }) {
   const asset = name in adminSettingsAssets ? adminSettingsAssets[name as AdminSettingsIconName][theme ?? 'light']
+    : name in adminLocationAssets ? adminLocationAssets[name as AdminLocationIconName][theme ?? 'light']
     : name in adminReferenceAssets ? adminReferenceAssets[name as AdminReferenceIconName][theme ?? 'light']
     : name in adminProductAssets ? adminProductAssets[name as AdminProductIconName][theme ?? 'light']
     : theme && name in adminAccessAssets ? adminAccessAssets[name as AdminAccessIconName][theme]
