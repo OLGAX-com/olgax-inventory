@@ -1,5 +1,5 @@
 // Presentation contracts only. These are not JWT roles or a backend RBAC matrix.
-export type AdminPage = 'dashboard' | 'users' | 'roles' | 'products' | 'references' | 'branches'
+export type AdminPage = 'dashboard' | 'users' | 'roles' | 'products' | 'references' | 'settings' | 'branches'
 export type AccountStatus = 'Active' | 'Pending' | 'Inactive'
 export const accessScopes = ['Organization-wide', 'Branch Level', 'Warehouse Level'] as const
 export type AccessScope = typeof accessScopes[number]
