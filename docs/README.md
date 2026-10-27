@@ -42,3 +42,5 @@ The PDFs and DOCX files are **outside this Git repository** and are not copied h
 For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real API and database requirements remain applicable to real mode.
 
 For the implemented A06 frontend demo, its boundaries and verification commands, see [Admin Branches & Warehouses](admin-branches-warehouses.md).
+
+For the integrated reporting preview and data definitions, see [Admin Reports & Analytics](admin-reports-analytics.md).

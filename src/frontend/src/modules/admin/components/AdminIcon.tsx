@@ -5,9 +5,11 @@ import { adminReferenceAssets, type AdminReferenceIconName } from '../referenceA
 import { adminSettingsAssets, type AdminSettingsIconName } from '../settingsAssets'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { adminLocationAssets, type AdminLocationIconName } from '../locationAssets'
+import { adminReportAssets, type AdminReportIconName } from '../reportAssets'
 
-export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName | AdminSettingsIconName | AdminLocationIconName; className?: string; theme?: DashboardTheme }) {
-  const asset = name in adminSettingsAssets ? adminSettingsAssets[name as AdminSettingsIconName][theme ?? 'light']
+export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName | AdminSettingsIconName | AdminLocationIconName | AdminReportIconName; className?: string; theme?: DashboardTheme }) {
+  const asset = name in adminReportAssets ? adminReportAssets[name as AdminReportIconName][theme ?? 'light']
+    : name in adminSettingsAssets ? adminSettingsAssets[name as AdminSettingsIconName][theme ?? 'light']
     : name in adminLocationAssets ? adminLocationAssets[name as AdminLocationIconName][theme ?? 'light']
     : name in adminReferenceAssets ? adminReferenceAssets[name as AdminReferenceIconName][theme ?? 'light']
     : name in adminProductAssets ? adminProductAssets[name as AdminProductIconName][theme ?? 'light']

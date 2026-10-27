@@ -9,6 +9,7 @@ export function parseAdminPage(hash: string): AdminPage {
   if (hash === '#/admin/references') return 'references'
   if (hash === '#/admin/settings') return 'settings'
   if (hash === '#/admin/branches') return 'branches'
+  if (hash === '#/admin/reports') return 'reports'
   return 'dashboard'
 }
 export const adminPageHash = (page: AdminPage) => `#/admin/${page === 'dashboard' ? 'dashboard' : page}`
