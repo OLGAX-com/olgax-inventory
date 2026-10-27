@@ -17,7 +17,7 @@ File: [AUREVIX](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH). Screenshot
 | CSV Preview | 1229:3584 | 1229:3668 |
 | Export status | 1156:3711 | 1156:3719 |
 
-A09 is an explicitly unavailable, disabled control, with no audit route or broken link. Export interfaces generate no files, as specified by the prototypes. The export status label says Preview rather than implying a queued job.
+A09 is now available through **View Audit & Activity Logs →**, using `#/admin/audit-logs` with Reports as its active parent section. Browser history and the A09 return control preserve report filters. See [A09 implementation and read-only boundaries](admin-audit-logs.md). Export interfaces still generate no files, as specified by the prototypes. The export status label says Preview rather than implying a queued job.
 
 ## Integration and behavior
 

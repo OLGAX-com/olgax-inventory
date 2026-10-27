@@ -1,5 +1,7 @@
 # Admin Dashboard demo
 
+**Audit & Activity Logs (A09)** is available from A10 Reports, with reciprocal navigation and Reports highlighted as the parent section. It adds read-only fictional history, timestamp-based filters, search, selection, details, available Before/After data and pagination. Existing A04 System appearance/drafts and A06/A10 state remain intact. See [A09 implementation, security boundaries, changed files and tests](../../../../../docs/admin-audit-logs.md). The integrated Node suite has **122 passing tests**; older milestone counts below are historical.
+
 **Reports & Analytics (A10)** is available through Reports and the Dashboard View reports action. It preserves integrated A04 appearance/drafts and A06 location data. Functional demo period/location filters, KPI/chart calculations, and PDF/CSV preview interfaces use isolated fictional aggregates; Real reporting and file generation remain unavailable. See [A10 implementation, metric definitions, changed files and verification](../../../../../docs/admin-reports-analytics.md). The integrated Node suite has **109 passing tests**; older milestone counts below are historical.
 
 Implemented from the directly inspected [approved Desktop Light frame, node 25:2](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=25-2), including its screenshot, detailed design context, and semantic variables. The repository's Inter fonts and existing logo are reused. The downloaded Figma logo was byte-identical to `public/figma-assets/aurevix-logo.png`; no duplicate logo is retained.

@@ -11,7 +11,7 @@ import './reports.css'
 
 type LoadState = { status: 'loading' } | { status: 'error'; key: string; message: string } | { status: 'ready'; key: string; report: AdminReport; locations: AdminLocation[] }
 type Dialog = { kind: 'period' | 'locations' | 'formats' | 'custom'; position?: CSSProperties } | { kind: 'preview'; format: ReportFormat }
-export function AdminReports({ service, theme, filters, onFiltersChange }: { service: AdminReportService; theme: DashboardTheme; filters: ReportFilters; onFiltersChange: (filters: ReportFilters) => void }) {
+export function AdminReports({ service, theme, filters, onFiltersChange, onAudit }: { service: AdminReportService; theme: DashboardTheme; filters: ReportFilters; onFiltersChange: (filters: ReportFilters) => void; onAudit: () => void }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' }), [attempt, setAttempt] = useState(0), [dialog, setDialog] = useState<Dialog | null>(null)
   const origin = useRef<HTMLButtonElement | null>(null), requestKey = JSON.stringify(filters)
   useEffect(() => {
@@ -31,7 +31,7 @@ export function AdminReports({ service, theme, filters, onFiltersChange }: { ser
   const apply = (next: ReportFilters) => { onFiltersChange(next); close() }
   return <main className="av-admin-content av-report-content" id="admin-dashboard-content" tabIndex={-1}>
     <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A10</p><span className="av-access-demo-label">{service.mode === 'demo' ? 'DEMO · Fictional reports · No live data' : 'REAL MODE · Reports integration unavailable'}</span></div>
-    <div className="av-access-title-row"><div><h1>Reports &amp; Analytics</h1><p>Compare inventory positions and purchase activity</p></div><div className="av-access-heading-actions"><button type="button" className="av-access-secondary av-report-audit" disabled title="A09 Audit Logs is not implemented">Audit &amp; Activity Logs · unavailable</button></div></div>
+    <div className="av-access-title-row"><div><h1>Reports &amp; Analytics</h1><p>Compare inventory positions and purchase activity</p></div><div className="av-access-heading-actions"><button type="button" className="av-access-secondary av-report-audit" onClick={onAudit}>View Audit &amp; Activity Logs <span aria-hidden="true">→</span></button></div></div>
     <div className="av-report-banner" role="note"><AdminIcon name="referenceBanner" theme={theme} /><p>Explore inventory and purchasing insights.</p></div>
     <section className="av-report-filters" aria-labelledby="admin-report-filters-title"><h2 id="admin-report-filters-title">Report period &amp; locations</h2><div className="av-report-filter-controls">
       <button type="button" className="av-report-filter av-report-period" disabled={!ready} aria-haspopup="dialog" aria-expanded={dialog?.kind === 'period' || dialog?.kind === 'custom'} onClick={event => open('period', event.currentTarget)}><AdminIcon name="reportClock" theme={theme} />{reportPeriodLabel(filters)} <span aria-hidden="true">▾</span></button>
