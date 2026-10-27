@@ -25,6 +25,9 @@ import { createAdminLocationService } from './services/adminLocationService'
 import { AdminReports } from './AdminReports'
 import { createAdminReportService } from './services/adminReportService'
 import { emptyReportFilters } from './utils/reports'
+import { AdminPrivateChat } from './chat/AdminPrivateChat'
+import { createAdminPrivateChatService } from './chat/service'
+import type { AdminChatView } from './chat/types'
 import { AdminAuditLogs } from './AdminAuditLogs'
 import { createAdminAuditService } from './services/adminAuditService'
 import { emptyAuditFilters } from './utils/audit'
@@ -52,6 +55,8 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   const locationService = useMemo(() => createAdminLocationService(session), [session])
   const reportService = useMemo(() => createAdminReportService(session, locationService), [session, locationService])
   const [reportFilters, setReportFilters] = useState({ ...emptyReportFilters })
+  const chatService = useMemo(() => createAdminPrivateChatService(session), [session])
+  const [chatView, setChatView] = useState<AdminChatView>({ search: '', selectedId: 'demo-BranchStaff', drafts: {} })
   const auditService = useMemo(() => createAdminAuditService(session), [session])
   const [auditView, setAuditView] = useState<AuditViewState>({ filters: { ...emptyAuditFilters }, page: 1, selectedId: 'LOG-002' })
   useEffect(() => {
@@ -80,7 +85,14 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
     sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
     header={<AdminHeader user={session.user} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
-    {page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView} onReports={() => navigate('reports')} /> : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} /> : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} /> : page === 'branches' ? <AdminLocations service={locationService} theme={theme} /> : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} /> : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} /> : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
+    {page === 'chat' ? <AdminPrivateChat service={chatService} view={chatView} onViewChange={setChatView} />
+      : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView} onReports={() => navigate('reports')} />
+      : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} />
+      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} />
+      : page === 'branches' ? <AdminLocations service={locationService} theme={theme} />
+      : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} />
+      : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} />
+      : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
   </DashboardLayout>
 
   return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}
