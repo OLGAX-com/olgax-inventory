@@ -90,8 +90,8 @@ try {
   assert.match(await evaluate('document.querySelector(".av-admin-demo-notice").textContent'), /Fictional data/)
   assert.equal(await evaluate('!!document.querySelector(".aurevix-profile-card, .p01")'), false)
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-quick-action-grid button:disabled").length'), 2)
-  assert.equal(await evaluate('document.querySelectorAll(".av-admin-nav button:disabled").length'), 1)
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".av-admin-nav button:not(:disabled)")].map(button => button.textContent.trim())'), ['Dashboard', 'Products', 'Users & Roles', 'Branches', 'Reports', 'Settings'])
+  assert.equal(await evaluate('document.querySelectorAll(".av-admin-nav button:disabled").length'), 0)
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".av-admin-nav button:not(:disabled)")].map(button => button.textContent.trim())'), ['Dashboard', 'Products', 'Users & Roles', 'Branches', 'Reports', 'Settings', 'Chat'])
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-chart-bar").length'), 12)
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-seller-list li").length'), 3)
   // Keep the sidebar explanation accessible without adding a visible layout row.
