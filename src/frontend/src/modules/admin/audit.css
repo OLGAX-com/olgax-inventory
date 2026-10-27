@@ -1,0 +1,84 @@
+/* A09 only; existing Admin shell and Light/Dark/System mechanism are unchanged. */
+body:has(.av-admin-access--audit-logs) { min-width: 0; }
+.av-admin-access--audit-logs { --audit-selected: #eaf2ff; --audit-selection-border: #60a5fa; --audit-comparison: #f1f5f9; }
+.av-admin-access--audit-logs.av-dashboard-layout--dark { --audit-selected: #193c65; --audit-comparison: #334155; }
+.av-admin-access .av-audit-content { padding: 30px 28px 28px 34px; }
+.av-audit-content:focus { outline: none; }
+.av-admin-access--audit-logs .av-access-title-row > div > p { font-size: 14px; line-height: 1.3; }
+.av-admin-access--audit-logs .av-audit-reports { min-height: 37px; justify-content: center; border-radius: 8px; }
+.av-admin-access--audit-logs .av-audit-banner { display: flex; align-items: center; gap: 13px; min-height: 39px; margin-top: 23px; padding: 10px 12px; border-radius: 10px; background: var(--dashboard-tint); color: var(--dashboard-copy); font-size: 12px; }
+.av-admin-access--audit-logs .av-audit-filters { margin-top: 26px; padding: 15px 20px 20px; min-height: 120px; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
+.av-admin-access--audit-logs .av-audit-filters h2 { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.av-admin-access--audit-logs .av-audit-filter-controls { display: grid; grid-template-columns: minmax(0, 470fr) minmax(0, 265fr) minmax(0, 287fr); gap: 20px; margin-top: 16px; }
+.av-admin-access--audit-logs .av-audit-filter-controls > label { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 45px; padding: 0 13px; border-radius: 11px; background: var(--dashboard-subtle); }
+.av-admin-access--audit-logs .av-audit-filter-controls input, .av-admin-access--audit-logs .av-audit-filter-controls select { width: 100%; min-width: 0; min-height: 43px; padding: 0; border: 0; background: transparent; color: var(--dashboard-text); font-size: 12px; }
+.av-admin-access--audit-logs .av-audit-columns { display: grid; grid-template-columns: minmax(0, 680fr) minmax(0, 405fr); gap: 23px; margin-top: 20px; }
+.av-admin-access--audit-logs .av-audit-history, .av-admin-access--audit-logs .av-audit-details { min-width: 0; min-height: 560px; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
+.av-admin-access--audit-logs .av-audit-history { display: flex; flex-direction: column; padding: 18px 17px 12px; }
+.av-admin-access--audit-logs .av-audit-history > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px; }
+.av-admin-access--audit-logs .av-audit-history h2 { font-size: 19px; font-weight: 600; line-height: 1.3; }
+.av-admin-access--audit-logs .av-audit-policy { flex: none; padding: 6px 11px; border-radius: 13px; background: var(--dashboard-tint); color: var(--dashboard-primary); font-size: 11px; font-weight: 600; }
+.av-admin-access--audit-logs .av-audit-history-caption { margin: 10px 2px 0; color: var(--dashboard-muted); font-size: 11px; line-height: 1.5; }
+.av-admin-access--audit-logs .av-audit-events { display: grid; gap: 4px; padding: 0; margin: 16px 0 0; list-style: none; }
+.av-admin-access--audit-logs .av-audit-events > li { min-width: 0; }
+.av-admin-access--audit-logs .av-audit-events button { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 77px; padding: 10px 11px; border: 1.5px solid transparent; border-radius: 10px; background: var(--dashboard-subtle); color: var(--dashboard-text); text-align: left; }
+.av-admin-access--audit-logs.av-dashboard-layout--dark .av-audit-events button { background: transparent; }
+.av-admin-access--audit-logs .av-audit-events button[aria-pressed=true] { border-color: var(--audit-selection-border); background: var(--audit-selected); }
+.av-admin-access--audit-logs .av-audit-event-icon { display: grid; place-items: center; flex: none; width: 43px; height: 43px; border-radius: 11px; background: var(--dashboard-tint); }
+.av-admin-access--audit-logs .av-audit-event-copy { flex: 1; min-width: 0; }
+.av-admin-access--audit-logs .av-audit-event-copy strong { display: block; padding-right: 78px; font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.av-admin-access--audit-logs .av-audit-event-copy > span, .av-admin-access--audit-logs .av-audit-event-copy > time { display: block; margin-top: 5px; font-size: 11px; line-height: 1.3; color: var(--dashboard-copy); }
+.av-admin-access--audit-logs .av-audit-event-copy > time { margin-top: 4px; color: var(--dashboard-muted); }
+.av-admin-access--audit-logs .av-audit-events button > small { position: absolute; top: 10px; right: 16px; color: var(--dashboard-primary); font-size: 10px; font-weight: 600; }
+.av-admin-access--audit-logs .av-audit-history footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: auto; padding: 32px 1px 0; font-size: 11px; color: var(--dashboard-muted); }
+.av-admin-access--audit-logs .av-audit-history footer nav { display: flex; align-items: center; gap: 10px; }
+.av-admin-access--audit-logs .av-audit-history footer button { min-width: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; color: var(--dashboard-copy); font-size: 16px; }
+.av-admin-access--audit-logs .av-audit-history footer button:disabled { opacity: .45; cursor: default; }
+.av-admin-access--audit-logs .av-audit-details { padding: 22px 20px 10px; }
+.av-admin-access--audit-logs .av-audit-details h2 { margin-left: 2px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.av-admin-access--audit-logs .av-audit-event-id { display: inline-flex; align-items: center; min-height: 26px; min-width: 140px; margin: 20px 0 0 2px; padding: 5px 11px; border-radius: 13px; background: var(--dashboard-tint); color: var(--dashboard-primary); font-size: 11px; font-weight: 600; }
+.av-admin-access--audit-logs .av-audit-details h3 { margin-top: 12px; font-size: 13px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.av-admin-access--audit-logs .av-audit-properties { display: grid; gap: 5px; margin: 18px 0 0; }
+.av-admin-access--audit-logs .av-audit-properties > div { min-height: 50px; padding: 7px 12px; border-radius: 8px; background: var(--dashboard-subtle); }
+.av-admin-access--audit-logs.av-dashboard-layout--dark .av-audit-properties > div { background: transparent; }
+.av-admin-access--audit-logs .av-audit-properties dt { color: var(--dashboard-muted); font-size: 12px; font-weight: 600; line-height: 1.3; }
+.av-admin-access--audit-logs .av-audit-properties dd { margin: 4px 0 0; color: var(--dashboard-text); font-size: 12px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.av-admin-access--audit-logs .av-audit-properties > div:first-child dd { font-size: 11px; }
+.av-admin-access--audit-logs .av-audit-comparison { margin-top: 15px; }
+.av-admin-access--audit-logs .av-audit-comparison h4 { margin: 0; font-size: 11px; font-weight: 600; line-height: 1.5; color: var(--dashboard-muted); }
+.av-admin-access--audit-logs .av-audit-comparison dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 11px 0 0; }
+.av-admin-access--audit-logs .av-audit-comparison dl > div { min-height: 63px; padding: 8px 11px; border-radius: 7px; background: var(--audit-comparison); }
+.av-admin-access--audit-logs .av-audit-comparison dt { font-size: 10px; font-weight: 600; color: var(--dashboard-muted); }
+.av-admin-access--audit-logs .av-audit-comparison dd { margin: 13px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.av-admin-access--audit-logs .av-audit-details-note { margin-top: 12px; font-size: 10px; line-height: 1.5; color: var(--dashboard-muted); }
+.av-admin-access--audit-logs .av-audit-no-comparison, .av-admin-access--audit-logs .av-audit-detail-empty { margin-top: 16px; color: var(--dashboard-muted); font-size: 12px; line-height: 1.7; }
+.av-admin-access--audit-logs .av-audit-policy-note { margin-top: 14px; color: var(--dashboard-muted); font-size: 10px; line-height: 1.7; }
+.av-admin-access--audit-logs .av-audit-empty { margin: 24px 0; padding: 18px; background: var(--dashboard-subtle); border-radius: 10px; }
+.av-admin-access--audit-logs .av-audit-empty h3 { font-size: 16px; }
+.av-admin-access--audit-logs .av-audit-empty p { margin-top: 10px; font-size: 12px; line-height: 1.7; color: var(--dashboard-copy); }
+.av-admin-access--audit-logs .av-audit-empty button { margin-top: 14px; }
+.av-admin-access--audit-logs .av-audit-details-link { display: none; }
+@media (max-width: 1200px) {
+  .av-admin-access--audit-logs .av-audit-columns { grid-template-columns: minmax(0, 1fr); }
+  .av-admin-access--audit-logs .av-audit-details-link { display: inline-block; margin: 14px 2px 0; align-self: flex-start; color: var(--dashboard-primary); font-size: 12px; }
+  .av-admin-access--audit-logs .av-audit-details { min-height: 0; }
+  .av-admin-access--audit-logs .av-audit-filter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .av-admin-access--audit-logs .av-audit-search { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .av-admin-access .av-audit-content { padding: 24px 16px 28px; }
+  .av-admin-access--audit-logs .av-access-eyebrow-row, .av-admin-access--audit-logs .av-access-title-row { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .av-admin-access--audit-logs .av-access-title-row h1 { font-size: 25px; margin-top: 12px; }
+  .av-admin-access--audit-logs .av-access-heading-actions { margin: 0; width: 100%; }
+  .av-admin-access--audit-logs .av-audit-reports { width: 100%; }
+  .av-admin-access--audit-logs .av-audit-filter-controls { grid-template-columns: minmax(0, 1fr); }
+  .av-admin-access--audit-logs .av-audit-filters { padding: 16px 12px; }
+  .av-admin-access--audit-logs .av-audit-history { padding: 18px 12px 12px; }
+  .av-admin-access--audit-logs .av-audit-history > header { flex-wrap: wrap; }
+  .av-admin-access--audit-logs .av-audit-history h2 { font-size: 18px; }
+  .av-admin-access--audit-logs .av-audit-event-icon { width: 35px; height: 35px; }
+  .av-admin-access--audit-logs .av-audit-events button { align-items: flex-start; gap: 10px; }
+  .av-admin-access--audit-logs .av-audit-event-copy strong { padding-right: 0; font-size: 12px; }
+  .av-admin-access--audit-logs .av-audit-events button[aria-pressed=true] .av-audit-event-copy { padding-top: 19px; }
+  .av-admin-access--audit-logs .av-audit-details { padding: 20px 14px 14px; }
+}
