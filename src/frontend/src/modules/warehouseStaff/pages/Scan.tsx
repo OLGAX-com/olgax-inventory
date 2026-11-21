@@ -1,0 +1,551 @@
+import { useState } from 'react'
+import {
+  WarehouseStaffTitle,
+  WarehouseStaffMetrics,
+  WarehouseStaffPanel,
+} from '../components/WarehouseStaffChrome'
+import { ManualSkuModal, WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
+import { useWarehouseStaff } from '../warehouseStaffDemo'
+
+export function Scan() {
+  const { products, activities, exceptions, updateStock, addException } = useWarehouseStaff()
+
+  const [selectedSku, setSelectedSku] = useState('SKU-R25')
+  const [barcodeInput, setBarcodeInput] = useState('')
+  const [quantityInput, setQuantityInput] = useState('80')
+  const [expiryInput, setExpiryInput] = useState('2027-02-28')
+  const [destBin, setDestBin] = useState('Bin A01')
+  const [cameraActive, setCameraActive] = useState(false)
+  const [scannerMode, setScannerMode] = useState<'camera' | 'barcode'>('camera')
+  const [manualSkuModalOpen, setManualSkuModalOpen] = useState(false)
+  const [feedbackModal, setFeedbackModal] = useState<{
+    title: string
+    badgeText: string
+    description: string
+    summaryTitle: string
+    details: React.ReactNode
+    backLabel: string
+    tone: 'green' | 'red' | 'amber' | 'blue'
+  } | null>(null)
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const activeProduct = products.find((p) => p.sku === selectedSku) || products[0]
+
+  function handleIdentify() {
+    const term = barcodeInput.trim()
+    if (!term) return
+    const match = products.find(
+      (p) =>
+        p.barcode === term ||
+        p.sku.toLowerCase() === term.toLowerCase() ||
+        p.name.toLowerCase().includes(term.toLowerCase())
+    )
+    if (match) {
+      setSelectedSku(match.sku)
+      setQuantityInput(String(match.stock))
+      setExpiryInput(match.expiry)
+      setDestBin(match.bin)
+      setErrorMessage('')
+      setBarcodeInput('')
+      setFeedbackModal({
+        title: 'Product identified successfully!',
+        badgeText: 'PRODUCT VERIFIED',
+        description: `Verified ${match.name} in Central Warehouse sample catalog.`,
+        summaryTitle: 'PRODUCT SPECIFICATION',
+        details: (
+          <>
+            <div className="ws-modal-item-row">
+              <span style={{ color: 'var(--ws-muted)' }}>Product</span>
+              <strong>{match.name}</strong>
+            </div>
+            <div className="ws-modal-item-row">
+              <span style={{ color: 'var(--ws-muted)' }}>SKU / Barcode</span>
+              <strong>
+                {match.sku} · {match.barcode}
+              </strong>
+            </div>
+            <div className="ws-modal-item-row">
+              <span style={{ color: 'var(--ws-muted)' }}>Current Stock</span>
+              <strong>{match.stock} units</strong>
+            </div>
+            <div className="ws-modal-item-row">
+              <span style={{ color: 'var(--ws-muted)' }}>Storage Location</span>
+              <strong>
+                {match.zoneEmoji} {match.zone} / {match.bin}
+              </strong>
+            </div>
+          </>
+        ),
+        backLabel: 'Back to Scan',
+        tone: 'green',
+      })
+    } else {
+      setErrorMessage('Barcode or SKU not found in warehouse inventory.')
+    }
+  }
+
+  function handleStockUpdate() {
+    const qty = Number(quantityInput)
+    if (isNaN(qty) || qty < 0 || !Number.isInteger(qty)) {
+      setErrorMessage('Please enter a valid positive whole number for stock quantity.')
+      return
+    }
+    setErrorMessage('')
+    updateStock(activeProduct.sku, qty, destBin)
+    setFeedbackModal({
+      title: 'Stock received successfully!',
+      badgeText: 'STOCK RECEIPT SAVED',
+      description:
+        'The inbound receipt has been recorded for Central Warehouse. Verify the destination bin before putaway.',
+      summaryTitle: 'STOCK RECEIPT SUMMARY',
+      details: (
+        <>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Product</span>
+            <strong>{activeProduct.name}</strong>
+          </div>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Received Stock</span>
+            <strong>{qty} units</strong>
+          </div>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Batch Reference</span>
+            <strong>{activeProduct.batch}</strong>
+          </div>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Destination Bin</span>
+            <strong>
+              {activeProduct.zoneEmoji} {activeProduct.zone} / {destBin}
+            </strong>
+          </div>
+        </>
+      ),
+      backLabel: 'Back to Scan',
+      tone: 'green',
+    })
+  }
+
+  function handleReport(type: 'Damaged' | 'Expired' | 'Near Expiry') {
+    const id = addException({
+      sku: activeProduct.sku,
+      product: activeProduct.name,
+      type,
+      source: 'Stored stock',
+      qty: 2,
+      batch: activeProduct.batch,
+      note: `Reported from Scan Products page for ${activeProduct.name}`,
+      location: `${activeProduct.zone} / ${activeProduct.bin}`,
+    })
+
+    setFeedbackModal({
+      title: `${type} report sent!`,
+      badgeText: `${type.toUpperCase()} FLAGGED`,
+      description:
+        'The exception has been dispatched to the Warehouse Manager. Quarantine affected units in holding area.',
+      summaryTitle: 'EXCEPTION DETAILS',
+      details: (
+        <>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Case Reference</span>
+            <strong>{id}</strong>
+          </div>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Item</span>
+            <strong>{activeProduct.name}</strong>
+          </div>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Condition Flag</span>
+            <strong>{type}</strong>
+          </div>
+        </>
+      ),
+      backLabel: 'Back to Scan',
+      tone: type === 'Damaged' || type === 'Expired' ? 'red' : 'amber',
+    })
+  }
+
+  return (
+    <>
+      <WarehouseStaffTitle
+        eyebrow="SCAN"
+        title="Scan & Identify Products"
+        description="Scan warehouse barcodes or enter a product SKU to verify stock identity, receive stock and report exceptions."
+      />
+
+      <WarehouseStaffMetrics
+        cards={[
+          {
+            title: 'PRODUCTS SCANNED',
+            value: '128',
+            caption: 'Recorded this shift',
+            accentColor: '#2563eb',
+          },
+          {
+            title: 'STOCK RECEIVED',
+            value: '30 units',
+            caption: 'Latest shipment receipt',
+            accentColor: '#15803d',
+          },
+          {
+            title: 'OPEN EXCEPTIONS',
+            value: String(exceptions.length).padStart(2, '0'),
+            caption: 'Damage / expiry flagged',
+            accentColor: '#bd4850',
+          },
+          {
+            title: 'PENDING PUTAWAY',
+            value: '12 units',
+            caption: 'Awaiting bin assignment',
+            accentColor: '#a76813',
+          },
+        ]}
+      />
+
+      <div className="ws-grid-2-1">
+        {/* Left: Barcode Scanner Workspace (Figma 575:2549) */}
+        <WarehouseStaffPanel
+          title="Barcode scanner workspace"
+          description="Use your device camera or a connected handheld barcode scanner."
+        >
+          <div className="ws-scanner-modes">
+            <button
+              type="button"
+              className={scannerMode === 'camera' ? 'active' : ''}
+              onClick={() => setScannerMode('camera')}
+            >
+              ▣ &nbsp; Camera Scan
+            </button>
+            <button
+              type="button"
+              className={scannerMode === 'barcode' ? 'active' : ''}
+              onClick={() => setScannerMode('barcode')}
+            >
+              ⌕ &nbsp; Enter Barcode
+            </button>
+          </div>
+
+          <div className={`ws-viewfinder-box ${cameraActive ? 'ws-camera-active' : ''}`}>
+            {cameraActive && <div className="ws-laser-line" />}
+            <div className="ws-viewfinder-reticle">
+              <div className="ws-corner-tl" />
+              <div className="ws-corner-tr" />
+              <div className="ws-corner-bl" />
+              <div className="ws-corner-br" />
+              <div className="ws-barcode-art">|||| ||| ||||| || |||||| | |||||</div>
+            </div>
+            <span className="ws-viewfinder-hint">
+              {cameraActive ? 'Scanning active... hold barcode steady' : 'Center barcode inside the reticle'}
+            </span>
+          </div>
+
+          <div className="ws-scan-actions">
+            <button
+              type="button"
+              className={cameraActive ? 'ws-btn-secondary' : 'ws-btn-primary'}
+              style={{ flex: 1 }}
+              onClick={() => setCameraActive(!cameraActive)}
+            >
+              ▣ &nbsp; {cameraActive ? 'Stop Camera' : 'Start Camera'}
+            </button>
+            <button
+              type="button"
+              className="ws-btn-secondary"
+              style={{ flex: 1 }}
+              onClick={() => setManualSkuModalOpen(true)}
+            >
+              ⌕ &nbsp; Enter SKU / Barcode
+            </button>
+          </div>
+
+          <div className="ws-barcode-input-row">
+            <input
+              value={barcodeInput}
+              onChange={(e) => setBarcodeInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleIdentify()}
+              placeholder="e.g. 4790123456796 or SKU-R25"
+              aria-label="Barcode input"
+            />
+            <button type="button" className="ws-btn-primary" onClick={handleIdentify}>
+              Identify Product
+            </button>
+          </div>
+
+          {errorMessage && (
+            <p style={{ color: 'var(--ws-red)', fontSize: '12px', margin: '8px 0 0' }}>{errorMessage}</p>
+          )}
+        </WarehouseStaffPanel>
+
+        {/* Right: Scanned Product Details (Figma 575:2549) */}
+        <WarehouseStaffPanel title="Scanned product details" description="Central Warehouse sample catalog">
+          <div className="ws-product-hero">
+            <div className="ws-product-hero-info">
+              <div className="ws-product-hero-icon">{activeProduct.zoneEmoji}</div>
+              <div>
+                <strong>{activeProduct.name}</strong>
+                <small>
+                  {activeProduct.sku} · {activeProduct.category}
+                </small>
+              </div>
+            </div>
+            <span className="ws-pill ws-pill--green">✓ Verified</span>
+          </div>
+
+          <div className="ws-kv-row">
+            <small>BARCODE</small>
+            <strong>{activeProduct.barcode}</strong>
+          </div>
+          <div className="ws-kv-row">
+            <small>SUPPLIER</small>
+            <strong>{activeProduct.supplier}</strong>
+          </div>
+          <div className="ws-kv-row">
+            <small>CURRENT STOCK</small>
+            <strong>{activeProduct.stock} units</strong>
+          </div>
+          <div className="ws-kv-row">
+            <small>BATCH NUMBER</small>
+            <strong>{activeProduct.batch}</strong>
+          </div>
+          <div className="ws-kv-row">
+            <small>EXPIRY DATE</small>
+            <strong>{activeProduct.expiry}</strong>
+          </div>
+          <div className="ws-kv-row">
+            <small>ASSIGNED BIN</small>
+            <strong>
+              {activeProduct.zoneEmoji} {activeProduct.zone} / {activeProduct.bin}
+            </strong>
+          </div>
+
+          <div
+            style={{
+              marginTop: '14px',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              background: 'var(--ws-green-light)',
+              color: 'var(--ws-green)',
+              fontSize: '11px',
+              fontWeight: 600,
+            }}
+          >
+            ✓ &nbsp; Product verified — ready for putaway
+          </div>
+        </WarehouseStaffPanel>
+      </div>
+
+      <div className="ws-grid-2">
+        {/* Receive & Update Stock Form */}
+        <WarehouseStaffPanel
+          title="Receive & update warehouse stock"
+          description="Confirm physical stock count after scanning the shipment."
+        >
+          <div className="ws-form-grid">
+            <label>
+              CURRENT COUNT
+              <input value={`${activeProduct.stock} units`} readOnly />
+            </label>
+            <label>
+              RECEIVED QUANTITY
+              <input
+                type="number"
+                min="0"
+                value={quantityInput}
+                onChange={(e) => setQuantityInput(e.target.value)}
+              />
+            </label>
+            <label className="ws-col-full">
+              EXPIRY DATE *
+              <input
+                type="date"
+                value={expiryInput}
+                onChange={(e) => setExpiryInput(e.target.value)}
+              />
+            </label>
+            <label className="ws-col-full">
+              DESTINATION BIN
+              <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
+                <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Dry Goods)</option>
+                <option value="Bin A04">Zone A / Rack 02 / Bin A04 (Grains)</option>
+                <option value="Bin C02">Zone C / Rack 02 / Bin C02 (Chilled)</option>
+                <option value="Bin C05">Zone C / Rack 03 / Bin C05 (Cold Reserve)</option>
+                <option value="Bin B02">Zone B / Rack 01 / Bin B02 (Cleaning)</option>
+                <option value="Bin Q01">Zone Q / Quarantine Holding Q1</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="ws-info-box" style={{ marginTop: '16px' }}>
+            <span>ℹ</span>
+            <div>
+              <strong>Expiry monitoring</strong>
+              <p>Alert the warehouse manager when batch shelf life drops below 30 days.</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="ws-btn-primary ws-btn-wide"
+            style={{ marginTop: '16px', minHeight: '44px' }}
+            onClick={handleStockUpdate}
+          >
+            ✓ &nbsp; Confirm Stock Receipt
+          </button>
+        </WarehouseStaffPanel>
+
+        {/* Product Condition Reports */}
+        <WarehouseStaffPanel
+          title="Product condition reports"
+          description="Flag damaged, expired or near-expiry goods for manager action."
+        >
+          <div className="ws-action-list">
+            <button
+              type="button"
+              className="ws-action-btn"
+              onClick={() => handleReport('Damaged')}
+            >
+              <div
+                className="ws-action-icon-wrap"
+                style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
+              >
+                !
+              </div>
+              <div className="ws-action-text">
+                <strong>Damaged Product</strong>
+                <small>Broken packaging, leakage or torn sack</small>
+              </div>
+              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
+                Report Damage →
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="ws-action-btn"
+              onClick={() => handleReport('Expired')}
+            >
+              <div
+                className="ws-action-icon-wrap"
+                style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
+              >
+                ×
+              </div>
+              <div className="ws-action-text">
+                <strong>Expired Product</strong>
+                <small>Expired stock must be quarantined immediately</small>
+              </div>
+              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
+                Report Expiry →
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="ws-action-btn"
+              onClick={() => handleReport('Near Expiry')}
+            >
+              <div
+                className="ws-action-icon-wrap"
+                style={{ background: 'var(--ws-amber-light)', color: 'var(--ws-amber)' }}
+              >
+                ⌛
+              </div>
+              <div className="ws-action-text">
+                <strong>Near-Expiry Product</strong>
+                <small>Stock nearing shelf-life warning threshold</small>
+              </div>
+              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
+                Flag for Review →
+              </span>
+            </button>
+          </div>
+
+          <div className="ws-info-box" style={{ marginTop: '16px' }}>
+            <span>◈</span>
+            <div>
+              <strong>Expiry alerts to Warehouse Manager</strong>
+              <p>1. Scan product and verify batch expiry date.</p>
+              <p>2. Record stock receipt with exact destination bin.</p>
+              <p>3. Automatic alerts trigger if expiration is within critical window.</p>
+            </div>
+          </div>
+        </WarehouseStaffPanel>
+      </div>
+
+      {/* Recent Scans Table */}
+      <WarehouseStaffPanel
+        title="Recent warehouse scans & movements"
+        description="Latest scanned items at Central Warehouse"
+      >
+        <div className="ws-table-container">
+          <table className="ws-table">
+            <thead>
+              <tr>
+                <th>PRODUCT / SKU</th>
+                <th>SCAN TYPE</th>
+                <th>QUANTITY</th>
+                <th>LOCATION</th>
+                <th>TIME</th>
+                <th>STATUS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {activities.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <strong>
+                      {a.product} · {a.sku}
+                    </strong>
+                  </td>
+                  <td>{a.action}</td>
+                  <td>{a.qty} units</td>
+                  <td>{a.location}</td>
+                  <td>{a.time}</td>
+                  <td>
+                    <span
+                      className={`ws-pill ${
+                        a.status === 'Verified' || a.status === 'Scanned' || a.status === 'Received'
+                          ? 'ws-pill--green'
+                          : a.status === 'Flagged'
+                          ? 'ws-pill--red'
+                          : 'ws-pill--blue'
+                      }`}
+                    >
+                      {a.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </WarehouseStaffPanel>
+
+      {/* Modals */}
+      {manualSkuModalOpen && (
+        <ManualSkuModal
+          onClose={() => setManualSkuModalOpen(false)}
+          onIdentified={(prod) => {
+            setSelectedSku(prod.sku)
+            setQuantityInput(String(prod.stock))
+            setExpiryInput(prod.expiry)
+            setDestBin(prod.bin)
+            setManualSkuModalOpen(false)
+          }}
+        />
+      )}
+
+      {feedbackModal && (
+        <WarehouseConfirmModal
+          title={feedbackModal.title}
+          badgeText={feedbackModal.badgeText}
+          description={feedbackModal.description}
+          summaryTitle={feedbackModal.summaryTitle}
+          details={feedbackModal.details}
+          backLabel={feedbackModal.backLabel}
+          onClose={() => setFeedbackModal(null)}
+          tone={feedbackModal.tone}
+        />
+      )}
+    </>
+  )
+}
