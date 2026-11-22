@@ -12,6 +12,7 @@ import { PurchasingModule } from './modules/purchasing/PurchasingModule'
 import { AdminDashboard } from './modules/admin/AdminDashboard'
 import { BranchManagerModule } from './modules/branch/BranchManagerModule'
 import { BranchStaffModule } from './modules/branchStaff/BranchStaffModule'
+import { WarehouseStaffModule } from './modules/warehouseStaff/WarehouseStaffModule'
 import { SupplierModule } from './modules/supplier/SupplierModule'
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
@@ -111,6 +112,15 @@ if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
   }} />
 }
 
+// Warehouse Staff is a dedicated frontend role adhering to Figma design.
+if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
+  return <WarehouseStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
+    setSession(null)
+    setVerification('')
+    setError('')
+  }} />
+}
+
   if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
     return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
       setSession(null)
@@ -125,7 +135,18 @@ if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
     session.mode === 'demo' &&
     session.user.roles.includes('WarehouseManager')
   ) {
-    return <WarehouseManagerPortal onLogout={() => setSession(null)} />;
+    return (
+      <WarehouseManagerPortal
+        session={session}
+        theme={theme}
+        onThemeChange={setTheme}
+        onLogout={() => {
+          setSession(null)
+          setVerification('')
+          setError('')
+        }}
+      />
+    )
   }
 
   if (session) {

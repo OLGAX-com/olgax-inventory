@@ -1,359 +1,139 @@
-import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import './warehouse-manager.css';
-type Theme = 'light' | 'dark';
-type Page = 'Home' | 'Warehouse Inventory' | 'Request' | 'Stock Adjustments' | 'Storage Locations' | 'Exceptions' | 'Staff Details' | 'History' | 'Reports' | 'Profile' | 'Settings' | 'Chat';
-type Modal = {
-    title: string;
-    description?: string;
-    content?: ReactNode;
-    kind?: 'confirm' | 'info';
-    onConfirm?: () => void;
-    confirmLabel?: string;
-} | null;
-type Product = {
-    sku: string;
-    name: string;
-    category: string;
-    location: string;
-    stock: number;
-    reorder: number;
-};
-type RowRequest = {
-    id: string;
-    branch: string;
-    items: string;
-    date: string;
-    status: string;
-    type: string;
-};
-type Adjustment = {
-    id: string;
-    product: string;
-    recorded: number;
-    counted: number;
-    status: string;
-};
-type Location = {
-    id: string;
-    zone: string;
-    rack: string;
-    shelf: string;
-    product: string;
-    staff: string;
-    status: string;
-};
-type Incident = {
-    id: string;
-    issue: string;
-    reported: string;
-    priority: string;
-    status: string;
-    date: string;
-    zone: string;
-    details: string;
-    notes: string;
-};
-type Person = {
-    name: string;
-    id: string;
-    role: string;
-    zone: string;
-    status: string;
-    email: string;
-    phone: string;
-};
-type Note = {
-    id: number;
-    title: string;
-    detail: string;
-    time: string;
-    read: boolean;
-    page: Page;
-};
-type Message = {
-    mine: boolean;
-    text: string;
-    time: string;
-};
-const pages: Page[] = ['Home', 'Warehouse Inventory', 'Request', 'Stock Adjustments', 'Storage Locations', 'Exceptions', 'Staff Details', 'History', 'Reports', 'Profile', 'Settings', 'Chat'];
-const navIcons = ['home', 'warehouse', 'file', 'sliders', 'pin', 'alert', 'users', 'history', 'chart', 'user', 'settings', 'chat'];
-function Icon({ name, size = 19 }: {
-    name: string;
-    size?: number;
-}) {
-    const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
-    const paths: Record<string, ReactNode> = {
-        home: <><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></>, warehouse: <><path d="M3 21V7l9-4 9 4v14"/><path d="M3 10h18M8 21v-7h8v7"/></>, file: <><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></>, sliders: <><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></>, pin: <><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>, alert: <><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 18h.01"/></>, users: <><circle cx="9" cy="8" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M17 6a3 3 0 0 1 0 6M20 21v-3a6 6 0 0 0-3-5"/></>, history: <><path d="M3 12a9 9 0 1 0 3-7M3 3v5h5M12 7v5l4 2"/></>, chart: <><path d="M4 21V12M10 21V7M16 21V3M22 21V10"/></>, user: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>, settings: <><circle cx="12" cy="12" r="3"/><path d="M10 2h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-3L1 9l2-4 3 1 3-1Z"/></>, chat: <><path d="M21 11a8 8 0 0 1-8 8H6l-4 3v-8a9 9 0 1 1 19-3Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></>, bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>, sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 4l2 2M18 18l2 2M2 12h2M20 12h2M4 20l2-2M18 6l2-2"/></>, moon: <path d="M20 16A8 8 0 0 1 8 4a8 8 0 1 0 12 12Z"/>, search: <><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 5 5"/></>, down: <path d="m6 9 6 6 6-6"/>, x: <path d="M5 5 19 19M19 5 5 19"/>, eye: <><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></>, download: <><path d="M12 3v13m-5-5 5 5 5-5M4 19v2h16v-2"/></>, plus: <path d="M12 4v16M4 12h16"/>, check: <path d="m4 12 5 5L20 6"/>, box: <><path d="m3 7 9-4 9 4v11l-9 4-9-4Z"/><path d="m3 7 9 5 9-5M12 12v10"/></>, clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></>, phone: <path d="M4 3h5l2 5-3 2a17 17 0 0 0 6 6l2-3 5 2v5c-11 2-19-6-17-17Z"/>, logout: <><path d="M10 4H4v16h6M13 8l4 4-4 4M8 12h9"/></>, edit: <><path d="m4 16 1 4 4-1 11-11-4-4Z"/><path d="m14 6 4 4"/></>, send: <><path d="m3 3 19 9-19 9 4-9Z"/><path d="M7 12h15"/></>, filter: <><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></>, trash: <><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v7M14 11v7"/></>, lock: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>
-    };
-    return <svg {...common}>{paths[name] || paths.box}</svg>;
-}
-const startingProducts: Product[] = [
-    { sku: 'SKU-001', name: 'Rich Life Fresh Milk 1L', category: 'Dairy', location: 'Zone A / Rack 02', stock: 120, reorder: 50 },
-    { sku: 'SKU-002', name: 'Keeri Samba Rice 5kg', category: 'Grains', location: 'Zone B / Rack 04', stock: 280, reorder: 100 },
-    { sku: 'SKU-003', name: 'White Sugar 1kg', category: 'Pantry', location: 'Zone B / Rack 01', stock: 18, reorder: 50 },
-    { sku: 'SKU-004', name: 'Zesta Tea 200g', category: 'Beverages', location: 'Zone C / Rack 03', stock: 90, reorder: 30 },
-    { sku: 'SKU-005', name: 'Wheat Flour 1kg', category: 'Baking', location: 'Zone B / Rack 05', stock: 12, reorder: 40 },
-    { sku: 'SKU-006', name: 'Eggs (Pack of 10)', category: 'Dairy & Eggs', location: 'Zone A / Rack 04', stock: 0, reorder: 30 },
-    { sku: 'SKU-007', name: 'Fortune Cooking Oil 1L', category: 'Pantry', location: 'Zone C / Rack 02', stock: 145, reorder: 40 },
-    { sku: 'SKU-008', name: 'Maliban Cream Cracker 400g', category: 'Snacks', location: 'Zone D / Rack 01', stock: 8, reorder: 25 },
-];
-const startingRequests: RowRequest[] = [
-    { id: 'BRQ-1042', branch: 'BR-01 / Negombo', items: 'Best Samba Rice 5kg, Rich Life Milk 1L', date: '21 Oct 2026', status: 'Pending Review', type: 'Branch' },
-    { id: 'BRQ-1041', branch: 'BR-04 / Kandy', items: 'White Sugar 1kg, Zesta Tea 200g', date: '18 Oct 2026', status: 'Approved', type: 'Branch' },
-    { id: 'BRQ-1040', branch: 'BR-07 / Galle', items: 'Wheat Flour 1kg, Eggs 10pcs', date: '17 Oct 2026', status: 'Partially Fulfilled', type: 'Branch' },
-    { id: 'BRQ-1039', branch: 'BR-02 / Matara', items: 'Fortune Oil 1L, Maliban Cream Cracker', date: '17 Oct 2026', status: 'Fulfilled', type: 'Branch' },
-    { id: 'BRQ-1038', branch: 'BR-06 / Jaffna', items: 'Rich Life Milk, Brown Sugar', date: '16 Oct 2026', status: 'Rejected', type: 'Branch' },
-    { id: 'PR-2026-014', branch: 'Purchasing Manager', items: 'Keeri Samba Rice 5kg', date: '19 Oct 2026', status: 'Approved', type: 'Replenishment' },
-    { id: 'PR-2026-012', branch: 'Purchasing Manager', items: 'White Sugar 1kg', date: '17 Oct 2026', status: 'In Progress', type: 'Replenishment' },
-    { id: 'REV-2062', branch: 'Purchasing Manager', items: 'Araliya Rice 5kg', date: '18 Oct 2026', status: 'Received', type: 'Received' },
-    { id: 'REV-2048', branch: 'Purchasing Manager', items: 'Brown Sugar 1kg', date: '18 Oct 2026', status: 'Partially Received', type: 'Received' },
-    { id: 'DSP-064', branch: 'BR-01 / Negombo', items: 'Best Samba Rice, Milk, Tea', date: '20 Oct 2026', status: 'Dispatched', type: 'Dispatch' },
-    { id: 'DSP-063', branch: 'BR-04 / Kandy', items: 'White Sugar 1kg, Zesta Tea', date: '20 Oct 2026', status: 'In Transit', type: 'Dispatch' },
-];
-const startingAdjustments: Adjustment[] = [
-    { id: 'ADJ-2026-024', product: 'Fresh Milk 1L · SKU-001', recorded: 120, counted: 112, status: 'Pending' },
-    { id: 'ADJ-2026-021', product: 'White Sugar 1kg · SKU-003', recorded: 180, counted: 176, status: 'Approved' },
-    { id: 'ADJ-2026-019', product: 'Zesta Tea 200g · SKU-004', recorded: 90, counted: 92, status: 'Approved' },
-    { id: 'ADJ-2026-017', product: 'Wheat Flour 1kg · SKU-005', recorded: 120, counted: 116, status: 'Pending' },
-    { id: 'ADJ-2026-014', product: 'Eggs (Pack of 10) · SKU-006', recorded: 0, counted: 0, status: 'Rejected' },
-    { id: 'ADJ-2026-011', product: 'Fortune Cooking Oil 1L · SKU-007', recorded: 145, counted: 146, status: 'Pending' },
-];
-const startingLocations: Location[] = [
-    { id: 'A-R01-S03', zone: 'Zone A', rack: '01', shelf: '03', product: 'Fresh Tomatoes · 60 kg', staff: 'Nimal Perera', status: 'Occupied' },
-    { id: 'A-R02-S01', zone: 'Zone A', rack: '02', shelf: '01', product: 'Fresh Tomatoes · 60 kg', staff: 'Nimal Perera', status: 'Occupied' },
-    { id: 'A-R03-S02', zone: 'Zone A', rack: '03', shelf: '02', product: 'No stock assigned', staff: 'Nimal Perera', status: 'Available' },
-    { id: 'B-R01-S02', zone: 'Zone B', rack: '01', shelf: '02', product: 'Chicken Breast · 40 kg', staff: 'Kasun Silva', status: 'Occupied' },
-    { id: 'B-R02-S04', zone: 'Zone B', rack: '02', shelf: '04', product: 'No stock assigned', staff: 'Kasun Silva', status: 'Available' },
-    { id: 'C-R04-S05', zone: 'Zone C', rack: '04', shelf: '05', product: 'Rice 5kg · 90 bags', staff: 'Amal Fernando', status: 'Occupied' },
-    { id: 'D-R01-S04', zone: 'Zone D', rack: '01', shelf: '04', product: 'Paracetamol · 120 packs', staff: 'Dilini Jayasuriya', status: 'Occupied' },
-    { id: 'E-R02-S03', zone: 'Zone E', rack: '02', shelf: '03', product: 'Paper Towels · 48 packs', staff: 'Ruwan de Silva', status: 'Occupied' },
-];
-const startingIncidents: Incident[] = [
-    { id: 'EXC-014', issue: 'Damaged Milk Cartons', reported: 'Warehouse Staff', priority: 'High', status: 'Investigating', date: 'Oct 21', zone: 'Zone A', details: '8 damaged cartons of Rich Life Milk 1L · SKU-001', notes: '8 damaged cartons reported in Zone A. Review batch, handling records and proposed adjustment.' },
-    { id: 'EXC-013', issue: 'Near Expiry / Yogurt', reported: 'Zone A Supervisor', priority: 'Medium', status: 'Open', date: 'Oct 20', zone: 'Zone A', details: 'Yogurt products approaching expiry date', notes: '' },
-    { id: 'EXC-012', issue: 'Rice Count Discrepancy', reported: 'Inventory Clerk', priority: 'High', status: 'In Review', date: 'Oct 20', zone: 'Zone B', details: 'Mismatch between recorded and physical stock count', notes: '' },
-    { id: 'EXC-011', issue: 'Branch Transfer Shortage', reported: 'Moratuwa Branch', priority: 'Medium', status: 'Resolved', date: 'Oct 19', zone: 'Zone C', details: 'Branch shipment quantity discrepancy', notes: 'Resolved after verifying dispatch records.' },
-];
-const startingStaff: Person[] = [
-    { name: 'Sahiru Sheyan', id: 'STF-001', role: 'Warehouse Manager', zone: 'All Zones', status: 'Active', email: 'sahiru.sheyan@gmail.com', phone: '0707196581' },
-    { name: 'Dilan Fernando', id: 'STF-002', role: 'Assistant Warehouse Manager', zone: 'All Zones', status: 'Active', email: 'dilan@aurevix.demo', phone: '0115550112' },
-    { name: 'Nimal Perera', id: 'STF-003', role: 'Zone Supervisor', zone: 'Zone A', status: 'Active', email: 'nimal@aurevix.demo', phone: '0115550113' },
-    { name: 'Kasun Silva', id: 'STF-004', role: 'Zone Supervisor', zone: 'Zone B', status: 'Active', email: 'kasun@aurevix.demo', phone: '0115550114' },
-    { name: 'Amal Fernando', id: 'STF-005', role: 'Zone Supervisor', zone: 'Zone C', status: 'Active', email: 'amal@aurevix.demo', phone: '0115550115' },
-    { name: 'Sahan Kumara', id: 'STF-006', role: 'Zone Supervisor', zone: 'Zone D', status: 'Active', email: 'sahan@aurevix.demo', phone: '0115550116' },
-    { name: 'Ravindu Jayasinghe', id: 'STF-007', role: 'Zone Supervisor', zone: 'Zone E', status: 'Active', email: 'ravindu@aurevix.demo', phone: '0115550117' },
-    { name: 'Dinuka Perera', id: 'STF-008', role: 'Inventory Clerk', zone: 'Zone A', status: 'Active', email: 'dinuka@aurevix.demo', phone: '0115550118' },
-    { name: 'Tharindu Silva', id: 'STF-009', role: 'Stock Picker & Packer', zone: 'Zone C', status: 'Active', email: 'tharindu@aurevix.demo', phone: '0115550119' },
-    { name: 'Kavindu Perera', id: 'STF-010', role: 'Quality Inspection Assistant', zone: 'Zone B', status: 'Active', email: 'kavindu@aurevix.demo', phone: '0115550120' },
-];
-const initialNotes: Note[] = [
-    { id: 1, title: 'Purchase Order Confirmed', detail: 'Purchasing approved PO-2045', time: '5 min ago', read: false, page: 'Request' },
-    { id: 2, title: 'Damaged Goods Reported', detail: '8 damaged milk cartons need review', time: '18 min ago', read: false, page: 'Exceptions' },
-    { id: 3, title: 'Warehouse Adjustments', detail: 'ADJ-2026-024 awaiting approval', time: '45 min ago', read: false, page: 'Stock Adjustments' },
-    { id: 4, title: 'Stock Count Variances', detail: 'Zone A stock count mismatch', time: '1 h ago', read: false, page: 'Warehouse Inventory' },
-    { id: 5, title: 'Location Movement Requested', detail: 'Product movement to Zone C / R03', time: '2 h ago', read: false, page: 'Storage Locations' },
-    { id: 6, title: 'Branch Request Submitted', detail: 'New request BRQ-1042', time: '3 h ago', read: false, page: 'Request' },
-];
-const zones = [
-    { name: 'Zone A', label: 'Fruits & Vegetables', desc: 'Cool Room', total: 24, occupied: 18, free: 6, pct: 75 },
-    { name: 'Zone B', label: 'Meat & Fish', desc: 'Separate Cold Room', total: 20, occupied: 16, free: 4, pct: 80 },
-    { name: 'Zone C', label: 'Dry Products', desc: 'Dry Storage', total: 40, occupied: 29, free: 11, pct: 72.5 },
-    { name: 'Zone D', label: 'Medicine', desc: 'Controlled Storage', total: 16, occupied: 11, free: 5, pct: 69 },
-    { name: 'Zone E', label: 'Other Goods', desc: 'General Storage', total: 20, occupied: 10, free: 10, pct: 50 },
-];
-function Badge({ value }: {
-    value: string;
-}) { const l = value.toLowerCase(); const tone = l.includes('reject') || l.includes('out of') || l === 'high' ? 'red' : l.includes('pending') || l.includes('review') || l.includes('low') || l.includes('open') || l.includes('medium') || l.includes('progress') ? 'amber' : l.includes('investigat') || l.includes('transit') ? 'blue' : 'green'; return <span className={`wm-badge wm-${tone}`}>{value}</span>; }
-function Stat({ title, value, hint, accent = 'blue', icon }: {
-    title: string;
-    value: string | number;
-    hint?: string;
-    accent?: string;
-    icon?: string;
-}) { return <div className="wm-card wm-stat"><div className="wm-stat-head"><span>{title}</span><span className={`wm-accent-${accent}`}><Icon name={icon || 'box'} size={23}/></span></div><div className={`wm-stat-value wm-accent-${accent}`}>{value}</div>{hint && <div className="wm-stat-hint">{hint}</div>}</div>; }
-function Panel({ title, subtitle, action, children, className = '' }: {
-    title: string;
-    subtitle?: string;
-    action?: ReactNode;
-    children?: ReactNode;
-    className?: string;
-}) { return <section className={`wm-card wm-panel ${className}`}><div className="wm-panel-heading"><div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div>{action}</div>{children}</section>; }
-function Button({ children, onClick, variant = 'soft', disabled = false, type = 'button' }: {
-    children: ReactNode;
-    onClick?: () => void;
-    variant?: 'primary' | 'soft' | 'outline' | 'danger';
-    disabled?: boolean;
-    type?: 'button' | 'submit';
-}) { return <button className={`wm-btn wm-btn-${variant}`} onClick={onClick} disabled={disabled} type={type}>{children}</button>; }
-function Field({ label, children }: {
-    label?: string;
-    children: ReactNode;
-}) { return <label className="wm-field">{label && <span>{label}</span>}{children}</label>; }
-function Empty({ text = 'No results match the current filters.' }: {
-    text?: string;
-}) { return <div className="wm-empty">{text}</div>; }
-function DataTable({ heads, children }: {
-    heads: string[];
-    children: ReactNode;
-}) { return <div className="wm-table-wrap"><table className="wm-table"><thead><tr>{heads.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>; }
-function Pager({ page, setPage, count, size = 8 }: {
-    page: number;
-    setPage: (n: number) => void;
-    count: number;
-    size?: number;
-}) { const max = Math.max(1, Math.ceil(count / size)); return <div className="wm-pager"><span>Showing {count ? ((page - 1) * size + 1) : 0}–{Math.min(page * size, count)} of {count} records</span><div><Button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>Previous</Button><span className="wm-page-num">{page} / {max}</span><Button onClick={() => setPage(Math.min(max, page + 1))} disabled={page >= max}>Next</Button></div></div>; }
-function MovementChart({ wide = false }: {
-    wide?: boolean;
-}) { const received = [112, 167, 142, 211, 184, 255, 218, 292, 267, 275]; const issued = [187, 210, 108, 175, 191, 213, 154, 247, 186, 218]; return <div className={`wm-chart ${wide ? 'wm-chart-wide' : ''}`}><div className="wm-chart-legend"><span><i className="wm-dot wm-dot-teal"/> Stock Received</span><span><i className="wm-dot wm-dot-blue"/> Stock Issued</span></div><div className="wm-bars">{received.map((v, i) => <div className="wm-bar-group" key={i}><div className="wm-bar-pair"><span style={{ height: `${v / 3.1}%` }} className="wm-bar wm-bar-teal"/><span style={{ height: `${issued[i] / 3.1}%` }} className="wm-bar wm-bar-blue"/></div><small>OCT {13 + i}</small></div>)}</div></div>; }
-function saveCSV(name: string, headers: string[], rows: (string | number)[][]) { const q = (v: string | number) => '"' + String(v).replaceAll('"', '""') + '"'; const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(q).join(',')).join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); }
-export function WarehouseManagerModule({ theme, onThemeChange, onLogout }: {
-    theme: Theme;
-    onThemeChange: (t: Theme) => void;
-    onLogout: () => void;
-}) {
-    const [page, setPage] = useState<Page>('Home');
-    const [notifications, setNotifications] = useState(initialNotes);
-    const [showNotifications, setShowNotifications] = useState(false);
-    const [showUserMenu, setShowUserMenu] = useState(false);
-    const [modal, setModal] = useState<Modal>(null);
-    const [toast, setToast] = useState('');
-    const [globalSearch, setGlobalSearch] = useState('');
-    const [query, setQuery] = useState('');
-    const [filter, setFilter] = useState('All');
-    const [filter2, setFilter2] = useState('All');
-    const [pagination, setPagination] = useState(1);
-    const [products, setProducts] = useState(startingProducts);
-    const [requests, setRequests] = useState(startingRequests);
-    const [adjustments, setAdjustments] = useState(startingAdjustments);
-    const [selectedAdjustment, setSelectedAdjustment] = useState('ADJ-2026-024');
-    const [locations, setLocations] = useState(startingLocations);
-    const [incidents, setIncidents] = useState(startingIncidents);
-    const [selectedIncident, setSelectedIncident] = useState('EXC-014');
-    const [incidentNote, setIncidentNote] = useState(startingIncidents[0].notes);
-    const [nextAction, setNextAction] = useState('Review receiving logs');
-    const [nextStatus, setNextStatus] = useState('Investigating');
-    const [staffSelection, setStaffSelection] = useState('STF-003');
-    const [profile, setProfile] = useState({ first: 'Sahiru', middle: 'Muthumala', last: 'Sheyan', display: 'Sahiru Sheyan', birth: '', nic: '200306200513', gender: 'Male', town: 'Galle', age: '23', email: 'sahiru.sheyan@gmail.com', phone: '0707196581', address: '278/2, Angulugaha, Imaduwa', city: 'Galle', province: 'Southern province' });
-    const [avatar, setAvatar] = useState('');
-    const [settings, setSettings] = useState({ name: 'Sahiru Sheyan', user: 'sahiru.sheyan', email: 'sahiru.sheyan@gmail.com' });
-    const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
-    const [showPassword, setShowPassword] = useState(false);
-    const [contacts, setContacts] = useState([{ name: 'Kapila Gamage', handle: 'kapila.gamage', role: 'Warehouse Staff', unread: 2 }, { name: 'Himath Kaveesha', handle: 'himath.kaveesha', role: 'Branch Manager', unread: 0 }, { name: 'Amaya Perera', handle: 'amaya.perera', role: 'Supplier', unread: 0 }, { name: 'Happy Cow Cheese Supplier', handle: 'happycowcheese.supplier', role: 'Supplier', unread: 0 }]);
-    const [activeContact, setActiveContact] = useState('kapila.gamage');
-    const [chatInput, setChatInput] = useState('');
-    const [chatSearch, setChatSearch] = useState('');
-    const [messages, setMessages] = useState<Record<string, Message[]>>({ 'kapila.gamage': [{ mine: false, text: 'Hi Sahiru, moved 24 Fresh Milk units to Bin C05.', time: '09:18 AM' }, { mine: true, text: 'Thanks Kapila. Please check the batch expiry dates.', time: '09:22 AM' }, { mine: false, text: 'I found 2 damaged cartons during the inbound scan.', time: '09:27 AM' }, { mine: true, text: 'Keep them in quarantine and file an exception report.', time: '09:34 AM' }, { mine: false, text: 'Done. I submitted the exception report for review.', time: '09:42 AM' }] });
-    const [reportPeriod, setReportPeriod] = useState('01 Oct – 20 Oct 2026');
-    const [reportType, setReportType] = useState('All report types');
-    const [generatedReports, setGeneratedReports] = useState(['Central warehouse inventory summary', 'Inbound & branch dispatch analysis', 'Exceptions & expiry report', 'Low-stock replenishment alerts']);
-    const uploadRef = useRef<HTMLInputElement>(null);
-    const unread = notifications.filter(n => !n.read).length;
-    const notify = (s: string) => { setToast(s); setModal(null); };
-    const changePage = (p: Page) => { setPage(p); setPagination(1); setQuery(''); setFilter('All'); setFilter2('All'); setShowNotifications(false); setShowUserMenu(false); setGlobalSearch(''); };
-    const confirm = (title: string, description: string, onConfirm: () => void, confirmLabel = 'Confirm') => setModal({ title, description, onConfirm, confirmLabel, kind: 'confirm' });
-    const showInfo = (title: string, description: string, content?: ReactNode) => setModal({ title, description, content, kind: 'info' });
-    const textMatch = (...str: string[]) => [...str].join(' ').toLowerCase().includes(query.toLowerCase().trim());
-    const shownProducts = useMemo(() => products.filter(p => `${p.name} ${p.sku} ${p.category} ${p.location}`.toLowerCase().includes(query.toLowerCase()) && (filter === 'All' || filter === 'All categories' || p.category === filter) && (filter2 === 'All' || filter2 === 'All storage locations' || (filter2 === 'In Stock' ? p.stock >= p.reorder : filter2 === 'Low Stock' ? p.stock > 0 && p.stock < p.reorder : filter2 === 'Out of Stock' ? p.stock === 0 : p.location.includes(filter2)))), [products, query, filter, filter2]);
-    const shownRequests = requests.filter(r => textMatch(r.id, r.branch, r.items) && (filter === 'All' || filter === r.type) && (filter2 === 'All' || filter2 === r.status));
-    const shownLocations = locations.filter(l => textMatch(l.id, l.product, l.staff) && (filter === 'All' || l.zone === filter) && (filter2 === 'All' || l.status === filter2));
-    const shownIncidents = incidents.filter(x => textMatch(x.id, x.issue, x.reported, x.zone) && (filter === 'All' || x.priority === filter) && (filter2 === 'All' || x.status === filter2));
-    const shownStaff = startingStaff.filter(x => textMatch(x.id, x.name, x.role) && (filter === 'All' || x.role === filter) && (filter2 === 'All' || x.zone === filter2));
-    const currentIncident = incidents.find(i => i.id === selectedIncident) || incidents[0];
-    const currentAdjustment = adjustments.find(x => x.id === selectedAdjustment) || adjustments[0];
-    const currentStaff = startingStaff.find(x => x.id === staffSelection) || startingStaff[0];
-    const nav = (p: Page) => <button key={p} className={`wm-nav-item ${page === p ? 'wm-active' : ''}`} type="button" onClick={() => changePage(p)}><Icon name={navIcons[pages.indexOf(p)]}/>{p}</button>;
-    const heading = (title: string, subtitle: string, action?: ReactNode, breadcrumb = true) => <div className="wm-page-intro"><div>{breadcrumb && <div className="wm-breadcrumb">AUREVIX Central Warehouse / {title}</div>}<h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;
-    const exportButton = (name: string, headers: string[], rows: (string | number)[][], label = 'Export CSV') => <Button onClick={() => { saveCSV(name, headers, rows); notify(`${label} ready — ${rows.length} records exported`); }}><Icon name="download" size={15}/> {label}</Button>;
-    const warehouseHero = <div className="wm-warehouse-hero"><div className="wm-warehouse-art"><div className="wm-racks">▥ ▥ ▥</div><span>WH-001</span></div><div className="wm-warehouse-body"><div className="wm-warehouse-title"><h2>Central Warehouse</h2><Badge value="Active"/></div><small>Warehouse ID: WH-001</small><div className="wm-info-grid"><div><Icon name="pin"/> <span><b>Location</b>No78/2/B, Wellawaththa, Colombo</span></div><div><Icon name="phone"/><span><b>Phone</b>011 555 0198</span></div><div><Icon name="user"/><span><b>Warehouse Manager</b>Sahiru Sheyan</span></div><div><Icon name="users"/><span><b>Total Staff</b>30 members</span></div><div><Icon name="clock"/><span><b>Opening Hours</b>8.00AM – 8.00PM</span></div></div></div></div>;
-    const stockStats = <div className="wm-stat-grid"><Stat title="Total Stock SKUs" value="442" icon="box" hint="Product variants in stock"/><Stat title="In Stock" value="411" accent="green" icon="box" hint="SKUs with adequate stock"/><Stat title="Low Stock" value="26" accent="amber" icon="alert" hint="Below reorder threshold"/><Stat title="Out of Stock" value="05" accent="red" icon="box" hint="SKUs with zero available stock"/></div>;
-    const controlSearch = (placeholder: string) => <div className="wm-search-field"><Icon name="search" size={16}/><input aria-label={placeholder} value={query} onChange={e => { setQuery(e.target.value); setPagination(1); }} placeholder={placeholder}/></div>;
-    const filterSelect = (value: string, set: (s: string) => void, values: string[], label: string) => <select aria-label={label} value={value} onChange={e => { set(e.target.value); setPagination(1); }}>{values.map(x => <option key={x} value={x}>{x}</option>)}</select>;
-    const statusProduct = (p: Product) => p.stock === 0 ? 'Out of Stock' : p.stock < p.reorder ? 'Low Stock' : 'In Stock';
-    const productDetails = (p: Product) => showInfo('Product Details — ' + p.sku, 'Central warehouse inventory · Read-only product information', <div className="wm-detail-list"><p><b>Product</b>{p.name}</p><p><b>Category</b>{p.category}</p><p><b>SKU</b>{p.sku}</p><p><b>Storage Location</b>{p.location}</p><p><b>Available Stock</b>{p.stock} units</p><p><b>Reorder Level</b>{p.reorder} units</p><p><b>Status</b><Badge value={statusProduct(p)}/></p></div>);
-    const updateRequest = (id: string, status: string) => { setRequests(a => a.map(x => x.id === id ? { ...x, status } : x)); notify(`${id} marked ${status}. Demo changes remain in this browser session.`); };
-    const requestDetail = (r: RowRequest) => showInfo(`${r.type} Request · ${r.id}`, 'Review warehouse request information', <div className="wm-detail-list"><p><b>Branch / Source</b>{r.branch}</p><p><b>Products</b>{r.items}</p><p><b>Date</b>{r.date}</p><p><b>Status</b><Badge value={r.status}/></p>{r.type === 'Branch' && <div className="wm-modal-actions"><Button variant="primary" onClick={() => confirm('Approve request?', `Approve ${r.id} for fulfilment?`, () => updateRequest(r.id, 'Approved'), 'Approve')}>Approve</Button><Button onClick={() => confirm('Fulfil request?', `Mark ${r.id} as fulfilled?`, () => updateRequest(r.id, 'Fulfilled'), 'Fulfil')}>Mark Fulfilled</Button><Button variant="danger" onClick={() => confirm('Reject request?', `Reject ${r.id}?`, () => updateRequest(r.id, 'Rejected'), 'Reject')}>Reject</Button></div>}</div>);
-    const adjustmentDetail = (a: Adjustment) => { setSelectedAdjustment(a.id); };
-    const updateAdjustment = (id: string, status: string) => { setAdjustments(rows => rows.map(x => x.id === id ? { ...x, status } : x)); notify(`${id} ${status.toLowerCase()} successfully`); };
-    const openLocation = (l?: Location, kind: 'edit' | 'assign' = 'edit') => { const target = l || { id: '', zone: 'Zone A', rack: '01', shelf: '01', product: 'No stock assigned', staff: 'Nimal Perera', status: 'Available' }; setModal({ title: kind === 'assign' ? 'Product Assignment' : l ? 'Edit Storage Location' : 'Add New Location', description: kind === 'assign' ? 'Update the shelf product assignment' : 'Set zone, rack, shelf and warehouse staff', kind: 'info', content: <LocationEditor item={target} mode={kind} onCancel={() => setModal(null)} onSave={value => { if (locations.some(x => x.id === value.id) && !l) {
-            notify('Location ID already exists');
-            return;
-        } setLocations(rows => l ? rows.map(x => x.id === l.id ? value : x) : [...rows, value]); notify(`Storage location ${value.id} saved`); }}/> }); };
-    const selectedLocation = (l: Location) => showInfo(`Storage Location ${l.id}`, 'Central Warehouse · Location details', <div className="wm-detail-list"><p><b>Zone</b>{l.zone}</p><p><b>Rack / Shelf</b>{l.rack} / {l.shelf}</p><p><b>Assigned Product</b>{l.product}</p><p><b>Assigned Staff</b>{l.staff}</p><p><b>Occupancy Status</b><Badge value={l.status}/></p><div className="wm-modal-actions"><Button onClick={() => openLocation(l)}>Edit Location</Button><Button variant="primary" onClick={() => openLocation(l, 'assign')}>Assign Product</Button></div></div>);
-    const saveIncident = () => { if (!incidentNote.trim()) {
-        showInfo('Validation Error', 'Please enter investigation notes before saving.');
-        return;
-    } setIncidents(rows => rows.map(x => x.id === selectedIncident ? { ...x, notes: incidentNote, status: nextStatus } : x)); notify('Investigation notes saved'); };
-    const onProfilePhoto = (e: ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (!file)
-        return; if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
-        showInfo('Invalid Image', 'Upload JPG or PNG smaller than 5 MB');
-        return;
-    } const reader = new FileReader(); reader.onload = () => { setAvatar(String(reader.result)); notify('Profile picture selected. Click Save Changes to confirm.'); }; reader.readAsDataURL(file); };
-    const sendMessage = () => { const message = chatInput.trim(); if (!message)
-        return; setMessages(old => ({ ...old, [activeContact]: [...(old[activeContact] || []), { mine: true, text: message, time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) }] })); setChatInput(''); };
-    const openNewChat = () => setModal({ title: 'Find User & Start Private Chat', description: 'Search or select a registered demo contact.', kind: 'info', content: <NewChat existing={contacts.map(x => x.handle)} onChoose={person => { setContacts(all => all.some(x => x.handle === person.handle) ? all : [...all, { ...person, unread: 0 }]); setActiveContact(person.handle); notify(`Conversation opened with ${person.name}`); }}/> });
-    const standardOperations = <div className="wm-operation-grid">{[['Warehouse Inventory', 'Review stock, SKU availability', 'Warehouse Inventory'], ['Stock Adjustments', 'Review adjustment requests', 'Stock Adjustments'], ['Storage Locations', 'Manage warehouse shelves', 'Storage Locations'], ['Stock Movement History', 'View inventory transactions', 'History']].map(([title, sub, target]) => <button key={title} className="wm-operation" onClick={() => changePage(target as Page)}><span className="wm-operation-symbol"><Icon name="box"/></span><div><b>{title}</b><small>{sub}</small></div><span>›</span></button>)}</div>;
-    const renderPage = () => {
-        switch (page) {
-            case 'Home': return <>{warehouseHero}<div className="wm-stat-grid wm-home-stats"><Stat title="Total Stock SKUs" value="442" icon="box" hint="Product variants in stock"/><Stat title="Low Stock Items" value="26" accent="amber" hint="Below reorder level" icon="alert"/><Stat title="Out of Stock" value="05" accent="red" hint="Product variants in stock" icon="box"/><Stat title="Pending Branch Requests" value="08" accent="purple" hint="Awaiting warehouse review" icon="users"/></div><div className="wm-two-col wm-home-main"><Panel title="Warehouse Stock Movement" action={filterSelect(filter, setFilter, ['All', 'Last 7 Days', 'Last 10 Days', 'Last 30 Days'], 'Movement period')}><MovementChart /></Panel><Panel title="Warehouse Alerts & Approvals" action={<button className="wm-link" onClick={() => changePage('Exceptions')}>View All</button>}><div className="wm-alert-list">{notifications.slice(0, 4).map(n => <button className="wm-alert-entry" key={n.id} onClick={() => { setNotifications(list => list.map(x => x.id === n.id ? { ...x, read: true } : x)); changePage(n.page); }}><span className="wm-alert-symbol"><Icon name={n.page === 'Exceptions' ? 'alert' : n.page === 'Request' ? 'check' : 'sliders'}/></span><span><b>{n.title}</b><small>◷ {n.time}</small></span><em>Review</em></button>)}</div><Button variant="primary" onClick={() => changePage('Exceptions')}>↗ View All Alerts</Button></Panel></div><div className="wm-triple-grid"><Stat title="Today's Movements" value="87" accent="green" hint="↑ 10% than yesterday" icon="sliders"/><Stat title="Stock Accuracy" value="98.4%" accent="green" hint="↑ 22% within 7 days" icon="clock"/><Stat title="Branches Served" value="06" accent="green" hint="↑ 20% new branches" icon="users"/></div></>;
-            case 'Warehouse Inventory': return <>{warehouseHero}{heading('Warehouse Inventory', 'Monitor and manage stock levels, product availability and storage locations across the Central Warehouse.')} {stockStats}<Panel title="Central Warehouse Inventory" subtitle="Real-time stock availability and storage information" action={exportButton('warehouse-inventory.csv', ['Product', 'SKU', 'Category', 'Location', 'Stock', 'Reorder', 'Status'], shownProducts.map(x => [x.name, x.sku, x.category, x.location, x.stock, x.reorder, statusProduct(x)]))}><div className="wm-filter-row wm-filter-row-3">{controlSearch('Search product name, SKU or barcode...')}{filterSelect(filter, setFilter, ['All categories', ...new Set(products.map(x => x.category))], 'Category')}{filterSelect(filter2, setFilter2, ['All storage locations', 'Zone A', 'Zone B', 'Zone C', 'Zone D'], 'Storage Location')}</div><div className="wm-tabs">{['All', 'In Stock', 'Low Stock', 'Out of Stock'].map(x => <button className={filter2 === x || (x === 'All' && (filter2 === 'All' || filter2 === 'All storage locations')) ? 'wm-tab-active' : ''} key={x} onClick={() => { setFilter2(x); setPagination(1); }}>{x}</button>)}</div><DataTable heads={['Product / Category', 'SKU', 'Storage Location', 'Available Stock', 'Reorder Level', 'Stock Status', 'Actions']}>{shownProducts.slice((pagination - 1) * 8, pagination * 8).map(p => <tr key={p.sku}><td><b>{p.name}</b><small>{p.category}</small></td><td>{p.sku}</td><td>{p.location}</td><td className={p.stock < p.reorder ? 'wm-qty-warn' : ''}>{p.stock} units</td><td>{p.reorder} units</td><td><Badge value={statusProduct(p)}/></td><td><button className="wm-icon-action" title="View product" aria-label={`View ${p.name}`} onClick={() => productDetails(p)}><Icon name="eye" size={17}/></button></td></tr>)}</DataTable>{!shownProducts.length && <Empty />}<Pager page={pagination} setPage={setPagination} count={shownProducts.length}/><p className="wm-table-note">Representative sample data · 8 product records shown; summary counts cover 442 warehouse SKUs.</p></Panel><h3 className="wm-section-title">Warehouse Operations</h3>{standardOperations}</>;
-            case 'Request': {
-                const filtered = (type: string) => shownRequests.filter(r => r.type === type);
-                const requestTable = (rows: RowRequest[]) => <><DataTable heads={['Request ID', 'Branch / Source', 'Requested Items', 'Date', 'Status', 'Actions']}>{rows.slice((pagination - 1) * 8, pagination * 8).map(r => <tr key={r.id}><td><b>{r.id}</b></td><td>{r.branch}</td><td>{r.items}</td><td>{r.date}</td><td><Badge value={r.status}/></td><td><button className="wm-icon-action" onClick={() => requestDetail(r)} aria-label={`View ${r.id}`}><Icon name="eye" size={17}/></button></td></tr>)}</DataTable>{rows.length === 0 && <Empty text="No requests found for this section."/>}</>;
-                return <>{warehouseHero}{heading('Warehouse Requests', 'Review branch requests, work with Purchasing Manager and track stock received and dispatched across branches.')}{stockStats}<div className="wm-stat-grid"><Stat title="Branch Requests" value="12" icon="file"/><Stat title="Replenishment Requests" value="30" icon="users" accent="green"/><Stat title="Received Inventory" value="05" icon="box" accent="green"/><Stat title="Stock Sent" value="09" icon="pin"/></div>{[['Branch Incoming Requests', 'Review requests for transfer, stock approval and dispatch.', 'Branch'], ['Replenishment Requests to Purchasing Manager', 'Track requests for procurement and replenishment.', 'Replenishment'], ['Received Inventory', 'Goods received from Purchasing Manager after supplier delivery approval.', 'Received'], ['Stock Sent to Branches', 'Dispatched stock with request and destination details.', 'Dispatch']].map(([title, sub, type]) => <Panel key={type} title={title} subtitle={sub} action={exportButton(`${type.toLowerCase()}-requests.csv`, ['ID', 'Source', 'Items', 'Date', 'Status'], filtered(type).map(r => [r.id, r.branch, r.items, r.date, r.status]))}><div className="wm-filter-row wm-filter-row-3">{controlSearch('Search request ID, product or branch...')}{filterSelect(filter, setFilter, ['All', 'Branch', 'Replenishment', 'Received', 'Dispatch'], 'Request Type')}{filterSelect(filter2, setFilter2, ['All', 'Pending Review', 'Approved', 'Partially Fulfilled', 'Fulfilled', 'Rejected', 'In Progress', 'Received', 'Partially Received', 'Dispatched', 'In Transit'], 'Request Status')}</div>{requestTable(filtered(type))}{type === 'Branch' && <div className="wm-table-note">Select the eye icon to approve, fulfil or reject requests in demo mode.</div>}</Panel>)}<h3 className="wm-section-title">Warehouse Operations</h3>{standardOperations}</>;
-            }
-            case 'Stock Adjustments': return <>{warehouseHero}{heading('Warehouse Stock Adjustments', 'Review physical stock discrepancies, approve corrections and route supply quantity changes to Purchasing Manager.')}<div className="wm-stat-grid"><Stat title="Pending Stock Corrections" value={adjustments.filter(x => x.status === 'Pending').length.toString().padStart(2, '0')} icon="box"/><Stat title="Approved Corrections" value={adjustments.filter(x => x.status === 'Approved').length.toString().padStart(2, '0')} accent="green" icon="check"/><Stat title="Rejected Corrections" value={adjustments.filter(x => x.status === 'Rejected').length.toString().padStart(2, '0')} accent="amber" icon="alert"/><Stat title="Supply Adjustment Requests" value="05" accent="red" icon="box"/></div><Panel title="Stock Correction Requests" subtitle="Review physical stock discrepancies and approve changes to recorded warehouse quantities." action={exportButton('stock-corrections.csv', ['ID', 'Product', 'Recorded', 'Counted', 'Difference', 'Status'], adjustments.map(a => [a.id, a.product, a.recorded, a.counted, a.counted - a.recorded, a.status]))}><div className="wm-filter-row wm-filter-row-3">{controlSearch('Search request ID or SKU...')}{filterSelect(filter, setFilter, ['All', 'Corrections'], 'Request Type')}{filterSelect(filter2, setFilter2, ['All', 'Pending', 'Approved', 'Rejected'], 'Status')}</div><DataTable heads={['Request ID', 'Product / SKU', 'Recorded', 'Counted', 'Difference', 'Status', 'Action']}>{adjustments.filter(a => textMatch(a.id, a.product) && (filter2 === 'All' || a.status === filter2)).map(a => <tr key={a.id} className={selectedAdjustment === a.id ? 'wm-row-selected' : ''}><td>{a.id}</td><td>{a.product}</td><td>{a.recorded} units</td><td>{a.counted} units</td><td className={a.counted - a.recorded < 0 ? 'wm-qty-warn' : ''}>{a.counted - a.recorded > 0 ? '+' : ''}{a.counted - a.recorded} units</td><td><Badge value={a.status}/></td><td><button className="wm-icon-action" onClick={() => adjustmentDetail(a)}><Icon name="eye" size={17}/></button></td></tr>)}</DataTable><div className="wm-inline-detail"><div><b>Review Adjustment Request</b><small>{currentAdjustment.id} · {currentAdjustment.product}</small><p>Physical Stock: {currentAdjustment.counted} units · System Recorded: {currentAdjustment.recorded} units · Difference: <b>{currentAdjustment.counted - currentAdjustment.recorded}</b> units</p><p className="wm-table-note">Approval updates recorded quantity in the local demo table and leaves an audit record for review.</p></div><div className="wm-action-row"><Button variant="primary" onClick={() => confirm('Approve Stock Correction?', `Approve ${currentAdjustment.id}?`, () => { updateAdjustment(currentAdjustment.id, 'Approved'); const sku = currentAdjustment.product.match(/SKU-\d+/)?.[0]; setProducts(rows => rows.map(p => p.sku === sku ? { ...p, stock: currentAdjustment.counted } : p)); }, 'Approve Adjustment')} disabled={currentAdjustment.status !== 'Pending'}><Icon name="check" size={15}/> Approve Adjustment</Button><Button variant="danger" onClick={() => confirm('Reject Stock Correction?', `Reject ${currentAdjustment.id}?`, () => updateAdjustment(currentAdjustment.id, 'Rejected'), 'Reject Adjustment')} disabled={currentAdjustment.status !== 'Pending'}>Reject Adjustment</Button></div></div></Panel><Panel title="Regular Supply Adjustments" subtitle="Request changes to future recurring supply quantities and raise them to Purchasing Manager." action={exportButton('supply-adjustments.csv', ['Product', 'Current', 'Requested', 'Status'], [['White Sugar 1kg', 200, 250, 'Pending Review'], ['Zesta Tea 200g', 150, 120, 'Approved']])}><form className="wm-edit-form" onSubmit={e => { e.preventDefault(); notify('Supply adjustment request submitted to demo review queue'); }}><Field label="Product / SKU"><select required><option>White Sugar 1kg · SKU-003</option><option>Zesta Tea 200g · SKU-004</option><option>Wheat Flour 1kg · SKU-005</option></select></Field><Field label="Existing Regular Quantity"><input type="number" defaultValue="200" min="0" required/></Field><Field label="Proposed Regular Quantity"><input type="number" defaultValue="250" min="0" required/></Field><Field label="Delivery Frequency"><select><option>Weekly</option><option>Daily</option><option>Monthly</option></select></Field><Field label="Effective Delivery Date"><input type="date" required defaultValue="2026-11-01"/></Field><Field label="Reason"><input defaultValue="Higher demand in summer replenishment cycle" required/></Field><div className="wm-form-end"><Button variant="primary" type="submit">Submit Supply Adjustment</Button></div></form></Panel></>;
-            case 'Storage Locations': return <>{warehouseHero}{heading('Storage Locations', 'Manage warehouse zones, racks, shelves and product storage assignments.', <Button variant="primary" onClick={() => openLocation()}><Icon name="plus" size={15}/> Add New Location</Button>)}<div className="wm-stat-grid"><Stat title="Total Shelves" value="120" hint="Across all five storage zones"/><Stat title="Occupied Shelves" value={String(locations.filter(x => x.status === 'Occupied').length + 76)} accent="green" hint="70% occupancy"/><Stat title="Available Shelves" value="36" accent="green" hint="Usable shelves with zero stock"/><Stat title="Active Storage Zones" value="05" icon="pin" hint="One warehouse · supplying six branches"/></div><h3 className="wm-section-title">Storage Zone Overview</h3><div className="wm-zone-grid">{zones.map(z => <button className="wm-card wm-zone" key={z.name} onClick={() => { setFilter(z.name); setPagination(1); }}><div><b>{z.name}</b><Icon name="box" size={17}/></div><strong>{z.label}</strong><small>{z.desc}</small><div className="wm-zone-stats"><span><b>{z.total}</b>Total</span><span><b>{z.occupied}</b>Occupied</span><span><b>{z.free}</b>Available</span></div><div className="wm-progress"><i style={{ width: `${z.pct}%` }}/></div><small>Occupancy {z.pct}%</small></button>)}</div><Panel title="Warehouse Location Management" subtitle="Organize storage locations, assigned products and working staff." action={<Button onClick={() => { setFilter('All'); setFilter2('All'); setQuery(''); }}>View All Locations</Button>}><div className="wm-filter-row wm-filter-row-4">{controlSearch('Search e.g. A-R01-S03...')}{filterSelect(filter, setFilter, ['All', ...zones.map(z => z.name)], 'Storage Zone')}{filterSelect(filter2, setFilter2, ['All', 'Occupied', 'Available', 'Maintenance'], 'Occupancy Status')}<Button onClick={() => { setQuery(''); setFilter('All'); setFilter2('All'); }}>Reset Filters</Button></div><DataTable heads={['Location ID', 'Storage Zone', 'Rack', 'Shelf', 'Assigned Products', 'Occupancy', 'Assigned Staff', 'Actions']}>{shownLocations.slice((pagination - 1) * 8, pagination * 8).map(l => <tr key={l.id}><td><b>{l.id}</b></td><td>{l.zone}</td><td>{l.rack}</td><td>{l.shelf}</td><td>{l.product}</td><td><Badge value={l.status}/></td><td>{l.staff}</td><td><button className="wm-icon-action" onClick={() => selectedLocation(l)} title="View location"><Icon name="eye" size={16}/></button><button className="wm-icon-action" onClick={() => openLocation(l)} title="Edit location"><Icon name="edit" size={16}/></button></td></tr>)}</DataTable>{!shownLocations.length && <Empty />}<Pager page={pagination} setPage={setPagination} count={shownLocations.length}/></Panel></>;
-            case 'Exceptions': return <>{warehouseHero}{heading('Warehouse Exceptions', 'Monitor reported issues, view details and investigate cases on one page.', exportButton('warehouse-exceptions.csv', ['ID', 'Issue', 'Reported From', 'Priority', 'Status', 'Date', 'Notes'], incidents.map(i => [i.id, i.issue, i.reported, i.priority, i.status, i.date, i.notes])))}<div className="wm-stat-grid"><Stat title="Total Exceptions" value="38"/><Stat title="Open Issues" value={String(incidents.filter(i => i.status !== 'Resolved').length + 9)} accent="amber"/><Stat title="Critical Issues" value="04" accent="red"/><Stat title="Resolved" value="26" accent="green"/></div><Panel title="Exception Register" subtitle="Select a case to inspect its details and investigation notes below."><div className="wm-filter-row wm-filter-row-4">{controlSearch('Search ID, product, reporter...')}{filterSelect(filter, setFilter, ['All', 'High', 'Medium', 'Low'], 'Priority')}{filterSelect(filter2, setFilter2, ['All', 'Investigating', 'Open', 'In Review', 'Resolved'], 'Status')}<Button onClick={() => { setFilter('All'); setFilter2('All'); setQuery(''); }}>Reset Filters</Button></div><DataTable heads={['ID', 'Issue / Product', 'Reported From', 'Priority', 'Status', 'Date', 'Action']}>{shownIncidents.map(i => <tr className={selectedIncident === i.id ? 'wm-row-selected' : ''} key={i.id}><td><button className="wm-link" onClick={() => { setSelectedIncident(i.id); setIncidentNote(i.notes); setNextStatus(i.status); }}>{i.id}</button></td><td>{i.issue}</td><td>{i.reported}</td><td><Badge value={i.priority}/></td><td><Badge value={i.status}/></td><td>{i.date}</td><td><button className="wm-icon-action" onClick={() => { setSelectedIncident(i.id); setIncidentNote(i.notes); setNextStatus(i.status); }}><Icon name="eye" size={15}/> View</button></td></tr>)}</DataTable>{!shownIncidents.length && <Empty />}</Panel><div className="wm-two-col"><Panel title="Selected Exception Details"><b className="wm-blue-id">{currentIncident.id} · {currentIncident.issue}</b><p className="wm-table-note">{currentIncident.status} · {currentIncident.priority} Priority</p><div className="wm-detail-list"><p><b>Reported By</b>{currentIncident.reported}</p><p><b>Storage Location</b>Central Warehouse — {currentIncident.zone}</p><p><b>Reported Date</b>{currentIncident.date}, 2026</p><p><b>Product / Issue</b>{currentIncident.details}</p><p><b>Status</b><Badge value={currentIncident.status}/></p></div><p className="wm-table-note">Read-only case information. No direct stock editing.</p></Panel><Panel title="Investigation & Resolution" subtitle="Record findings and follow-ups without opening another screen."><div className="wm-edit-form wm-form-one"><Field label="Investigation Notes"><textarea rows={5} value={incidentNote} onChange={e => setIncidentNote(e.target.value)} placeholder="Enter findings, evidence and next steps..."/></Field><div className="wm-filter-row"><Field label="Case Status">{filterSelect(nextStatus, setNextStatus, ['Open', 'Investigating', 'In Review', 'Resolved'], 'Case status')}</Field><Field label="Next Action"><input value={nextAction} onChange={e => setNextAction(e.target.value)} placeholder="Review receiving logs"/></Field></div><p className="wm-table-note">Inventory correction requests are approved through Stock Adjustments.</p><div className="wm-action-row"><Button onClick={() => confirm('Mark Exception Resolved?', `Mark ${currentIncident.id} resolved?`, () => { setIncidents(rows => rows.map(x => x.id === currentIncident.id ? { ...x, status: 'Resolved', notes: incidentNote } : x)); setNextStatus('Resolved'); notify('Exception Resolved'); }, 'Mark Resolved')} disabled={currentIncident.status === 'Resolved'}>Mark Resolved</Button><Button variant="primary" onClick={saveIncident}>Save Notes</Button></div></div></Panel></div><Panel title="Exception Handling Workflow"><div className="wm-workflow">Reported <span>→</span> Investigating <span>→</span> Follow-up <span>→</span> Resolved</div><small>Keep decisions and notes in the audit history.</small></Panel></>;
-            case 'Staff Details': return <>{warehouseHero}{heading('Warehouse Staff Details', 'Monitor warehouse personnel, job roles, storage assignments and operational activities.', <Button onClick={() => changePage('History')}>View Staff Hierarchy</Button>)}<div className="wm-stat-grid"><Stat title="Total Staff" value="30" icon="users"/><Stat title="Assistant Manager" value="01" accent="purple" icon="user"/><Stat title="Zone Supervisors" value="05" accent="green" icon="users"/><Stat title="Operational Staff" value="23" accent="amber" icon="users"/></div><div className="wm-two-col wm-staff-layout"><Panel title="Warehouse Staff Directory" subtitle="Search and view employees working in the Central Warehouse."><div className="wm-filter-row wm-filter-row-3">{controlSearch('Search name, staff ID or job role')}{filterSelect(filter, setFilter, ['All', ...new Set(startingStaff.map(x => x.role))], 'Job Role')}{filterSelect(filter2, setFilter2, ['All', 'All Zones', 'Zone A', 'Zone B', 'Zone C', 'Zone D', 'Zone E'], 'Assigned Storage Zone')}</div><DataTable heads={['Staff Member / Staff ID', 'Job Role', 'Assigned Zone', 'Account Status']}>{shownStaff.slice((pagination - 1) * 8, pagination * 8).map(p => <tr key={p.id} className={staffSelection === p.id ? 'wm-row-selected' : ''} onClick={() => setStaffSelection(p.id)} style={{ cursor: 'pointer' }}><td><b>{p.name}</b><small>{p.id}</small></td><td>{p.role}</td><td>{p.zone}</td><td><Badge value={p.status}/></td></tr>)}</DataTable>{!shownStaff.length && <Empty />}<Pager page={pagination} setPage={setPagination} count={shownStaff.length}/></Panel><Panel title="Employee Profile" subtitle="Read-only details"><div className="wm-person"><span className="wm-avatar">{currentStaff.name.split(' ').map(x => x[0]).join('').slice(0, 2)}</span><div><h3>{currentStaff.name}</h3><small>{currentStaff.id} · {currentStaff.role}</small></div><Badge value="Active"/></div><div className="wm-detail-list"><p><b>Full Name</b>{currentStaff.name}</p><p><b>Staff ID</b>{currentStaff.id}</p><p><b>Job Role</b>{currentStaff.role}</p><p><b>Assigned Storage Zone</b>{currentStaff.zone}</p><p><b>Email Address</b>{currentStaff.email}</p><p><b>Phone</b>{currentStaff.phone}</p></div><div className="wm-profile-activity"><b>Recent Activities · Own records</b>{['Product Scanning - Completed', 'Stock Count Record - Recorded', 'Location Verification - Completed'].map((x, i) => <div className="wm-activity" key={x}><Icon name={i ? 'check' : 'box'}/><div><b>{x}</b><small>21 Oct 2026 · Central Warehouse</small></div></div>)}</div><Button onClick={() => changePage('History')}>View Full Activity History →</Button></Panel></div></>;
-            case 'History': return <>{warehouseHero}{heading('Warehouse History', 'Warehouse and branch transactions, adjustments, locations and exceptions — in one view.', exportButton('warehouse-history.csv', ['Type', 'ID', 'Date', 'Details'], [['Stock Movement', 'MOV-1001', 'Oct 21', 'Received Keeri Samba Rice 5kg'], ['Adjustment', 'ADJ-024', 'Oct 21', 'Damaged goods'], ['Location', 'LOC-038', 'Oct 21', 'Moved Zone A to Zone C']], 'Export History'))}<div className="wm-stat-grid"><Stat title="Total Movements" value="1,248"/><Stat title="Received / Purchasing" value="486" accent="green"/><Stat title="Dispatched / Branches" value="592"/><Stat title="Approved Adjustments" value="170" accent="amber"/></div><Panel title="Select History Type"><div className="wm-tabs">{['All', 'Stock Movements', 'Adjustments', 'Storage Locations', 'Exceptions'].map(t => <button key={t} className={filter === t ? 'wm-tab-active' : ''} onClick={() => setFilter(t)}>{t}</button>)}</div><div className="wm-filter-row wm-filter-row-3">{controlSearch('Search ID, product, SKU or staff')}{filterSelect(filter2, setFilter2, ['All', 'Received', 'Dispatched', 'Approved', 'Investigating'], 'Type')}<Button onClick={() => { setFilter('All'); setFilter2('All'); setQuery(''); }}>Reset Filters</Button></div></Panel>{(filter === 'All' || filter === 'Stock Movements') && <Panel title="Stock Movement History" subtitle="Incoming deliveries from Purchasing and outgoing stock to branches." action={<Button onClick={() => showInfo('Stock Movement History', 'Showing all available demo movements.')}>View More →</Button>}><DataTable heads={['Movement ID', 'Date & Time', 'Movement Type', 'Product / SKU', 'Quantity', 'Source / Destination', 'Performed By']}>{[['MOV-1001', 'Oct 21, 10:54', 'Received', 'Keeri Samba Rice 5kg / 002', '+120', 'Purchasing / PO-2045', 'Kasun Silva'], ['MOV-1002', 'Oct 21, 09:52', 'Dispatched', 'Rich Life Fresh Milk 1L / 001', '−40', 'Moratuwa Branch', 'Amila Fernando'], ['MOV-1003', 'Oct 20, 14:20', 'Received', 'Zesta Tea 200g / 004', '+80', 'Purchasing / PO-2048', 'Kasun Silva'], ['MOV-1004', 'Oct 20, 12:30', 'Dispatched', 'Fortune Oil 1L / 007', '−30', 'Branch 03', 'Amila Fernando']].filter(r => r.join(' ').toLowerCase().includes(query.toLowerCase())).map(r => <tr key={r[0]}>{r.map((v, i) => <td key={i}>{v}</td>)}</tr>)}</DataTable></Panel>}{(filter === 'All' || filter === 'Adjustments') && <Panel title="Stock Adjustment History" subtitle="Approved corrections and manager decisions (no direct editing)." action={<Button onClick={() => changePage('Stock Adjustments')}>View More →</Button>}><DataTable heads={['Adjustment ID', 'Product / SKU', 'Quantity Change', 'Reason', 'Decision', 'Date']}>{adjustments.filter(a => a.status !== 'Pending').map(a => <tr key={a.id}><td>{a.id}</td><td>{a.product}</td><td>{a.counted - a.recorded}</td><td>Physical count discrepancy</td><td><Badge value={a.status}/></td><td>Oct 21</td></tr>)}</DataTable></Panel>}{(filter === 'All' || filter === 'Storage Locations') && <Panel title="Storage Location Update History" subtitle="Track product relocations and rack or shelf changes." action={<Button onClick={() => changePage('Storage Locations')}>View More →</Button>}><DataTable heads={['Location Event', 'Product / SKU', 'From Location', 'To Location', 'Updated By', 'Date']}><tr><td>LOC-038</td><td>Rich Life Fresh Milk / SKU-001</td><td>Zone A / R01</td><td>Zone A / R03</td><td>Nimal Perera</td><td>Oct 21</td></tr><tr><td>LOC-037</td><td>Keeri Samba Rice 5kg / SKU-002</td><td>Zone B / R02</td><td>Zone C / R04</td><td>Kasun Silva</td><td>Oct 20</td></tr></DataTable></Panel>}{(filter === 'All' || filter === 'Exceptions') && <Panel title="Exceptions History" subtitle="Warehouse and branch-reported damages, expiry and transfer issues." action={<Button onClick={() => changePage('Exceptions')}>View More →</Button>}><DataTable heads={['Exception ID', 'Issue / Product', 'Reported From', 'Priority', 'Status', 'Date']}>{incidents.map(i => <tr key={i.id}><td>{i.id}</td><td>{i.issue}</td><td>{i.reported}</td><td><Badge value={i.priority}/></td><td><Badge value={i.status}/></td><td>{i.date}</td></tr>)}</DataTable></Panel>}</>;
-            case 'Reports': return <>{warehouseHero}{heading('Reports', 'Review central warehouse stock, branch dispatches, receiving and operational performance.', <span className="wm-context-tag">Central Warehouse · WH-001</span>, false)}<Panel title="Reporting Period"><div className="wm-filter-row wm-filter-row-4"><Field label="Date Range"><input value={reportPeriod} onChange={e => setReportPeriod(e.target.value)}/></Field><Field label="Report Type"><select value={reportType} onChange={e => setReportType(e.target.value)}><option>All report types</option><option>Stock level</option><option>Movement</option><option>Exceptions</option><option>Alerts</option></select></Field><Field label="Category"><select><option>All categories</option><option>Dairy</option><option>Pantry</option><option>Grains</option></select></Field><div className="wm-action-row">{exportButton('warehouse-report.csv', ['Metric', 'Value'], [['Stock Units', 42860], ['Inventory Value (LKR)', 18650000], ['Low Stock SKUs', 26], ['Expired Units', 32]], 'Export CSV')}<Button variant="primary" onClick={() => window.print()}>Export PDF</Button></div></div></Panel><div className="wm-stat-grid"><Stat title="TOTAL STOCK UNITS" value="42,860" hint="+8.2% vs last month"/><Stat title="INVENTORY VALUE" value="LKR 18.65M" hint="+4.1% vs last month" accent="green"/><Stat title="LOW-STOCK ITEMS" value="26 SKUs" hint="6 need urgent review" accent="amber"/><Stat title="EXPIRED UNITS" value="32 units" hint="4 affected batches" accent="red"/></div><div className="wm-two-col"><Panel title="Warehouse stock movement" subtitle="Supplier receipts vs branch dispatches · Last 7 reporting periods"><MovementChart wide/></Panel><Panel title="Stock by category" subtitle="Distribution of inventory value">{[['Dry products', 42, 'blue'], ['Fruits & vegetables', 27, 'green'], ['Meat & Fish', 18, 'amber'], ['Medicine & other', 13, 'gray']].map(([title, number, color]) => <div className="wm-category-row" key={title}><div><b>{title}</b><span>{number}%</span></div><div className="wm-category-track"><i className={`wm-fill-${color}`} style={{ width: `${number}%` }}/></div></div>)}</Panel></div><Panel title="Report Highlights" subtitle="Actionable insights for Central Warehouse."><div className="wm-triple-grid"><Stat title="Branch fulfilment" value="96.8%" hint="Approved branch requests dispatched on time"/><Stat title="Stock movement" value="+12.6%" accent="green" hint="Warehouse stock throughput versus prior period"/><Stat title="Exception exposure" value="LKR 48,600" accent="amber" hint="Estimated value of flagged damaged or near-expiry stock"/></div></Panel><Panel title="Reports and downloads" subtitle="Recent report snapshots and export-ready summaries" action={<Button variant="primary" onClick={() => { const title = `Warehouse report ${new Date().toLocaleDateString('en-GB')}`; setGeneratedReports(x => [title, ...x]); notify('Demo report generated'); }}>Generate report</Button>}><DataTable heads={['Report Name', 'Period', 'Type', 'Last Updated', 'Status', 'Action']}>{generatedReports.map((s, i) => <tr key={s + i}><td><b>{s}</b></td><td>Oct 2026</td><td>{i % 2 ? 'Movement' : 'Stock level'}</td><td>20 Oct, 10:00</td><td><Badge value="Ready"/></td><td><Button onClick={() => saveCSV(`warehouse-report-${i + 1}.csv`, ['Metric', 'Value'], [['Report', s], ['Period', reportPeriod], ['Warehouse', 'WH-001']])}>Download</Button></td></tr>)}</DataTable><p className="wm-table-note">Reports use illustrative demo data. PDF uses the browser's Save as PDF print dialog.</p></Panel></>;
-            case 'Profile': return <>{warehouseHero}{heading('My Profile', 'Manage your warehouse manager profile, contact details and account information.', <span className="wm-context-tag">My account · WM-001</span>, false)}<Panel title="Profile picture" subtitle="Upload or update the image shown on your profile."><div className="wm-profile-picture"><span className="wm-avatar wm-avatar-large">{avatar ? <img src={avatar} alt="Profile"/> : 'SS'}</span><input type="file" accept="image/png,image/jpeg" ref={uploadRef} hidden onChange={onProfilePhoto}/><Button variant="primary" onClick={() => uploadRef.current?.click()}>Upload photo</Button><Button onClick={() => setAvatar('')}>Remove photo</Button><small>JPG or PNG · Max 5 MB · Recommended 400 × 400 px</small></div></Panel><Panel title="Personal information" subtitle="Edit the name and personal details on your profile."><div className="wm-edit-form">{([['first', 'First name *'], ['middle', 'Middle name'], ['last', 'Last name *'], ['display', 'Display name'], ['birth', 'Date of birth'], ['nic', 'NIC / National ID'], ['gender', 'Gender'], ['town', 'Home town'], ['age', 'Age']] as const).map(([key, label]) => <Field key={key} label={label}><input type={key === 'birth' ? 'date' : 'text'} value={profile[key]} onChange={e => setProfile(v => ({ ...v, [key]: e.target.value }))}/></Field>)}</div></Panel><Panel title="Contact & address" subtitle="Update your preferred contact methods and address."><div className="wm-edit-form">{([['email', 'Email address *'], ['phone', 'Mobile number *'], ['address', 'Address line 1'], ['city', 'City'], ['province', 'Province']] as const).map(([key, label]) => <Field key={key} label={label}><input value={profile[key]} onChange={e => setProfile(v => ({ ...v, [key]: e.target.value }))}/></Field>)}</div></Panel><Panel title="Employment & account details" subtitle="Current warehouse assignment shown for reference (HR-controlled fields)."><div className="wm-edit-form">{[['Job role', 'Warehouse Manager'], ['Warehouse', 'Central Warehouse · WH-001'], ['Joined date', '15 Mar 2024'], ['Experience', '2 years & 7 months'], ['Employment type', 'Full time'], ['Employee ID', 'WM-001'], ['Monthly salary', 'LKR 80 000'], ['Account status', 'Active']].map(([a, b]) => <Field key={a} label={a}><input readOnly value={b}/></Field>)}</div></Panel><Panel title="You have unsaved changes" subtitle="Review your updates before saving to your profile." action={<div className="wm-action-row"><Button onClick={() => { setProfile(p => ({ ...p, first: 'Sahiru', last: 'Sheyan', display: 'Sahiru Sheyan' })); notify('Profile edits reset'); }}>Cancel</Button><Button variant="primary" onClick={() => { if (!profile.first.trim() || !profile.email.includes('@')) {
-                showInfo('Validation Error', 'Enter a valid name and email before saving.');
-                return;
-            } notify('Warehouse Manager Profile Saved'); }}>Save Changes</Button></div>}/></>;
-            case 'Settings': return <>{warehouseHero}{heading('Settings', 'Manage your account details, appearance and password security.', <span className="wm-context-tag">Account settings</span>, false)}<Panel title="Account information" subtitle="Update your identity and account contact information."><div className="wm-person"><span className="wm-avatar">SS</span><div><h3>Sahiru Sheyan</h3><small>Warehouse Manager · WM-001</small></div><Badge value="Active"/></div><div className="wm-edit-form"><Field label="Full name *"><input value={settings.name} onChange={e => setSettings(v => ({ ...v, name: e.target.value }))}/></Field><Field label="Username *"><input value={settings.user} onChange={e => setSettings(v => ({ ...v, user: e.target.value }))}/></Field><Field label="Email address *"><input type="email" value={settings.email} onChange={e => setSettings(v => ({ ...v, email: e.target.value }))}/></Field><Field label="Account role"><input readOnly value="Warehouse Manager"/></Field></div></Panel><Panel title="Appearance & theme" subtitle="Choose how AUREVIX looks on your device."><div className="wm-theme-grid">{(['light', 'dark'] as Theme[]).map(t => <button key={t} type="button" aria-pressed={theme === t} className={`wm-theme-option ${theme === t ? 'wm-theme-selected' : ''}`} onClick={() => onThemeChange(t)}><div className={`wm-theme-preview wm-preview-${t}`}><span /><span /></div><b>{t === 'light' ? 'Light' : 'Dark'}</b><small>{t === 'light' ? 'Bright, clean interface' : 'Easy on the eyes at night'}</small><span className="wm-theme-radio">{theme === t ? '●' : '○'}</span></button>)}</div></Panel><Panel title="Change password" subtitle="Keep your account secure by updating your password regularly."><div className="wm-edit-form"><Field label="Current password"><input type={showPassword ? 'text' : 'password'} value={passwords.current} onChange={e => setPasswords(v => ({ ...v, current: e.target.value }))} placeholder="Enter current password"/></Field><Field label="New password"><input type={showPassword ? 'text' : 'password'} value={passwords.next} onChange={e => setPasswords(v => ({ ...v, next: e.target.value }))} placeholder="Create a new password"/></Field><Field label="Confirm new password"><input type={showPassword ? 'text' : 'password'} value={passwords.confirm} onChange={e => setPasswords(v => ({ ...v, confirm: e.target.value }))} placeholder="Re-enter new password"/></Field><div className="wm-password-help"><b>Password requirements</b><small>At least 8 characters · uppercase & lowercase · number & special character</small><Button onClick={() => setShowPassword(v => !v)}>{showPassword ? 'Hide' : 'Show'} Passwords</Button></div></div><div className="wm-form-end"><Button variant="primary" onClick={() => { if (passwords.next.length < 8 || passwords.next !== passwords.confirm || !passwords.current || !/[A-Z]/.test(passwords.next) || !/[a-z]/.test(passwords.next) || !/[0-9]/.test(passwords.next) || !/[!@#$%^&*]/.test(passwords.next)) {
-                showInfo('Validation Error', 'Please complete current password and matching strong new password fields.');
-                return;
-            } setPasswords({ current: '', next: '', confirm: '' }); showInfo('Warehouse Manager Password Updated', 'Demo confirmation only: no server credentials were changed.'); }}>Update Password</Button></div></Panel><Panel title="Preferences" subtitle="Changes to your account or theme are applied after saving." action={<div className="wm-action-row"><Button onClick={() => { setSettings({ name: 'Sahiru Sheyan', user: 'sahiru.sheyan', email: 'sahiru.sheyan@gmail.com' }); onThemeChange('light'); }}>Cancel</Button><Button variant="primary" onClick={() => { if (!settings.name.trim() || !settings.user.trim() || !settings.email.includes('@')) {
-                showInfo('Validation Error', 'Please fill out valid name, username and email fields.');
-                return;
-            } notify('Warehouse Manager Settings Saved'); }}>Save Changes</Button></div>}/></>;
-            case 'Chat': {
-                const contact = contacts.find(x => x.handle === activeContact) || contacts[0];
-                const filteredContacts = contacts.filter(x => `${x.name} ${x.handle}`.toLowerCase().includes(chatSearch.toLowerCase()));
-                return <>{heading('Private Chat', 'Search any registered AUREVIX username and start a private conversation across system roles.', <Button variant="primary" onClick={openNewChat}><Icon name="plus" size={15}/> New Private Chat</Button>, false)}<div className="wm-chat-banner"><Icon name="lock" size={17}/> Private 1-to-1 conversations · Only participants can view their messages when access is enforced in the app. Demo messages are local only.</div><div className="wm-chat-frame"><div className="wm-chat-list"><div className="wm-chat-list-head"><h3>Messages</h3><Badge value={`${contacts.length} chats`}/></div><div className="wm-search-field"><Icon name="search" size={16}/><input placeholder="Search @username..." value={chatSearch} onChange={e => setChatSearch(e.target.value)}/></div><small>Find registered users across warehouses, branches and roles</small>{filteredContacts.map(c => <button key={c.handle} className={`wm-chat-contact ${c.handle === activeContact ? 'wm-chat-contact-active' : ''}`} onClick={() => { setActiveContact(c.handle); setContacts(all => all.map(v => v.handle === c.handle ? { ...v, unread: 0 } : v)); }}><span className="wm-avatar wm-avatar-sm">{c.name.split(' ').map(x => x[0]).join('').slice(0, 2)}</span><div><b>{c.name}</b><small>@{c.handle}</small><span>{messages[c.handle]?.at(-1)?.text || 'Start a conversation'}</span></div>{c.unread > 0 && <strong className="wm-count">{c.unread}</strong>}</button>)}{!filteredContacts.length && <Empty text="No contacts found"/>}<div className="wm-chat-note">USERNAME SEARCH<br /><small>Choose a registered demo account to open a private chat.</small></div></div><div className="wm-chat-room"><header><span className="wm-avatar wm-avatar-sm">{contact.name.split(' ').map(x => x[0]).join('').slice(0, 2)}</span><span><b>{contact.name}</b><small>@{contact.handle} · {contact.role} · Central Warehouse</small></span><Badge value="Private"/></header><div className="wm-chat-messages"><div className="wm-chat-date">TODAY · 21 OCT 2026</div>{(messages[activeContact] || []).map((m, i) => <div key={i} className={`wm-message ${m.mine ? 'wm-message-mine' : ''}`}><p>{m.text}</p><small>{m.time}</small></div>)}<div className="wm-chat-privacy">End-to-end encryption is not implied by this UI prototype.</div></div><form className="wm-chat-compose" onSubmit={e => { e.preventDefault(); sendMessage(); }}><input aria-label="Private message" placeholder="Type your private message..." value={chatInput} onChange={e => setChatInput(e.target.value)}/><Button variant="primary" type="submit" disabled={!chatInput.trim()}>Send <Icon name="send" size={14}/></Button></form></div></div></>;
-            }
-        }
-    };
-    return <div className="wm-root" data-theme={theme}><aside className="wm-sidebar"><div className="wm-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX"/><span><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT</small></span></div><nav className="wm-navigation" aria-label="Warehouse Manager navigation">{pages.map(nav)}</nav><div className="wm-sidebar-bottom"><div className="wm-support"><b><Icon name="alert" size={17}/> Need Help?</b><p>Check our documentation or contact support.</p><button onClick={() => showInfo('Warehouse Support', 'For production support, contact your AUREVIX administrator. This is a frontend demonstration.')}>Get Support</button></div><button className="wm-logout" onClick={() => confirm('Log out of AUREVIX?', 'End this demo session and return to sign-in?', onLogout, 'Log Out')}><Icon name="logout" size={17}/> Logout</button></div></aside><div className="wm-main"><header className="wm-header"><div className="wm-heading"><b>AUREVIX Central Warehouse</b><small>Multi-branch inventory management</small></div><div className="wm-global-search"><Icon name="search" size={17}/><input value={globalSearch} placeholder="Search items, transactions, or anything..." onChange={e => setGlobalSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') {
-        setQuery(globalSearch);
-        changePage('Warehouse Inventory');
-        setQuery(globalSearch);
-    } }}/><kbd>Ctrl+S</kbd></div><div className="wm-header-actions"><div className="wm-notification-wrap"><button title="Notifications" className="wm-header-btn" onClick={() => { setShowNotifications(v => !v); setShowUserMenu(false); }}><Icon name="bell" size={21}/>{unread > 0 && <b className="wm-count wm-bell-count">{unread}</b>}</button>{showNotifications && <div className="wm-notification-popover"><div className="wm-popover-head"><b>Notifications</b><span>{unread} unread</span></div><div className="wm-notification-list">{notifications.length === 0 ? <Empty text="No notifications right now"/> : notifications.map(n => <div key={n.id} className={`wm-note ${n.read ? 'wm-note-read' : ''}`}><button onClick={() => { setNotifications(xs => xs.map(v => v.id === n.id ? { ...v, read: true } : v)); changePage(n.page); }}><span className="wm-note-icon"><Icon name={n.page === 'Exceptions' ? 'alert' : 'bell'} size={16}/></span><span><b>{n.title}</b><small>{n.detail}</small><i>{n.time}</i></span></button><button title="Delete notification" aria-label={`Delete ${n.title}`} className="wm-note-delete" onClick={() => setNotifications(xs => xs.filter(x => x.id !== n.id))}><Icon name="x" size={16}/></button></div>)}</div><div className="wm-popover-footer"><button onClick={() => setNotifications(xs => xs.map(n => ({ ...n, read: true })))}>Mark all read</button><button onClick={() => setNotifications([])}>Clear all</button></div></div>}</div><button title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} className="wm-header-btn" onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}><Icon name={theme === 'light' ? 'sun' : 'moon'} size={21}/></button><div className="wm-user-menu-wrap"><button className="wm-user-control" onClick={() => { setShowUserMenu(v => !v); setShowNotifications(false); }}><span className="wm-user-avatar"><Icon name="user" size={21}/></span><span><b>Sahiru Sheyan</b><small>Warehouse Manager</small></span><Icon name="down" size={15}/></button>{showUserMenu && <div className="wm-user-popover"><button onClick={() => changePage('Profile')}>My Profile</button><button onClick={() => changePage('Settings')}>Settings</button><button onClick={() => confirm('Log out?', 'Leave the Warehouse Manager session?', onLogout, 'Log Out')}>Log Out</button></div>}</div></div></header><main className="wm-content">{renderPage()}</main></div>{toast && <div className="wm-toast" role="status"><Icon name="check" size={18}/><span>{toast}</span><button onClick={() => setToast('')} aria-label="Dismiss"><Icon name="x" size={15}/></button></div>}{modal && <div className="wm-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget)
-        setModal(null); }}><div className="wm-modal" role="dialog" aria-modal="true" aria-label={modal.title}><div className="wm-modal-header"><div><h2>{modal.title}</h2>{modal.description && <p>{modal.description}</p>}</div><button className="wm-icon-action" onClick={() => setModal(null)} aria-label="Close dialog"><Icon name="x"/></button></div>{modal.content && <div className="wm-modal-body">{modal.content}</div>}<div className="wm-modal-footer"><Button onClick={() => setModal(null)}>{modal.kind === 'confirm' ? 'Cancel' : 'Close'}</Button>{modal.onConfirm && <Button variant="primary" onClick={modal.onConfirm}>{modal.confirmLabel || 'Confirm'}</Button>}</div></div></div>}</div>;
-}
-function LocationEditor({ item, mode, onCancel, onSave }: {
-    item: Location;
-    mode: 'edit' | 'assign';
-    onCancel: () => void;
-    onSave: (v: Location) => void;
-}) {
-    const [form, setForm] = useState<Location>(item);
-    const change = (k: keyof Location, v: string) => setForm(x => ({ ...x, [k]: v }));
-    return <form className="wm-edit-form wm-editor" onSubmit={e => { e.preventDefault(); if (!form.id.trim())
-        return; onSave(form); }}>{mode === 'assign' ? <><Field label="Location ID"><input readOnly value={form.id}/></Field><Field label="Assigned Product"><input required value={form.product} onChange={e => change('product', e.target.value)} placeholder="Product / SKU"/></Field><Field label="Occupancy Status"><select value={form.status} onChange={e => change('status', e.target.value)}><option>Occupied</option><option>Available</option><option>Maintenance</option></select></Field></> : <><Field label="Location ID"><input required value={form.id} placeholder="A-R01-S06" onChange={e => change('id', e.target.value)}/></Field><Field label="Storage Zone"><select value={form.zone} onChange={e => change('zone', e.target.value)}>{zones.map(x => <option key={x.name}>{x.name}</option>)}</select></Field><Field label="Rack"><input required value={form.rack} onChange={e => change('rack', e.target.value)}/></Field><Field label="Shelf"><input required value={form.shelf} onChange={e => change('shelf', e.target.value)}/></Field><Field label="Assigned Staff"><select value={form.staff} onChange={e => change('staff', e.target.value)}>{startingStaff.map(x => <option key={x.id}>{x.name}</option>)}</select></Field><Field label="Product"><input value={form.product} onChange={e => change('product', e.target.value)}/></Field><Field label="Status"><select value={form.status} onChange={e => change('status', e.target.value)}><option>Occupied</option><option>Available</option><option>Maintenance</option></select></Field></>}<div className="wm-form-end"><Button onClick={onCancel}>Cancel</Button><Button variant="primary" type="submit">Save Location</Button></div></form>;
-}
-function NewChat({ existing, onChoose }: {
-    existing: string[];
-    onChoose: (v: {
-        name: string;
-        handle: string;
-        role: string;
-    }) => void;
-}) { const [search, setSearch] = useState(''); const options = [{ name: 'Kapila Gamage', handle: 'kapila.gamage', role: 'Warehouse Staff' }, { name: 'Himath Kaveesha', handle: 'himath.kaveesha', role: 'Branch Manager' }, { name: 'Amaya Perera', handle: 'amaya.perera', role: 'Supplier' }, { name: 'Happy Cow Cheese Supplier', handle: 'happycowcheese.supplier', role: 'Supplier' }, { name: 'Nimal Perera', handle: 'nimal.perera', role: 'Warehouse Staff' }, { name: 'Dilini Jayasuriya', handle: 'dilini.jayasuriya', role: 'Warehouse Staff' }]; return <div className="wm-new-chat"><Field label="Search by username"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search users..."/></Field>{options.filter(x => `${x.name} ${x.handle}`.toLowerCase().includes(search.toLowerCase())).map(x => <button key={x.handle} onClick={() => onChoose(x)}><span className="wm-avatar wm-avatar-sm">{x.name.slice(0, 2).toUpperCase()}</span><span><b>{x.name}</b><small>@{x.handle} · {x.role}</small></span><small>{existing.includes(x.handle) ? 'Open chat' : 'Start chat'}</small></button>)}</div>; }
+import { useState, useEffect } from 'react'
+import type { Session } from '../../services/auth'
+import { WarehouseProvider, type WarehousePage } from './data/warehouseDemo'
+import { WarehouseSidebar } from './components/WarehouseSidebar'
+import { WarehouseHeader } from './components/WarehouseHeader'
+import { HomePage } from './pages/HomePage'
+import { InventoryPage } from './pages/InventoryPage'
+import { RequestsPage } from './pages/RequestsPage'
+import { AdjustmentsPage } from './pages/AdjustmentsPage'
+import { LocationsPage } from './pages/LocationsPage'
+import { ExceptionsPage } from './pages/ExceptionsPage'
+import { SopPage } from './pages/SopPage'
+import { StaffPage } from './pages/StaffPage'
+import { HistoryPage } from './pages/HistoryPage'
+import { ReportsPage } from './pages/ReportsPage'
+import { ProfilePage } from './pages/ProfilePage'
+import { SettingsPage } from './pages/SettingsPage'
+import { ChatPage } from './pages/ChatPage'
+import './warehouse-manager.css'
 
-// Self-contained theme state avoids coupling this demo portal to App.tsx theme internals.
-export function WarehouseManagerPortal({ onLogout }: { onLogout: () => void }) {
-    const [theme, setTheme] = useState<Theme>('light');
-    return <WarehouseManagerModule theme={theme} onThemeChange={setTheme} onLogout={onLogout} />;
+export type Theme = 'light' | 'dark'
+
+export interface WarehouseManagerModuleProps {
+  session?: Session | null
+  theme?: Theme
+  onThemeChange?: (theme: Theme) => void
+  onLogout?: () => void
 }
+
+export function WarehouseManagerModule({
+  session,
+  theme: controlledTheme,
+  onThemeChange,
+  onLogout,
+}: WarehouseManagerModuleProps) {
+  const [internalTheme, setInternalTheme] = useState<Theme>(() => {
+    try {
+      const saved = localStorage.getItem('aurevix-wm-theme')
+      return (saved === 'dark' || saved === 'light') ? saved : 'light'
+    } catch {
+      return 'light'
+    }
+  })
+
+  const currentTheme: Theme = controlledTheme ?? internalTheme
+
+  const handleThemeChange = (newTheme: Theme) => {
+    if (onThemeChange) {
+      onThemeChange(newTheme)
+    } else {
+      setInternalTheme(newTheme)
+      try {
+        localStorage.setItem('aurevix-wm-theme', newTheme)
+      } catch {
+        // no-op
+      }
+    }
+  }
+
+  // Sync to document or root dataset for styling consistency
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', currentTheme)
+  }, [currentTheme])
+
+  const [page, setPage] = useState<WarehousePage>('home')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [chatTargetId, setChatTargetId] = useState<string | undefined>(undefined)
+
+  const username = session?.user?.username || 'Sahiru Sheyan'
+
+  const handleNavigateToChat = (chatId: string) => {
+    setChatTargetId(chatId)
+    setPage('chat')
+  }
+
+  const handleLogout = () => {
+    if (onLogout) {
+      onLogout()
+    }
+  }
+
+  return (
+    <WarehouseProvider username={username}>
+      <div className={`wm-shell wm-shell--${currentTheme}`}>
+        {/* Left Navigation Sidebar */}
+        <WarehouseSidebar
+          activePage={page}
+          onNavigate={(targetPage) => {
+            setPage(targetPage)
+            setMobileOpen(false)
+          }}
+          onLogout={handleLogout}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+        />
+
+        {/* Main Workspace Area */}
+        <div className="wm-workspace">
+          {/* Top Header */}
+          <WarehouseHeader
+            username={username}
+            theme={currentTheme}
+            onThemeChange={handleThemeChange}
+            onLogout={handleLogout}
+            onNavigate={(targetPage) => {
+              setPage(targetPage)
+              setMobileOpen(false)
+            }}
+            onMenuClick={() => setMobileOpen(true)}
+          />
+
+          {/* Active Page View */}
+          <main className="wm-main">
+            {page === 'home' && <HomePage onNavigate={setPage} />}
+            {page === 'inventory' && <InventoryPage />}
+            {page === 'requests' && <RequestsPage />}
+            {page === 'adjustments' && <AdjustmentsPage />}
+            {page === 'locations' && <LocationsPage />}
+            {page === 'exceptions' && <ExceptionsPage />}
+            {page === 'sop' && <SopPage />}
+            {page === 'staff' && <StaffPage onNavigateToChat={handleNavigateToChat} />}
+            {page === 'history' && <HistoryPage />}
+            {page === 'reports' && <ReportsPage />}
+            {page === 'profile' && <ProfilePage />}
+            {page === 'settings' && (
+              <SettingsPage theme={currentTheme} onThemeChange={handleThemeChange} />
+            )}
+            {page === 'chat' && <ChatPage initialChatId={chatTargetId} />}
+          </main>
+        </div>
+      </div>
+    </WarehouseProvider>
+  )
+}
+
+// Named alias export for backwards compatibility with App.tsx
+export const WarehouseManagerPortal = WarehouseManagerModule
+
+export default WarehouseManagerModule
