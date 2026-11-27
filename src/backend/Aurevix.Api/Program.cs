@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 
 using System.Security.Claims;
 using System.Text;
@@ -64,27 +66,11 @@ builder.Services
 // 4. JWT Configuration
 // ========================================
 
-var jwtKey = builder.Configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException(
-        "JWT secret key not configured."
-    );
-
-var jwtIssuer = builder.Configuration["Jwt:Issuer"]
-    ?? throw new InvalidOperationException(
-        "JWT issuer not configured."
-    );
-
-var jwtAudience = builder.Configuration["Jwt:Audience"]
-    ?? throw new InvalidOperationException(
-        "JWT audience not configured."
-    );
-
-if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
-{
-    throw new InvalidOperationException(
-        "JWT key must be at least 32 bytes."
-    );
-}
+var jwt = JwtSettings.Read(builder.Configuration);
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LoginFailureWork>();
+builder.Services.AddScoped<AuthenticationSessionService>();
 
 // ========================================
 // 5. JWT Authentication
@@ -96,40 +82,80 @@ builder.Services
     )
     .AddJwtBearer(options =>
     {
+        options.SaveToken = false;
+        options.IncludeErrorDetails = false;
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
                 ValidateIssuer = true,
-                ValidIssuer = jwtIssuer,
+                ValidIssuer = jwt.Issuer,
 
                 ValidateAudience = true,
-                ValidAudience = jwtAudience,
+                ValidAudience = jwt.Audience,
 
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey =
                     new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(jwtKey)
+                        Encoding.UTF8.GetBytes(jwt.Key)
                     ),
 
                 ValidateLifetime = true,
+                RequireExpirationTime = true,
+                RequireSignedTokens = true,
+                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
                 ClockSkew = TimeSpan.FromMinutes(1),
 
                 RoleClaimType = ClaimTypes.Role,
                 NameClaimType = ClaimTypes.Name
             };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
+                if (!await sessions.ValidateAsync(context.Principal!, context.HttpContext.RequestAborted))
+                    context.Fail("Invalid authentication session.");
+            }
+        };
     });
 
 // ========================================
 // 6. Role-Based Authorization
 // ========================================
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AuthenticationPolicies.AdminAccess, policy => policy
+        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser().RequireRole("Admin"));
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthenticationPolicies.LoginRateLimit, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(
+                System.Globalization.CultureInfo.InvariantCulture);
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Too many authentication attempts. Please try again later." }, cancellationToken);
+    };
+});
 
 // ========================================
 // 7. API Services
 // ========================================
 
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -138,6 +164,7 @@ builder.Services.AddSwaggerGen();
 // ========================================
 
 var app = builder.Build();
+app.UseExceptionHandler();
 
 // Seed the seven system roles
 await RoleSeeder.SeedAsync(app.Services);
@@ -195,6 +222,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRouting();
+app.UseRateLimiter();
 
 // JWT Authentication must run first
 app.UseAuthentication();
@@ -210,3 +239,5 @@ app.MapControllers();
 
 app.Run();
 
+// Allows the test host to exercise the real middleware and controllers.
+public partial class Program { }

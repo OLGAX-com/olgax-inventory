@@ -1,171 +1,66 @@
-
 using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 
 namespace Aurevix.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController : ControllerBase
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class AuthController(
+    UserManager<ApplicationUser> users,
+    AuthenticationSessionService sessions,
+    LoginFailureWork failureWork) : ControllerBase
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly IConfiguration _configuration;
+    private IActionResult InvalidLogin() => Unauthorized(new { message = "Invalid username or password." });
 
-    public AuthController(
-        UserManager<ApplicationUser> userManager,
-        IConfiguration configuration)
-    {
-        _userManager = userManager;
-        _configuration = configuration;
-    }
-
-    // POST /api/auth/login
     [HttpPost("login")]
     [AllowAnonymous]
-    public async Task<IActionResult> Login(
-        [FromBody] LoginRequest request)
+    [EnableRateLimiting(AuthenticationPolicies.LoginRateLimit)]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
-        var user = await _userManager.FindByNameAsync(
-            request.Username.Trim());
-
-        if (user == null ||
-            await _userManager.IsLockedOutAsync(user))
+        var user = await users.FindByNameAsync(request.Username.Trim());
+        if (user is null || !user.IsActive || await users.IsLockedOutAsync(user))
         {
-            return Unauthorized(new
-            {
-                message = "Invalid username or password."
-            });
+            failureWork.Verify(request.Password);
+            return InvalidLogin();
         }
-
-        // Verify password
-        var validPassword =
-            await _userManager.CheckPasswordAsync(
-                user, request.Password);
-
-        if (!validPassword)
+        if (!await users.CheckPasswordAsync(user, request.Password))
         {
-            await _userManager.AccessFailedAsync(user);
-
-            return Unauthorized(new
-            {
-                message = "Invalid username or password."
-            });
+            var failed = await users.AccessFailedAsync(user);
+            if (!failed.Succeeded) return StatusCode(503, new { message = "Unable to complete login." });
+            return InvalidLogin();
         }
-
-        // Reset failed attempts
-        var reset = await _userManager
-            .ResetAccessFailedCountAsync(user);
-
-        if (!reset.Succeeded)
-        {
-            return StatusCode(500, new
-            {
-                message = "Unable to complete login."
-            });
-        }
-
-        // Get user roles
-        var roles = await _userManager.GetRolesAsync(user);
-
-        if (roles.Count == 0)
-        {
-            return StatusCode(403, new
-            {
-                message = "No role assigned."
-            });
-        }
-
-        // Create JWT claims
-        var claims = new List<Claim>
-        {
-            new Claim(
-                ClaimTypes.NameIdentifier,
-                user.Id),
-
-            new Claim(
-                ClaimTypes.Name,
-                user.UserName!),
-
-            new Claim(
-                JwtRegisteredClaimNames.Jti,
-                Guid.NewGuid().ToString())
-        };
-
-        foreach (var role in roles)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-        }
-
-        // JWT configuration
-        var key = _configuration["Jwt:Key"]!;
-        var issuer = _configuration["Jwt:Issuer"]!;
-        var audience = _configuration["Jwt:Audience"]!;
-
-        var securityKey = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(key));
-
-        var credentials = new SigningCredentials(
-            securityKey,
-            SecurityAlgorithms.HmacSha256);
-
-        var expiresAt = DateTime.UtcNow.AddMinutes(30);
-
-        // Generate JWT
-        var token = new JwtSecurityToken(
-            issuer: issuer,
-            audience: audience,
-            claims: claims,
-            expires: expiresAt,
-            signingCredentials: credentials);
-
-        var accessToken =
-            new JwtSecurityTokenHandler().WriteToken(token);
-
-        return Ok(new
-        {
-            message = "Login successful",
-            accessToken,
-            expiresAtUtc = expiresAt,
-            user = new
-            {
-                id = user.Id,
-                username = user.UserName,
-                roles
-            }
-        });
+        // No supported MFA challenge exists in Phase 1. Never bypass it.
+        var roles = await users.GetRolesAsync(user);
+        if (user.TwoFactorEnabled || roles.Count == 0 || string.IsNullOrEmpty(user.SecurityStamp))
+            return InvalidLogin();
+        var reset = await users.ResetAccessFailedCountAsync(user);
+        if (!reset.Succeeded) return StatusCode(503, new { message = "Unable to complete login." });
+        return Ok(await sessions.CreateAsync(user, roles, cancellationToken));
     }
 
-    // GET /api/auth/me
     [HttpGet("me")]
     [Authorize]
-    public IActionResult GetCurrentUser()
+    public IActionResult GetCurrentUser() => sessions.CurrentUser is { } user ? Ok(user) : Unauthorized();
+
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        return Ok(new
-        {
-            id = User.FindFirstValue(
-                ClaimTypes.NameIdentifier),
-
-            username = User.Identity?.Name,
-
-            roles = User.FindAll(ClaimTypes.Role)
-                .Select(c => c.Value)
-                .ToArray()
-        });
+        await sessions.RevokeCurrentAsync(User, cancellationToken);
+        return NoContent();
     }
 }
 
 public class LoginRequest
 {
-    [Required]
+    [Required, StringLength(256)]
     public string Username { get; set; } = string.Empty;
 
-    [Required]
+    [Required, StringLength(1024)]
     public string Password { get; set; } = string.Empty;
 }
