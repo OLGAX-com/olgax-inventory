@@ -231,7 +231,35 @@ export function Scan() {
               <div className="ws-corner-tr" />
               <div className="ws-corner-bl" />
               <div className="ws-corner-br" />
-              <div className="ws-barcode-art">|||| ||| ||||| || |||||| | |||||</div>
+              <svg
+                className="ws-barcode-svg"
+                viewBox="0 0 180 68"
+                width="172"
+                height="66"
+                aria-hidden="true"
+              >
+                <rect x="6" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                <rect x="14" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="20" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                <rect x="30" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="37" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="43" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                <rect x="54" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="61" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                <rect x="70" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="76" y="4" width="4" height="60" rx="1" fill="currentColor" />
+                <rect x="85" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                <rect x="96" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="102" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                <rect x="111" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="118" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                <rect x="128" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="134" y="4" width="4" height="60" rx="1" fill="currentColor" />
+                <rect x="142" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                <rect x="153" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="160" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="166" y="4" width="6" height="60" rx="1" fill="currentColor" />
+              </svg>
             </div>
             <span className="ws-viewfinder-hint">
               {cameraActive ? 'Scanning active... hold barcode steady' : 'Center barcode inside the reticle'}

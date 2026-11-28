@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-export type WarehouseStaffPage = 'home' | 'scan' | 'sop' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
+export type WarehouseStaffPage = 'home' | 'scan' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
 
 export type WarehouseSopFinding = {
   id: string

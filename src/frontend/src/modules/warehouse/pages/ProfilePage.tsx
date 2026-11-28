@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { useWarehouse } from '../data/warehouseDemo'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function ProfilePage() {
   const { profile, updateProfile } = useWarehouse()
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const nameParts = (profile.displayName || 'Sahiru Sheyan').split(' ')
   const [firstName, setFirstName] = useState(nameParts[0] || 'Sahiru')
@@ -64,17 +65,48 @@ export function ProfilePage() {
             <p>Upload or update the image shown on your profile.</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-            <div className="wm-avatar-circle wm-avatar-circle--lg">SS</div>
+            <div className="wm-avatar-circle wm-avatar-circle--lg" style={{ overflow: 'hidden' }}>
+              {profile.photo ? (
+                <img
+                  src={profile.photo}
+                  alt={profile.displayName}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                'SS'
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const reader = new FileReader()
+                reader.onload = () => {
+                  if (typeof reader.result === 'string') {
+                    updateProfile({ ...profile, photo: reader.result })
+                  }
+                }
+                reader.readAsDataURL(file)
+              }}
+            />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="wm-btn wm-btn--primary wm-btn--sm"
-                  onClick={() => setSavedModal(true)}
+                  onClick={() => fileInputRef.current?.click()}
                 >
                   Upload photo
                 </button>
-                <button type="button" className="wm-btn wm-btn--outline wm-btn--sm">
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline wm-btn--sm"
+                  onClick={() => updateProfile({ ...profile, photo: '' })}
+                >
                   Remove photo
                 </button>
               </div>

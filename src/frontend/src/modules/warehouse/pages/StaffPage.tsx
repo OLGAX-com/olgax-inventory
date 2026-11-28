@@ -1,10 +1,16 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type WarehouseStaffMember } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage, type WarehouseStaffMember } from '../data/warehouseDemo'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
-export function StaffPage({ onNavigateToChat }: { onNavigateToChat?: (chatId: string) => void }) {
+export function StaffPage({
+  onNavigateToChat,
+  onNavigate,
+}: {
+  onNavigateToChat?: (chatId: string) => void
+  onNavigate?: (p: WarehousePage) => void
+}) {
   const { staff, startNewChat } = useWarehouse()
 
   const [search, setSearch] = useState('')
@@ -109,8 +115,20 @@ export function StaffPage({ onNavigateToChat }: { onNavigateToChat?: (chatId: st
       <div className="wm-status-strip" style={{ fontSize: '12px' }}>
         <div style={{ display: 'flex', gap: '18px', alignItems: 'center', flexWrap: 'wrap' }}>
           <span className="wm-text-primary" style={{ fontWeight: 700 }}>Directory & Profile</span>
-          <span className="wm-text-primary">Activity History ↗</span>
-          <span className="wm-text-primary">Staff Reports ↗</span>
+          <button
+            type="button"
+            className="wm-link-btn"
+            onClick={() => onNavigate?.('history')}
+          >
+            Activity History ↗
+          </button>
+          <button
+            type="button"
+            className="wm-link-btn"
+            onClick={() => onNavigate?.('reports')}
+          >
+            Staff Reports ↗
+          </button>
         </div>
         <span className="wm-td-muted">One Central Warehouse · Serving six branches</span>
       </div>

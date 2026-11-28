@@ -8,6 +8,7 @@ export type WarehousePage =
   | 'locations'
   | 'exceptions'
   | 'sop'
+  | 'kpi'
   | 'staff'
   | 'history'
   | 'reports'

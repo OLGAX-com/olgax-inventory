@@ -42,6 +42,7 @@ export type WarehouseIconName =
   | 'calendar'
   | 'arrowUpRight'
   | 'refresh'
+  | 'kpi'
 
 const paths: Record<WarehouseIconName, ReactNode> = {
   home: (
@@ -311,6 +312,14 @@ const paths: Record<WarehouseIconName, ReactNode> = {
     <>
       <polyline points="23 4 23 10 17 10" />
       <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+    </>
+  ),
+  kpi: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 12 16.5 7.5" />
+      <path d="M12 7v1M7 12h1M16 12h1" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
     </>
   ),
 }

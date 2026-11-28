@@ -33,6 +33,7 @@ export type WarehouseIconName =
   | 'phone'
   | 'user'
   | 'filter'
+  | 'kpi'
 
 const paths: Record<WarehouseIconName, ReactNode> = {
   home: (
@@ -226,6 +227,14 @@ const paths: Record<WarehouseIconName, ReactNode> = {
   filter: (
     <>
       <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+    </>
+  ),
+  kpi: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 12 16.5 7.5" />
+      <path d="M12 7v1M7 12h1M16 12h1" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
     </>
   ),
 }

@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type WarehouseProduct } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseDemo'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
-export function InventoryPage() {
+export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
   const { products } = useWarehouse()
 
   const [search, setSearch] = useState('')
@@ -327,7 +327,11 @@ export function InventoryPage() {
       <section className="wm-ops-section">
         <h3>Warehouse Operations</h3>
         <div className="wm-ops-grid">
-          <div className="wm-ops-card">
+          <button
+            type="button"
+            className="wm-ops-card"
+            onClick={() => onNavigate?.('requests')}
+          >
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="request" size={18} />
             </div>
@@ -336,12 +340,12 @@ export function InventoryPage() {
               <small>Request products from Purchasing Manager</small>
             </div>
             <span className="wm-td-muted">›</span>
-          </div>
+          </button>
 
-          <div
+          <button
+            type="button"
             className="wm-ops-card"
-            style={{ cursor: 'pointer' }}
-            onClick={() => setAdjustModalProduct(products[0])}
+            onClick={() => (onNavigate ? onNavigate('adjustments') : setAdjustModalProduct(products[0]))}
           >
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="adjustments" size={18} />
@@ -351,9 +355,13 @@ export function InventoryPage() {
               <small>Review adjustment requests & counts</small>
             </div>
             <span className="wm-td-muted">›</span>
-          </div>
+          </button>
 
-          <div className="wm-ops-card">
+          <button
+            type="button"
+            className="wm-ops-card"
+            onClick={() => onNavigate?.('locations')}
+          >
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="locations" size={18} />
             </div>
@@ -362,9 +370,13 @@ export function InventoryPage() {
               <small>View and manage product locations</small>
             </div>
             <span className="wm-td-muted">›</span>
-          </div>
+          </button>
 
-          <div className="wm-ops-card">
+          <button
+            type="button"
+            className="wm-ops-card"
+            onClick={() => onNavigate?.('history')}
+          >
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="history" size={18} />
             </div>
@@ -373,7 +385,7 @@ export function InventoryPage() {
               <small>Review inventory transactions</small>
             </div>
             <span className="wm-td-muted">›</span>
-          </div>
+          </button>
         </div>
       </section>
 
