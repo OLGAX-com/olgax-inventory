@@ -374,6 +374,8 @@ public class AuthenticationTests
         await database.Database.MigrateAsync();
         Assert.True((await database.Users.SingleAsync(user => user.Id == id)).IsActive);
         Assert.Empty(await database.AuthenticationSessions.ToListAsync());
+        factory.Dispose();
+        Assert.Null(factory.CleanupFailure);
     }
 
     [PostgresFact]
@@ -389,5 +391,7 @@ public class AuthenticationTests
         using var database = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.False(database.Database.HasPendingModelChanges());
         Assert.Equal(2, (await database.Database.GetAppliedMigrationsAsync()).Count());
+        factory.Dispose();
+        Assert.Null(factory.CleanupFailure);
     }
 }

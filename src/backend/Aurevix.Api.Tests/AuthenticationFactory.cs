@@ -25,6 +25,8 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     private readonly string? postgresAdmin;
     private readonly string? databaseName;
     private readonly string? postgresConnection;
+    private int cleanupStarted;
+    public string? CleanupFailure { get; private set; }
     public string SigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
     public const string Issuer = "aurevix-isolated-tests";
     public const string Audience = "aurevix-test-client";
@@ -114,15 +116,33 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
 
     protected override void Dispose(bool disposing)
     {
-        base.Dispose(disposing);
-        if (!disposing) return;
-        sqlite?.Dispose();
-        if (databaseName is not null)
+        try
         {
-            using var admin = new NpgsqlConnection(postgresAdmin);
-            admin.Open();
-            using var drop = new NpgsqlCommand($"DROP DATABASE \"{databaseName}\" WITH (FORCE)", admin);
-            drop.ExecuteNonQuery();
+            base.Dispose(disposing);
+        }
+        finally
+        {
+            if (disposing && Interlocked.Exchange(ref cleanupStarted, 1) == 0)
+            {
+                sqlite?.Dispose();
+                if (databaseName is not null)
+                {
+                    try
+                    {
+                        using var admin = new NpgsqlConnection(postgresAdmin);
+                        admin.Open();
+                        using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{databaseName}\" WITH (FORCE)", admin);
+                        drop.ExecuteNonQuery();
+                    }
+                    catch (Exception error)
+                    {
+                        // Keep an assertion or migration failure as the primary test failure.
+                        CleanupFailure = error is PostgresException postgresError
+                            ? $"PostgreSQL cleanup failed ({postgresError.SqlState})."
+                            : $"PostgreSQL cleanup failed ({error.GetType().Name}).";
+                    }
+                }
+            }
         }
     }
 
