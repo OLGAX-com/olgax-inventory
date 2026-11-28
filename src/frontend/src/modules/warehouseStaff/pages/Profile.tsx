@@ -7,11 +7,11 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff, type WarehouseStaffProfile } from '../warehouseStaffDemo'
 
 const weeklyShiftRoster = [
-  { day: 'Monday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A · Dry & Grains', duty: 'Inbound receiving & cycle count', status: 'Completed', pill: 'ws-pill--green' },
-  { day: 'Tuesday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone C · Cold-Chain', duty: 'FEFO put-away & batch checks', status: 'Completed', pill: 'ws-pill--green' },
-  { day: 'Wednesday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A & Receiving Bay', duty: 'Branch order picking & staging', status: 'Completed', pill: 'ws-pill--green' },
-  { day: 'Thursday', shiftName: 'Morning Peak', hours: '06:30 – 15:30', zone: 'Zone C · Perishables', duty: 'Short-dated stock & SOP checks', status: 'Completed', pill: 'ws-pill--green' },
-  { day: 'Friday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A & Dispatch Dock', duty: 'Weekly cycle audit & dispatch QA', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Monday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A · Fruits & Vegetables', duty: 'Inbound receiving & fresh produce check', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Tuesday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone D · Dairy & Chilled', duty: 'FEFO put-away & cold-chain batch checks', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Wednesday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone C · Grocery & Dry Products', duty: 'Branch order picking & dry stock staging', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Thursday', shiftName: 'Morning Peak', hours: '06:30 – 15:30', zone: 'Zone B · Meat & Seafood', duty: 'Cold storage monitoring & SOP checks', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Friday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone E & Dispatch Dock', duty: 'Weekly freezer cycle audit & dispatch QA', status: 'Completed', pill: 'ws-pill--green' },
   { day: 'Saturday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A & Zone C', duty: 'Weekend replenishment & put-away', status: 'Active Today', pill: 'ws-pill--blue' },
   { day: 'Sunday', shiftName: 'Weekly Off', hours: 'Off Duty', zone: '—', duty: 'Rest day (on-call standby)', status: 'Off Duty', pill: 'ws-pill--amber' },
 ]

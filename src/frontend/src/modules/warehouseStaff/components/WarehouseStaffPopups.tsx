@@ -191,11 +191,17 @@ export function ZoneFilterModal({
   onClose: () => void
 }) {
   const zones = [
-    { id: 'All', name: 'All Warehouse Zones', desc: 'Display all storage locations and bins', emoji: '📦', bins: '24 Bins' },
-    { id: 'Zone A', name: 'Dry Goods · Zone A', desc: 'Grains, flour, coffee, oils, sugar (Aisles 01–03)', emoji: '🌾', bins: '8 Bins' },
-    { id: 'Zone C', name: 'Cold Storage · Zone C', desc: 'Dairy, fresh milk, yoghurts (Chilled storage)', emoji: '🥛', bins: '6 Bins' },
-    { id: 'Zone B', name: 'Cleaning · Zone B', desc: 'Household cleaners, detergents, soaps (Aisle 04)', emoji: '🧹', bins: '6 Bins' },
-    { id: 'Zone Q', name: 'Quarantine Hold · Zone Q', desc: 'Damaged, expired or returned stock awaiting disposal', emoji: '⚠️', bins: '4 Bins' },
+    { id: 'All', name: 'All Warehouse Zones', desc: 'Display all storage locations and bins across 10 departments', emoji: '🏢', bins: '60 Bins' },
+    { id: 'Zone A', name: 'Zone A · Fruits & Vegetables', desc: 'Fresh Produce (Aisle 01–02)', emoji: '🍎', bins: '6 Bins' },
+    { id: 'Zone B', name: 'Zone B · Meat & Seafood', desc: 'Cold Storage (Aisle 03–04)', emoji: '🥩', bins: '6 Bins' },
+    { id: 'Zone C', name: 'Zone C · Grocery & Dry Products', desc: 'Dry Storage (Aisle 05–07)', emoji: '🌾', bins: '8 Bins' },
+    { id: 'Zone D', name: 'Zone D · Dairy & Chilled', desc: 'Chilled Storage (Aisle 08–09)', emoji: '🥛', bins: '6 Bins' },
+    { id: 'Zone E', name: 'Zone E · Frozen Products', desc: 'Freezer Storage (-18°C) (Aisle 10)', emoji: '❄️', bins: '6 Bins' },
+    { id: 'Zone F', name: 'Zone F · Bakery', desc: 'Bakery Storage & Prepared Food (Aisle 11)', emoji: '🥖', bins: '6 Bins' },
+    { id: 'Zone G', name: 'Zone G · Beverages', desc: 'Dry / Chilled Beverages (Aisle 12–13)', emoji: '🧃', bins: '6 Bins' },
+    { id: 'Zone H', name: 'Zone H · Personal Care & Health', desc: 'General Storage (Aisle 14)', emoji: '🧴', bins: '6 Bins' },
+    { id: 'Zone I', name: 'Zone I · Household', desc: 'General Storage (Aisle 15)', emoji: '🧼', bins: '6 Bins' },
+    { id: 'Zone J', name: 'Zone J · Other Products', desc: 'General Storage (Aisle 16)', emoji: '📦', bins: '4 Bins' },
   ]
 
   return (
