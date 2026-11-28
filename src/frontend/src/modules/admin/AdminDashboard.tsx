@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DashboardLayout, type DashboardTheme } from '../../layouts/DashboardLayout'
 import { SummaryCard } from '../../components/dashboard/DashboardUI'
-import type { DemoSession } from '../../services/auth'
+import type { Session } from '../../services/auth'
 import type { AdminDashboardData, AdminDashboardService } from './types'
 import { createAdminDashboardService } from './services/adminDashboardService'
 import { AdminHeader, AdminSidebar } from './components/AdminChrome'
@@ -36,7 +36,7 @@ import type { AuditViewState } from './auditTypes'
 type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: AdminDashboardData }
 
 export function AdminDashboard({ session, theme, onThemeChange, onLogout, service }: {
-  session: DemoSession
+  session: Session
   theme: DashboardTheme
   onThemeChange: (theme: DashboardTheme) => void
   onLogout: () => void
@@ -84,7 +84,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
 
   if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
     sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
-    header={<AdminHeader user={session.user} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
+    header={<AdminHeader user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
     {page === 'chat' ? <AdminPrivateChat service={chatService} view={chatView} onViewChange={setChatView} />
       : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView} onReports={() => navigate('reports')} />
       : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} />
@@ -97,14 +97,14 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
 
   return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}
     sidebar={<AdminSidebar onLogout={logout} onNavigate={navigate} />}
-    header={<AdminHeader user={session.user} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} />}>
+    header={<AdminHeader user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} />}>
     <main className="av-admin-content" id="admin-dashboard-content" tabIndex={-1}>
       <p className="av-admin-eyebrow">ADMINISTRATION / OVERVIEW</p>
       <h1>Admin Dashboard</h1>
       <p className="av-admin-subtitle">Company-wide inventory, purchasing, and stock movement insights</p>
-      <div className="av-admin-demo-notice" role="note"><AdminIcon name="overview" /><strong>INVENTORY OVERVIEW</strong><span><b>DEMO MODE</b> · Fictional data. No live inventory, purchases, or stock changes.</span></div>
+      <div className="av-admin-demo-notice" role="note"><AdminIcon name="overview" /><strong>INVENTORY OVERVIEW</strong><span>{session.mode === 'demo' ? <><b>DEMO MODE</b> · Fictional data. No live inventory, purchases, or stock changes.</> : <><b>REAL MODE</b> · Live Admin data services are not connected.</>}</span></div>
       {state.status === 'loading' && <p className="av-admin-load-state" role="status">Loading Admin Dashboard...</p>}
-      {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Admin Dashboard unavailable</h2><p>Could not load fictional dashboard data.</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
+      {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Admin Dashboard unavailable</h2><p>{session.mode === 'demo' ? 'Could not load fictional dashboard data.' : 'The live Admin Dashboard API is not connected. No demo data is shown.'}</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
       {state.status === 'ready' && <AdminDashboardContent data={state.data} onNavigate={navigate} />}
     </main>
   </DashboardLayout>

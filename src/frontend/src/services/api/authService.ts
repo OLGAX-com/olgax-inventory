@@ -1,34 +1,98 @@
-import type { AuthService, User } from '../auth.ts'
+import { AuthServiceError, type AuthService, type User } from '../auth.ts'
 
-type LoginReply = { accessToken?: string; message?: string }
+type LoginReply = { accessToken?: string; expiresAtUtc?: string; message?: string }
+
+function isUser(value: unknown): value is User {
+  if (!value || typeof value !== 'object') return false
+  const user = value as Partial<User>
+  return typeof user.id === 'string' && typeof user.username === 'string' &&
+    Array.isArray(user.roles) && user.roles.every(role => typeof role === 'string')
+}
+
+async function checkAdminAccess(accessToken: string) {
+  let response: Response
+  try {
+    response = await fetch('/api/admin/access', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+  } catch {
+    throw new AuthServiceError('Unable to verify Admin access. Please try again.', 'service')
+  }
+  if (response.status === 401) throw new AuthServiceError('Your session is no longer valid. Please sign in again.', 'authentication')
+  if (response.status === 403) throw new AuthServiceError('This account does not have Admin access.', 'authorization')
+  if (response.status !== 204) throw new AuthServiceError('Unable to verify Admin access. Please try again.', 'service')
+}
+
+async function readCurrentUser(accessToken: string): Promise<User> {
+  let response: Response
+  try {
+    response = await fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+  } catch {
+    throw new AuthServiceError('Unable to verify your login right now. Please try again.', 'service')
+  }
+  if (response.status === 401) throw new AuthServiceError('Your session is no longer valid. Please sign in again.', 'authentication')
+  if (!response.ok) throw new AuthServiceError('Unable to verify your login right now. Please try again.', 'service')
+  const user: unknown = await response.json().catch(() => null)
+  if (!isUser(user)) throw new AuthServiceError('The identity response was invalid. Please try again.', 'service')
+  return user
+}
 
 export const realAuthService: AuthService = {
   async signIn(request) {
     if (request.mode !== 'real') throw new Error('Real login requires credentials.')
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: request.username.trim(), password: request.password }),
-    })
-    const reply: LoginReply = await response.json()
-    if (!response.ok) throw new Error(reply.message || 'Invalid username or password.')
-    if (!reply.accessToken) throw new Error('The login response did not contain an access token.')
+    let response: Response
+    try {
+      response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: request.username.trim(), password: request.password }),
+      })
+    } catch {
+      throw new AuthServiceError('Unable to reach the sign-in service. Please try again.', 'service')
+    }
+    const reply: LoginReply = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const message = response.status === 401 ? 'Invalid username or password.' : reply.message || 'Unable to complete sign in. Please try again.'
+      throw new AuthServiceError(message, response.status === 401 ? 'authentication' : 'service')
+    }
+    if (!reply.accessToken) throw new AuthServiceError('The login response did not contain an access token.', 'service')
+    if (!reply.expiresAtUtc || !Number.isFinite(Date.parse(reply.expiresAtUtc))) {
+      throw new AuthServiceError('The login response did not contain a valid session expiration.', 'service')
+    }
 
-    // Preserve protected profile verification before displaying the dashboard.
-    const profileResponse = await fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${reply.accessToken}` },
-    })
-    if (!profileResponse.ok) throw new Error('Could not verify the login session.')
-    const user: User = await profileResponse.json()
-    return { mode: 'real', accessToken: reply.accessToken, user }
+    const user = await readCurrentUser(reply.accessToken)
+    if (user.roles.includes('Admin')) await checkAdminAccess(reply.accessToken)
+    return { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user }
   },
   async verify(session) {
     if (session.mode !== 'real') throw new Error('A real session is required.')
-    const response = await fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-    })
-    if (response.status === 401) return null
-    if (!response.ok) throw new Error('Unable to verify access.')
-    return await response.json() as User
+    let user: User
+    try {
+      user = await readCurrentUser(session.accessToken)
+    } catch (error) {
+      if (error instanceof AuthServiceError && error.kind === 'authentication') return null
+      throw error
+    }
+    if (session.user.roles.includes('Admin') && !user.roles.includes('Admin')) {
+      throw new AuthServiceError('Admin access for this account has changed. Please sign in again.', 'authorization')
+    }
+    if (user.roles.includes('Admin')) await checkAdminAccess(session.accessToken)
+    return user
+  },
+  async logout(session) {
+    if (session.mode !== 'real') return
+    let response: Response
+    try {
+      response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+      })
+    } catch {
+      throw new AuthServiceError('The local session ended, but the server could not confirm revocation.', 'service')
+    }
+    if (response.status === 401) throw new AuthServiceError('The local session ended, but the server could not confirm revocation.', 'authentication')
+    if (!response.ok) throw new AuthServiceError('The local session ended, but the server could not confirm revocation.', 'service')
   },
 }

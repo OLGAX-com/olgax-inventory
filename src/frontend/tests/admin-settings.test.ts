@@ -114,7 +114,9 @@ test('Settings routing preserves all existing destinations and does not create A
   for (const page of ['dashboard', 'users', 'roles', 'products', 'references', 'settings'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
   for (const hash of ['#/admin/settings/password', '#/admin/settings?role=Admin', '#/admin/audit-logs/unknown', '#/admin/A09']) assert.equal(parseAdminPage(hash), 'dashboard')
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /session\?\.mode === 'demo' && session.user.roles.includes\('Admin'\)/)
+  assert.match(app, /session && session\.user\.roles\.includes\('Admin'\)/)
+  const auth = await readFile(new URL('../src/services/api/authService.ts', import.meta.url), 'utf8')
+  assert.match(auth, /checkAdminAccess\(reply\.accessToken\)/)
   assert.ok(app.indexOf("roles.includes('PurchasingManager')") < app.indexOf("roles.includes('Admin')"))
 })
 test('A04 theme-specific SVGs exist locally at their original dimensions, including 42×24 notification switches', async () => {
