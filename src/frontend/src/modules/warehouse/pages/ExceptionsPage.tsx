@@ -2,39 +2,60 @@ import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehouseException } from '../data/warehouseDemo'
-import {
-  ResolveExceptionModal,
-  WarehouseConfirmModal,
-} from '../components/WarehousePopups'
+import { ResolveExceptionModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function ExceptionsPage() {
   const { exceptions, addExceptionNote } = useWarehouse()
 
-  const [filterSeverity, setFilterSeverity] = useState<string>('All')
-  const [selectedForResolve, setSelectedForResolve] = useState<WarehouseException | null>(null)
-  const [selectedForNote, setSelectedForNote] = useState<WarehouseException | null>(null)
-  const [noteText, setNoteText] = useState('')
-  const [noteNotice, setNoteNotice] = useState<{ title: string; desc: string } | null>(null)
+  const [search, setSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState('All')
+  const [priorityFilter, setPriorityFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [zoneFilter, setZoneFilter] = useState('All')
+  const [selectedId, setSelectedId] = useState<string>(exceptions[0]?.id || '')
+  const [noteInput, setNoteInput] = useState('')
+  const [caseStatus, setCaseStatus] = useState<'Open' | 'Investigating' | 'Resolved'>('Investigating')
+  const [nextAction, setNextAction] = useState('Review receiving logs')
+  const [resolveModalExc, setResolveModalExc] = useState<WarehouseException | null>(null)
+  const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
   const filtered = useMemo(() => {
-    if (filterSeverity === 'All') return exceptions
-    if (filterSeverity === 'Resolved') return exceptions.filter((e) => e.status === 'Resolved')
-    if (filterSeverity === 'Open') return exceptions.filter((e) => e.status !== 'Resolved')
-    return exceptions.filter((e) => e.severity === filterSeverity)
-  }, [exceptions, filterSeverity])
+    return exceptions.filter((e) => {
+      const mSearch =
+        search === '' ||
+        e.id.toLowerCase().includes(search.toLowerCase()) ||
+        e.product.toLowerCase().includes(search.toLowerCase()) ||
+        e.reportedBy.toLowerCase().includes(search.toLowerCase())
+      const mType = typeFilter === 'All' || e.type === typeFilter
+      const mPri = priorityFilter === 'All' || e.severity === priorityFilter
+      const mStat = statusFilter === 'All' || e.status === statusFilter
+      const mZone = zoneFilter === 'All' || e.zone.includes(zoneFilter)
+      return mSearch && mType && mPri && mStat && mZone
+    })
+  }, [exceptions, search, typeFilter, priorityFilter, statusFilter, zoneFilter])
+
+  const selectedExc = filtered.find((e) => e.id === selectedId) || filtered[0]
 
   const openCount = exceptions.filter((e) => e.status !== 'Resolved').length
-  const highCount = exceptions.filter((e) => e.severity === 'High' && e.status !== 'Resolved').length
+  const criticalCount = exceptions.filter((e) => e.severity === 'High' && e.status !== 'Resolved').length
   const resolvedCount = exceptions.filter((e) => e.status === 'Resolved').length
 
-  const handleSaveNote = () => {
-    if (!selectedForNote || !noteText.trim()) return
-    addExceptionNote(selectedForNote.id, noteText.trim())
-    setSelectedForNote(null)
-    setNoteText('')
-    setNoteNotice({
-      title: 'Notes Saved to Exception Case',
-      desc: `Investigation comment logged to ${selectedForNote.id}.`,
+  const resetFilters = () => {
+    setSearch('')
+    setTypeFilter('All')
+    setPriorityFilter('All')
+    setStatusFilter('All')
+    setZoneFilter('All')
+  }
+
+  const handleSaveNotes = () => {
+    if (!selectedExc) return
+    const text = noteInput.trim() || selectedExc.notes
+    addExceptionNote(selectedExc.id, text)
+    setNoteInput('')
+    setNotice({
+      title: 'Investigation Notes Saved',
+      desc: `Updated investigation notes and next action ("${nextAction}") for ${selectedExc.id}.`,
     })
   }
 
@@ -44,210 +65,265 @@ export function ExceptionsPage() {
 
       <div className="wm-page-header">
         <div>
-          <h2>Warehouse Exceptions & Discrepancies</h2>
-          <p>Damaged pallet arrivals, packaging breaks, cold-chain excursions and short-expiry alerts.</p>
+          <span className="wm-eyebrow">CENTRAL WAREHOUSE / EXCEPTIONS</span>
+          <h2>Warehouse Exceptions</h2>
+          <p>Monitor reported issues, view details and investigate cases on one page.</p>
         </div>
-      </div>
-
-      {/* KPI row */}
-      <div className="wm-metrics-grid">
-        <div className="wm-metric-card wm-metric-card--red">
-          <span className="wm-metric-title">OPEN EXCEPTIONS</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">0{openCount}</span>
-          </div>
-          <span className="wm-metric-foot">Requiring manager inspection or vendor claim</span>
-        </div>
-
-        <div className="wm-metric-card wm-metric-card--red">
-          <span className="wm-metric-title">CRITICAL SEVERITY</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">0{highCount}</span>
-          </div>
-          <span className="wm-metric-foot">Immediate quarantine required</span>
-        </div>
-
-        <div className="wm-metric-card wm-metric-card--green">
-          <span className="wm-metric-title">RESOLVED THIS CYCLE</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">0{resolvedCount}</span>
-          </div>
-          <span className="wm-metric-foot">Supplier credit memos signed off</span>
-        </div>
-      </div>
-
-      {/* Filter tabs */}
-      <div className="wm-status-tabs">
-        {['All', 'Open', 'High', 'Medium', 'Low', 'Resolved'].map((tab) => (
+        <div className="wm-page-header-actions">
           <button
-            key={tab}
             type="button"
-            className={`wm-tab-btn ${filterSeverity === tab ? 'active' : ''}`}
-            onClick={() => setFilterSeverity(tab)}
+            className="wm-btn wm-btn--outline wm-btn--sm"
+            onClick={() =>
+              setNotice({ title: 'Exception Records Exported', desc: 'Exception register exported to CSV.' })
+            }
           >
-            {tab === 'High' ? 'Critical (High)' : tab}
+            <WarehouseIcon name="download" size={14} />
+            <span>Export Records</span>
           </button>
-        ))}
+        </div>
       </div>
 
-      {/* Exceptions List */}
-      <div className="wm-exceptions-list">
-        {filtered.map((exc) => (
-          <div
-            key={exc.id}
-            className={`wm-exception-card ${
-              exc.severity === 'High' && exc.status !== 'Resolved'
-                ? 'wm-exception-card--high'
-                : ''
-            }`}
-          >
-            <div className="wm-exception-head">
-              <div className="wm-exception-id-group">
-                <span className="wm-sku-badge">{exc.id}</span>
-                <span
-                  className={`wm-badge-priority ${
-                    exc.severity === 'High'
-                      ? 'wm-badge-priority--urgent'
-                      : exc.severity === 'Medium'
-                      ? 'wm-badge-priority--standard'
-                      : 'wm-badge-priority--low'
-                  }`}
+      {/* 4 KPI Cards (Figma 782:32028) */}
+      <div className="wm-metrics-grid">
+        <div className="wm-metric-card wm-metric-card--blue">
+          <span className="wm-metric-title">Total Exceptions</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{exceptions.length + 34}</span></div>
+        </div>
+        <div className="wm-metric-card wm-metric-card--amber">
+          <span className="wm-metric-title">Open Issues</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{openCount + 9}</span></div>
+        </div>
+        <div className="wm-metric-card wm-metric-card--red">
+          <span className="wm-metric-title">Critical Issues</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(criticalCount + 2).padStart(2, '0')}</span></div>
+        </div>
+        <div className="wm-metric-card wm-metric-card--green">
+          <span className="wm-metric-title">Resolved</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{resolvedCount + 25}</span></div>
+        </div>
+      </div>
+
+      {/* Exception Register & Filters */}
+      <section className="wm-card">
+        <div>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Exception Register</h3>
+          <p>Select a case to inspect its details and investigation notes below.</p>
+        </div>
+
+        <div className="wm-filter-grid--5 wm-filter-grid">
+          <div className="wm-search-wrap">
+            <WarehouseIcon name="search" size={14} className="wm-search-icon" />
+            <input
+              type="text"
+              placeholder="Search ID, product, reporter…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <select className="wm-select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <option value="All">Type</option>
+            <option value="Damaged in transit">Damaged in transit</option>
+            <option value="Expiry within 48h">Expiry within 48h</option>
+            <option value="Temperature break">Temperature break</option>
+          </select>
+          <select className="wm-select" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+            <option value="All">Priority</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <select className="wm-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="All">Status</option>
+            <option value="Open">Open</option>
+            <option value="Investigating">Investigating</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <button type="button" className="wm-btn wm-btn--tint" onClick={resetFilters}>
+            Reset Filters
+          </button>
+        </div>
+
+        <div className="wm-table-wrap">
+          <table className="wm-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Issue / Product</th>
+                <th>Reported From</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((exc) => (
+                <tr
+                  key={exc.id}
+                  className={selectedExc?.id === exc.id ? 'wm-row--selected' : ''}
+                  onClick={() => {
+                    setSelectedId(exc.id)
+                    setCaseStatus(exc.status)
+                  }}
+                  style={{ cursor: 'pointer' }}
                 >
-                  {exc.severity} Severity
-                </span>
-                <span
-                  className={`wm-status-pill ${
-                    exc.status === 'Resolved'
-                      ? 'wm-status-pill--active'
-                      : exc.status === 'Investigating'
-                      ? 'wm-status-pill--blue'
-                      : 'wm-status-pill--error'
-                  }`}
-                >
-                  {exc.status}
-                </span>
-              </div>
-              <small className="wm-td-muted">{exc.reportedDate}</small>
+                  <td><strong className="wm-text-primary">{exc.id}</strong></td>
+                  <td><strong>{exc.type} · {exc.product}</strong></td>
+                  <td className="wm-td-muted">{exc.reportedBy}</td>
+                  <td>
+                    <span
+                      className={`wm-status-pill ${
+                        exc.severity === 'High'
+                          ? 'wm-status-pill--error'
+                          : exc.severity === 'Medium'
+                          ? 'wm-status-pill--pending'
+                          : 'wm-status-pill--blue'
+                      }`}
+                    >
+                      {exc.severity}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      className={`wm-status-pill ${
+                        exc.status === 'Resolved'
+                          ? 'wm-status-pill--resolved'
+                          : exc.status === 'Investigating'
+                          ? 'wm-status-pill--blue'
+                          : 'wm-status-pill--pending'
+                      }`}
+                    >
+                      {exc.status}
+                    </span>
+                  </td>
+                  <td className="wm-td-muted">{exc.reportedDate}</td>
+                  <td>
+                    <span className="wm-link-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <WarehouseIcon name="eye" size={14} /> View
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Inline Selected Exception Details + Investigation & Resolution (Figma 782:32028) */}
+      {selectedExc && (
+        <div className="wm-two-col">
+          <section className="wm-card">
+            <div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Selected Exception Details</h3>
+              <strong className="wm-text-primary wm-d-block" style={{ marginTop: '8px', fontSize: '14px' }}>
+                {selectedExc.id} • {selectedExc.type}
+              </strong>
+              <small className="wm-text-amber wm-d-block" style={{ fontWeight: 600, marginTop: '2px' }}>
+                {selectedExc.status} • {selectedExc.severity} Priority
+              </small>
             </div>
 
-            <div className="wm-exception-body">
-              <div>
-                <h4>
-                  {exc.product} ({exc.sku})
-                </h4>
-                <p className="wm-exception-type">
-                  <strong>Incident:</strong> {exc.type} · <strong>Location:</strong> {exc.zone}
-                </p>
-                <p className="wm-exception-notes">{exc.notes}</p>
-              </div>
+            <div className="wm-kv-table">
+              <div className="wm-kv-row"><span>Reported By</span><strong>{selectedExc.reportedBy}</strong></div>
+              <div className="wm-kv-row"><span>Storage Location</span><strong>Central Warehouse — {selectedExc.zone}</strong></div>
+              <div className="wm-kv-row"><span>Reported Date</span><strong>{selectedExc.reportedDate}</strong></div>
+              <div className="wm-kv-row"><span>Product / SKU</span><strong>{selectedExc.product} • {selectedExc.sku}</strong></div>
+              <div className="wm-kv-row"><span>Affected Quantity</span><strong>{selectedExc.qty} units</strong></div>
+              <div className="wm-kv-row"><span>Action Required</span><strong>{selectedExc.actionRequired}</strong></div>
+            </div>
 
-              <div className="wm-exception-qty-box">
-                <span>Affected Quantity</span>
-                <strong>{exc.qty} units</strong>
-                <small>Reported by {exc.reportedBy}</small>
+            <span className="wm-td-muted" style={{ marginTop: 'auto' }}>
+              Read-only case information. No direct stock editing.
+            </span>
+          </section>
+
+          <section className="wm-card">
+            <div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Investigation & Resolution</h3>
+              <p>Record findings and follow-ups without opening another screen.</p>
+            </div>
+
+            <div className="wm-field">
+              <label>INVESTIGATION NOTES</label>
+              <textarea
+                rows={3}
+                className="wm-textarea"
+                placeholder={selectedExc.notes}
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+              />
+            </div>
+
+            <div className="wm-form-grid-2">
+              <div className="wm-field">
+                <label>CASE STATUS</label>
+                <select
+                  className="wm-select"
+                  value={caseStatus}
+                  onChange={(e) => setCaseStatus(e.target.value as 'Open' | 'Investigating' | 'Resolved')}
+                >
+                  <option value="Investigating">Investigating</option>
+                  <option value="Open">Open</option>
+                  <option value="Resolved">Resolved</option>
+                </select>
+              </div>
+              <div className="wm-field">
+                <label>NEXT ACTION</label>
+                <input
+                  className="wm-input"
+                  value={nextAction}
+                  onChange={(e) => setNextAction(e.target.value)}
+                />
               </div>
             </div>
 
-            <div className="wm-exception-foot">
-              <div className="wm-exception-action-required">
-                <strong>Action Required:</strong>
-                <span>{exc.actionRequired}</span>
-              </div>
+            <span className="wm-td-muted">Inventory corrections require approved stock adjustments.</span>
 
-              <div className="wm-exception-btn-group">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: 'auto' }}>
+              {selectedExc.status !== 'Resolved' && (
                 <button
                   type="button"
-                  className="wm-btn wm-btn--outline wm-btn--xs"
-                  onClick={() => {
-                    setSelectedForNote(exc)
-                    setNoteText('')
-                  }}
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setResolveModalExc(selectedExc)}
                 >
-                  <WarehouseIcon name="edit" size={13} />
-                  <span>Add Note</span>
+                  Mark Resolved
                 </button>
-                {exc.status !== 'Resolved' && (
-                  <button
-                    type="button"
-                    className="wm-btn wm-btn--primary wm-btn--xs"
-                    onClick={() => setSelectedForResolve(exc)}
-                  >
-                    Resolve Case →
-                  </button>
-                )}
-              </div>
+              )}
+              <button
+                type="button"
+                className="wm-btn wm-btn--tint"
+                onClick={handleSaveNotes}
+              >
+                Save Notes
+              </button>
             </div>
-          </div>
-        ))}
-      </div>
+          </section>
+        </div>
+      )}
 
-      {/* Resolve Modal */}
-      {selectedForResolve && (
+      {/* Bottom Exception Handling Workflow Bar */}
+      <section className="wm-card" style={{ padding: '16px 20px' }}>
+        <strong style={{ fontSize: '14px' }}>Exception handling workflow</strong>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', fontSize: '12px', color: 'var(--wm-text-secondary)' }}>
+          <span>Reported &nbsp;→&nbsp; Investigating &nbsp;→&nbsp; Follow-up &nbsp;→&nbsp; Resolved</span>
+          <span className="wm-td-muted">Keep decisions and notes in the audit history.</span>
+        </div>
+      </section>
+
+      {resolveModalExc && (
         <ResolveExceptionModal
-          exception={selectedForResolve}
-          onClose={() => setSelectedForResolve(null)}
+          exception={resolveModalExc}
+          onClose={() => setResolveModalExc(null)}
         />
       )}
 
-      {/* Add Note Modal */}
-      {selectedForNote && (
-        <div
-          className="wm-modal-scrim"
-          role="presentation"
-          onMouseDown={(e) => e.target === e.currentTarget && setSelectedForNote(null)}
-        >
-          <div className="wm-modal-card wm-modal-card--sm" role="dialog" aria-label="Add Case Note">
-            <button
-              type="button"
-              className="wm-modal-close"
-              onClick={() => setSelectedForNote(null)}
-              aria-label="Close"
-            >
-              ×
-            </button>
-            <div className="wm-modal-icon-badge">📝</div>
-            <h2>Log Investigation Note — {selectedForNote.id}</h2>
-            <p className="wm-modal-sub">{selectedForNote.product}</p>
-
-            <label className="wm-label wm-mt-3">
-              NOTE / FINDING *
-              <textarea
-                rows={3}
-                placeholder="Enter inspection update or vendor response..."
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                className="wm-textarea"
-                autoFocus
-              />
-            </label>
-
-            <div className="wm-modal-btn-row">
-              <button
-                type="button"
-                className="wm-btn wm-btn--outline"
-                onClick={() => setSelectedForNote(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="wm-btn wm-btn--primary"
-                onClick={handleSaveNote}
-              >
-                Save Note to Case
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Note Notice */}
-      {noteNotice && (
+      {notice && (
         <WarehouseConfirmModal
-          title={noteNotice.title}
-          description={noteNotice.desc}
+          title={notice.title}
+          description={notice.desc}
           badgeText="Saved"
-          onClose={() => setNoteNotice(null)}
+          backLabel="Done"
+          onClose={() => setNotice(null)}
         />
       )}
     </div>

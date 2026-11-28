@@ -1,22 +1,7 @@
 import { useState } from 'react'
-import { WarehouseIcon, type WarehouseIconName } from './WarehouseIcons'
+import { WarehouseIcon } from './WarehouseIcons'
+import { warehouseNavigation } from './warehouseNav'
 import type { WarehousePage } from '../data/warehouseDemo'
-
-export const warehouseNavigation: { id: WarehousePage; label: string; icon: WarehouseIconName }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'inventory', label: 'Warehouse Inventory', icon: 'inventory' },
-  { id: 'requests', label: 'Request', icon: 'request' },
-  { id: 'adjustments', label: 'Stock Adjustments', icon: 'adjustments' },
-  { id: 'locations', label: 'Storage Locations', icon: 'locations' },
-  { id: 'exceptions', label: 'Exceptions', icon: 'exceptions' },
-  { id: 'sop', label: 'SOP Audits', icon: 'sop' },
-  { id: 'staff', label: 'Staff Details', icon: 'staff' },
-  { id: 'history', label: 'History', icon: 'history' },
-  { id: 'reports', label: 'Reports', icon: 'reports' },
-  { id: 'profile', label: 'Profile', icon: 'profile' },
-  { id: 'settings', label: 'Settings', icon: 'settings' },
-  { id: 'chat', label: 'Chat', icon: 'chat' },
-]
 
 export function WarehouseSidebar({
   activePage,
@@ -88,10 +73,10 @@ export function WarehouseSidebar({
         <div className="wm-sidebar-bottom">
           <div className="wm-support-card">
             <div className="wm-support-card-head">
-              <WarehouseIcon name="help" size={17} />
+              <WarehouseIcon name="help" size={18} />
               <span>Need Help?</span>
             </div>
-            <p>Check documentation or contact operations support desk.</p>
+            <p>Check our documentation or contact support.</p>
             <button
               type="button"
               className="wm-support-btn"

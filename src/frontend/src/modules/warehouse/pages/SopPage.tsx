@@ -25,425 +25,273 @@ export function SopPage() {
 
       <div className="wm-page-header">
         <div>
-          <span className="wm-tag-sub">WAREHOUSE MANAGER WORKSPACE / SOP</span>
-          <h2>Warehouse SOP Audits & Compliance</h2>
-          <p>
-            Monitor department rubrics, review shift staff containment evidence, and authorize mark restorations.
-          </p>
+          <span className="wm-eyebrow wm-eyebrow--teal">WAREHOUSE MANAGER WORKSPACE / SOP</span>
+          <h2>Warehouse SOP audits</h2>
+          <p>Monitor department compliance and follow up on admin audit findings.</p>
+        </div>
+        <div className="wm-page-header-actions">
+          <button
+            type="button"
+            className="wm-btn wm-btn--outline wm-btn--sm"
+            onClick={() =>
+              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'SOP-WH-019 compliance summary exported.' })
+            }
+          >
+            Export audit
+          </button>
+          <button
+            type="button"
+            className="wm-btn wm-btn--primary wm-btn--sm"
+            onClick={() =>
+              setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin.' })
+            }
+          >
+            Request follow-up
+          </button>
         </div>
       </div>
 
-      {/* Audit context bar */}
-      <div className="wm-sop-context-banner">
+      {/* Light blue context bar */}
+      <div className="wm-notice-strip wm-notice-strip--blue" style={{ justifyContent: 'space-between' }}>
         <div>
-          <strong>SOP-WH-019 · Central Operations Audit · 18 Nov 2026</strong>
-          <small>Central Warehouse · 4 departments · 10 zones · 25 marks per department</small>
+          <strong className="wm-d-block" style={{ color: 'var(--wm-text)' }}>
+            SOP-WH-019 · Admin audit · 18 Nov 2026
+          </strong>
+          <small className="wm-td-muted">
+            Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
+          </small>
         </div>
-        <span className="wm-badge-admin-verified">Admin Published</span>
+        <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>EXAMPLE AUDIT DATA</span>
       </div>
 
-      {/* KPI row */}
+      {/* 4 KPI Cards (Figma 1923:4070) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
-          <span className="wm-metric-title">WAREHOUSE SOP SCORE</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val wm-text-primary">80 / 100</span>
-          </div>
-          <span className="wm-metric-foot">Official published score (Passing: 75+)</span>
+          <span className="wm-metric-title">Current SOP score</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">80 / 100</span></div>
+          <span className="wm-metric-foot">Admin-published · Example target 85</span>
         </div>
-
-        <div className="wm-metric-card wm-metric-card--amber">
-          <span className="wm-metric-title">STAFF EVIDENCE PENDING</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">01</span>
-          </div>
-          <span className="wm-metric-foot">Awaiting warehouse manager sign-off</span>
-        </div>
-
-        <div className="wm-metric-card wm-metric-card--green">
-          <span className="wm-metric-title">VERIFIED RESTORATIONS</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val wm-text-green">+5 pts</span>
-          </div>
-          <span className="wm-metric-foot">Recovered after verified containment</span>
-        </div>
-
         <div className="wm-metric-card wm-metric-card--red">
-          <span className="wm-metric-title">OPEN WARNINGS</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val wm-text-red">03</span>
-          </div>
-          <span className="wm-metric-foot">2 critical findings · 1 hygiene warning</span>
+          <span className="wm-metric-title">Marks deducted</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">-25</span></div>
+          <span className="wm-metric-foot">{sopDeductions.length} recorded audit findings</span>
+        </div>
+        <div className="wm-metric-card wm-metric-card--green">
+          <span className="wm-metric-title">Marks restored</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">+5</span></div>
+          <span className="wm-metric-foot">2 admin-verified improvements</span>
+        </div>
+        <div className="wm-metric-card wm-metric-card--red">
+          <span className="wm-metric-title">Open warnings</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">03</span></div>
+          <span className="wm-metric-foot">2 critical · 1 warning</span>
         </div>
       </div>
 
-      {/* SOP Tabs */}
-      <div className="wm-status-tabs">
+      {/* 4 SOP Tabs */}
+      <div className="wm-sop-tabs-bar">
         <button
           type="button"
-          className={`wm-tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
+          className={`wm-sop-tab-btn ${activeTab === 'overview' ? 'active' : ''}`}
           onClick={() => setActiveTab('overview')}
         >
           Overview
         </button>
         <button
           type="button"
-          className={`wm-tab-btn ${activeTab === 'deductions' ? 'active' : ''}`}
+          className={`wm-sop-tab-btn ${activeTab === 'deductions' ? 'active' : ''}`}
           onClick={() => setActiveTab('deductions')}
         >
-          Mark Deductions ({sopDeductions.length})
+          Mark deductions ({sopDeductions.length})
         </button>
         <button
           type="button"
-          className={`wm-tab-btn ${activeTab === 'improvements' ? 'active' : ''}`}
+          className={`wm-sop-tab-btn ${activeTab === 'improvements' ? 'active' : ''}`}
           onClick={() => setActiveTab('improvements')}
         >
-          Verified Restorations (2)
+          Verified improvements (2)
         </button>
         <button
           type="button"
-          className={`wm-tab-btn ${activeTab === 'warnings' ? 'active' : ''}`}
+          className={`wm-sop-tab-btn ${activeTab === 'warnings' ? 'active' : ''}`}
           onClick={() => setActiveTab('warnings')}
         >
           Warnings (3)
         </button>
       </div>
 
-      {/* Tab 1: Overview */}
       {activeTab === 'overview' && (
-        <div className="wm-fade-in">
-          <div className="wm-section-box">
-            <div className="wm-section-head">
-              <div>
-                <h3>Warehouse Department Scorecards</h3>
-                <p>Rubric breakdown across 4 primary operations departments (25 marks each).</p>
-              </div>
+        <>
+          <div>
+            <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
+              <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Department SOP scores</h3>
+              <span className="wm-td-muted">4 departments · 10 zones</span>
             </div>
 
-            <div className="wm-scorecards-grid">
+            <div className="wm-sop-scorecards-grid">
               {sopScorecards.map((card) => (
-                <div key={card.department} className="wm-scorecard">
-                  <div className="wm-scorecard-top">
-                    <div className="wm-scorecard-title-group">
-                      <span className="wm-scorecard-icon">{card.symbol}</span>
-                      <div>
-                        <h4>{card.department}</h4>
-                        <small>{card.zones}</small>
-                      </div>
+                <div key={card.department} className="wm-sop-scorecard">
+                  <div className="wm-card-head">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '18px' }}>{card.symbol}</span>
+                      <strong style={{ fontSize: '14px' }}>{card.department}</strong>
                     </div>
-                    <span
-                      className={`wm-status-pill ${
-                        card.status === 'Critical findings'
-                          ? 'wm-status-pill--error'
-                          : card.status === 'Improving'
-                          ? 'wm-status-pill--active'
-                          : card.status === 'Compliant'
-                          ? 'wm-status-pill--blue'
-                          : 'wm-status-pill--warning'
-                      }`}
-                    >
-                      {card.status}
-                    </span>
+                    <span className="wm-td-muted">{card.status}</span>
                   </div>
-
-                  <div className="wm-scorecard-score-row">
-                    <strong className="wm-scorecard-score">
-                      {card.score} / {card.maxScore}
-                    </strong>
-                    <span className="wm-td-muted">
-                      Base 25 − {card.deductions} ded. + {card.restored} restored
-                    </span>
+                  <div className="wm-text-primary" style={{ fontSize: '22px', fontWeight: 700 }}>
+                    {card.score} / {card.maxScore}
                   </div>
-
-                  <p className="wm-scorecard-focus">
-                    <strong>Focus:</strong> {card.keyFocus}
+                  <p className="wm-td-muted">{card.zones}</p>
+                  <p className="wm-td-muted">
+                    25 base − {card.deductions} deductions + {card.restored} restored
+                  </p>
+                  <p style={{ fontSize: '11.5px', color: 'var(--wm-text-secondary)' }}>
+                    Focus: {card.keyFocus}
                   </p>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Manager Action Register */}
-          <div className="wm-section-box">
-            <div className="wm-section-head">
-              <div>
-                <h3>Manager Deduction Ledger & Sign-offs</h3>
-                <p>Review staff evidence and authorize mark restoration claims to Admin.</p>
-              </div>
+          <section className="wm-card">
+            <div>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Priority audit findings ({sopDeductions.length})</h3>
+              <p>Critical findings need containment now. Warnings are linked to existing deductions, not extra penalties.</p>
             </div>
 
-            <div className="wm-table-wrap">
-              <table className="wm-table">
-                <thead>
-                  <tr>
-                    <th>FINDING / CRITERION</th>
-                    <th>DEPARTMENT / ZONE</th>
-                    <th>MARKS</th>
-                    <th>ASSIGNED STAFF</th>
-                    <th>STATUS</th>
-                    <th>ACTION</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sopDeductions.map((ded) => (
-                    <tr key={ded.id}>
-                      <td>
-                        <strong>{ded.criterion}</strong>
-                        <small className="wm-d-block wm-td-muted">{ded.id}</small>
-                      </td>
-                      <td>
-                        <strong>{ded.department}</strong>
-                        <small className="wm-d-block wm-td-muted">{ded.zone}</small>
-                      </td>
-                      <td>
-                        <strong className="wm-text-red">{ded.marksDeducted}</strong>
-                      </td>
-                      <td>{ded.assignedStaff}</td>
-                      <td>
-                        <span
-                          className={`wm-status-pill ${
-                            ded.status === 'Verified & Restored'
-                              ? 'wm-status-pill--active'
-                              : ded.status === 'Restoration Requested'
-                              ? 'wm-status-pill--blue'
-                              : ded.status === 'Warning'
-                              ? 'wm-status-pill--warning'
-                              : 'wm-status-pill--error'
-                          }`}
-                        >
-                          {ded.status}
-                        </span>
-                      </td>
-                      <td>
-                        {ded.status === 'Restoration Requested' ? (
-                          <button
-                            type="button"
-                            className="wm-btn wm-btn--primary wm-btn--xs"
-                            onClick={() => setSelectedDeduction(ded)}
-                          >
-                            Sign Off Proof →
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="wm-btn wm-btn--outline wm-btn--xs"
-                            onClick={() => setSelectedDeduction(ded)}
-                          >
-                            Inspect Details
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {sopDeductions.map((ded) => (
+                <div key={ded.id} className="wm-sop-finding-row">
+                  <div>
+                    <strong>{ded.criterion}</strong>
+                    <small className="wm-d-block wm-td-muted">{ded.id} · {ded.assignedStaff}</small>
+                  </div>
+                  <div>
+                    <strong>{ded.department}</strong>
+                    <small className="wm-d-block wm-td-muted">{ded.zone}</small>
+                  </div>
+                  <strong className="wm-text-red">{ded.marksDeducted}</strong>
+                  <span
+                    className={`wm-status-pill ${
+                      ded.status === 'Verified & Restored'
+                        ? 'wm-status-pill--approved'
+                        : ded.status === 'Restoration Requested'
+                        ? 'wm-status-pill--blue'
+                        : 'wm-status-pill--error'
+                    }`}
+                  >
+                    {ded.status === 'Verified & Restored' ? 'Restored' : ded.status === 'Restoration Requested' ? 'Pending Sign-off' : 'Critical'}
+                  </span>
+                  <button
+                    type="button"
+                    className="wm-link-btn"
+                    style={{ textAlign: 'right' }}
+                    onClick={() => setSelectedDeduction(ded)}
+                  >
+                    Review finding →
+                  </button>
+                </div>
+              ))}
             </div>
-          </div>
-        </div>
+          </section>
+        </>
       )}
 
-      {/* Tab 2: Deductions */}
       {activeTab === 'deductions' && (
-        <div className="wm-section-box wm-fade-in">
-          <div className="wm-section-head">
-            <div>
-              <h3>Audit Deduction Ledger</h3>
-              <p>Historical audit deductions remain recorded; verified marks are tracked separately.</p>
-            </div>
-          </div>
-
+        <section className="wm-card">
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Audit Deduction Ledger</h3>
           <div className="wm-table-wrap">
             <table className="wm-table">
               <thead>
                 <tr>
-                  <th>FINDING ID</th>
-                  <th>CRITERION</th>
-                  <th>DEPARTMENT</th>
-                  <th>ZONE</th>
-                  <th>MARKS</th>
-                  <th>ASSIGNED STAFF</th>
-                  <th>STATUS</th>
+                  <th>Finding ID</th>
+                  <th>Criterion</th>
+                  <th>Department</th>
+                  <th>Zone</th>
+                  <th>Marks</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {sopDeductions.map((d) => (
                   <tr key={d.id}>
-                    <td>
-                      <strong>{d.id}</strong>
-                    </td>
+                    <td><strong>{d.id}</strong></td>
                     <td>{d.criterion}</td>
                     <td>{d.department}</td>
-                    <td>{d.zone}</td>
-                    <td>
-                      <strong className="wm-text-red">{d.marksDeducted}</strong>
-                    </td>
-                    <td>{d.assignedStaff}</td>
-                    <td>
-                      <span className="wm-status-pill wm-status-pill--warning">{d.status}</span>
-                    </td>
+                    <td className="wm-td-muted">{d.zone}</td>
+                    <td><strong className="wm-text-red">{d.marksDeducted}</strong></td>
+                    <td><span className="wm-status-pill wm-status-pill--pending">{d.status}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Tab 3: Restorations */}
       {activeTab === 'improvements' && (
-        <div className="wm-section-box wm-fade-in">
-          <div className="wm-section-head">
-            <div>
-              <h3>Verified Marks Recovered (+5 pts)</h3>
-              <p>Auditor approved mark restorations after shift worker containment was verified.</p>
-            </div>
+        <section className="wm-card">
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Verified Improvements (+5 pts)</h3>
+          <p>Improvements verified by Operations Admin after containment evidence was reviewed.</p>
+          <div className="wm-callout-box">
+            <div className="wm-callout-row"><span>Zone D · Chiller Seal Replacement</span><strong className="wm-text-green">+3 pts restored</strong></div>
+            <div className="wm-callout-row"><span>Zone C · Pallet Spacing & Pest Trap Audit</span><strong className="wm-text-green">+2 pts restored</strong></div>
           </div>
-
-          <div className="wm-improvements-list">
-            <div className="wm-improvement-card">
-              <div className="wm-improvement-top">
-                <div>
-                  <span className="wm-points-plus">+4 marks restored</span>
-                  <h4>Bulk produce bins not clean (SOP-01)</h4>
-                  <p>Vegetable & Fresh Foods · Produce Bay</p>
-                </div>
-                <span className="wm-status-pill wm-status-pill--active">Admin Verified</span>
-              </div>
-              <p className="wm-improvement-note">
-                Nuwan Kumara washed and disinfected all 60 produce crates with food-safe spray.
-              </p>
-            </div>
-
-            <div className="wm-improvement-card">
-              <div className="wm-improvement-top">
-                <div>
-                  <span className="wm-points-plus">+2 marks restored</span>
-                  <h4>Date thermal tags affixed to carton faces (SOP-03)</h4>
-                  <p>Dry department · Zone C</p>
-                </div>
-                <span className="wm-status-pill wm-status-pill--active">Admin Verified</span>
-              </div>
-              <p className="wm-improvement-note">
-                Roshan Silva verified and affixed printed expiry labels across 40 rice & flour cartons.
-              </p>
-            </div>
-          </div>
-        </div>
+        </section>
       )}
 
-      {/* Tab 4: Warnings */}
       {activeTab === 'warnings' && (
-        <div className="wm-section-box wm-fade-in">
-          <div className="wm-section-head">
-            <div>
-              <h3>Active Compliance Warnings (3)</h3>
-              <p>Critical observations requiring ongoing manager vigilance to prevent re-deduction.</p>
-            </div>
+        <section className="wm-card">
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Open Compliance Warnings (3)</h3>
+          <div className="wm-callout-box">
+            <div className="wm-callout-row"><span>Expired produce in bulk bin (Zone A)</span><strong className="wm-text-red">Critical</strong></div>
+            <div className="wm-callout-row"><span>Raw seafood leakage risk (Zone B)</span><strong className="wm-text-red">Critical</strong></div>
+            <div className="wm-callout-row"><span>Handwashing check not recorded (Zone F)</span><strong className="wm-text-amber">Warning</strong></div>
           </div>
-
-          <div className="wm-warnings-list">
-            <div className="wm-warning-card wm-warning-card--critical">
-              <div className="wm-warning-top">
-                <span className="wm-badge-priority wm-badge-priority--urgent">Critical Warning</span>
-                <strong>SOP-02 · Expiry monitoring in bulk bins</strong>
-              </div>
-              <p>
-                Found softening produce in Bin A-04. Immediate disposal to quarantine cage required
-                within 2 hours.
-              </p>
-              <small className="wm-td-muted">Assigned: Kapila Gamage · Zone A</small>
-            </div>
-
-            <div className="wm-warning-card wm-warning-card--critical">
-              <div className="wm-warning-top">
-                <span className="wm-badge-priority wm-badge-priority--urgent">Critical Warning</span>
-                <strong>SOP-05 · Raw protein drip-tray containment</strong>
-              </div>
-              <p>
-                Meat chiller drip tray missing overflow lining. Cross-contamination risk flagged.
-              </p>
-              <small className="wm-td-muted">Assigned: Samantha Fernando · Zone B</small>
-            </div>
-
-            <div className="wm-warning-card">
-              <div className="wm-warning-top">
-                <span className="wm-badge-priority wm-badge-priority--standard">Hygiene Warning</span>
-                <strong>SOP-06 · Freezer -18°C temperature log record</strong>
-              </div>
-              <p>
-                Morning manual log sheet incomplete on freezer door. Staff reminded to log twice daily.
-              </p>
-              <small className="wm-td-muted">Assigned: Sunil Fernando · Zone E</small>
-            </div>
-          </div>
-        </div>
+        </section>
       )}
 
-      {/* Deduction Detail / Sign-off Modal */}
+      <div className="wm-two-col">
+        <div className="wm-card">
+          <h4 style={{ fontSize: '14px', fontWeight: 700 }}>How the score is calculated</h4>
+          <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
+            100 base marks<br />
+            −25 admin-recorded deductions<br />
+            +5 admin-verified restoration<br />
+            <strong>= 80 / 100 current warehouse score</strong>
+          </p>
+        </div>
+        <div className="wm-card">
+          <h4 style={{ fontSize: '14px', fontWeight: 700 }}>Next audit follow-up</h4>
+          <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
+            Last audit: Admin · 18 Nov 2026<br />
+            Follow-up due: 20 Nov 2026<br />
+            Pending evidence: Freezer inspection log<br />
+            Score authority: Admin only
+          </p>
+        </div>
+      </div>
+
       {selectedDeduction && (
         <div
           className="wm-modal-scrim"
           role="presentation"
           onMouseDown={(e) => e.target === e.currentTarget && setSelectedDeduction(null)}
         >
-          <div className="wm-modal-card" role="dialog" aria-label="SOP Deduction Sign-off">
-            <button
-              type="button"
-              className="wm-modal-close"
-              onClick={() => setSelectedDeduction(null)}
-              aria-label="Close"
-            >
-              ×
-            </button>
-
-            <div className="wm-modal-title-row">
-              <div className="wm-modal-icon-badge">📋</div>
-              <div>
-                <h2>SOP Finding Review & Sign-off</h2>
-                <p className="wm-modal-sub">{selectedDeduction.criterion}</p>
-              </div>
-            </div>
-
+          <div className="wm-modal-card">
+            <button type="button" className="wm-modal-close" onClick={() => setSelectedDeduction(null)}>×</button>
+            <h2>{selectedDeduction.criterion}</h2>
+            <p className="wm-modal-sub">{selectedDeduction.id} · {selectedDeduction.department} ({selectedDeduction.zone})</p>
             <div className="wm-callout-box">
-              <div className="wm-callout-row">
-                <span>Department:</span>
-                <strong>{selectedDeduction.department}</strong>
-              </div>
-              <div className="wm-callout-row">
-                <span>Location:</span>
-                <strong>{selectedDeduction.zone}</strong>
-              </div>
-              <div className="wm-callout-row">
-                <span>Marks Deducted:</span>
-                <strong className="wm-text-red">{selectedDeduction.marksDeducted} marks</strong>
-              </div>
-              <div className="wm-callout-row">
-                <span>Assigned Shift Lead:</span>
-                <strong>{selectedDeduction.assignedStaff}</strong>
-              </div>
-              {selectedDeduction.evidenceNote && (
-                <div className="wm-callout-row">
-                  <span>Staff Containment Evidence:</span>
-                  <p>{selectedDeduction.evidenceNote}</p>
-                </div>
-              )}
+              <div className="wm-callout-row"><span>Assigned Staff</span><strong>{selectedDeduction.assignedStaff}</strong></div>
+              <div className="wm-callout-row"><span>Marks Deducted</span><strong className="wm-text-red">{selectedDeduction.marksDeducted}</strong></div>
+              <div className="wm-callout-row"><span>Status</span><strong>{selectedDeduction.status}</strong></div>
             </div>
-
             <div className="wm-modal-btn-row">
-              <button
-                type="button"
-                className="wm-btn wm-btn--outline"
-                onClick={() => setSelectedDeduction(null)}
-              >
-                Close
-              </button>
-              {selectedDeduction.status === 'Restoration Requested' && (
-                <button
-                  type="button"
-                  className="wm-btn wm-btn--primary"
-                  onClick={() => handleApproveRestoration(selectedDeduction)}
-                >
-                  Approve Evidence & Sign Off Restoration
+              <button type="button" className="wm-btn wm-btn--outline" onClick={() => setSelectedDeduction(null)}>Close</button>
+              {selectedDeduction.status !== 'Verified & Restored' && (
+                <button type="button" className="wm-btn wm-btn--primary" onClick={() => handleApproveRestoration(selectedDeduction)}>
+                  Sign Off Containment
                 </button>
               )}
             </div>
@@ -451,12 +299,12 @@ export function SopPage() {
         </div>
       )}
 
-      {/* Confirm Notice */}
       {confirmNotice && (
         <WarehouseConfirmModal
           title={confirmNotice.title}
           description={confirmNotice.desc}
-          badgeText="Verified"
+          badgeText="SOP Updated"
+          backLabel="Done"
           onClose={() => setConfirmNotice(null)}
         />
       )}

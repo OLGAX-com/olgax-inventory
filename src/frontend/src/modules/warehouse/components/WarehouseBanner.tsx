@@ -2,84 +2,80 @@ import { WarehouseIcon } from './WarehouseIcons'
 
 export function WarehouseBanner() {
   return (
-    <div className="wm-facility-banner">
-      <div className="wm-facility-head">
-        <div className="wm-facility-photo-box">
-          <img
-            src="/figma-assets/central-warehouse.png"
-            onError={(e) => {
-              // fallback if asset path differs
-              const target = e.currentTarget
-              target.style.display = 'none'
-            }}
-            alt="Central Warehouse Facility"
-            className="wm-facility-img"
-          />
-          <div className="wm-facility-photo-fallback">🏢</div>
-        </div>
-
-        <div className="wm-facility-meta">
-          <div className="wm-facility-tag-row">
-            <span className="wm-facility-shield">🛡️</span>
-            <span className="wm-facility-id">Warehouse ID: WH_001</span>
-            <span className="wm-status-pill wm-status-pill--active">Active</span>
-          </div>
-          <h2 className="wm-facility-name">Central Warehouse</h2>
-          <p className="wm-facility-sub">Primary Inbound, Cross-docking & High-bay Storage Hub</p>
-        </div>
+    <section className="wm-facility-banner" aria-label="Central Warehouse information">
+      <div className="wm-facility-shield" aria-hidden="true">
+        <img src="/figma-assets/warehouse/banner-shield.svg" alt="" width={13} height={16} />
       </div>
 
-      <div className="wm-facility-stats-grid">
-        <div className="wm-facility-stat-col">
-          <div className="wm-stat-icon-wrap">
-            <WarehouseIcon name="locations" size={16} />
+      <div className="wm-facility-photo-box">
+        <img
+          src="/figma-assets/warehouse/central-warehouse.png"
+          alt="Central Warehouse Facility"
+          className="wm-facility-img"
+        />
+      </div>
+
+      <div className="wm-facility-body">
+        <div className="wm-facility-head-row">
+          <div className="wm-facility-title-line">
+            <h1 className="wm-facility-name">Central Warehouse</h1>
+            <span className="wm-facility-active-pill">Active</span>
           </div>
-          <div>
-            <span className="wm-stat-label">Location</span>
-            <strong className="wm-stat-value">No78/2/B, Wellawaththa, Colombo</strong>
-          </div>
+          <span className="wm-facility-id">Warehouse ID: WH_001</span>
         </div>
 
-        <div className="wm-facility-stat-col">
-          <div className="wm-stat-icon-wrap">
-            <WarehouseIcon name="phone" size={16} />
+        <div className="wm-facility-stats-grid">
+          <div className="wm-facility-stat-col">
+            <div className="wm-stat-icon-wrap">
+              <WarehouseIcon name="locations" size={23} />
+            </div>
+            <div className="wm-stat-copy">
+              <span className="wm-stat-label">Location</span>
+              <span className="wm-stat-value">No78/2/B, Wellawaththa, Colombo</span>
+            </div>
           </div>
-          <div>
-            <span className="wm-stat-label">Phone</span>
-            <strong className="wm-stat-value">011 555 0198</strong>
-          </div>
-        </div>
 
-        <div className="wm-facility-stat-col">
-          <div className="wm-stat-icon-wrap">
-            <WarehouseIcon name="profile" size={16} />
+          <div className="wm-facility-stat-col">
+            <div className="wm-stat-icon-wrap">
+              <WarehouseIcon name="phone" size={22} />
+            </div>
+            <div className="wm-stat-copy">
+              <span className="wm-stat-label">Phone</span>
+              <span className="wm-stat-value">011 555 0198</span>
+            </div>
           </div>
-          <div>
-            <span className="wm-stat-label">Warehouse Manager</span>
-            <strong className="wm-stat-value">Sahiru Sheyan</strong>
-          </div>
-        </div>
 
-        <div className="wm-facility-stat-col">
-          <div className="wm-stat-icon-wrap">
-            <WarehouseIcon name="staff" size={16} />
+          <div className="wm-facility-stat-col">
+            <div className="wm-stat-icon-wrap">
+              <WarehouseIcon name="user" size={22} />
+            </div>
+            <div className="wm-stat-copy">
+              <span className="wm-stat-label">Warehouse Manager</span>
+              <span className="wm-stat-value">Sahiru Sheyan</span>
+            </div>
           </div>
-          <div>
-            <span className="wm-stat-label">Total Staff</span>
-            <strong className="wm-stat-value">30 members</strong>
-          </div>
-        </div>
 
-        <div className="wm-facility-stat-col">
-          <div className="wm-stat-icon-wrap">
-            <WarehouseIcon name="clock" size={16} />
+          <div className="wm-facility-stat-col">
+            <div className="wm-stat-icon-wrap">
+              <WarehouseIcon name="staff" size={22} />
+            </div>
+            <div className="wm-stat-copy">
+              <span className="wm-stat-label">Total Staff</span>
+              <span className="wm-stat-value">30 members</span>
+            </div>
           </div>
-          <div>
-            <span className="wm-stat-label">Opening Hours</span>
-            <strong className="wm-stat-value">8.00A.M – 8.00P.M</strong>
+
+          <div className="wm-facility-stat-col">
+            <div className="wm-stat-icon-wrap">
+              <WarehouseIcon name="clock" size={22} />
+            </div>
+            <div className="wm-stat-copy">
+              <span className="wm-stat-label">Opening Hours</span>
+              <span className="wm-stat-value">8.00A.M - 8.00P.M</span>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   )
 }
