@@ -86,20 +86,44 @@ export function ExceptionsPage() {
       {/* 4 KPI Cards (Figma 782:32028) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
-          <span className="wm-metric-title">Total Exceptions</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Total Exceptions</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="exceptions" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{exceptions.length + 34}</span></div>
+          <span className="wm-metric-foot">Recorded discrepancy & damage cases</span>
         </div>
         <div className="wm-metric-card wm-metric-card--amber">
-          <span className="wm-metric-title">Open Issues</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Open Issues</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber">
+              <WarehouseIcon name="clock" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{openCount + 9}</span></div>
+          <span className="wm-metric-foot">Pending manager review or action</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
-          <span className="wm-metric-title">Critical Issues</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Critical Issues</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--red">
+              <WarehouseIcon name="alert" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{String(criticalCount + 2).padStart(2, '0')}</span></div>
+          <span className="wm-metric-foot">High-severity temperature or expiry</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
-          <span className="wm-metric-title">Resolved</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Resolved</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="check" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{resolvedCount + 25}</span></div>
+          <span className="wm-metric-foot">Closed & approved investigations</span>
         </div>
       </div>
 
