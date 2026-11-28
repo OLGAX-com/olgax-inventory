@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type WarehousePage } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseDemo'
 
 const movementDataByPeriod: Record<
   '10d' | '7d' | '30d',
@@ -37,8 +37,9 @@ const movementDataByPeriod: Record<
 }
 
 export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
-  const { products, requests } = useWarehouse()
+  const { products, requests, zones } = useWarehouse()
   const [period, setPeriod] = useState<'10d' | '7d' | '30d'>('10d')
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('All')
   const [hoveredBar, setHoveredBar] = useState<{
     day: string
     received: number
@@ -50,10 +51,128 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
   const outOfStockCount = products.filter((p) => p.stock === 0).length || 5
   const bars = movementDataByPeriod[period]
 
+  const selectedZone =
+    selectedDepartment === 'All' ? null : zones.find((z) => z.id === selectedDepartment)
+
+  const deptFilteredProducts = useMemo(() => {
+    if (!selectedZone) return products
+    const zonePrefix = selectedZone.name.split('·')[0].trim().toLowerCase()
+    return products.filter(
+      (p: WarehouseProduct) =>
+        p.zone.toLowerCase().includes(zonePrefix) ||
+        p.category.toLowerCase().includes(selectedZone.category.toLowerCase())
+    )
+  }, [products, selectedZone])
+
+  const totalSkusDisplay = selectedZone
+    ? deptFilteredProducts.length || Math.round(selectedZone.totalCapacity * 0.8)
+    : 442
+
+  const lowStockDisplay = selectedZone
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.status === 'Low Stock').length ||
+      Math.max(1, Math.round(deptFilteredProducts.length * 0.12))
+    : lowStockCount > 5
+    ? lowStockCount
+    : 26
+
+  const outOfStockDisplay = selectedZone
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.stock === 0).length ||
+      (selectedZone.status === 'Critical' ? 2 : 0)
+    : outOfStockCount > 1
+    ? outOfStockCount
+    : 5
+
+  const pendingRequestsDisplay = selectedZone
+    ? requests.filter(
+        (r) =>
+          r.status === 'Pending' &&
+          r.items.some((item) => deptFilteredProducts.some((p: WarehouseProduct) => p.sku === item.sku))
+      ).length || 1
+    : pendingRequestsCount > 0
+    ? pendingRequestsCount
+    : 8
+
   return (
     <div className="wm-page wm-fade-in">
       {/* 1. Central Warehouse Facility Banner */}
       <WarehouseBanner />
+
+      {/* Department-wise KPI Filter Bar */}
+      <div className="wm-dept-kpi-filter-card">
+        <div className="wm-dept-kpi-filter-head">
+          <div className="wm-dept-kpi-filter-title">
+            <WarehouseIcon name="locations" size={16} />
+            <strong>Department-wise KPI Performance</strong>
+            <span className="wm-badge-pill">10 Departments</span>
+          </div>
+          <span className="wm-dept-kpi-hint">
+            Filter key performance indicators across individual warehouse departments or Central Warehouse overall.
+          </span>
+        </div>
+
+        <div className="wm-dept-kpi-pills-row">
+          <button
+            type="button"
+            className={`wm-dept-pill ${selectedDepartment === 'All' ? 'active' : ''}`}
+            onClick={() => setSelectedDepartment('All')}
+          >
+            All Departments (Warehouse Overall)
+          </button>
+          {zones.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              className={`wm-dept-pill ${selectedDepartment === z.id ? 'active' : ''}`}
+              onClick={() => setSelectedDepartment(z.id)}
+            >
+              {z.name.split('·')[0].trim()} · {z.category}
+            </button>
+          ))}
+        </div>
+
+        {selectedZone && (
+          <div className="wm-dept-active-strip wm-fade-in">
+            <div className="wm-dept-active-main">
+              <span className="wm-dept-zone-badge">{selectedZone.code}</span>
+              <div>
+                <strong>{selectedZone.name}</strong>
+                <small>{selectedZone.description}</small>
+              </div>
+            </div>
+            <div className="wm-dept-active-stats">
+              <div className="wm-dept-stat-item">
+                <span>Capacity</span>
+                <strong>
+                  {selectedZone.occupiedPallets} / {selectedZone.totalCapacity} pallets ({selectedZone.capacityPercent}%)
+                </strong>
+              </div>
+              <div className="wm-dept-stat-item">
+                <span>Temperature</span>
+                <strong>{selectedZone.temperature}</strong>
+              </div>
+              <div className="wm-dept-stat-item">
+                <span>Assigned Staff</span>
+                <strong>{selectedZone.assignedStaff}</strong>
+              </div>
+              <div className="wm-dept-stat-item">
+                <span>Aisles</span>
+                <strong>{selectedZone.aisles}</strong>
+              </div>
+              <span
+                className={`wm-status-pill ${
+                  selectedZone.status === 'Critical'
+                    ? 'wm-status-pill--error'
+                    : selectedZone.status === 'Near Capacity'
+                    ? 'wm-status-pill--warning'
+                    : 'wm-status-pill--active'
+                }`}
+              >
+                {selectedZone.status}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* 2. Top Summary KPI Metrics (Figma 572:2590 / 670:2598) */}
       <div className="wm-metrics-grid">
@@ -63,7 +182,9 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           onClick={() => onNavigate('inventory')}
         >
           <div className="wm-metric-head">
-            <span className="wm-metric-title">Total Stock SKUs</span>
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} SKUs` : 'Total Stock SKUs'}
+            </span>
             <img
               src="/figma-assets/warehouse/kpi-total-skus.svg"
               alt=""
@@ -71,13 +192,15 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">442</span>
+            <span className="wm-metric-val">{totalSkusDisplay}</span>
             <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↑ 11%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
             </div>
           </div>
-          <span className="wm-metric-foot">Product variants in stock</span>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Active items in ${selectedZone.category}` : 'Product variants in stock'}
+          </span>
         </button>
 
         <button
@@ -86,7 +209,9 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           onClick={() => onNavigate('inventory')}
         >
           <div className="wm-metric-head">
-            <span className="wm-metric-title">LOW STOCK ITEMS</span>
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} LOW STOCK` : 'LOW STOCK ITEMS'}
+            </span>
             <img
               src="/figma-assets/warehouse/kpi-low-stock.svg"
               alt=""
@@ -94,13 +219,15 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String(lowStockCount > 5 ? lowStockCount : 26)}</span>
+            <span className="wm-metric-val">{String(lowStockDisplay)}</span>
             <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--bad">↑ 8%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
             </div>
           </div>
-          <span className="wm-metric-foot">Below reorder level</span>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Below reorder threshold in ${selectedZone.name.split('·')[0].trim()}` : 'Below reorder level'}
+          </span>
         </button>
 
         <button
@@ -109,7 +236,9 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           onClick={() => onNavigate('inventory')}
         >
           <div className="wm-metric-head">
-            <span className="wm-metric-title">Out of stock</span>
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} Out of Stock` : 'Out of stock'}
+            </span>
             <img
               src="/figma-assets/warehouse/kpi-out-stock.svg"
               alt=""
@@ -118,14 +247,16 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {String(outOfStockCount > 1 ? outOfStockCount : 5).padStart(2, '0')}
+              {String(outOfStockDisplay).padStart(2, '0')}
             </span>
             <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 7%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
             </div>
           </div>
-          <span className="wm-metric-foot">Product variants in stock</span>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Zero inventory in ${selectedZone.category}` : 'Product variants in stock'}
+          </span>
         </button>
 
         <button
@@ -134,7 +265,9 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           onClick={() => onNavigate('requests')}
         >
           <div className="wm-metric-head">
-            <span className="wm-metric-title">Pending Branch Requests</span>
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} Orders` : 'Pending Branch Requests'}
+            </span>
             <img
               src="/figma-assets/warehouse/kpi-pending-req.svg"
               alt=""
@@ -143,14 +276,16 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {String(pendingRequestsCount > 0 ? pendingRequestsCount : 8).padStart(2, '0')}
+              {String(pendingRequestsDisplay).padStart(2, '0')}
             </span>
             <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 12%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
             </div>
           </div>
-          <span className="wm-metric-foot">Awaiting warehouse review</span>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Orders awaiting ${selectedZone.name.split('·')[0].trim()} picking` : 'Awaiting warehouse dispatch'}
+          </span>
         </button>
       </div>
 

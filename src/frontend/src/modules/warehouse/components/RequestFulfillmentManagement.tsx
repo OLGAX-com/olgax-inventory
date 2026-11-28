@@ -1,0 +1,1333 @@
+import { useState, useMemo } from 'react'
+import { WarehouseIcon } from './WarehouseIcons'
+import {
+  useWarehouse,
+  type PickingTask,
+  type WarehouseStaffMember,
+} from '../data/warehouseDemo'
+
+export function RequestFulfillmentManagement() {
+  const {
+    requests,
+    staff,
+    pickingTasks,
+    approveBranchRequest,
+    createPickingList,
+    assignPickingStaff,
+    startPickingTask,
+    confirmPickedQty,
+    reportPickingDiscrepancy,
+    verifyPickingTask,
+    startPackingTask,
+    completePackingTask,
+    markReadyForDispatch,
+    completeFulfillmentTask,
+  } = useWarehouse()
+
+  const [activeTab, setActiveTab] = useState<
+    'incoming' | 'approved' | 'picking' | 'dispatch' | 'completed'
+  >('picking')
+
+  // Search & Filters
+  const [searchQuery, setSearchQuery] = useState('')
+  const [departmentFilter, setDepartmentFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState('All')
+
+  // Modals state
+  const [scanningTask, setScanningTask] = useState<PickingTask | null>(null)
+  const [scannedBarcode, setScannedBarcode] = useState('')
+  const [scanQty, setScanQty] = useState<number>(0)
+  const [scanMessage, setScanMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(
+    null
+  )
+
+  const [discrepancyTask, setDiscrepancyTask] = useState<PickingTask | null>(null)
+  const [discrepancyReason, setDiscrepancyReason] = useState('Damaged in storage bin')
+  const [discrepancySeverity, setDiscrepancySeverity] = useState<'High' | 'Medium' | 'Low'>('High')
+  const [discrepancyNote, setDiscrepancyNote] = useState('')
+
+  const [assigningTask, setAssigningTask] = useState<PickingTask | null>(null)
+  const [selectedStaffName, setSelectedStaffName] = useState('')
+
+  const [packingSlipTask, setPackingSlipTask] = useState<PickingTask | null>(null)
+  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null)
+
+  // Derived counts for tabs
+  const incomingCount = requests.filter((r) => r.status === 'Pending').length
+  const approvedCount = requests.filter((r) => r.status === 'Approved').length
+  const activePickingCount = pickingTasks.filter(
+    (t) =>
+      t.status === 'Pending' ||
+      t.status === 'In Progress' ||
+      t.status === 'Picked' ||
+      t.status === 'Packing' ||
+      t.status === 'Packed' ||
+      t.status === 'Discrepancy'
+  ).length
+  const readyDispatchCount = pickingTasks.filter((t) => t.status === 'Ready for Dispatch').length
+  const completedCount = pickingTasks.filter((t) => t.status === 'Completed').length
+
+  // Departments list for filter
+  const departments = [
+    'All',
+    'Zone A · Vegetables & Produce',
+    'Zone B · Meat & Poultry',
+    'Zone C · Grocery & Dry Foods',
+    'Zone D · Dairy & Chilled',
+    'Zone E · Frozen Products',
+    'Zone F · Bakery & Kitchen',
+    'Zone G · Beverages & Juices',
+    'Zone H · Personal Care',
+    'Zone I · Household Chemicals',
+    'Zone J · Staging & Receiving',
+  ]
+
+  // Filtered picking tasks
+  const filteredTasks = useMemo(() => {
+    return pickingTasks.filter((task) => {
+      // Tab matching
+      if (activeTab === 'picking') {
+        const isPickingStage =
+          task.status === 'Pending' ||
+          task.status === 'In Progress' ||
+          task.status === 'Picked' ||
+          task.status === 'Packing' ||
+          task.status === 'Packed' ||
+          task.status === 'Discrepancy'
+        if (!isPickingStage) return false
+      } else if (activeTab === 'dispatch') {
+        if (task.status !== 'Ready for Dispatch') return false
+      } else if (activeTab === 'completed') {
+        if (task.status !== 'Completed') return false
+      }
+
+      // Department filter
+      if (departmentFilter !== 'All' && !task.department.includes(departmentFilter.slice(0, 6))) {
+        return false
+      }
+
+      // Status filter
+      if (statusFilter !== 'All' && task.status !== statusFilter) {
+        return false
+      }
+
+      // Search query
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase()
+        const match =
+          task.id.toLowerCase().includes(q) ||
+          task.requestId.toLowerCase().includes(q) ||
+          task.branchName.toLowerCase().includes(q) ||
+          task.productName.toLowerCase().includes(q) ||
+          task.sku.toLowerCase().includes(q) ||
+          task.barcode.includes(q) ||
+          task.batchNumber.toLowerCase().includes(q) ||
+          task.assignedStaff.toLowerCase().includes(q)
+        if (!match) return false
+      }
+
+      return true
+    })
+  }, [pickingTasks, activeTab, departmentFilter, statusFilter, searchQuery])
+
+  // Incoming Requests
+  const incomingRequests = useMemo(() => {
+    return requests.filter((r) => r.status === 'Pending')
+  }, [requests])
+
+  // Approved Requests
+  const approvedRequests = useMemo(() => {
+    return requests.filter((r) => r.status === 'Approved')
+  }, [requests])
+
+  // Scan handler
+  const handleOpenScanner = (task: PickingTask) => {
+    setScanningTask(task)
+    setScannedBarcode('')
+    setScanQty(task.remainingQty > 0 ? task.remainingQty : task.approvedQty)
+    setScanMessage(null)
+  }
+
+  const handleSimulateScan = (overrideBarcode?: string) => {
+    if (!scanningTask) return
+    const code = overrideBarcode || scanningTask.barcode
+    setScannedBarcode(code)
+
+    // FEFO check & expiration check
+    const isExpired = new Date(scanningTask.expiryDate).getTime() < new Date().getTime()
+    if (isExpired) {
+      setScanMessage({
+        tone: 'red',
+        text: `CRITICAL FEFO VIOLATION: Batch ${scanningTask.batchNumber} has expired on ${scanningTask.expiryDate}! Do not pick.`,
+      })
+      return
+    }
+
+    if (code === scanningTask.barcode) {
+      setScanMessage({
+        tone: 'green',
+        text: `Barcode verified: ${code} · Batch ${scanningTask.batchNumber} adheres to FIFO / FEFO rules (Earliest expiry).`,
+      })
+    } else {
+      setScanMessage({
+        tone: 'red',
+        text: `Barcode mismatch: Expected ${scanningTask.barcode}, scanned ${code}.`,
+      })
+    }
+  }
+
+  const handleConfirmScan = () => {
+    if (!scanningTask) return
+    if (scanQty <= 0) {
+      alert('Please enter a valid picked quantity.')
+      return
+    }
+    confirmPickedQty(scanningTask.id, scanningTask.pickedQty + scanQty)
+    setActionSuccessNotice(
+      `Confirmed picking of ${scanQty} units of ${scanningTask.productName} for ${scanningTask.id}.`
+    )
+    setScanningTask(null)
+  }
+
+  // Discrepancy handler
+  const handleReportDiscrepancySubmit = () => {
+    if (!discrepancyTask) return
+    const fullNote = `${discrepancyReason} (${discrepancySeverity} severity): ${discrepancyNote.trim() || 'Variance detected during picking inspection.'}`
+    reportPickingDiscrepancy(discrepancyTask.id, fullNote)
+    setActionSuccessNotice(
+      `Discrepancy reported for ${discrepancyTask.productName} (${discrepancyTask.id}). Flagged for quality inspection.`
+    )
+    setDiscrepancyTask(null)
+    setDiscrepancyNote('')
+  }
+
+  // Assign staff handler
+  const handleAssignStaffSubmit = () => {
+    if (!assigningTask || !selectedStaffName) return
+    assignPickingStaff(assigningTask.id, selectedStaffName)
+    setActionSuccessNotice(`Assigned ${selectedStaffName} to ${assigningTask.id}.`)
+    setAssigningTask(null)
+    setSelectedStaffName('')
+  }
+
+  return (
+    <section className="wm-card wm-fulfillment-section">
+      {/* Section Head */}
+      <div className="wm-card-head">
+        <div>
+          <div className="wm-fulfillment-badge-title">
+            <WarehouseIcon name="truck" size={18} />
+            <h3 style={{ fontSize: '17px', fontWeight: 700, margin: 0 }}>
+              Request Fulfillment Management
+            </h3>
+            <span className="wm-badge-pill">Picking & Packing</span>
+          </div>
+          <p style={{ marginTop: '4px' }}>
+            Non-destructive extension for end-to-end stock reservation, staff assignment, FIFO/FEFO
+            barcode scanning, verification, packing slips, and dispatch staging.
+          </p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="wm-fulfillment-tabs-bar">
+        <button
+          type="button"
+          className={`wm-fulfillment-tab ${activeTab === 'incoming' ? 'active' : ''}`}
+          onClick={() => setActiveTab('incoming')}
+        >
+          <span>Incoming Requests</span>
+          <span className="wm-tab-count-badge">{incomingCount}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`wm-fulfillment-tab ${activeTab === 'approved' ? 'active' : ''}`}
+          onClick={() => setActiveTab('approved')}
+        >
+          <span>Approved Requests</span>
+          <span className="wm-tab-count-badge">{approvedCount}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`wm-fulfillment-tab ${activeTab === 'picking' ? 'active' : ''}`}
+          onClick={() => setActiveTab('picking')}
+        >
+          <span>Picking & Packing</span>
+          <span className="wm-tab-count-badge wm-tab-count-badge--blue">{activePickingCount}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`wm-fulfillment-tab ${activeTab === 'dispatch' ? 'active' : ''}`}
+          onClick={() => setActiveTab('dispatch')}
+        >
+          <span>Ready for Dispatch</span>
+          <span className="wm-tab-count-badge wm-tab-count-badge--amber">
+            {readyDispatchCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={`wm-fulfillment-tab ${activeTab === 'completed' ? 'active' : ''}`}
+          onClick={() => setActiveTab('completed')}
+        >
+          <span>Completed Requests</span>
+          <span className="wm-tab-count-badge wm-tab-count-badge--green">{completedCount}</span>
+        </button>
+      </div>
+
+      {/* Action Notification Toast */}
+      {actionSuccessNotice && (
+        <div className="wm-fulfillment-notice wm-fade-in">
+          <span>✓ {actionSuccessNotice}</span>
+          <button
+            type="button"
+            className="wm-notice-close"
+            onClick={() => setActionSuccessNotice(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* TAB 1: Incoming Requests */}
+      {activeTab === 'incoming' && (
+        <div className="wm-fulfillment-content wm-fade-in">
+          <div className="wm-subhead-banner">
+            <div>
+              <strong>Incoming Requisitions Awaiting Warehouse Stock Reservation</strong>
+              <p>
+                Branch stock requests received into Central Warehouse. Review and approve to
+                initiate automated stock reservation and picking list generation.
+              </p>
+            </div>
+          </div>
+
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Destination Branch</th>
+                  <th>Items & Qty</th>
+                  <th>Priority</th>
+                  <th>Bay Destination</th>
+                  <th>Stock Reservation</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {incomingRequests.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="wm-empty-cell">
+                      No incoming requests pending review.
+                    </td>
+                  </tr>
+                ) : (
+                  incomingRequests.map((req) => (
+                    <tr key={req.id}>
+                      <td>
+                        <strong>{req.id}</strong>
+                        <small className="wm-d-block wm-td-muted">{req.requestedDate}</small>
+                      </td>
+                      <td>
+                        <strong>
+                          {req.branchCode} / {req.branchName}
+                        </strong>
+                      </td>
+                      <td>
+                        <strong>{req.items.map((i) => `${i.name} (${i.qty})`).join(', ')}</strong>
+                        <small className="wm-d-block wm-td-muted">{req.totalUnits} units total</small>
+                      </td>
+                      <td>
+                        <span
+                          className={`wm-status-pill ${
+                            req.priority === 'Urgent'
+                              ? 'wm-status-pill--error'
+                              : 'wm-status-pill--neutral'
+                          }`}
+                        >
+                          {req.priority}
+                        </span>
+                      </td>
+                      <td>{req.destinationBay}</td>
+                      <td>
+                        <span className="wm-fefo-badge wm-fefo-badge--ok">Available in Staging</span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="wm-btn wm-btn--primary wm-btn--xs"
+                          onClick={() => {
+                            approveBranchRequest(req.id)
+                            setActionSuccessNotice(
+                              `Approved ${req.id} for ${req.branchName} and created picking list tasks.`
+                            )
+                          }}
+                        >
+                          Approve & Reserve
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: Approved Requests */}
+      {activeTab === 'approved' && (
+        <div className="wm-fulfillment-content wm-fade-in">
+          <div className="wm-subhead-banner">
+            <div>
+              <strong>Approved Branch Requisitions Ready for Picking Assignment</strong>
+              <p>
+                Stock is reserved in Central Warehouse bins. Assign warehouse staff to generate and
+                release picking orders to the floor.
+              </p>
+            </div>
+          </div>
+
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Destination Branch</th>
+                  <th>Units Approved</th>
+                  <th>Staging Bay</th>
+                  <th>Picking List Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {approvedRequests.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="wm-empty-cell">
+                      No approved requests awaiting picking allocation.
+                    </td>
+                  </tr>
+                ) : (
+                  approvedRequests.map((req) => {
+                    const hasTasks = pickingTasks.some((t) => t.requestId === req.id)
+                    return (
+                      <tr key={req.id}>
+                        <td>
+                          <strong>{req.id}</strong>
+                          <small className="wm-d-block wm-td-muted">{req.requestedDate}</small>
+                        </td>
+                        <td>
+                          <strong>
+                            {req.branchCode} / {req.branchName}
+                          </strong>
+                        </td>
+                        <td>
+                          <strong>{req.totalUnits} units</strong>
+                        </td>
+                        <td>{req.destinationBay}</td>
+                        <td>
+                          {hasTasks ? (
+                            <span className="wm-status-pill wm-status-pill--approved">
+                              Picking List Generated
+                            </span>
+                          ) : (
+                            <span className="wm-status-pill wm-status-pill--pending">
+                              Ready for Picking List
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {hasTasks ? (
+                            <button
+                              type="button"
+                              className="wm-btn wm-btn--outline wm-btn--xs"
+                              onClick={() => {
+                                setSearchQuery(req.id)
+                                setActiveTab('picking')
+                              }}
+                            >
+                              View in Picking →
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="wm-btn wm-btn--primary wm-btn--xs"
+                              onClick={() => {
+                                createPickingList(req.id)
+                                setActionSuccessNotice(
+                                  `Created Picking List for ${req.id}. Released to warehouse floor.`
+                                )
+                                setActiveTab('picking')
+                              }}
+                            >
+                              Create Picking List
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Picking & Packing (Core Interactive Workspace) */}
+      {activeTab === 'picking' && (
+        <div className="wm-fulfillment-content wm-fade-in">
+          {/* Filters Bar */}
+          <div className="wm-filter-grid wm-fulfillment-filter-grid">
+            <div className="wm-filter-field">
+              <label>Search Picking & Packing</label>
+              <div className="wm-search-wrap">
+                <WarehouseIcon name="search" size={15} className="wm-search-icon" />
+                <input
+                  type="text"
+                  placeholder="Search List ID, SKU, product, barcode or staff…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="wm-filter-field">
+              <label>Department</label>
+              <select
+                className="wm-select"
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+              >
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="wm-filter-field">
+              <label>Status</label>
+              <select
+                className="wm-select"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Picked">Picked</option>
+                <option value="Packing">Packing</option>
+                <option value="Packed">Packed</option>
+                <option value="Discrepancy">Discrepancy Reported</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Picking List ID / Req</th>
+                  <th>Destination Branch</th>
+                  <th>Product, SKU & Barcode</th>
+                  <th>Batch / Expiry / FEFO</th>
+                  <th>Storage Location</th>
+                  <th>Assigned Staff</th>
+                  <th>Qty (Apprv / Picked / Rem)</th>
+                  <th>Progress</th>
+                  <th>Status</th>
+                  <th>Fulfillment Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="wm-empty-cell">
+                      No picking tasks match the selected criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTasks.map((task) => (
+                    <tr key={task.id}>
+                      <td>
+                        <strong>{task.id}</strong>
+                        <small className="wm-d-block wm-td-muted">{task.requestId}</small>
+                      </td>
+                      <td>
+                        <strong>{task.branchName}</strong>
+                        <small className="wm-d-block wm-td-muted">{task.branchCode}</small>
+                      </td>
+                      <td>
+                        <strong>{task.productName}</strong>
+                        <small className="wm-d-block wm-td-muted">
+                          SKU: {task.sku} · Barcode: {task.barcode}
+                        </small>
+                      </td>
+                      <td>
+                        <strong>{task.batchNumber}</strong>
+                        <small className="wm-d-block wm-td-muted">Exp: {task.expiryDate}</small>
+                        {task.fefoCompliant && (
+                          <span className="wm-fefo-badge wm-fefo-badge--ok">FEFO ✓ Verified</span>
+                        )}
+                      </td>
+                      <td>
+                        <strong>{task.storageLocation}</strong>
+                        <small className="wm-d-block wm-td-muted">{task.rackShelf}</small>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="wm-staff-chip-btn"
+                          onClick={() => setAssigningTask(task)}
+                          title="Click to reassign staff"
+                        >
+                          <WarehouseIcon name="user" size={13} />
+                          <span>{task.assignedStaff}</span>
+                        </button>
+                      </td>
+                      <td>
+                        <strong>
+                          {task.approvedQty} / {task.pickedQty} / {task.remainingQty}
+                        </strong>
+                        <small className="wm-d-block wm-td-muted">units</small>
+                      </td>
+                      <td>
+                        <div className="wm-progress-bar-wrap">
+                          <div className="wm-progress-bar">
+                            <div
+                              className="wm-progress-fill wm-progress-fill--blue"
+                              style={{ width: `${task.progress}%` }}
+                            />
+                          </div>
+                          <small>{task.progress}%</small>
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`wm-status-pill ${
+                            task.status === 'Packed'
+                              ? 'wm-status-pill--approved'
+                              : task.status === 'Picked'
+                              ? 'wm-status-pill--blue'
+                              : task.status === 'In Progress'
+                              ? 'wm-status-pill--pending'
+                              : task.status === 'Discrepancy'
+                              ? 'wm-status-pill--error'
+                              : 'wm-status-pill--neutral'
+                          }`}
+                        >
+                          <span className="wm-status-dot" />
+                          {task.status}
+                        </span>
+                        {task.discrepancyNote && (
+                          <small className="wm-d-block wm-text-danger" style={{ fontSize: '10px' }}>
+                            {task.discrepancyNote.slice(0, 32)}…
+                          </small>
+                        )}
+                      </td>
+                      <td>
+                        <div className="wm-btn-cluster">
+                          {task.status === 'Pending' && (
+                            <button
+                              type="button"
+                              className="wm-btn wm-btn--primary wm-btn--xs"
+                              onClick={() => startPickingTask(task.id)}
+                            >
+                              Start Picking
+                            </button>
+                          )}
+
+                          {task.status === 'In Progress' && (
+                            <>
+                              <button
+                                type="button"
+                                className="wm-btn wm-btn--primary wm-btn--xs"
+                                onClick={() => handleOpenScanner(task)}
+                              >
+                                <WarehouseIcon name="barcode" size={12} />
+                                <span>Scan & Pick</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="wm-btn wm-btn--outline wm-btn--xs"
+                                onClick={() => setDiscrepancyTask(task)}
+                                title="Report Damaged or Missing Stock"
+                              >
+                                Discrepancy
+                              </button>
+                            </>
+                          )}
+
+                          {task.status === 'Picked' && (
+                            <>
+                              <button
+                                type="button"
+                                className="wm-btn wm-btn--primary wm-btn--xs"
+                                onClick={() => startPackingTask(task.id)}
+                              >
+                                Start Packing
+                              </button>
+                              <button
+                                type="button"
+                                className="wm-btn wm-btn--outline wm-btn--xs"
+                                onClick={() => verifyPickingTask(task.id)}
+                              >
+                                Verify Items
+                              </button>
+                            </>
+                          )}
+
+                          {task.status === 'Packing' && (
+                            <button
+                              type="button"
+                              className="wm-btn wm-btn--primary wm-btn--xs"
+                              onClick={() => {
+                                completePackingTask(task.id)
+                                setActionSuccessNotice(
+                                  `Packing completed for ${task.productName} (${task.id}). Slip generated.`
+                                )
+                              }}
+                            >
+                              Complete Packing
+                            </button>
+                          )}
+
+                          {task.status === 'Packed' && (
+                            <>
+                              <button
+                                type="button"
+                                className="wm-btn wm-btn--outline wm-btn--xs"
+                                onClick={() => setPackingSlipTask(task)}
+                              >
+                                <WarehouseIcon name="printer" size={12} />
+                                <span>Slip</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="wm-btn wm-btn--primary wm-btn--xs"
+                                onClick={() => {
+                                  markReadyForDispatch(task.id)
+                                  setActionSuccessNotice(
+                                    `Marked ${task.id} as Ready for Dispatch to ${task.branchName}.`
+                                  )
+                                }}
+                              >
+                                Ready Dispatch
+                              </button>
+                            </>
+                          )}
+
+                          {task.status === 'Discrepancy' && (
+                            <button
+                              type="button"
+                              className="wm-btn wm-btn--outline wm-btn--xs"
+                              onClick={() => {
+                                startPickingTask(task.id)
+                                setActionSuccessNotice(
+                                  `Cleared discrepancy hold for ${task.id}. Resumed picking.`
+                                )
+                              }}
+                            >
+                              Resume Picking
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: Ready for Dispatch */}
+      {activeTab === 'dispatch' && (
+        <div className="wm-fulfillment-content wm-fade-in">
+          <div className="wm-subhead-banner">
+            <div>
+              <strong>Staged Packages in Central Warehouse Dispatch Bays</strong>
+              <p>
+                Parcels packed with verified packing slips, staged at outbound bays awaiting delivery
+                truck departure.
+              </p>
+            </div>
+          </div>
+
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Packing Slip ID</th>
+                  <th>Picking Ref</th>
+                  <th>Destination Branch</th>
+                  <th>Item / Quantity</th>
+                  <th>Batch & Verification</th>
+                  <th>Staging Bay</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="wm-empty-cell">
+                      No packages currently staged in dispatch bays.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTasks.map((task) => (
+                    <tr key={task.id}>
+                      <td>
+                        <strong>{task.packingSlipId || 'PSL-PENDING'}</strong>
+                        <small className="wm-d-block wm-td-muted">Slip verified</small>
+                      </td>
+                      <td>
+                        <strong>{task.id}</strong>
+                        <small className="wm-d-block wm-td-muted">{task.requestId}</small>
+                      </td>
+                      <td>
+                        <strong>{task.branchName}</strong>
+                        <small className="wm-d-block wm-td-muted">{task.branchCode}</small>
+                      </td>
+                      <td>
+                        <strong>{task.productName}</strong>
+                        <small className="wm-d-block wm-td-muted">{task.approvedQty} units</small>
+                      </td>
+                      <td>
+                        <span className="wm-fefo-badge wm-fefo-badge--ok">
+                          Batch: {task.batchNumber} (FEFO ✓)
+                        </span>
+                      </td>
+                      <td>
+                        <strong>Dispatch Bay 02</strong>
+                        <small className="wm-d-block wm-td-muted">Truck Route #04</small>
+                      </td>
+                      <td>
+                        <div className="wm-btn-cluster">
+                          <button
+                            type="button"
+                            className="wm-btn wm-btn--outline wm-btn--xs"
+                            onClick={() => setPackingSlipTask(task)}
+                          >
+                            <WarehouseIcon name="printer" size={12} />
+                            <span>View Slip</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="wm-btn wm-btn--primary wm-btn--xs"
+                            onClick={() => {
+                              completeFulfillmentTask(task.id)
+                              setActionSuccessNotice(
+                                `Dispatched ${task.id} on delivery truck to ${task.branchName}.`
+                              )
+                            }}
+                          >
+                            Dispatch Vehicle
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: Completed Requests */}
+      {activeTab === 'completed' && (
+        <div className="wm-fulfillment-content wm-fade-in">
+          <div className="wm-subhead-banner">
+            <div>
+              <strong>Fulfilled & Completed Branch Shipments</strong>
+              <p>
+                Successfully picked, packed, dispatched and acknowledged branch transfers with signed
+                slips.
+              </p>
+            </div>
+          </div>
+
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Fulfillment Ref</th>
+                  <th>Request ID</th>
+                  <th>Destination Branch</th>
+                  <th>Product Delivered</th>
+                  <th>Units</th>
+                  <th>Fulfilled By</th>
+                  <th>Packing Slip</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="wm-empty-cell">
+                      No completed fulfillments logged.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTasks.map((task) => (
+                    <tr key={task.id}>
+                      <td>
+                        <strong>{task.id}</strong>
+                      </td>
+                      <td>{task.requestId}</td>
+                      <td>
+                        <strong>{task.branchName}</strong>
+                      </td>
+                      <td>{task.productName}</td>
+                      <td>
+                        <strong>{task.approvedQty} units</strong>
+                      </td>
+                      <td>{task.assignedStaff}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="wm-link-text-btn"
+                          onClick={() => setPackingSlipTask(task)}
+                        >
+                          {task.packingSlipId || 'PSL-COMPLETED'}
+                        </button>
+                      </td>
+                      <td>
+                        <span className="wm-status-pill wm-status-pill--approved">
+                          <span className="wm-status-dot" />
+                          Delivered & Completed
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 1: Barcode Scanner Modal with FIFO/FEFO Rules */}
+      {scanningTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setScanningTask(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--md wm-scanner-modal">
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setScanningTask(null)}
+            >
+              ×
+            </button>
+
+            <div className="wm-modal-title-row">
+              <div className="wm-modal-icon-badge">
+                <WarehouseIcon name="barcode" size={22} />
+              </div>
+              <div>
+                <h2>Barcode Product Scanner & FEFO Check</h2>
+                <p className="wm-modal-sub">
+                  Picking Verification for {scanningTask.id} · {scanningTask.productName}
+                </p>
+              </div>
+            </div>
+
+            {/* Simulated Optical Viewfinder */}
+            <div className="wm-scanner-viewfinder">
+              <div className="wm-scanner-laser-line" />
+              <div className="wm-scanner-target-corners" />
+              <WarehouseIcon name="barcode" size={48} className="wm-scanner-watermark" />
+              <span className="wm-scanner-hint-text">Position barcode within scanner frame</span>
+            </div>
+
+            {/* Product & FEFO Rule Card */}
+            <div className="wm-scanner-info-card">
+              <div className="wm-scanner-info-row">
+                <span>SKU:</span>
+                <strong>{scanningTask.sku}</strong>
+              </div>
+              <div className="wm-scanner-info-row">
+                <span>Expected Barcode:</span>
+                <code>{scanningTask.barcode}</code>
+              </div>
+              <div className="wm-scanner-info-row">
+                <span>Earliest Batch (FEFO Rule):</span>
+                <strong>
+                  {scanningTask.batchNumber} (Expires: {scanningTask.expiryDate})
+                </strong>
+              </div>
+              <div className="wm-scanner-info-row">
+                <span>Pick Location:</span>
+                <span>
+                  {scanningTask.storageLocation} ({scanningTask.rackShelf})
+                </span>
+              </div>
+              <div className="wm-scanner-info-row">
+                <span>Quantity Needed:</span>
+                <strong>
+                  {scanningTask.remainingQty > 0
+                    ? scanningTask.remainingQty
+                    : scanningTask.approvedQty}{' '}
+                  units
+                </strong>
+              </div>
+            </div>
+
+            {/* Scan Simulation Controls */}
+            <div className="wm-form-group">
+              <label>Scanned Barcode Value</label>
+              <div className="wm-scan-input-group">
+                <input
+                  type="text"
+                  className="wm-input"
+                  placeholder="Enter or scan barcode…"
+                  value={scannedBarcode}
+                  onChange={(e) => setScannedBarcode(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => handleSimulateScan()}
+                >
+                  Simulate Laser Scan
+                </button>
+              </div>
+            </div>
+
+            {scanMessage && (
+              <div
+                className={`wm-scanner-alert wm-scanner-alert--${scanMessage.tone} wm-fade-in`}
+              >
+                {scanMessage.text}
+              </div>
+            )}
+
+            <div className="wm-form-group">
+              <label>Confirmed Picked Units</label>
+              <input
+                type="number"
+                min={1}
+                max={
+                  scanningTask.remainingQty > 0
+                    ? scanningTask.remainingQty
+                    : scanningTask.approvedQty
+                }
+                className="wm-input"
+                value={scanQty}
+                onChange={(e) => setScanQty(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="wm-modal-actions">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => setScanningTask(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary"
+                onClick={handleConfirmScan}
+                disabled={!scannedBarcode || scannedBarcode !== scanningTask.barcode}
+              >
+                Confirm & Pick Units
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Report Discrepancy Modal */}
+      {discrepancyTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setDiscrepancyTask(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--md">
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setDiscrepancyTask(null)}
+            >
+              ×
+            </button>
+
+            <div className="wm-modal-title-row">
+              <div className="wm-modal-icon-badge" style={{ background: '#fee2e2', color: '#ef4444' }}>
+                <WarehouseIcon name="alert" size={22} />
+              </div>
+              <div>
+                <h2>Report Picking Discrepancy</h2>
+                <p className="wm-modal-sub">
+                  Item: {discrepancyTask.productName} ({discrepancyTask.sku}) · {discrepancyTask.storageLocation}
+                </p>
+              </div>
+            </div>
+
+            <div className="wm-form-group">
+              <label>Discrepancy Reason</label>
+              <select
+                className="wm-select"
+                value={discrepancyReason}
+                onChange={(e) => setDiscrepancyReason(e.target.value)}
+              >
+                <option value="Damaged in storage bin">Damaged in storage bin (Carton punctured/crushed)</option>
+                <option value="Missing / Insufficient physical count">Missing / Insufficient physical count</option>
+                <option value="Broken seal or packaging leak">Broken seal or packaging leak</option>
+                <option value="Expired or near-expiry batch found">Expired or near-expiry batch found in bin</option>
+                <option value="Barcode unreadable or label missing">Barcode unreadable or label missing</option>
+              </select>
+            </div>
+
+            <div className="wm-form-group">
+              <label>Severity Level</label>
+              <div className="wm-pill-tabs">
+                {(['High', 'Medium', 'Low'] as const).map((sev) => (
+                  <button
+                    key={sev}
+                    type="button"
+                    className={`wm-pill-tab ${discrepancySeverity === sev ? 'active' : ''}`}
+                    onClick={() => setDiscrepancySeverity(sev)}
+                  >
+                    {sev} Severity
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="wm-form-group">
+              <label>Investigation Notes & Bin Findings</label>
+              <textarea
+                className="wm-textarea"
+                rows={3}
+                placeholder="Describe variance or damage details for Quality Checker review…"
+                value={discrepancyNote}
+                onChange={(e) => setDiscrepancyNote(e.target.value)}
+              />
+            </div>
+
+            <div className="wm-modal-actions">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => setDiscrepancyTask(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--danger"
+                onClick={handleReportDiscrepancySubmit}
+              >
+                Submit Discrepancy & Halt Task
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: Assign Staff Modal */}
+      {assigningTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setAssigningTask(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--md">
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setAssigningTask(null)}
+            >
+              ×
+            </button>
+
+            <div className="wm-modal-title-row">
+              <div className="wm-modal-icon-badge">
+                <WarehouseIcon name="user" size={22} />
+              </div>
+              <div>
+                <h2>Assign Warehouse Staff Member</h2>
+                <p className="wm-modal-sub">
+                  Task: {assigningTask.id} · {assigningTask.productName} ({assigningTask.department})
+                </p>
+              </div>
+            </div>
+
+            <div className="wm-form-group">
+              <label>Select from Central Warehouse Staff (30 Existing Members)</label>
+              <select
+                className="wm-select"
+                value={selectedStaffName}
+                onChange={(e) => setSelectedStaffName(e.target.value)}
+              >
+                <option value="">-- Choose Staff Member --</option>
+                {staff.map((member: WarehouseStaffMember) => (
+                  <option key={member.id} value={member.name}>
+                    {member.name} ({member.role} · {member.zone} · {member.shift} · {member.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="wm-modal-actions">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => setAssigningTask(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary"
+                onClick={handleAssignStaffSubmit}
+                disabled={!selectedStaffName}
+              >
+                Confirm Assignment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: Packing Slip Modal */}
+      {packingSlipTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setPackingSlipTask(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--lg wm-packing-slip-modal">
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setPackingSlipTask(null)}
+            >
+              ×
+            </button>
+
+            {/* Official Slip Printable Format */}
+            <div className="wm-packing-slip-paper">
+              <div className="wm-slip-header">
+                <div>
+                  <h2>AUREVIX LOGISTICS & WAREHOUSING</h2>
+                  <small>CENTRAL WAREHOUSE FACILITY (WH_001) · WELLAWATHTHA, COLOMBO</small>
+                </div>
+                <div className="wm-slip-meta">
+                  <strong className="wm-slip-id">
+                    {packingSlipTask.packingSlipId || 'PSL-1048-A'}
+                  </strong>
+                  <span>DATE: {new Date().toLocaleDateString()}</span>
+                </div>
+              </div>
+
+              <div className="wm-slip-dest-grid">
+                <div>
+                  <span className="wm-slip-label">DESTINATION BRANCH:</span>
+                  <strong>
+                    {packingSlipTask.branchCode} — {packingSlipTask.branchName}
+                  </strong>
+                  <span>Staging Bay: Dispatch Bay 02 · Route #04</span>
+                </div>
+                <div>
+                  <span className="wm-slip-label">REQUISITION REF:</span>
+                  <strong>{packingSlipTask.requestId}</strong>
+                  <span>Picking List: {packingSlipTask.id}</span>
+                </div>
+                <div>
+                  <span className="wm-slip-label">HANDLED BY:</span>
+                  <strong>{packingSlipTask.assignedStaff}</strong>
+                  <span>Warehouse Dispatch Operations</span>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <table className="wm-slip-table">
+                <thead>
+                  <tr>
+                    <th>Item Description</th>
+                    <th>SKU</th>
+                    <th>Batch #</th>
+                    <th>Expiry Date</th>
+                    <th>Bin Location</th>
+                    <th>Packed Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <strong>{packingSlipTask.productName}</strong>
+                    </td>
+                    <td>{packingSlipTask.sku}</td>
+                    <td>{packingSlipTask.batchNumber}</td>
+                    <td>{packingSlipTask.expiryDate} (FEFO ✓)</td>
+                    <td>{packingSlipTask.storageLocation}</td>
+                    <td>
+                      <strong>{packingSlipTask.approvedQty} Units</strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div className="wm-slip-foot">
+                <div className="wm-slip-qr-box">
+                  <WarehouseIcon name="qr" size={54} />
+                  <small>Scan for Digital Consignment Trail</small>
+                </div>
+                <div className="wm-slip-signatures">
+                  <div className="wm-slip-sig-line">
+                    <span>Picked by: {packingSlipTask.assignedStaff}</span>
+                  </div>
+                  <div className="wm-slip-sig-line">
+                    <span>Packed by: Nimal Perera (Quality Lead)</span>
+                  </div>
+                  <div className="wm-slip-sig-line">
+                    <span>Authorized by: Sahiru Sheyan (Warehouse Manager)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="wm-modal-actions">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => setPackingSlipTask(null)}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary"
+                onClick={() => {
+                  alert('Packing slip sent to thermal warehouse printer (Bay 02).')
+                  setPackingSlipTask(null)
+                }}
+              >
+                <WarehouseIcon name="printer" size={14} />
+                <span>Print Packing Slip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

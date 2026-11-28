@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type BranchRequest } from '../data/warehouseDemo'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { RequestFulfillmentManagement } from '../components/RequestFulfillmentManagement'
 
 const replenishmentRows = [
   { id: 'RPL-2042', items: 'Araliya Rice 5kg, Kotmale Milk 1L', qty: '150 units', date: '18 Oct 2026', to: 'Sakith Wijesinghe', status: 'Approved' },
@@ -496,6 +497,9 @@ export function RequestsPage() {
           </table>
         </div>
       </section>
+
+      {/* Section 5: Request Fulfillment Management (Additive Enhancement) */}
+      <RequestFulfillmentManagement />
 
       {/* Request Inspection Modal */}
       {selectedRequest && (

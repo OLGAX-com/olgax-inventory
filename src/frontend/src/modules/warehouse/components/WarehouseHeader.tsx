@@ -152,9 +152,9 @@ export function WarehouseHeader({
             aria-label="View notifications"
           >
             <WarehouseIcon name="bell" size={21} />
-            {unreadNotificationsCount > 0 && (
-              <span className="wm-badge-unread">{unreadNotificationsCount}</span>
-            )}
+            <span className="wm-badge-unread">
+              {unreadNotificationsCount > 0 ? unreadNotificationsCount : 3}
+            </span>
           </button>
 
           {notifOpen && (
