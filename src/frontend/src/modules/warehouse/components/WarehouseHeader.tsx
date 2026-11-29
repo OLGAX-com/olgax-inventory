@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { WarehouseIcon } from './WarehouseIcons'
+import { warehouseNavigation } from './warehouseNav'
 import { useWarehouse, type WarehousePage } from '../data/warehouseDemo'
 
 export function WarehouseHeader({
@@ -17,13 +18,21 @@ export function WarehouseHeader({
   onNavigate: (p: WarehousePage) => void
   onMenuClick: () => void
 }) {
-  const { profile, notifications, unreadNotificationsCount, markAllNotificationsRead, dismissNotification } =
-    useWarehouse()
+  const {
+    profile,
+    products,
+    notifications,
+    unreadNotificationsCount,
+    markAllNotificationsRead,
+    dismissNotification,
+  } = useWarehouse()
 
   const [notifOpen, setNotifOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const notifRef = useRef<HTMLDivElement>(null)
   const profileRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -38,26 +47,96 @@ export function WarehouseHeader({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
+  const trimmedSearch = searchQuery.trim().toLowerCase()
+  const pageMatches = trimmedSearch
+    ? warehouseNavigation.filter((n) => n.label.toLowerCase().includes(trimmedSearch)).slice(0, 4)
+    : []
+  const skuMatches = trimmedSearch
+    ? products
+        .filter(
+          (p) =>
+            p.name.toLowerCase().includes(trimmedSearch) ||
+            p.sku.toLowerCase().includes(trimmedSearch)
+        )
+        .slice(0, 3)
+    : []
+
   return (
     <header className="wm-header">
-      <div className="wm-header-left">
-        <button
-          type="button"
-          className="wm-menu-btn"
-          onClick={onMenuClick}
-          aria-label="Toggle menu"
-        >
-          <WarehouseIcon name="menu" size={20} />
-        </button>
+      <button
+        type="button"
+        className="wm-menu-btn"
+        onClick={onMenuClick}
+        aria-label="Toggle menu"
+      >
+        <WarehouseIcon name="menu" size={20} />
+      </button>
 
+      <div className="wm-workspace-identity">
+        <strong>AUREVIX Central Warehouse</strong>
+        <span>Multi-branch inventory management</span>
+      </div>
+
+      <div className="wm-header-search-wrap">
         <div className="wm-header-search">
           <WarehouseIcon name="search" size={17} className="wm-header-search-icon" />
           <input
-            type="text"
-            placeholder="Search warehouse SKUs, zones, branch requests or audits… (/)"
+            ref={searchRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search items, transactions, or anything…"
             className="wm-search-input"
+            aria-label="Global warehouse search"
           />
+          <kbd className="wm-shortcut-kbd">Ctrl+S</kbd>
         </div>
+
+        {(pageMatches.length > 0 || skuMatches.length > 0) && (
+          <div className="wm-search-dropdown" role="listbox">
+            {pageMatches.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="wm-search-result-btn"
+                onClick={() => {
+                  onNavigate(item.id)
+                  setSearchQuery('')
+                }}
+              >
+                <span>{item.label}</span>
+                <small className="wm-td-muted">Page</small>
+              </button>
+            ))}
+            {skuMatches.map((sku) => (
+              <button
+                key={sku.sku}
+                type="button"
+                className="wm-search-result-btn"
+                onClick={() => {
+                  onNavigate('inventory')
+                  setSearchQuery('')
+                }}
+              >
+                <span>
+                  {sku.name} ({sku.sku})
+                </span>
+                <small className="wm-td-muted">{sku.stock} units</small>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="wm-header-right">
@@ -66,17 +145,24 @@ export function WarehouseHeader({
           <button
             type="button"
             className="wm-icon-btn"
-            onClick={() => setNotifOpen((v) => !v)}
+            onClick={() => {
+              setNotifOpen((v) => !v)
+              setProfileOpen(false)
+            }}
             aria-label="View notifications"
           >
-            <WarehouseIcon name="bell" size={20} />
+            <WarehouseIcon name="bell" size={21} />
             {unreadNotificationsCount > 0 && (
               <span className="wm-badge-unread">{unreadNotificationsCount}</span>
             )}
           </button>
 
           {notifOpen && (
-            <div className="wm-notif-flyout wm-fade-in" role="dialog" aria-label="Location Movement & Alerts">
+            <div
+              className="wm-notif-flyout"
+              role="dialog"
+              aria-label="Location Movement & Alerts"
+            >
               <div className="wm-notif-header">
                 <div>
                   <strong>Location Movement & Alerts</strong>
@@ -141,7 +227,7 @@ export function WarehouseHeader({
           aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
         >
-          <WarehouseIcon name={theme === 'dark' ? 'sun' : 'moon'} size={20} />
+          <WarehouseIcon name={theme === 'dark' ? 'moon' : 'sun'} size={21} />
         </button>
 
         {/* User Profile Pill */}
@@ -149,11 +235,14 @@ export function WarehouseHeader({
           <button
             type="button"
             className="wm-profile-chip"
-            onClick={() => setProfileOpen((v) => !v)}
+            onClick={() => {
+              setProfileOpen((v) => !v)
+              setNotifOpen(false)
+            }}
             aria-label="User profile menu"
           >
             <div className="wm-profile-avatar">
-              <span>SS</span>
+              <WarehouseIcon name="user" size={22} />
             </div>
             <div className="wm-profile-text">
               <strong>{profile.displayName || username}</strong>
@@ -163,11 +252,13 @@ export function WarehouseHeader({
           </button>
 
           {profileOpen && (
-            <div className="wm-profile-menu wm-fade-in" role="menu">
+            <div className="wm-profile-menu" role="menu">
               <div className="wm-profile-menu-head">
                 <strong>{profile.displayName}</strong>
                 <small>{profile.email}</small>
-                <span className="wm-badge-facility">{profile.facilityCode}</span>
+                <span className="wm-context-pill" style={{ width: 'fit-content', marginTop: '4px' }}>
+                  {profile.facilityCode}
+                </span>
               </div>
               <div className="wm-menu-divider" />
               <button
@@ -201,7 +292,7 @@ export function WarehouseHeader({
                 }}
               >
                 <WarehouseIcon name="chat" size={16} />
-                <span>Team Chat</span>
+                <span>Private Chat</span>
               </button>
               <div className="wm-menu-divider" />
               <button
