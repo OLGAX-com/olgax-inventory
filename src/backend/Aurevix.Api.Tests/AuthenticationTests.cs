@@ -324,7 +324,12 @@ public class AuthenticationTests
         using var database = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql("Host=localhost;Database=design_only").Options);
         Assert.False(database.Database.HasPendingModelChanges());
-        Assert.Equal(2, database.Database.GetMigrations().Count());
+        Assert.Equal(new[]
+        {
+            "20261022070211_InitialIdentity",
+            "20261127043020_AuthenticationSessions",
+            "20261128070000_AddAdminAccountFullName"
+        }, database.Database.GetMigrations());
     }
 
     [Fact]
@@ -374,8 +379,16 @@ public class AuthenticationTests
         await database.Database.MigrateAsync();
         Assert.True((await database.Users.SingleAsync(user => user.Id == id)).IsActive);
         Assert.Empty(await database.AuthenticationSessions.ToListAsync());
+        Assert.Null((await database.Users.SingleAsync(user => user.Id == id)).FullName);
+        var fullNameColumn = await database.Database.SqlQuery<string>($"""
+            SELECT data_type || ':' || is_nullable || ':' || character_maximum_length
+            AS "Value" FROM information_schema.columns
+            WHERE table_name = 'AspNetUsers' AND column_name = 'FullName'
+            """).SingleAsync();
+        Assert.Equal("character varying:YES:120", fullNameColumn);
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);
+        Assert.False(factory.DisposableDatabaseExists());
     }
 
     [PostgresFact]
@@ -390,8 +403,14 @@ public class AuthenticationTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
         using var database = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.False(database.Database.HasPendingModelChanges());
-        Assert.Equal(2, (await database.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(new[]
+        {
+            "20261022070211_InitialIdentity",
+            "20261127043020_AuthenticationSessions",
+            "20261128070000_AddAdminAccountFullName"
+        }, await database.Database.GetAppliedMigrationsAsync());
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);
+        Assert.False(factory.DisposableDatabaseExists());
     }
 }

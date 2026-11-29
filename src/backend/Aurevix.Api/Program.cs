@@ -140,6 +140,14 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy(AuthenticationPolicies.PasswordChangeRateLimit, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0,
+                AutoReplenishment = true
+            }));
     options.OnRejected = async (context, cancellationToken) =>
     {
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
@@ -223,10 +231,12 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
-app.UseRateLimiter();
 
 // JWT Authentication must run first
 app.UseAuthentication();
+
+// Endpoint rate limits can now key authenticated actions by the current user.
+app.UseRateLimiter();
 
 // Authorization checks the user roles
 app.UseAuthorization();

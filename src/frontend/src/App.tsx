@@ -107,6 +107,17 @@ function App() {
     }
   }
 
+  const endSessionLocally = useCallback((expectedSession: Session) => {
+    if (sessionRef.current !== expectedSession) return
+    sessionRef.current = null
+    setSession(null)
+    if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)
+    setVerification('')
+    setError('')
+    setNotice('')
+    logoutStarted.current = false
+  }, [])
+
   useEffect(() => {
     if (!session || session.mode !== 'real') return
     let checking = false
@@ -137,7 +148,7 @@ function App() {
   }
 
   if (session && session.user.roles.includes('Admin')) {
-    return <AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
+    return <AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />
   }
 
 if (session?.mode === 'demo' && session.user.roles.includes('BranchManager')) {

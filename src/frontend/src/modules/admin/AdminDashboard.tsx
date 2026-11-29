@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DashboardLayout, type DashboardTheme } from '../../layouts/DashboardLayout'
 import { SummaryCard } from '../../components/dashboard/DashboardUI'
 import type { Session } from '../../services/auth'
@@ -35,11 +35,12 @@ import type { AuditViewState } from './auditTypes'
 
 type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: AdminDashboardData }
 
-export function AdminDashboard({ session, theme, onThemeChange, onLogout, service }: {
+export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSessionEnded, service }: {
   session: Session
   theme: DashboardTheme
   onThemeChange: (theme: DashboardTheme) => void
   onLogout: () => void
+  onSessionEnded?: (expectedSession: Session) => void
   service?: AdminDashboardService
 }) {
   const adapter = useMemo(() => service ?? createAdminDashboardService(session.mode), [service, session.mode])
@@ -50,6 +51,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
   const productService = useMemo(() => createAdminProductService(session.mode), [session.mode])
   const [initialTheme] = useState(theme)
   const settingsService = useMemo(() => createAdminSettingsService(session, initialTheme), [session, initialTheme])
+  const endSettingsSession = useCallback(() => onSessionEnded?.(session), [onSessionEnded, session])
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
   const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange)
   const locationService = useMemo(() => createAdminLocationService(session), [session])
@@ -88,7 +90,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, servic
     {page === 'chat' ? <AdminPrivateChat service={chatService} view={chatView} onViewChange={setChatView} />
       : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView} onReports={() => navigate('reports')} />
       : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} />
-      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} />
+      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} onPasswordChanged={endSettingsSession} onAuthenticationFailure={endSettingsSession} />
       : page === 'branches' ? <AdminLocations service={locationService} theme={theme} />
       : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} />
       : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} />

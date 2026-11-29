@@ -6,11 +6,15 @@ export class SettingsValidationError extends Error {
   fields: Record<string, string>
   constructor(fields: Record<string, string>) { super('Check the highlighted settings fields.'); this.fields = fields }
 }
-export function validateProfile(profile: SettingsProfile) {
+export function validateRealProfile(profile: Pick<SettingsProfile, 'fullName' | 'phone'>) {
   const errors: Record<string, string> = {}
   if (!profile.fullName.trim() || profile.fullName.trim().length > 120) errors.fullName = 'Enter a full name of up to 120 characters.'
-  if (profile.email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())) errors.email = 'Enter a valid work email.'
   if (profile.phone.trim() && (profile.phone.trim().length > 30 || !/^\+?[\d\s().-]+$/.test(profile.phone.trim()) || profile.phone.replace(/\D/g, '').length < 7)) errors.phone = 'Enter a phone number with 7 or more digits, using up to 30 characters, or leave it blank.'
+  return errors
+}
+export function validateProfile(profile: SettingsProfile) {
+  const errors = validateRealProfile(profile)
+  if (profile.email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())) errors.email = 'Enter a valid work email.'
   return errors
 }
 export function validateSettings(input: AccountSettingsData) {

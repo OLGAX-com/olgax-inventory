@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Aurevix.Api.Controllers;
 
@@ -54,6 +56,25 @@ public class AuthController(
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }
+
+    [HttpPost("change-password")]
+    [Authorize]
+    [EnableRateLimiting(AuthenticationPolicies.PasswordChangeRateLimit)]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        var user = await users.FindByIdAsync(userId);
+        if (user is null || !user.IsActive || await users.IsLockedOutAsync(user)) return Unauthorized();
+
+        var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (result.Succeeded) return NoContent();
+
+        var currentPasswordFailed = result.Errors.Any(error => error.Code == "PasswordMismatch");
+        return BadRequest(new { message = currentPasswordFailed
+            ? "The current password is incorrect."
+            : "The new password does not meet the account password requirements." });
+    }
 }
 
 public class LoginRequest
@@ -63,4 +84,14 @@ public class LoginRequest
 
     [Required, StringLength(1024)]
     public string Password { get; set; } = string.Empty;
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class ChangePasswordRequest
+{
+    [Required, StringLength(1024)]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required, StringLength(1024)]
+    public string NewPassword { get; set; } = string.Empty;
 }

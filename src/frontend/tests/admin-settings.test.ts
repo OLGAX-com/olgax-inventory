@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
 import { createAdminSettingsService } from '../src/modules/admin/services/adminSettingsService.ts'
 import { demoSettings } from '../src/modules/admin/mocks/settingsData.ts'
-import { passwordUnavailableMessage, resolveAppearance, settingsDirty, SettingsValidationError, validatePassword, validateProfile, validateSettings } from '../src/modules/admin/utils/settings.ts'
+import { passwordUnavailableMessage, resolveAppearance, settingsDirty, SettingsValidationError, validatePassword, validateProfile, validateRealProfile, validateSettings } from '../src/modules/admin/utils/settings.ts'
 import { notificationPreferences } from '../src/modules/admin/settingsTypes.ts'
 import { adminSettingsAssets } from '../src/modules/admin/settingsAssets.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
@@ -11,6 +11,7 @@ import { createAdminProductService } from '../src/modules/admin/services/adminPr
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
 import type { DemoSession, RealSession } from '../src/services/auth.ts'
 import type { AccountSettingsData } from '../src/modules/admin/settingsTypes.ts'
+import { AuthServiceError } from '../src/services/auth.ts'
 
 const session = (): DemoSession => ({ mode: 'demo', user: { id: 'demo-admin-settings', username: 'demo-fixture', roles: ['Admin'] } })
 const settings = (): AccountSettingsData => ({ ...structuredClone(demoSettings), appearance: 'light' })
@@ -28,6 +29,11 @@ test('profile validation checks required name, work email and optional phone wit
   assert.deepEqual(validateProfile({ ...demoSettings.profile, phone: '' }), {})
   assert.deepEqual(validateProfile({ ...demoSettings.profile, phone: '+94 (11) 234-5678' }), {})
   assert.ok(validateProfile({ ...demoSettings.profile, phone: 'call me' }).phone)
+})
+test('Real profile validation does not require or edit email because the account email is read-only', () => {
+  assert.deepEqual(validateRealProfile({ fullName: 'Current User', phone: '' }), {})
+  assert.ok(validateRealProfile({ fullName: '', phone: '' }).fullName)
+  assert.ok(validateRealProfile({ fullName: 'Current User', phone: 'not a phone' }).phone)
 })
 test('dirty detection includes profile, every notification and appearance and clears when restored', () => {
   const saved = settings()
@@ -74,32 +80,65 @@ test('password preview validates required fields, configured Identity policy, eq
   assert.ok(validatePassword({ currentPassword: newPassword, newPassword, confirmPassword: newPassword }).newPassword)
   assert.deepEqual(validatePassword({ currentPassword, newPassword, confirmPassword: newPassword }), {})
 })
-test('password change always reports unsupported in demo and real; it accepts no password argument or success path', async () => {
+test('demo password changes remain unavailable and do not accept a success path', async () => {
   const demo = session(), real: RealSession = { ...session(), mode: 'real', accessToken: 'synthetic-test-only-token' }
-  for (const identity of [demo, real]) {
-    const service = createAdminSettingsService(identity, 'light')
-    assert.equal(service.requestPasswordChange.length, 0)
-    await assert.rejects(service.requestPasswordChange(), { message: passwordUnavailableMessage })
-  }
+  const demoService = createAdminSettingsService(demo, 'light')
+  await assert.rejects(demoService.changePassword('fictional', 'fictional'), { message: passwordUnavailableMessage })
+  const realService = createAdminSettingsService(real, 'light')
+  assert.equal(realService.mode, 'real')
   assert.deepEqual(await createAdminSettingsService(demo, 'light').getSettings(), settings())
 })
-test('real settings never expose fictional profile values or claim persistence, and no operation makes a network request', async () => {
-  const original = globalThis.fetch; let requests = 0
-  globalThis.fetch = async () => { requests++; throw new Error('Network forbidden') }
+test('Real settings read and update only the current profile; Demo mode remains isolated from API requests', async () => {
+  const original = globalThis.fetch, calls: { url: string; init?: RequestInit }[] = []
+  globalThis.fetch = async (input, init) => {
+    const url = String(input); calls.push({ url, init })
+    if (url === '/api/admin/account-settings') return new Response(JSON.stringify({ fullName: 'Real Administrator', username: 'admin-live', email: 'admin@aurevix.test', phoneNumber: '+94 77 123 4567' }), { status: 200 })
+    if (url === '/api/admin/account-settings/profile') return new Response(null, { status: 204 })
+    return new Response(null, { status: 500 })
+  }
   try {
     const real: RealSession = { mode: 'real', user: session().user, accessToken: 'synthetic-test-only-token' }, service = createAdminSettingsService(real, 'dark')
-    await assert.rejects(service.getSettings(), /No demo fallback in REAL mode/)
-    await assert.rejects(service.saveSettings(settings()), /No demo fallback in REAL mode/)
-    await assert.rejects(service.requestPasswordChange(), /no password was changed/)
-    const demo = createAdminSettingsService(session(), 'light'); await demo.saveSettings(settings())
-    assert.equal(requests, 0)
+    const loaded = await service.getSettings()
+    assert.equal(loaded.profile.fullName, 'Real Administrator'); assert.equal(loaded.profile.email, 'admin@aurevix.test')
+    const edited = { ...loaded, profile: { ...loaded.profile, fullName: 'Updated Name', phone: '+94 11 234 5678' } }
+    await service.saveSettings(edited)
+    assert.deepEqual(calls.map(call => call.url), ['/api/admin/account-settings', '/api/admin/account-settings/profile'])
+    assert.equal(calls[0].init?.headers && (calls[0].init.headers as Record<string, string>).Authorization, `Bearer ${real.accessToken}`)
+    assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { fullName: 'Updated Name', phoneNumber: '+94 11 234 5678' })
+    assert.equal((JSON.parse(String(calls[1].init?.body)) as Record<string, unknown>).email, undefined)
+    const beforeDemo = calls.length
+    const demo = createAdminSettingsService(session(), 'light'); await demo.saveSettings(settings()); await demo.changePassword('fictional', 'fictional').catch(() => {})
+    assert.equal(calls.length, beforeDemo)
+  } finally { globalThis.fetch = original }
+})
+test('Real password change sends only current and new password to the authenticated endpoint', async () => {
+  const original = globalThis.fetch; let captured: { url: string; init?: RequestInit } | null = null
+  globalThis.fetch = async (input, init) => { captured = { url: String(input), init }; return new Response(null, { status: 204 }) }
+  try {
+    const identity: RealSession = { mode: 'real', user: session().user, accessToken: 'synthetic-test-only-token' }
+    await createAdminSettingsService(identity, 'light').changePassword('current-secret', 'new-secret')
+    assert.equal(captured?.url, '/api/auth/change-password')
+    assert.equal((captured?.init?.headers as Record<string, string>).Authorization, `Bearer ${identity.accessToken}`)
+    assert.deepEqual(JSON.parse(String(captured?.init?.body)), { currentPassword: 'current-secret', newPassword: 'new-secret' })
+    assert.equal(String(captured?.init?.body).includes('confirmPassword'), false)
+  } finally { globalThis.fetch = original }
+})
+test('Real profile authorization failures are distinguished from service outages without demo fallback', async () => {
+  const original = globalThis.fetch, identity: RealSession = { mode: 'real', user: session().user, accessToken: 'synthetic-test-only-token' }
+  try {
+    globalThis.fetch = async () => new Response(null, { status: 401 })
+    await assert.rejects(createAdminSettingsService(identity, 'light').getSettings(), (error: unknown) => error instanceof AuthServiceError && error.kind === 'authentication')
+    globalThis.fetch = async () => new Response(null, { status: 403 })
+    await assert.rejects(createAdminSettingsService(identity, 'light').getSettings(), (error: unknown) => error instanceof AuthServiceError && error.kind === 'authorization')
+    globalThis.fetch = async () => { throw new Error('synthetic outage') }
+    await assert.rejects(createAdminSettingsService(identity, 'light').getSettings(), /could not reach the service/)
   } finally { globalThis.fetch = original }
 })
 test('non-Admin settings access is rejected for reads, saves and password requests', async () => {
   for (const role of ['PurchasingManager', 'BranchManager', 'BranchStaff', 'WarehouseManager', 'WarehouseStaff', 'Supplier', '']) {
     const identity = session(); identity.user.roles = role ? [role] : []
     const service = createAdminSettingsService(identity, 'light')
-    for (const operation of [() => service.getSettings(), () => service.saveSettings(settings()), () => service.requestPasswordChange()]) await assert.rejects(operation(), /Admin access is required/)
+    for (const operation of [() => service.getSettings(), () => service.saveSettings(settings()), () => service.changePassword('x', 'y')]) await assert.rejects(operation(), /Admin access is required/)
   }
 })
 test('fresh demo sessions reset settings without changing Products, Users & Roles, or fictional fixtures', async () => {
@@ -115,6 +154,9 @@ test('Settings routing preserves all existing destinations and does not create A
   for (const hash of ['#/admin/settings/password', '#/admin/settings?role=Admin', '#/admin/audit-logs/unknown', '#/admin/A09']) assert.equal(parseAdminPage(hash), 'dashboard')
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.match(app, /session && session\.user\.roles\.includes\('Admin'\)/)
+  assert.match(app, /sessionRef\.current !== expectedSession/)
+  const adminDashboard = await readFile(new URL('../src/modules/admin/AdminDashboard.tsx', import.meta.url), 'utf8')
+  assert.match(adminDashboard, /onSessionEnded\?\.\(session\)/)
   const auth = await readFile(new URL('../src/services/api/authService.ts', import.meta.url), 'utf8')
   assert.match(auth, /checkAdminAccess\(reply\.accessToken\)/)
   assert.ok(app.indexOf("roles.includes('PurchasingManager')") < app.indexOf("roles.includes('Admin')"))

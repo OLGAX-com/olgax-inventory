@@ -12,8 +12,8 @@ export type SettingsDraft = { profile: SettingsProfile; notifications: Record<No
 export type AccountSettingsData = SettingsDraft & { appearance: AppearanceMode }
 export type PasswordInput = { currentPassword: string; newPassword: string; confirmPassword: string }
 export interface AdminSettingsService {
+  mode: 'demo' | 'real'
   getSettings(): Promise<AccountSettingsData>
   saveSettings(input: AccountSettingsData): Promise<AccountSettingsData>
-  // No password argument: this integration is unavailable and must not receive secrets.
-  requestPasswordChange(): Promise<never>
+  changePassword(currentPassword: string, newPassword: string): Promise<void>
 }

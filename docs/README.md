@@ -43,6 +43,8 @@ For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real
 
 For shared JWT session validation, server logout, Admin authorization and verification, see [Admin authentication Phase 1](admin-authentication-phase1.md).
 
+For Real Mode A04 profile/password contracts, migration details and Phase 3 verification status, see [Admin authentication Phase 3](admin-authentication-phase3.md).
+
 For the implemented A06 frontend demo, its boundaries and verification commands, see [Admin Branches & Warehouses](admin-branches-warehouses.md).
 
 For the integrated reporting preview and data definitions, see [Admin Reports & Analytics](admin-reports-analytics.md).

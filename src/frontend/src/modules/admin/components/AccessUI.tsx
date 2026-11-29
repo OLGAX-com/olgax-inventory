@@ -63,9 +63,9 @@ export function AccessField({ label, value, onChange, children, type = 'text', r
   </div>
 }
 
-export function AccessErrors({ errors }: { errors: Record<string, string> }) {
+export function AccessErrors({ errors, title = 'Check the demo form' }: { errors: Record<string, string>; title?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { if (Object.keys(errors).length) ref.current?.focus() }, [errors])
   if (!Object.keys(errors).length) return null
-  return <div className="av-access-errors" role="alert" tabIndex={-1} ref={ref}><strong>Check the demo form</strong><ul>{Object.entries(errors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>
+  return <div className="av-access-errors" role="alert" tabIndex={-1} ref={ref}><strong>{title}</strong><ul>{Object.entries(errors).map(([key, message]) => <li key={key}>{message}</li>)}</ul></div>
 }

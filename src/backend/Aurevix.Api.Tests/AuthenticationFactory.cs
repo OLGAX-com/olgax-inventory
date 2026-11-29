@@ -27,6 +27,15 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     private readonly string? postgresConnection;
     private int cleanupStarted;
     public string? CleanupFailure { get; private set; }
+    public bool DisposableDatabaseExists()
+    {
+        if (databaseName is null || postgresAdmin is null) return false;
+        using var admin = new NpgsqlConnection(postgresAdmin);
+        admin.Open();
+        using var command = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @databaseName)", admin);
+        command.Parameters.AddWithValue("databaseName", databaseName);
+        return (bool)command.ExecuteScalar()!;
+    }
     public string SigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
     public const string Issuer = "aurevix-isolated-tests";
     public const string Audience = "aurevix-test-client";
@@ -71,6 +80,9 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Issuer", Issuer);
         builder.UseSetting("Jwt:Audience", Audience);
         builder.UseSetting("Logging:LogLevel:Default", "None");
+        // Prevent Windows Event Log provider write-permission errors from masking
+        // the exception responses exercised by the outage tests.
+        builder.UseSetting("Logging:EventLog:LogLevel:Default", "None");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
