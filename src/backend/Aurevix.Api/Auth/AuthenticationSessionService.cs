@@ -14,7 +14,8 @@ public sealed record AuthenticatedUser(string Id, string Username, IReadOnlyList
 public sealed record LoginResponse(string Message, string AccessToken, DateTime ExpiresAtUtc, AuthenticatedUser User);
 
 public sealed class AuthenticationSessionService(
-    ApplicationDbContext database, UserManager<ApplicationUser> users, JwtSettings settings, TimeProvider clock)
+    ApplicationDbContext database, UserManager<ApplicationUser> users, JwtSettings settings, TimeProvider clock,
+    AuditEventWriter audit)
 {
     public AuthenticatedUser? CurrentUser { get; private set; }
 
@@ -22,18 +23,21 @@ public sealed class AuthenticationSessionService(
     public static string HashRoles(IEnumerable<string> roles) =>
         Hash(JsonSerializer.Serialize(roles.OrderBy(role => role, StringComparer.Ordinal).ToArray()));
 
-    public async Task<LoginResponse> CreateAsync(ApplicationUser user, IList<string> roles, CancellationToken cancellationToken)
+    public async Task<LoginResponse?> CreateAsync(ApplicationUser user, IList<string> roles, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var expires = now.AddMinutes(30); // Preserve the existing lifetime.
         var sid = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+        var actor = new AuthenticatedUser(user.Id, user.UserName!, roles.ToArray());
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         database.AuthenticationSessions.Add(new AuthenticationSession
         {
             Id = Hash(sid), UserId = user.Id,
             SecurityStampHash = Hash(user.SecurityStamp!), RolesHash = HashRoles(roles),
             CreatedAtUtc = now, ExpiresAtUtc = expires
         });
-        await database.SaveChangesAsync(cancellationToken);
+        if (!await audit.CommitAsync(transaction, audit.Create(AuditCode.LoginSucceeded, actor), cancellationToken))
+            return null;
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id), new(ClaimTypes.Name, user.UserName!),
@@ -45,7 +49,7 @@ public sealed class AuthenticationSessionService(
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key)), SecurityAlgorithms.HmacSha256));
         return new LoginResponse("Login successful", new JwtSecurityTokenHandler().WriteToken(token),
-            expires.UtcDateTime, new AuthenticatedUser(user.Id, user.UserName!, roles.ToArray()));
+            expires.UtcDateTime, actor);
     }
 
     public async Task<bool> ValidateAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -81,9 +85,18 @@ public sealed class AuthenticationSessionService(
     public async Task RevokeCurrentAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         var id = Hash(principal.FindFirstValue("sid")!);
-        var session = await database.AuthenticationSessions.SingleAsync(item => item.Id == id, cancellationToken);
-        session.RevokedAtUtc ??= clock.GetUtcNow();
-        await database.SaveChangesAsync(cancellationToken);
+        var auditEvent = audit.Create(AuditCode.LogoutSucceeded, CurrentUser);
+        await using (var transaction = await database.Database.BeginTransactionAsync(cancellationToken))
+        {
+            if (await RevokeAsync() == 0) return;
+            if (await audit.CommitAsync(transaction, auditEvent, cancellationToken)) return;
+        }
+        // The failed transaction rolled back. Revocation still takes priority over audit availability.
+        await RevokeAsync();
+
+        Task<int> RevokeAsync() => database.AuthenticationSessions
+            .Where(item => item.Id == id && item.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.RevokedAtUtc, clock.GetUtcNow()), cancellationToken);
     }
 
     // For coordinated account operations that deliberately bypass EF change tracking.

@@ -7,6 +7,8 @@ using System.Text;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Configuration;
 using Xunit;
@@ -328,7 +330,8 @@ public class AuthenticationTests
         {
             "20261022070211_InitialIdentity",
             "20261127043020_AuthenticationSessions",
-            "20261128070000_AddAdminAccountFullName"
+            "20261128070000_AddAdminAccountFullName",
+            "20261129091412_AuthenticationAuditEvents"
         }, database.Database.GetMigrations());
     }
 
@@ -376,7 +379,7 @@ public class AuthenticationTests
                 "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount")
             VALUES ({id}, 'upgrade-test', 'UPGRADE-TEST', false, false, false, true, 0)
             """);
-        await database.Database.MigrateAsync();
+        await database.GetService<IMigrator>().MigrateAsync("20261128070000_AddAdminAccountFullName");
         Assert.True((await database.Users.SingleAsync(user => user.Id == id)).IsActive);
         Assert.Empty(await database.AuthenticationSessions.ToListAsync());
         Assert.Null((await database.Users.SingleAsync(user => user.Id == id)).FullName);
@@ -386,6 +389,20 @@ public class AuthenticationTests
             WHERE table_name = 'AspNetUsers' AND column_name = 'FullName'
             """).SingleAsync();
         Assert.Equal("character varying:YES:120", fullNameColumn);
+        var preserved = await database.Users.SingleAsync(user => user.Id == id);
+        preserved.FullName = "Pre-audit account";
+        var sessionId = new string('A', 64);
+        database.AuthenticationSessions.Add(new AuthenticationSession
+        {
+            Id = sessionId, UserId = id, SecurityStampHash = new string('B', 64), RolesHash = new string('C', 64),
+            CreatedAtUtc = DateTimeOffset.UtcNow, ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(30)
+        });
+        await database.SaveChangesAsync();
+        await database.Database.MigrateAsync();
+        database.ChangeTracker.Clear();
+        Assert.Equal("Pre-audit account", (await database.Users.SingleAsync(user => user.Id == id)).FullName);
+        Assert.Equal(sessionId, (await database.AuthenticationSessions.SingleAsync()).Id);
+        Assert.Empty(await database.AuditEvents.ToListAsync());
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);
         Assert.False(factory.DisposableDatabaseExists());
@@ -407,7 +424,8 @@ public class AuthenticationTests
         {
             "20261022070211_InitialIdentity",
             "20261127043020_AuthenticationSessions",
-            "20261128070000_AddAdminAccountFullName"
+            "20261128070000_AddAdminAccountFullName",
+            "20261129091412_AuthenticationAuditEvents"
         }, await database.Database.GetAppliedMigrationsAsync());
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);

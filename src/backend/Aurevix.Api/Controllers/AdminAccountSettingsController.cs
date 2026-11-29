@@ -2,9 +2,12 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Aurevix.Api.Auth;
+using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Controllers;
 
@@ -12,7 +15,8 @@ namespace Aurevix.Api.Controllers;
 [Route("api/admin/account-settings")]
 [Authorize(Policy = AuthenticationPolicies.AdminAccess)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminAccountSettingsController(UserManager<ApplicationUser> users) : ControllerBase
+public sealed class AdminAccountSettingsController(UserManager<ApplicationUser> users, ApplicationDbContext database,
+    AuthenticationSessionService sessions, AuditEventWriter audit) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<AccountProfileResponse>> Get()
@@ -24,7 +28,8 @@ public sealed class AdminAccountSettingsController(UserManager<ApplicationUser> 
     }
 
     [HttpPut("profile")]
-    public async Task<IActionResult> UpdateProfile([FromBody] UpdateAccountProfileRequest request)
+    [EnableRateLimiting(AuthenticationPolicies.ProfileUpdateRateLimit)]
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateAccountProfileRequest request, CancellationToken cancellationToken)
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
@@ -35,11 +40,17 @@ public sealed class AdminAccountSettingsController(UserManager<ApplicationUser> 
             return BadRequest(new { message = "Enter a valid phone number with at least 7 digits, or leave it blank." });
 
         var phoneChanged = user.PhoneNumber != (phone.Length == 0 ? null : phone);
+        var fullNameChanged = user.FullName != fullName;
+        if (!phoneChanged && !fullNameChanged) return NoContent();
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         user.FullName = fullName;
         user.PhoneNumber = phone.Length == 0 ? null : phone;
         if (phoneChanged) user.PhoneNumberConfirmed = false;
         var result = await users.UpdateAsync(user);
-        if (result.Succeeded) return NoContent();
+        if (result.Succeeded)
+            return await audit.CommitAsync(transaction,
+                audit.Create(AuditCode.ProfileUpdated, sessions.CurrentUser, fullNameChanged, phoneChanged), cancellationToken)
+                ? NoContent() : StatusCode(503, new { message = "Unable to update profile." });
         if (result.Errors.Any(error => error.Code == "ConcurrencyFailure"))
             return Conflict(new { message = "This profile changed in another request. Reload and try again." });
         return BadRequest(new { message = "The profile could not be updated. Check the submitted values." });

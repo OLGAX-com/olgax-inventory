@@ -41,6 +41,7 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     public const string Audience = "aurevix-test-client";
     public string Password { get; } = "Aa9!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     public bool FailDatabaseReads { get; set; }
+    public bool FailAuditWrites { get; set; }
     public DbContextOptions<ApplicationDbContext> DatabaseOptions { get; }
 
     public AuthenticationFactory(bool postgres = false, bool initialMigrationOnly = false)
@@ -91,7 +92,7 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
             {
                 if (sqlite is not null) options.UseSqlite(sqlite);
                 else options.UseNpgsql(postgresConnection);
-                options.AddInterceptors(new FailingReadsInterceptor(this));
+                options.AddInterceptors(new FailingReadsInterceptor(this), new FailingAuditWritesInterceptor(this));
             });
             services.AddControllers().AddApplicationPart(typeof(PurchasingProbeController).Assembly);
         });
@@ -155,6 +156,18 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                     }
                 }
             }
+        }
+    }
+
+    private sealed class FailingAuditWritesInterceptor(AuthenticationFactory factory) : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (factory.FailAuditWrites && eventData.Context!.ChangeTracker.Entries<AuditEvent>()
+                .Any(entry => entry.State == EntityState.Added))
+                throw new DbUpdateException("Simulated audit insert failure.");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
     }
 

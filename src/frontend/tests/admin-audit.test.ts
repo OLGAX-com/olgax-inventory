@@ -84,13 +84,50 @@ test('audit service exposes only reads, makes no API/storage calls and returns i
     assert.deepEqual(auditData, before); assert.equal(requests, 0)
   } finally { globalThis.fetch = original }
 })
-test('every non-Admin role and all Real sessions are rejected without fixture fallback or network', async () => {
+test('every non-Admin role is rejected without fixture fallback or network', async () => {
   const real: RealSession = { ...session, mode: 'real', accessToken: 'test-only-token' }
-  await assert.rejects(createAdminAuditService(real).getEvents(), /unavailable in REAL mode/)
+  const signal = new AbortController().signal
+  const query = { filters: emptyAuditFilters, page: 1, selectedId: null }
   for (const role of ['PurchasingManager', 'BranchManager', 'BranchStaff', 'WarehouseManager', 'WarehouseStaff', 'Supplier']) {
     await assert.rejects(createAdminAuditService({ ...session, user: { ...session.user, roles: [role] } }).getEvents(), /Admin access is required/)
-    await assert.rejects(createAdminAuditService({ ...real, user: { ...real.user, roles: [role] } }).getEvents(), /Admin access is required/)
+    await assert.rejects(createAdminAuditService({ ...real, user: { ...real.user, roles: [role] } }).list(query, signal), /Admin access is required/)
   }
+})
+test('Real audit uses authorized read endpoints, forwards filters and abort signal, and never returns Demo events', async () => {
+  const original = globalThis.fetch
+  const signal = new AbortController().signal
+  const real = createAdminAuditService({ ...session, mode: 'real', accessToken: 'test-only-token' })
+  const timestamp = '2026-11-29T09:00:00Z'
+  const event = { id: 'real-event', title: 'Profile updated', code: 'ProfileUpdated', category: 'accounts',
+    outcome: 'succeeded', actorDisplay: 'Account', actorRoles: 'Admin', occurredAtUtc: timestamp }
+  let status = 200
+  const requests: URL[] = []
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input), 'http://test.invalid')
+    requests.push(url)
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-only-token')
+    assert.equal(init?.signal, signal)
+    assert.equal(init?.cache, 'no-store')
+    return Response.json(url.pathname.endsWith('/real-event') ? { event, changedFields: ['fullName'] }
+      : { items: [event], total: 6, page: 2, pageSize: 5, asOfUtc: timestamp }, { status })
+  }
+  try {
+    const view = { filters: { ...emptyAuditFilters, search: 'Profile & account', type: 'accounts' as const },
+      page: 2, selectedId: null, asOfUtc: timestamp }
+    const list = await real.list(view, signal)
+    assert.deepEqual([list.total, list.page, list.items[0].outcome], [6, 2, 'succeeded'])
+    assert.equal(requests[0].pathname, '/api/admin/audit-events')
+    assert.equal(requests[0].searchParams.get('search'), view.filters.search)
+    assert.equal(requests[0].searchParams.get('category'), 'accounts')
+    assert.equal(requests[0].searchParams.get('asOfUtc'), timestamp)
+    assert.deepEqual((await real.get('real-event', signal)).changedFields, ['fullName'])
+    status = 401
+    await assert.rejects(real.list(view, signal), { kind: 'authentication' })
+    status = 403
+    await assert.rejects(real.get('real-event', signal), { kind: 'authorization' })
+    status = 503
+    await assert.rejects(real.list(view, signal), /Audit records could not be loaded/)
+  } finally { globalThis.fetch = original }
 })
 test('audit reads and searches do not capture or alter Settings, Locations or Reports operations', async () => {
   const locations = createAdminLocationService(session), reports = createAdminReportService(session, locations), settings = createAdminSettingsService(session, 'light')

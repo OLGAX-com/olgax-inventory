@@ -51,7 +51,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   const productService = useMemo(() => createAdminProductService(session.mode), [session.mode])
   const [initialTheme] = useState(theme)
   const settingsService = useMemo(() => createAdminSettingsService(session, initialTheme), [session, initialTheme])
-  const endSettingsSession = useCallback(() => onSessionEnded?.(session), [onSessionEnded, session])
+  const endCurrentSession = useCallback(() => onSessionEnded?.(session), [onSessionEnded, session])
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
   const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange)
   const locationService = useMemo(() => createAdminLocationService(session), [session])
@@ -60,7 +60,8 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   const chatService = useMemo(() => createAdminPrivateChatService(session), [session])
   const [chatView, setChatView] = useState<AdminChatView>({ search: '', selectedId: 'demo-BranchStaff', drafts: {} })
   const auditService = useMemo(() => createAdminAuditService(session), [session])
-  const [auditView, setAuditView] = useState<AuditViewState>({ filters: { ...emptyAuditFilters }, page: 1, selectedId: 'LOG-002' })
+  const [auditView, setAuditView] = useState<AuditViewState>({ filters: { ...emptyAuditFilters }, page: 1,
+    selectedId: session.mode === 'demo' ? 'LOG-002' : null })
   useEffect(() => {
     const change = () => setPage(parseAdminPage(location.hash))
     window.addEventListener('hashchange', change)
@@ -88,9 +89,10 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
     sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
     header={<AdminHeader user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
     {page === 'chat' ? <AdminPrivateChat service={chatService} view={chatView} onViewChange={setChatView} />
-      : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView} onReports={() => navigate('reports')} />
+      : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView}
+        onReports={() => navigate('reports')} onSessionRejected={endCurrentSession} />
       : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} />
-      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} onPasswordChanged={endSettingsSession} onAuthenticationFailure={endSettingsSession} />
+      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} onPasswordChanged={endCurrentSession} onAuthenticationFailure={endCurrentSession} />
       : page === 'branches' ? <AdminLocations service={locationService} theme={theme} />
       : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} />
       : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} />

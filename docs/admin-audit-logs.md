@@ -1,5 +1,9 @@
 # Admin A09 — Audit & Activity Logs
 
+Real Mode now shows server-generated account security events. The existing Reports link opens A09 in both modes. See [Phase 4 contracts and validation](admin-authentication-phase4.md) for the live endpoints, event definitions and operational requirements.
+
+Final Phase 4 browser validation on 29 November 2026 passed both Real and Demo A09 suites using directly launched Playwright Chromium. Real checks used temporary accounts and disposable PostgreSQL 16. The Demo suite observed zero API requests. The Phase 4 report records the live coverage and the intercepted outage and delayed-response scenarios.
+
 Implemented on `feature/admin-audit-logs`, starting at `7616149` with A10 already present. This is a read-only fictional preview, not captured activity or a genuine backend audit trail.
 
 ## Design and integration
@@ -42,7 +46,7 @@ Details show event ID/title, action, actor/role, entity, affected record ID and 
 
 The APPEND-ONLY badge describes the intended backend policy only. Visible explanatory text identifies this as a read-only preview, not captured activity, persisted backend logs or cryptographic tamper protection. No backend integrity guarantees are claimed.
 
-Every service read requires Admin and Demo Mode. Non-Admin roles and Real Mode reject without network calls or fixture fallback. The page supports an explicit unavailable/error/retry state and disables filters until data exists. Current Real sessions retain the application's existing authenticated account destination; exposing the full Admin workspace and authenticated audit endpoints is a separate backend integration. Frontend guards are not backend authorization.
+Demo reads require a Demo Admin and use cloned fixtures. The Demo tests below describe that adapter. Real reads require a current Admin session and use separate list and detail API calls. Real filters are applied by the API, and failed calls show an error and Retry. The Real detail panel shows the actual outcome and any recorded profile field names. It displays no Demo comparisons.
 
 Reload/logout reset audit view state through the existing session lifecycle. Other module storage is preserved. No backend contract, Login, Purchasing, Branch, Branch Staff or Supplier implementation file changed.
 
@@ -80,7 +84,7 @@ node --test
 
 Both builds pass with the existing Vite >500 kB chunk warning. Scoped ESLint passes without diagnostics. **122 Node tests pass, 0 fail, 0 skip**, including thirteen new A09 tests covering fixtures, search, timestamp boundaries, filters, pagination, selection, comparisons, read-only behavior, authorization, isolation, exact routes and asset geometry.
 
-Browser scripts require a dedicated Chrome debugger/profile on `127.0.0.1:9227`, a Demo production preview on `4173` and separate Real preview on `4174`. Run sequentially:
+The A09 suites use direct Playwright Chromium and the previews described in the [Phase 4 report](admin-authentication-phase4.md). The other milestone scripts below historically used an isolated Chrome debugger on `127.0.0.1:9227`.
 
 ```powershell
 node tests/admin-audit.browser.mjs

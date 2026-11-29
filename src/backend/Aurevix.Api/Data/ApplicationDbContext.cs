@@ -9,6 +9,7 @@ public class ApplicationDbContext
     : IdentityDbContext<ApplicationUser>
 {
     public DbSet<AuthenticationSession> AuthenticationSessions => Set<AuthenticationSession>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -20,6 +21,21 @@ public class ApplicationDbContext
     {
         base.OnModelCreating(builder);
         builder.Entity<ApplicationUser>().Property(user => user.IsActive).HasDefaultValue(true);
+        builder.Entity<AuditEvent>(entity =>
+        {
+            entity.Property(item => item.Code).HasMaxLength(40);
+            entity.Property(item => item.Category).HasMaxLength(24);
+            entity.Property(item => item.Outcome).HasMaxLength(16);
+            entity.Property(item => item.ActorUserId).HasMaxLength(128);
+            entity.Property(item => item.ActorDisplay).HasMaxLength(80);
+            entity.Property(item => item.ActorRoles).HasMaxLength(128);
+            entity.Property(item => item.TargetType).HasMaxLength(32);
+            entity.Property(item => item.TargetId).HasMaxLength(128);
+            entity.Property(item => item.CorrelationId).HasMaxLength(32);
+            entity.Property(item => item.ChangedFields).HasMaxLength(32);
+            entity.HasIndex(item => new { item.OccurredAtUtc, item.Id });
+            entity.HasIndex(item => new { item.Category, item.OccurredAtUtc, item.Id });
+        });
         builder.Entity<AuthenticationSession>(entity =>
         {
             entity.HasKey(session => session.Id);

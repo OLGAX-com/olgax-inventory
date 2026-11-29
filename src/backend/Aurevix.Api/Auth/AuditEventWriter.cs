@@ -1,0 +1,112 @@
+using System.Data.Common;
+using System.Threading.RateLimiting;
+using Aurevix.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Aurevix.Api.Auth;
+
+public sealed class AuditEventWriter(
+    ApplicationDbContext database, IServiceScopeFactory scopes, AuditRejectionBudget budget,
+    TimeProvider clock, ILogger<AuditEventWriter> logger)
+{
+    private static readonly string[] KnownRoles =
+        ["Admin", "BranchManager", "BranchStaff", "PurchasingManager", "WarehouseManager", "WarehouseStaff", "Supplier"];
+
+    internal AuditEvent Create(AuditCode code, AuthenticatedUser? actor = null,
+        bool fullNameChanged = false, bool phoneChanged = false, string? affectedUserId = null)
+    {
+        var actorId = SafeAccountId(actor?.Id);
+        var display = actor?.Username is { Length: > 0 and <= 80 } name && name.All(SafeIdCharacter)
+            ? name : actor is null ? "Unknown" : "Account";
+        var accountTarget = code is AuditCode.AccountLocked or AuditCode.MfaRequired
+            or AuditCode.PasswordChanged or AuditCode.ProfileUpdated;
+        return new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            OccurredAtUtc = clock.GetUtcNow().UtcDateTime,
+            Code = code.ToString(),
+            Category = "accounts",
+            Outcome = code switch
+            {
+                AuditCode.LoginRejected or AuditCode.MfaRequired => "rejected",
+                AuditCode.AdminAccessDenied => "denied",
+                _ => "succeeded"
+            },
+            ActorUserId = actorId,
+            ActorDisplay = display,
+            ActorRoles = actor is null ? "" : string.Join(", ", KnownRoles.Where(actor.Roles.Contains)),
+            TargetType = accountTarget ? "UserAccount" : code is AuditCode.AdminAccessDenied ? "AdminResource" : null,
+            TargetId = accountTarget ? SafeAccountId(affectedUserId) ?? actorId
+                : code is AuditCode.AdminAccessDenied ? "AdminAccess" : null,
+            CorrelationId = Guid.NewGuid().ToString("N"),
+            ChangedFields = code != AuditCode.ProfileUpdated ? null : (fullNameChanged, phoneChanged) switch
+            {
+                (true, true) => "fullName,phoneNumber",
+                (true, false) => "fullName",
+                (false, true) => "phoneNumber",
+                _ => null
+            }
+        };
+    }
+
+    internal async Task<bool> CommitAsync(IDbContextTransaction transaction, AuditEvent auditEvent, CancellationToken cancellationToken)
+    {
+        try
+        {
+            database.AuditEvents.Add(auditEvent);
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }
+        catch (Exception error) when (IsStorageFailure(error))
+        {
+            database.Entry(auditEvent).State = EntityState.Detached;
+            LogFailure(auditEvent);
+            return false;
+        }
+    }
+
+    internal async Task RecordAsync(AuditEvent auditEvent, CancellationToken cancellationToken)
+    {
+        if (auditEvent.Outcome is "rejected" or "denied")
+        {
+            using var lease = budget.Limiter.AttemptAcquire();
+            if (!lease.IsAcquired) return;
+        }
+
+        // A failed optional insert must not affect Identity's context or tracked writes.
+        await using var scope = scopes.CreateAsyncScope();
+        var auditDatabase = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        try
+        {
+            auditDatabase.AuditEvents.Add(auditEvent);
+            await auditDatabase.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception error) when (IsStorageFailure(error))
+        {
+            LogFailure(auditEvent);
+        }
+    }
+
+    private static bool SafeIdCharacter(char value) => char.IsAsciiLetterOrDigit(value) || value is '_' or '-' or '.';
+    private static string? SafeAccountId(string? id) =>
+        id is { Length: > 0 and <= 128 } && id.All(SafeIdCharacter) ? id : null;
+
+    private static bool IsStorageFailure(Exception error) =>
+        error is DbUpdateException or DbException or TimeoutException;
+
+    private void LogFailure(AuditEvent auditEvent) => logger.LogError(
+        "Authentication audit persistence failed for {EventCode}, event {EventId}.",
+        auditEvent.Code, auditEvent.Id);
+}
+
+public sealed class AuditRejectionBudget : IDisposable
+{
+    internal FixedWindowRateLimiter Limiter { get; } = new(new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 120, Window = TimeSpan.FromMinutes(1), AutoReplenishment = true, QueueLimit = 0
+    });
+
+    public void Dispose() => Limiter.Dispose();
+}

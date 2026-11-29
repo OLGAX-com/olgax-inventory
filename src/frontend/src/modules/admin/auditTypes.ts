@@ -6,14 +6,23 @@ export const auditTypeLabels: Record<AuditEventType, string> = {
 export const auditPeriods = ['24h', '7', '30', '90', 'all'] as const
 export type AuditPeriod = typeof auditPeriods[number]
 export type AuditFilters = { search: string; type: AuditEventType | ''; period: AuditPeriod }
-export type AuditViewState = { filters: AuditFilters; page: number; selectedId: string | null }
+export type AuditViewState = { filters: AuditFilters; page: number; selectedId: string | null; asOfUtc?: string }
 export type AuditEvent = {
   id: string; title: string; action: string; type: AuditEventType; actor: string; actorRole: string
   entity: string; recordId: string; timestamp: string
   comparison: { field: string; before: string; after: string } | null
+  outcome?: 'succeeded' | 'rejected' | 'denied'
 }
 export type AuditSnapshot = { asOf: string; events: AuditEvent[] }
-export interface AdminAuditService {
-  readonly mode: 'demo' | 'real'
+export interface DemoAuditService {
+  readonly mode: 'demo'
   getEvents(): Promise<AuditSnapshot>
 }
+export type RealAuditPage = { items: AuditEvent[]; total: number; page: number; pageSize: number; asOfUtc: string }
+export type RealAuditDetails = { event: AuditEvent; changedFields: string[] }
+export interface RealAuditService {
+  readonly mode: 'real'
+  list(view: AuditViewState, signal: AbortSignal): Promise<RealAuditPage>
+  get(id: string, signal: AbortSignal): Promise<RealAuditDetails>
+}
+export type AdminAuditService = DemoAuditService | RealAuditService

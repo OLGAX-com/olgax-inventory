@@ -1,8 +1,10 @@
 using Aurevix.Api.Auth;
+using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
@@ -15,9 +17,16 @@ namespace Aurevix.Api.Controllers;
 public class AuthController(
     UserManager<ApplicationUser> users,
     AuthenticationSessionService sessions,
-    LoginFailureWork failureWork) : ControllerBase
+    LoginFailureWork failureWork,
+    ApplicationDbContext database,
+    AuditEventWriter audit) : ControllerBase
 {
-    private IActionResult InvalidLogin() => Unauthorized(new { message = "Invalid username or password." });
+    private async Task<IActionResult> InvalidLoginAsync(CancellationToken cancellationToken,
+        AuditCode code = AuditCode.LoginRejected, string? affectedUserId = null)
+    {
+        await audit.RecordAsync(audit.Create(code, affectedUserId: affectedUserId), cancellationToken);
+        return Unauthorized(new { message = "Invalid username or password." });
+    }
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -28,21 +37,27 @@ public class AuthController(
         if (user is null || !user.IsActive || await users.IsLockedOutAsync(user))
         {
             failureWork.Verify(request.Password);
-            return InvalidLogin();
+            return await InvalidLoginAsync(cancellationToken);
         }
         if (!await users.CheckPasswordAsync(user, request.Password))
         {
             var failed = await users.AccessFailedAsync(user);
             if (!failed.Succeeded) return StatusCode(503, new { message = "Unable to complete login." });
-            return InvalidLogin();
+            if (await users.IsLockedOutAsync(user))
+                await audit.RecordAsync(audit.Create(AuditCode.AccountLocked,
+                    affectedUserId: user.Id), cancellationToken);
+            return await InvalidLoginAsync(cancellationToken);
         }
         // No supported MFA challenge exists in Phase 1. Never bypass it.
         var roles = await users.GetRolesAsync(user);
-        if (user.TwoFactorEnabled || roles.Count == 0 || string.IsNullOrEmpty(user.SecurityStamp))
-            return InvalidLogin();
+        if (user.TwoFactorEnabled)
+            return await InvalidLoginAsync(cancellationToken, AuditCode.MfaRequired, user.Id);
+        if (roles.Count == 0 || string.IsNullOrEmpty(user.SecurityStamp))
+            return await InvalidLoginAsync(cancellationToken);
         var reset = await users.ResetAccessFailedCountAsync(user);
         if (!reset.Succeeded) return StatusCode(503, new { message = "Unable to complete login." });
-        return Ok(await sessions.CreateAsync(user, roles, cancellationToken));
+        var login = await sessions.CreateAsync(user, roles, cancellationToken);
+        return login is null ? StatusCode(503, new { message = "Unable to complete login." }) : Ok(login);
     }
 
     [HttpGet("me")]
@@ -60,15 +75,18 @@ public class AuthController(
     [HttpPost("change-password")]
     [Authorize]
     [EnableRateLimiting(AuthenticationPolicies.PasswordChangeRateLimit)]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
         var user = await users.FindByIdAsync(userId);
         if (user is null || !user.IsActive || await users.IsLockedOutAsync(user)) return Unauthorized();
 
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
-        if (result.Succeeded) return NoContent();
+        if (result.Succeeded)
+            return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
+                ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
 
         var currentPasswordFailed = result.Errors.Any(error => error.Code == "PasswordMismatch");
         return BadRequest(new { message = currentPasswordFailed

@@ -3,6 +3,7 @@ using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -71,6 +72,10 @@ builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LoginFailureWork>();
 builder.Services.AddScoped<AuthenticationSessionService>();
+builder.Services.AddScoped<AuditEventWriter>();
+builder.Services.AddScoped<AuditEventQuery>();
+builder.Services.AddSingleton<AuditRejectionBudget>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuthorizationAuditHandler>();
 
 // ========================================
 // 5. JWT Authentication
@@ -148,6 +153,15 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy(AuthenticationPolicies.AuditReadRateLimit, context => AccountLimit(context, 120));
+    options.AddPolicy(AuthenticationPolicies.ProfileUpdateRateLimit, context => AccountLimit(context, 30));
+    static RateLimitPartition<string> AccountLimit(HttpContext context, int permits) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+            });
     options.OnRejected = async (context, cancellationToken) =>
     {
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
@@ -231,6 +245,12 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/admin/audit-events"))
+        context.Response.Headers.CacheControl = "no-store";
+    await next(context);
+});
 
 // JWT Authentication must run first
 app.UseAuthentication();
