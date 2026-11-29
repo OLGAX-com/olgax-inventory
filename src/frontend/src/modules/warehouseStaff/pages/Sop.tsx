@@ -5,7 +5,6 @@ import {
   type WarehouseStaffPage,
 } from '../warehouseStaffDemo'
 import {
-  WarehouseStaffFacilityBanner,
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
@@ -85,10 +84,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
 
   return (
     <div className="ws-page ws-fade-in">
-      {/* 1. Facility Header Banner */}
-      <WarehouseStaffFacilityBanner />
-
-      {/* 2. Page Heading */}
+      {/* Page Heading */}
       <div className="ws-sop-heading">
         <span className="ws-tag-sub">WAREHOUSE STAFF WORKSPACE / SOP</span>
         <div className="ws-sop-title-row">

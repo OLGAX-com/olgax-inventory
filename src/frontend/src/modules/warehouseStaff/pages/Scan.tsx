@@ -231,7 +231,35 @@ export function Scan() {
               <div className="ws-corner-tr" />
               <div className="ws-corner-bl" />
               <div className="ws-corner-br" />
-              <div className="ws-barcode-art">|||| ||| ||||| || |||||| | |||||</div>
+              <svg
+                className="ws-barcode-svg"
+                viewBox="0 0 180 68"
+                width="172"
+                height="66"
+                aria-hidden="true"
+              >
+                <rect x="6" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                <rect x="14" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="20" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                <rect x="30" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="37" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="43" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                <rect x="54" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="61" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                <rect x="70" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="76" y="4" width="4" height="60" rx="1" fill="currentColor" />
+                <rect x="85" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                <rect x="96" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="102" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                <rect x="111" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="118" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                <rect x="128" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="134" y="4" width="4" height="60" rx="1" fill="currentColor" />
+                <rect x="142" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                <rect x="153" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                <rect x="160" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                <rect x="166" y="4" width="6" height="60" rx="1" fill="currentColor" />
+              </svg>
             </div>
             <span className="ws-viewfinder-hint">
               {cameraActive ? 'Scanning active... hold barcode steady' : 'Center barcode inside the reticle'}
@@ -364,12 +392,16 @@ export function Scan() {
             <label className="ws-col-full">
               DESTINATION BIN
               <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
-                <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Dry Goods)</option>
-                <option value="Bin A04">Zone A / Rack 02 / Bin A04 (Grains)</option>
-                <option value="Bin C02">Zone C / Rack 02 / Bin C02 (Chilled)</option>
-                <option value="Bin C05">Zone C / Rack 03 / Bin C05 (Cold Reserve)</option>
-                <option value="Bin B02">Zone B / Rack 01 / Bin B02 (Cleaning)</option>
-                <option value="Bin Q01">Zone Q / Quarantine Holding Q1</option>
+                <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)</option>
+                <option value="Bin B01">Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)</option>
+                <option value="Bin C01">Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)</option>
+                <option value="Bin D02">Zone D / Rack 02 / Bin D02 (Dairy & Chilled – Chilled Storage)</option>
+                <option value="Bin E01">Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)</option>
+                <option value="Bin F01">Zone F / Rack 01 / Bin F01 (Bakery – Bakery Storage)</option>
+                <option value="Bin G01">Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)</option>
+                <option value="Bin H01">Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)</option>
+                <option value="Bin I01">Zone I / Rack 01 / Bin I01 (Household – General Storage)</option>
+                <option value="Bin J01">Zone J / Rack 01 / Bin J01 (Other Products – General Storage)</option>
               </select>
             </label>
           </div>

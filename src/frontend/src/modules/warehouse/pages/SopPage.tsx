@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
+import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseDemo'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
@@ -67,22 +68,42 @@ export function SopPage() {
       {/* 4 KPI Cards (Figma 1923:4070) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
-          <span className="wm-metric-title">Current SOP score</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Current SOP score</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="sop" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">80 / 100</span></div>
           <span className="wm-metric-foot">Admin-published · Example target 85</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
-          <span className="wm-metric-title">Marks deducted</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Marks deducted</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--red">
+              <WarehouseIcon name="alert" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">-25</span></div>
           <span className="wm-metric-foot">{sopDeductions.length} recorded audit findings</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
-          <span className="wm-metric-title">Marks restored</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Marks restored</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="check" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">+5</span></div>
           <span className="wm-metric-foot">2 admin-verified improvements</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
-          <span className="wm-metric-title">Open warnings</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Open warnings</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--red">
+              <WarehouseIcon name="bell" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">03</span></div>
           <span className="wm-metric-foot">2 critical · 1 warning</span>
         </div>

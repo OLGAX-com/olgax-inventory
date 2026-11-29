@@ -9,6 +9,7 @@ export const warehouseNavigation: { id: WarehousePage; label: string; icon: Ware
   { id: 'locations', label: 'Storage Locations', icon: 'locations' },
   { id: 'exceptions', label: 'Exceptions', icon: 'exceptions' },
   { id: 'sop', label: 'SOP Audits', icon: 'sop' },
+  { id: 'kpi', label: 'KPI', icon: 'kpi' },
   { id: 'staff', label: 'Staff Details', icon: 'staff' },
   { id: 'history', label: 'History', icon: 'history' },
   { id: 'reports', label: 'Reports', icon: 'reports' },

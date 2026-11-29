@@ -96,25 +96,45 @@ export function ReportsPage() {
       {/* 4 KPI Cards */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card">
-          <span className="wm-metric-title">TOTAL STOCK UNITS</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">TOTAL STOCK UNITS</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="box" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">42,860</span></div>
           <span className="wm-status-pill wm-status-pill--blue" style={{ width: 'fit-content' }}>+6.2% vs last month</span>
         </div>
 
         <div className="wm-metric-card">
-          <span className="wm-metric-title">INVENTORY VALUE</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">INVENTORY VALUE</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="kpi" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">LKR 18.65M</span></div>
           <span className="wm-status-pill wm-status-pill--approved" style={{ width: 'fit-content' }}>+5.4% vs last month</span>
         </div>
 
         <div className="wm-metric-card">
-          <span className="wm-metric-title">LOW-STOCK ITEMS</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">LOW-STOCK ITEMS</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber">
+              <WarehouseIcon name="exceptions" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">26 SKUs</span></div>
           <span className="wm-status-pill wm-status-pill--pending" style={{ width: 'fit-content' }}>8 need urgent review</span>
         </div>
 
         <div className="wm-metric-card">
-          <span className="wm-metric-title">EXPIRED UNITS</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">EXPIRED UNITS</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--red">
+              <WarehouseIcon name="alert" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">32 units</span></div>
           <span className="wm-status-pill wm-status-pill--error" style={{ width: 'fit-content' }}>4 affected batches</span>
         </div>

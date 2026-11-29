@@ -10,6 +10,7 @@ import { AdjustmentsPage } from './pages/AdjustmentsPage'
 import { LocationsPage } from './pages/LocationsPage'
 import { ExceptionsPage } from './pages/ExceptionsPage'
 import { SopPage } from './pages/SopPage'
+import { KpiPage } from './pages/KpiPage'
 import { StaffPage } from './pages/StaffPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { ReportsPage } from './pages/ReportsPage'
@@ -112,13 +113,21 @@ export function WarehouseManagerModule({
           {/* Active Page View */}
           <main className="wm-main">
             {page === 'home' && <HomePage onNavigate={setPage} />}
-            {page === 'inventory' && <InventoryPage />}
+            {page === 'inventory' && <InventoryPage onNavigate={setPage} />}
             {page === 'requests' && <RequestsPage />}
             {page === 'adjustments' && <AdjustmentsPage />}
             {page === 'locations' && <LocationsPage />}
             {page === 'exceptions' && <ExceptionsPage />}
             {page === 'sop' && <SopPage />}
-            {page === 'staff' && <StaffPage onNavigateToChat={handleNavigateToChat} />}
+            {page === 'kpi' && (
+              <KpiPage
+                onNavigate={setPage}
+                authToken={session?.mode === 'real' ? session.accessToken : undefined}
+              />
+            )}
+            {page === 'staff' && (
+              <StaffPage onNavigateToChat={handleNavigateToChat} onNavigate={setPage} />
+            )}
             {page === 'history' && <HistoryPage />}
             {page === 'reports' && <ReportsPage />}
             {page === 'profile' && <ProfilePage />}

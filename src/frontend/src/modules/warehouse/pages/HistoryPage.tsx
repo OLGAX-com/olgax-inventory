@@ -61,20 +61,44 @@ export function HistoryPage() {
       {/* 4 KPI Cards (Figma 846:3607) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
-          <span className="wm-metric-title">Total Movements</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Total Movements</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="history" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">1,248</span></div>
+          <span className="wm-metric-foot">Overall logged warehouse events</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
-          <span className="wm-metric-title">Received / Purchasing</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Received / Purchasing</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="truck" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">486</span></div>
+          <span className="wm-metric-foot">Supplier inbound receipts</span>
         </div>
         <div className="wm-metric-card wm-metric-card--blue">
-          <span className="wm-metric-title">Dispatched / Branches</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Dispatched / Branches</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="arrowUpRight" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">592</span></div>
+          <span className="wm-metric-foot">Branch replenishment dispatches</span>
         </div>
         <div className="wm-metric-card wm-metric-card--amber">
-          <span className="wm-metric-title">Approved Adjustments</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Approved Adjustments</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber">
+              <WarehouseIcon name="adjustments" size={22} />
+            </span>
+          </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">170</span></div>
+          <span className="wm-metric-foot">Cycle count & variance adjustments</span>
         </div>
       </div>
 

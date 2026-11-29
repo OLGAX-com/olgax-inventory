@@ -7,6 +7,7 @@ const navigationMenu: { id: WarehouseStaffPage; label: string; icon: WarehouseIc
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'scan', label: 'Scan Product', icon: 'scan' },
   { id: 'sop', label: 'SOP Audits', icon: 'sop' },
+  { id: 'kpi', label: 'KPI', icon: 'kpi' },
   { id: 'locations', label: 'Locations', icon: 'locations' },
   { id: 'exceptions', label: 'Exceptions', icon: 'exceptions' },
   { id: 'profile', label: 'Profile', icon: 'profile' },
@@ -452,32 +453,79 @@ export function WarehouseStaffFacilityBanner() {
   const { profile } = useWarehouseStaff()
 
   return (
-    <section className="ws-facility-banner">
-      <div className="ws-facility-icon-wrap">
-        <span>🏢</span>
+    <section className="ws-facility-banner" aria-label="Central Warehouse staff facility overview">
+      <div className="ws-facility-shield" aria-hidden="true">
+        <img src="/figma-assets/warehouse/banner-shield.svg" alt="" width={13} height={16} />
       </div>
-      <div className="ws-facility-detail">
-        <div className="ws-facility-heading">
-          <h2>Central Warehouse Logistics Hub</h2>
-          <span>Active Facility</span>
+
+      <div className="ws-facility-photo-box">
+        <img
+          src="/figma-assets/warehouse/central-warehouse.png"
+          alt="Central Warehouse Facility"
+          className="ws-facility-img"
+        />
+      </div>
+
+      <div className="ws-facility-body">
+        <div className="ws-facility-head-row">
+          <div className="ws-facility-title-line">
+            <h2 className="ws-facility-name">Central Warehouse</h2>
+            <span className="ws-facility-active-pill">Active Shift</span>
+          </div>
+          <span className="ws-facility-id">
+            Warehouse ID: WH_001 · {profile.displayName} ({profile.employeeId})
+          </span>
         </div>
-        <small>Facility ID: WH_001 · Colombo Baseline Hub</small>
+
         <div className="ws-facility-grid">
-          <div className="ws-facility-field">
-            <small>PRIMARY LOCATION</small>
-            <strong>Baseline Rd, Colombo 09</strong>
+          <div className="ws-facility-stat-col">
+            <div className="ws-stat-icon-wrap">
+              <WarehouseIcon name="locations" size={22} />
+            </div>
+            <div className="ws-stat-copy">
+              <span className="ws-stat-label">Primary Location</span>
+              <span className="ws-stat-value">No78/2/B, Wellawaththa, Colombo</span>
+            </div>
           </div>
-          <div className="ws-facility-field">
-            <small>OPERATIONAL SHIFT</small>
-            <strong>{profile.shift}</strong>
+
+          <div className="ws-facility-stat-col">
+            <div className="ws-stat-icon-wrap">
+              <WarehouseIcon name="clock" size={21} />
+            </div>
+            <div className="ws-stat-copy">
+              <span className="ws-stat-label">Operational Shift</span>
+              <span className="ws-stat-value">{profile.shift}</span>
+            </div>
           </div>
-          <div className="ws-facility-field">
-            <small>ASSIGNED ZONES</small>
-            <strong>{profile.assignedZones}</strong>
+
+          <div className="ws-facility-stat-col">
+            <div className="ws-stat-icon-wrap">
+              <WarehouseIcon name="pin" size={21} />
+            </div>
+            <div className="ws-stat-copy">
+              <span className="ws-stat-label">Assigned Zones</span>
+              <span className="ws-stat-value">{profile.assignedZones}</span>
+            </div>
           </div>
-          <div className="ws-facility-field">
-            <small>FACILITY LEAD</small>
-            <strong>Sahiru Sheyan (Manager)</strong>
+
+          <div className="ws-facility-stat-col">
+            <div className="ws-stat-icon-wrap">
+              <WarehouseIcon name="user" size={21} />
+            </div>
+            <div className="ws-stat-copy">
+              <span className="ws-stat-label">Shift Supervisor</span>
+              <span className="ws-stat-value">Sahiru Sheyan (Manager)</span>
+            </div>
+          </div>
+
+          <div className="ws-facility-stat-col">
+            <div className="ws-stat-icon-wrap">
+              <WarehouseIcon name="calendar" size={21} />
+            </div>
+            <div className="ws-stat-copy">
+              <span className="ws-stat-label">Facility Hours</span>
+              <span className="ws-stat-value">8.00A.M - 8.00P.M</span>
+            </div>
           </div>
         </div>
       </div>

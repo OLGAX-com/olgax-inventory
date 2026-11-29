@@ -395,7 +395,7 @@ export function Exceptions() {
                 2. Isolate Affected Items
               </strong>
               <small style={{ color: 'var(--ws-muted)' }}>
-                Relocate goods away from pickable stock into Quarantine Hold (Zone Q).
+                Relocate goods away from pickable stock into designated isolation bay.
               </small>
             </div>
 
