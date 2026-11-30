@@ -1,0 +1,10 @@
+namespace Aurevix.Api.Auth;
+
+public static class AuthenticationPolicies
+{
+    public const string AdminAccess = "AdminAccess";
+    public const string LoginRateLimit = "AuthenticationLogin";
+    public const string PasswordChangeRateLimit = "AuthenticationPasswordChange";
+    public const string AuditReadRateLimit = "AuthenticationAuditRead";
+    public const string ProfileUpdateRateLimit = "AdminProfileUpdate";
+}

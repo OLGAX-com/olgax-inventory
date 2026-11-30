@@ -1,5 +1,5 @@
 import { WarehouseManagerPortal } from './modules/warehouse/WarehouseManagerModule';
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import ForgotPasswordPage from './components/ForgotPasswordPage'
 
@@ -7,7 +7,7 @@ import { appMode } from './app/config'
 import { authService } from './app/services'
 import { DemoBanner } from './components/DemoBanner'
 import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
-import type { Session } from './services/auth'
+import { AuthServiceError, type Session } from './services/auth'
 import { PurchasingModule } from './modules/purchasing/PurchasingModule'
 import { AdminDashboard } from './modules/admin/AdminDashboard'
 import { BranchManagerModule } from './modules/branch/BranchManagerModule'
@@ -39,6 +39,8 @@ function App() {
   const [notice, setNotice] = useState('')
   const [verification, setVerification] = useState('')
   const [session, setSession] = useState<Session | null>(null)
+  const sessionRef = useRef<Session | null>(null)
+  const logoutStarted = useRef(false)
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -50,7 +52,9 @@ function App() {
       const nextSession = await authService.signIn(isDemo
         ? { mode: 'demo', username, password }
         : { mode: 'real', username, password })
+      logoutStarted.current = false
       setPassword('')
+      sessionRef.current = nextSession
       setSession(nextSession)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Connection failed. Please try again.')
@@ -59,74 +63,110 @@ function App() {
     }
   }
 
-  async function verifyAccess() {
+  const verifyAccess = useCallback(async () => {
     if (!session) return
     try {
       const user = await authService.verify(session)
+      if (sessionRef.current !== session) return
       if (!user) {
+        sessionRef.current = null
         setSession(null)
         setVerification('')
         setError('Session expired. Please sign in again.')
         return
       }
       setVerification(`${session.mode === 'demo' ? 'Simulated session' : 'Verified'}: ${user.username} (${user.roles.join(', ')})`)
-    } catch {
+    } catch (err) {
+      if (sessionRef.current !== session) return
+      if (err instanceof AuthServiceError && err.kind !== 'service') {
+        sessionRef.current = null
+        setSession(null)
+        setVerification('')
+        setError(err.message)
+        return
+      }
       setVerification('Could not reach the API.')
     }
+  }, [session])
+
+  async function signOut() {
+    if (!session || sessionRef.current !== session || logoutStarted.current) return
+    logoutStarted.current = true
+    const currentSession = session
+    sessionRef.current = null
+    setSession(null)
+    setVerification('')
+    setError('')
+    setNotice('')
+    try {
+      await authService.logout(currentSession)
+    } catch (err) {
+      setNotice(err instanceof Error
+        ? err.message
+        : 'The local session ended, but the server could not confirm revocation.')
+    }
   }
+
+  const endSessionLocally = useCallback((expectedSession: Session) => {
+    if (sessionRef.current !== expectedSession) return
+    sessionRef.current = null
+    setSession(null)
+    if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)
+    setVerification('')
+    setError('')
+    setNotice('')
+    logoutStarted.current = false
+  }, [])
+
+  useEffect(() => {
+    if (!session || session.mode !== 'real') return
+    let checking = false
+    const expiresAtMs = session.expiresAtUtc ? Date.parse(session.expiresAtUtc) : Number.NaN
+    const expiryTimer = Number.isFinite(expiresAtMs)
+      ? window.setTimeout(() => { void verifyAccess() }, Math.max(0, expiresAtMs - Date.now()))
+      : undefined
+    const revalidate = () => {
+      if (document.visibilityState !== 'visible' || checking) return
+      checking = true
+      void verifyAccess().finally(() => { checking = false })
+    }
+    window.addEventListener('focus', revalidate)
+    document.addEventListener('visibilitychange', revalidate)
+    return () => {
+      window.clearTimeout(expiryTimer)
+      window.removeEventListener('focus', revalidate)
+      document.removeEventListener('visibilitychange', revalidate)
+    }
+  }, [session, verifyAccess])
 
   if (!session && forgotPasswordOpen) {
     return <ForgotPasswordPage theme={theme} onThemeChange={setTheme} onBack={() => setForgotPasswordOpen(false)} />
   }
 
   if (session?.mode === 'demo' && session.user.roles.includes('PurchasingManager')) {
-    return <PurchasingModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
-      setSession(null)
-      setVerification('')
-      setError('')
-    }} />
+    return <PurchasingModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }
 
-if (session?.mode === 'demo' && session.user.roles.includes('Admin')) {
-  return <AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
-    setSession(null)
-    setVerification('')
-    setError('')
-  }} />
-}
+  if (session && session.user.roles.includes('Admin')) {
+    return <AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />
+  }
 
 if (session?.mode === 'demo' && session.user.roles.includes('BranchManager')) {
-  return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
-    setSession(null)
-    setVerification('')
-    setError('')
-  }} />
+  return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
 }
 
 // Branch Staff is a separate frontend-only role, leaving other portals intact.
 if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
-  return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
-    setSession(null)
-    setVerification('')
-    setError('')
-  }} />
+  return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
 }
 
 // Warehouse Staff is a dedicated frontend role adhering to Figma design.
 if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
-  return <WarehouseStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
-    setSession(null)
-    setVerification('')
-    setError('')
-  }} />
+  return <WarehouseStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
 }
 
   if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
-    return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => {
-      setSession(null)
-      setVerification('')
-      setError('')
-    }} />
+    return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }
 
   // Warehouse Manager Demo Portal — other roles continue using their existing routes.
@@ -140,11 +180,7 @@ if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
         session={session}
         theme={theme}
         onThemeChange={setTheme}
-        onLogout={() => {
-          setSession(null)
-          setVerification('')
-          setError('')
-        }}
+        onLogout={() => { void signOut() }}
       />
     )
   }
@@ -159,11 +195,7 @@ if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
         {isDemo && <DemoBanner />}
         <header className="aurevix-dashboard-header">
           <strong>AUREVIX</strong>
-          <button type="button" onClick={() => {
-            setSession(null)
-            setVerification('')
-            setError('')
-          }}>Logout</button>
+          <button type="button" onClick={() => { void signOut() }}>Logout</button>
         </header>
         <section className="aurevix-dashboard-content">
           <p className="aurevix-success">{isDemo ? 'Demo role selected' : 'Login Successful'}</p>

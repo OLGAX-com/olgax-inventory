@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
+import { demoPassword, demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import { adminProductAssets } from '../src/modules/admin/productAssets.ts'
 import { adminSettingsAssets } from '../src/modules/admin/settingsAssets.ts'
 import { adminAccessAssets } from '../src/modules/admin/accessAssets.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
+const demoAdmin = demoUsers.find(user => user.role === 'Admin')
+assert.ok(demoAdmin, 'Current Admin demo fixture is available')
 const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
 await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }))
 let id = 0
@@ -33,7 +35,7 @@ const setInput = (selector, value) => evaluate(`(() => { const element = documen
 const field = (label, value) => evaluate(`(() => { const scope = document.querySelector('dialog[open]') || document; const label = [...scope.querySelectorAll('label')].find(label => label.textContent.replace(/ \\*$/, '') === ${JSON.stringify(label)}); if (!label) throw new Error('Missing field: ' + ${JSON.stringify(label)}); const element = document.getElementById(label.htmlFor); Object.getOwnPropertyDescriptor(element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(element, ${JSON.stringify(value)}); element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })) })()`)
 const key = async (value, code, keyCode, modifiers = 0) => { const text = value === 'Enter' ? '\r' : undefined; await call('Input.dispatchKeyEvent', { type: 'keyDown', key: value, code, windowsVirtualKeyCode: keyCode, modifiers, text, unmodifiedText: text }); await call('Input.dispatchKeyEvent', { type: 'keyUp', key: value, code, windowsVirtualKeyCode: keyCode, modifiers }) }
 const submit = async () => { await evaluate('document.querySelector("dialog[open] form").requestSubmit()'); await pause(50) }
-const login = async () => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', 'demo.nethmi'); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
+const login = async () => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', demoAdmin.username); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
 const catalog = async () => { await evaluate('document.querySelectorAll(".av-admin-nav button")[1].click()'); await waitFor('document.querySelectorAll(".av-product-rows > li").length > 0') }
 const names = () => evaluate('[...document.querySelectorAll(".av-product-name strong")].map(element => element.textContent)')
 const folder = join(tmpdir(), 'aurevix-admin-settings-review')

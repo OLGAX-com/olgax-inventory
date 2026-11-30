@@ -16,4 +16,7 @@ export const mockAuthService: AuthService = {
     if (session.mode !== 'demo') throw new Error('A demo session is required.')
     return session.user
   },
+  async logout(session) {
+    if (session.mode !== 'demo') throw new Error('A demo session is required.')
+  },
 }

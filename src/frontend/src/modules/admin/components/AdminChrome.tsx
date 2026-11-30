@@ -51,8 +51,9 @@ export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, a
   </>
 }
 
-export function AdminHeader({ user, theme, onThemeChange, onLogout, assetTheme }: {
+export function AdminHeader({ user, isDemo = true, theme, onThemeChange, onLogout, assetTheme }: {
   user: User
+  isDemo?: boolean
   theme: DashboardTheme
   onThemeChange: (theme: DashboardTheme) => void
   onLogout: () => void
@@ -69,7 +70,7 @@ export function AdminHeader({ user, theme, onThemeChange, onLogout, assetTheme }
       <button className="av-admin-theme" type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}><AdminIcon name="theme" theme={assetTheme} /></button>
       <details className="av-admin-account">
         <summary aria-label="Admin account menu"><span className="av-admin-avatar">AD</span><span className="av-admin-account-label"><strong>Admin</strong><span>AUREVIX HQ</span></span><AdminIcon name="accountChevron" theme={assetTheme} /></summary>
-        <div className="av-admin-account-menu"><strong>{user.username}</strong><p>Demo Admin account</p><button type="button" onClick={onLogout}>Logout</button></div>
+        <div className="av-admin-account-menu"><strong>{user.username}</strong><p>{isDemo ? 'Demo Admin account' : 'Admin account'}</p><button type="button" onClick={onLogout}>Logout</button></div>
       </details>
     </div>
   </>

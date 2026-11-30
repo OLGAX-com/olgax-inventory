@@ -6,7 +6,7 @@ import { adminAccessAssets } from '../src/modules/admin/accessAssets.ts'
 import { accessData, newRolePermissionKeys, unconfiguredPermissions } from '../src/modules/admin/mocks/accessData.ts'
 import { adminPageHash, emptyDirectoryFilters, filterDirectory, parseAdminPage, AccessValidationError } from '../src/modules/admin/utils/access.ts'
 import { mockAuthService } from '../src/services/mock/authService.ts'
-import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
+import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 
 const invitation = () => ({ name: ' Demo Tester ', email: ' tester@organization.example ', roleId: 'branch-staff', locationId: 'branch-01' })
 const roleInput = () => ({ name: 'Stock Auditor', description: 'Local demo role', scope: 'Branch Level' })
@@ -38,7 +38,8 @@ test('directory search is case insensitive and combines all role/location/status
 
 test('demo invitation validates references and uniqueness, stays Pending and never changes authentication', async () => {
   const service = createAdminAccessService('demo')
-  const authBefore = await mockAuthService.signIn({ mode: 'demo', username: 'demo.nethmi', password: demoPassword })
+  const admin = demoUsers.find(user => user.role === 'Admin')!
+  const authBefore = await mockAuthService.signIn({ mode: 'demo', username: admin.username, password: admin.password })
   const account = await service.inviteUser(invitation())
   assert.equal(account.name, 'Demo Tester')
   assert.equal(account.email, 'tester@organization.example')
@@ -46,7 +47,7 @@ test('demo invitation validates references and uniqueness, stays Pending and nev
   assert.equal((await service.getSnapshot()).accounts.length, 19)
   await assert.rejects(service.inviteUser({ ...invitation(), email: 'TESTER@ORGANIZATION.EXAMPLE' }), AccessValidationError)
   for (const invalid of [{ name: ' ' }, { email: 'invalid' }, { roleId: 'not-a-role' }, { locationId: 'not-a-location' }]) await assert.rejects(service.inviteUser({ ...invitation(), ...invalid }), AccessValidationError)
-  assert.deepEqual(await mockAuthService.signIn({ mode: 'demo', username: 'demo.nethmi', password: demoPassword }), authBefore)
+  assert.deepEqual(await mockAuthService.signIn({ mode: 'demo', username: admin.username, password: admin.password }), authBefore)
 })
 
 test('local account updates and deactivation preserve the initial Admin and reset in a fresh session', async () => {

@@ -102,7 +102,9 @@ test('Products routing is exact and preserves existing Admin destinations and th
   for (const hash of ['#/admin/products/unknown', '#/admin/products?edit=true', '#/admin/categories', '#/purchasing/P01']) assert.equal(parseAdminPage(hash), 'dashboard')
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.ok(app.indexOf("roles.includes('PurchasingManager')") < app.indexOf("roles.includes('Admin')"))
-  assert.match(app, /session\?\.mode === 'demo' && session.user.roles.includes\('Admin'\)/)
+  assert.match(app, /session && session\.user\.roles\.includes\('Admin'\)/)
+  const auth = await readFile(new URL('../src/services/api/authService.ts', import.meta.url), 'utf8')
+  assert.match(auth, /checkAdminAccess\(reply\.accessToken\)/)
 })
 test('all A07-specific SVG slots have local non-empty exports at their native dimensions', async () => {
   for (const pair of Object.values(adminProductAssets)) for (const asset of Object.values(pair)) {

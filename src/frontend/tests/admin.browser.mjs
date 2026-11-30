@@ -4,9 +4,11 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
+import { demoPassword, demoUsers } from '../src/services/mock/data/demoUsers.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
+const demoAdmin = demoUsers.find(user => user.role === 'Admin')
+assert.ok(demoAdmin, 'Current Admin demo fixture is available')
 const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
 await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }))
 let id = 0
@@ -44,7 +46,7 @@ const setInput = (selector, value) => evaluate(`(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, ${JSON.stringify(value)})
   element.dispatchEvent(new Event('input', { bubbles: true }))
 })()`)
-const login = async (username = 'demo.nethmi', password = demoPassword) => {
+const login = async (username = demoAdmin.username, password = demoPassword) => {
   await waitFor('!!document.querySelector("#username")')
   await setInput('#username', username)
   await setInput('#password', password)
@@ -80,7 +82,7 @@ try {
   await waitFor('!!document.querySelector(".av-recovery-back")')
   await evaluate('document.querySelector(".av-recovery-back").click()')
   await waitFor('!!document.querySelector("#password")')
-  await login('demo.nethmi', 'invalid-fictional-password')
+  await login(demoAdmin.username, 'invalid-fictional-password')
   await waitFor('!!document.querySelector("[role=alert]")')
   assert.equal(await evaluate('!!document.querySelector(".aurevix-admin")'), false)
   await login()

@@ -1,0 +1,113 @@
+# Admin Authentication Phase 4
+
+A09 displays server-generated authentication and account security events under **User Accounts**. Real Mode uses server filtering and pagination. Demo Mode uses its original cloned fixtures without network requests. The existing Reports link, inline details panel and mobile navigation remain available in both modes.
+
+## API contracts
+
+Both GET routes require a valid current session and the existing `AdminAccess` policy. Responses use `Cache-Control: no-store`. The API limits reads to 120 per minute per authenticated account and returns 429 with `Retry-After` at the limit.
+
+| Endpoint | Contract |
+| --- | --- |
+| `GET /api/admin/audit-events` | Returns `{ items, total, page, pageSize, asOfUtc }`. The default time period is `7` and page size is 5. |
+| `GET /api/admin/audit-events/{id}` | Accepts a UUID and returns `{ event, changedFields }`, or 404 for an unknown event. |
+
+List parameters are optional. `period` accepts `24h`, `7`, `30`, `90` and `all`. `category` accepts `accounts`, `catalog`, `inventory`, `purchasing` and `locations`. Phase 4 writes only `accounts` records. `search` accepts up to 200 characters and matches safe actor, role, event code, title and target fields, or an exact event UUID. `page` is 1–1000 and `pageSize` is 1–50. Invalid parameters return 400.
+
+Each item has `id`, `occurredAtUtc`, `code`, `title`, `category`, `outcome`, `actorDisplay`, `actorRoles`, nullable `targetType` and nullable `targetId`. The list orders by timestamp and then UUID, both descending. The client reuses `asOfUtc` when paging to bound results to the original timestamp cutoff. Operators can narrow the search when a query exceeds the page limit. An empty result returns an empty `items` array. Expired or revoked sessions receive 401 and valid non-Admin sessions receive 403. The API exposes no audit mutation routes.
+
+## Events and transaction behavior
+
+| Code | Outcome | When it is recorded |
+| --- | --- | --- |
+| `LoginSucceeded` | `succeeded` | Written in the session creation transaction. The API signs and returns the JWT after commit. |
+| `LoginRejected` | `rejected` | Generic credential or account rejection. The actor is unknown and the submitted identifier is discarded. |
+| `AccountLocked` | `succeeded` | Identity persisted an actual lockout transition. The actor is unknown and the affected account is identified only by its internal ID. |
+| `MfaRequired` | `rejected` | A correct password reached the MFA requirement. The actor is unknown and the target is the internal account ID. No session is issued. |
+| `LogoutSucceeded` | `succeeded` | The current session was revoked. Concurrent revocation attempts can affect the same session only once. |
+| `PasswordChanged` | `succeeded` | Identity's password update, security stamp change and tracked session revocations commit with the audit record. |
+| `ProfileUpdated` | `succeeded` | The Admin's profile and audit record commit together. Metadata contains only `fullName` and/or `phoneNumber` as field names. Unchanged profiles produce no event. |
+| `AdminAccessDenied` | `denied` | A current authenticated session failed the Admin policy. The target is the fixed policy identifier. Anonymous and invalid-token requests are excluded. |
+
+Required audit write failures roll back the session creation, profile update or password change and return a generic 503. Logout first attempts revocation and audit in one transaction. If that audit transaction fails, it retries revocation after rollback. A logout succeeds only when the server can complete revocation or establish that the session has already been revoked. Optional audit insert failures do not change public credential rejection responses or undo Identity lockout. The writer reports failures to operational logging using only the event code and UUID.
+
+The existing authentication rate limits still apply. Rejected and denied audit inserts share a budget of 120 per minute per API process. Events above the budget are omitted. Committed lockout events do not consume that budget. Profile writes are limited to 30 per minute per account.
+
+## Storage, privacy and deployment
+
+Migration `20261129091412_AuthenticationAuditEvents` adds `AuditEvents` with a UUID primary key, UTC PostgreSQL timestamp, bounded event fields and indexes on `(OccurredAtUtc, Id)` and `(Category, OccurredAtUtc, Id)`. Its upgrade changes no existing tables or records. The prior migrations remain `InitialIdentity`, `AuthenticationSessions` and `AddAdminAccountFullName`. Deploy the new migration before enabling the updated API. Review the generated SQL and confirm the target, backup and schema history through the team's deployment process. Downgrading this migration drops its audit history.
+
+Actor snapshots are derived from the current authenticated Identity account and validated roles. Names that do not fit the restricted display format use “Account”. Event IDs and correlation IDs are independently generated by the server. The audit table contains no passwords, password hashes, JWTs, session identifiers, request bodies, headers, signing keys, IP addresses or device information. Audit rows have no cascading relationship to Identity accounts. The API exposes a safe projection that omits the stored actor ID and correlation ID.
+
+The application appends records and exposes them through read-only endpoints. Database operators and backup administrators still have control over stored records. **Obtain team approval for retention and operational database permissions before production deployment.** The rate budget is local to each instance, and the availability policy deliberately allows audit gaps for rejected requests under load or when optional inserts fail. Search uses bounded parameterized queries within the retained data, so query performance should be reviewed as history grows. The timestamp cutoff does not provide a database snapshot across requests.
+
+## Verification
+
+The original Phase 4 validation below used the local `artifacts/dotnet8` runtime. On the .NET 10 upgrade branch, use the installed .NET 10 SDK/runtime and clear old `DOTNET_ROOT` overrides as described in the [upgrade report](dotnet10-upgrade.md). Supply `AUREVIX_TEST_POSTGRES_CONNECTION` only for a dedicated disposable PostgreSQL instance. The backend tests cover the migration chain, existing user preservation, access control, record contents, paging, rollback and the logout fallback.
+
+For browser checks, use the two existing frontend preview ports with `VITE_APP_MODE=demo` and `VITE_APP_MODE=real` set explicitly at build time. Point `AUREVIX_PLAYWRIGHT_ENTRY` to the external Playwright package's absolute `index.mjs` path. From `src/frontend`:
+
+```powershell
+node --experimental-strip-types tests/admin-audit.browser.mjs
+node tests/admin-audit-real.browser.mjs
+```
+
+Real A09 uses temporary Admin and non-Admin accounts supplied through `AUREVIX_BROWSER_ADMIN_USERNAME`, `AUREVIX_BROWSER_ADMIN_PASSWORD`, `AUREVIX_BROWSER_OTHER_USERNAME` and `AUREVIX_BROWSER_OTHER_PASSWORD`. Its outage and delayed query checks intercept responses. Other Real checks use the disposable ASP.NET API and PostgreSQL database.
+
+| Check | Result |
+| --- | --- |
+| Backend suite with .NET 8.0.34 | 65 passed, including 6 PostgreSQL tests. Zero failures or skips. |
+| PostgreSQL migration | Generated SQL applied all four migrations to a fresh disposable PostgreSQL 16 database. The upgrade test preserved existing Identity profile and session rows. |
+| Live HTTP smoke check | Passed against Kestrel and disposable PostgreSQL. Covered login, profile update, audit list and details, non-Admin denial, logout and denial after revocation. |
+| Focused frontend tests and scoped ESLint | 49 tests passed. Scoped lint passed. |
+| Demo and Real production builds | Both passed with explicit `VITE_APP_MODE`. The existing Vite bundle-size warning remains. |
+| Full frontend checks | 133 passed, 12 failed, zero skipped. All failures matched the established A11 Admin Chat baseline. Full lint reported the same 21 unrelated errors. |
+| Browser suites, final validation on 29 November 2026 | 2 passed, zero failed, zero skipped. Direct Playwright Chromium used a temporary external installation and process pipe. |
+
+### Final browser validation
+
+The Real suite ran against a local Kestrel API, a dedicated PostgreSQL 16 container and random-password temporary Admin and Supplier accounts. All four migrations were applied to its fresh test database.
+
+Real checks passed for audit loading and details, User Accounts and date filters, search, pagination, empty/reset states, profile field-name metadata, unknown actor redaction, sign-in rejection and success outcomes, logout success and Admin authorization denial outcomes. The Supplier session received 403 for the audit API and stayed outside the Admin audit screen. After server logout, the old Admin JWT received 401 and the client returned to login with audit content removed.
+
+Real theme checks passed for Light, Dark and System at 320, 390, 768 and 1440 pixels. System followed an emulated OS preference change. The A10 return link and browser Back/Forward navigation passed. The retry check injected one 503 response and then reached the live API. The stale-query check delayed one intercepted request while a newer live filter completed. Those two fault scenarios used interception. Other Real data and authentication checks reached the actual API.
+
+The Demo suite passed its original assertions for fixed fixtures, filters, pagination, selection, details, comparisons, empty/reset states, keyboard navigation, mobile details focus, A10 history and reciprocal navigation, Settings drafts and System appearance, logout/reload reset, six SVG geometries and both themes at nine widths from 320 to 1440 pixels. It observed zero API requests and zero browser runtime exceptions.
+
+The first Real executions exposed two ambiguous test locators. The audit search now uses its accessible name and the Reports heading uses an exact name match. The complete suite passed after correcting those selectors. Production source required no correction during final browser validation.
+
+The focused A09/authentication unit run passed all 21 tests, scoped browser-script ESLint passed, and both production builds passed again with explicit application modes. The backend results and full frontend/lint baseline in the table come from the Phase 4 implementation run. Final cleanup removed the temporary API, previews, PostgreSQL container and volume, accounts, browser processes, Playwright package, browser downloads and screenshots. The root lockfile hash was preserved.
+
+## Phase 4 changed files
+
+The following is the complete intended working-tree file list relative to the repository root. Final browser validation changed the Real browser script and the two documentation files.
+
+```text
+docs/admin-audit-logs.md
+docs/admin-authentication-phase4.md
+src/backend/Aurevix.Api.Tests/AuthenticationAuditTests.cs
+src/backend/Aurevix.Api.Tests/AuthenticationFactory.cs
+src/backend/Aurevix.Api.Tests/AuthenticationTests.cs
+src/backend/Aurevix.Api/Auth/AdminAuthorizationAuditHandler.cs
+src/backend/Aurevix.Api/Auth/AuditEvent.cs
+src/backend/Aurevix.Api/Auth/AuditEventQuery.cs
+src/backend/Aurevix.Api/Auth/AuditEventWriter.cs
+src/backend/Aurevix.Api/Auth/AuthenticationPolicies.cs
+src/backend/Aurevix.Api/Auth/AuthenticationSessionService.cs
+src/backend/Aurevix.Api/Controllers/AdminAccountSettingsController.cs
+src/backend/Aurevix.Api/Controllers/AdminAuditController.cs
+src/backend/Aurevix.Api/Controllers/AuthController.cs
+src/backend/Aurevix.Api/Data/ApplicationDbContext.cs
+src/backend/Aurevix.Api/Data/Migrations/20261129091412_AuthenticationAuditEvents.cs
+src/backend/Aurevix.Api/Data/Migrations/20261129091412_AuthenticationAuditEvents.Designer.cs
+src/backend/Aurevix.Api/Data/Migrations/ApplicationDbContextModelSnapshot.cs
+src/backend/Aurevix.Api/Program.cs
+src/frontend/src/modules/admin/AdminAuditLogs.tsx
+src/frontend/src/modules/admin/AdminDashboard.tsx
+src/frontend/src/modules/admin/auditTypes.ts
+src/frontend/src/modules/admin/components/AuditRecordDetails.tsx
+src/frontend/src/modules/admin/services/adminAuditService.ts
+src/frontend/tests/admin-audit-real.browser.mjs
+src/frontend/tests/admin-audit.browser.mjs
+src/frontend/tests/admin-audit.test.ts
+src/frontend/tests/playwright-browser.mjs
+```

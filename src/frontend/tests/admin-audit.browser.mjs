@@ -1,23 +1,24 @@
-// Node 24; isolated Chrome :9227; DEMO production preview :4173. No backend.
+// Node 24, temporary Playwright Chromium, Demo production preview on 4173.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
+import { demoPassword, demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import { adminAuditAssets } from '../src/modules/admin/auditAssets.ts'
+import { launchTestBrowser } from './playwright-browser.mjs'
 
-const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
-const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
-await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }))
-let id = 0
-const pending = new Map(), api = [], errors = []
-ws.addEventListener('message', event => {
-  const reply = JSON.parse(event.data)
-  if (reply.id) { const task = pending.get(reply.id); pending.delete(reply.id); reply.error ? task.reject(reply.error) : task.resolve(reply.result) }
-  else if (reply.method === 'Network.requestWillBeSent' && new URL(reply.params.request.url).pathname.startsWith('/api')) api.push(reply.params.request.url)
-  else if (reply.method === 'Runtime.exceptionThrown') errors.push(reply.params.exceptionDetails.text)
+const admin = demoUsers.find(user => user.role === 'Admin')
+const purchasing = demoUsers.find(user => user.role === 'PurchasingManager')
+assert.ok(admin && purchasing)
+const browser = await launchTestBrowser()
+const context = await browser.newContext()
+const cdp = await context.newCDPSession(await context.newPage())
+const api = [], errors = []
+cdp.on('Network.requestWillBeSent', event => {
+  if (new URL(event.request.url).pathname.startsWith('/api')) api.push(event.request.url)
 })
-const call = (method, params = {}) => new Promise((resolve, reject) => { const next = ++id; pending.set(next, { resolve, reject }); ws.send(JSON.stringify({ id: next, method, params })) })
+cdp.on('Runtime.exceptionThrown', event => errors.push(event.exceptionDetails.text))
+const call = (method, params = {}) => cdp.send(method, params)
 const evaluate = async expression => {
   const result = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails))
@@ -32,7 +33,7 @@ const field = (label, value) => evaluate(`(() => { const label = [...document.qu
 const key = async (key, code, keyCode, modifiers = 0) => { await call('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, modifiers }); await call('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers }) }
 const close = () => key('Escape', 'Escape', 27)
 const submit = async () => { await evaluate('document.querySelector("dialog[open] form").requestSubmit()'); await pause(50) }
-const login = async () => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', 'demo.nethmi'); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
+const login = async () => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', admin.username); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
 const folder = join(tmpdir(), 'aurevix-admin-audit-review')
 const screenshot = async (name, full = true) => { const shot = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full }); await writeFile(join(folder, name), Buffer.from(shot.data, 'base64')) }
 const assetMap = new Map(Object.values(adminAuditAssets).flatMap(pair => Object.values(pair).map(asset => [asset.src, asset])))
@@ -150,12 +151,12 @@ try {
   await call('Page.reload');await login();await waitFor('!!document.querySelector(".av-audit-events")');assert.deepEqual(await ids(),['LOG-001','LOG-002','LOG-003','LOG-004','LOG-005'])
   await click('.av-admin-account summary');await click('.av-admin-account-menu button');await waitFor('!!document.querySelector("#username")')
   await call('Page.navigate',{url:'http://127.0.0.1:4173/#/admin/audit-logs'});await waitFor('!!document.querySelector("#username")')
-  await setInput('#username','demo.dinuki');await setInput('#password',demoPassword);await evaluate('document.querySelector("form").requestSubmit()');await waitFor('!!document.querySelector(".p01")')
+  await setInput('#username',purchasing.username);await setInput('#password',demoPassword);await evaluate('document.querySelector("form").requestSubmit()');await waitFor('!!document.querySelector(".p01")')
   assert.equal(await evaluate('!!document.querySelector(".aurevix-admin,.av-audit-events")'),false)
   await click('.p01-logout');await waitFor('!!document.querySelector("#username")')
   assert.equal(api.length,0);assert.deepEqual(errors,[])
   console.log('PASS A09: A10 reciprocal/history/direct-route/skip navigation; Reports sidebar parent; actor/action/entity/record search; real timestamp periods and event filters; pagination/selection/details/comparison/unavailable/empty; read-only boundaries; A04 System/draft and A10 filter preservation; all Admin destinations; non-Admin deep-link denial; 2 themes × 9 widths; six SVG geometries; keyboard selection/mobile details; logout/reload/storage isolation; zero API requests. Screenshots: '+folder)
 } finally {
   if(previousStorage!==undefined) await evaluate(previousStorage===null?'localStorage.removeItem("aurevix.purchasing.demo.v1")':'localStorage.setItem("aurevix.purchasing.demo.v1",'+JSON.stringify(previousStorage)+')')
-  await call('Emulation.setEmulatedMedia',{features:[]});ws.close()
+  await browser.close()
 }

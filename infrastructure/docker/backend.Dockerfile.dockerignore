@@ -1,0 +1,12 @@
+**
+!src/
+!src/backend/
+!src/backend/Aurevix.Api/
+!src/backend/Aurevix.Api/**
+**/bin/
+**/obj/
+**/secrets.json
+**/.env
+**/.env.*
+**/*.pfx
+**/*.p12
