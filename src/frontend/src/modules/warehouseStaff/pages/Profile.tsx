@@ -2,10 +2,19 @@ import { useRef, useState } from 'react'
 import {
   WarehouseStaffTitle,
   WarehouseStaffPanel,
-  WarehouseStaffFacilityBanner,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff, type WarehouseStaffProfile } from '../warehouseStaffDemo'
+
+const weeklyShiftRoster = [
+  { day: 'Monday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A · Fruits & Vegetables', duty: 'Inbound receiving & fresh produce check', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Tuesday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone D · Dairy & Chilled', duty: 'FEFO put-away & cold-chain batch checks', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Wednesday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone C · Grocery & Dry Products', duty: 'Branch order picking & dry stock staging', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Thursday', shiftName: 'Morning Peak', hours: '06:30 – 15:30', zone: 'Zone B · Meat & Seafood', duty: 'Cold storage monitoring & SOP checks', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Friday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone E & Dispatch Dock', duty: 'Weekly freezer cycle audit & dispatch QA', status: 'Completed', pill: 'ws-pill--green' },
+  { day: 'Saturday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A & Zone C', duty: 'Weekend replenishment & put-away', status: 'Active Today', pill: 'ws-pill--blue' },
+  { day: 'Sunday', shiftName: 'Weekly Off', hours: 'Off Duty', zone: '—', duty: 'Rest day (on-call standby)', status: 'Off Duty', pill: 'ws-pill--amber' },
+]
 
 export function Profile() {
   const { profile, updateProfile } = useWarehouseStaff()
@@ -47,8 +56,6 @@ export function Profile() {
 
   return (
     <>
-      <WarehouseStaffFacilityBanner />
-
       <WarehouseStaffTitle
         title="My Profile"
         description="Manage your personal information, contact details and warehouse staff identity."
@@ -253,6 +260,46 @@ export function Profile() {
             Account Status
             <input readOnly value="Active" />
           </label>
+        </div>
+      </WarehouseStaffPanel>
+
+      {/* Weekly Shift Schedule Panel */}
+      <WarehouseStaffPanel
+        title="Weekly shift schedule"
+        description={`Assigned weekly roster and zone coverage for ${profile.displayName} (${profile.shift}).`}
+        extra={
+          <span className="ws-pill ws-pill--blue">
+            45 hrs / week · 6 Active Shifts
+          </span>
+        }
+      >
+        <div className="ws-table-container">
+          <table className="ws-table">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Shift</th>
+                <th>Working Hours</th>
+                <th>Assigned Zone</th>
+                <th>Primary Duty</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeklyShiftRoster.map((row) => (
+                <tr key={row.day} className={row.status === 'Active Today' ? 'ws-shift-today-row' : undefined}>
+                  <td><strong>{row.day}</strong></td>
+                  <td>{row.shiftName}</td>
+                  <td><strong>{row.hours}</strong></td>
+                  <td>{row.zone}</td>
+                  <td style={{ color: 'var(--ws-muted)' }}>{row.duty}</td>
+                  <td>
+                    <span className={`ws-pill ${row.pill}`}>{row.status}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </WarehouseStaffPanel>
 

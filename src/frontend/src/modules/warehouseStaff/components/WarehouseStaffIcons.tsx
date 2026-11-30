@@ -33,6 +33,7 @@ export type WarehouseIconName =
   | 'phone'
   | 'user'
   | 'filter'
+  | 'kpi'
 
 const paths: Record<WarehouseIconName, ReactNode> = {
   home: (
@@ -100,7 +101,8 @@ const paths: Record<WarehouseIconName, ReactNode> = {
   ),
   logout: (
     <>
-      <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M14 7l5 5-5 5M19 12H9" />
+      <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5" />
+      <path className="ws-logout-arrow" d="M14 7l5 5-5 5M19 12H9" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
   search: (
@@ -226,6 +228,14 @@ const paths: Record<WarehouseIconName, ReactNode> = {
   filter: (
     <>
       <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+    </>
+  ),
+  kpi: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 12 16.5 7.5" />
+      <path d="M12 7v1M7 12h1M16 12h1" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
     </>
   ),
 }

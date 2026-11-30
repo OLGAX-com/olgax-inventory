@@ -1,6 +1,7 @@
 
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Warehouse.Kpi;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -176,6 +177,7 @@ builder.Services.AddRateLimiter(options =>
 // 7. API Services
 // ========================================
 
+builder.Services.AddSingleton<WarehouseKpiCalculationService>();
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { Session } from '../../services/auth'
 import { WarehouseStaffProvider, type WarehouseStaffPage } from './warehouseStaffDemo'
-import { WarehouseStaffSidebar, WarehouseStaffHeader } from './components/WarehouseStaffChrome'
+import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
 import { Sop } from './pages/Sop'
+import { Kpi } from './pages/Kpi'
 import { Exceptions } from './pages/Exceptions'
 import { Locations } from './pages/Locations'
 import { Profile } from './pages/Profile'
@@ -69,9 +70,16 @@ export function WarehouseStaffModule({
           />
 
           <main className="ws-content">
+            <WarehouseStaffFacilityBanner />
             {currentPage === 'home' && <Home navigate={setCurrentPage} />}
             {currentPage === 'scan' && <Scan />}
             {currentPage === 'sop' && <Sop onNavigate={setCurrentPage} />}
+            {currentPage === 'kpi' && (
+              <Kpi
+                navigate={setCurrentPage}
+                authToken={session.mode === 'real' ? session.accessToken : undefined}
+              />
+            )}
             {currentPage === 'exceptions' && <Exceptions />}
             {currentPage === 'locations' && <Locations />}
             {currentPage === 'profile' && <Profile />}

@@ -4,6 +4,7 @@ import {
   type WarehouseProduct,
   type WarehouseException,
   type StorageZone,
+  type StockAdjustment,
 } from '../data/warehouseDemo'
 
 // 1. All 10 Storage Zones Popup (Figma 1917:3575 / 1917:3638)
@@ -267,7 +268,7 @@ export function NewAdjustmentModal({
             ADJUSTMENT REASON *
             <select
               value={reason}
-              onChange={(e) => setReason(e.target.value as any)}
+              onChange={(e) => setReason(e.target.value as StockAdjustment['reason'])}
               className="wm-select"
             >
               <option value="Cycle count discrepancy">Cycle count discrepancy</option>

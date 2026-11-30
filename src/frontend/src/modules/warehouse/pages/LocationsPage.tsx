@@ -1,212 +1,492 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type StorageZone } from '../data/warehouseDemo'
-import { AllZonesModal } from '../components/WarehousePopups'
+import { useWarehouse } from '../data/warehouseDemo'
+import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+
+type LocationRow = {
+  id: string
+  zoneCode: string
+  zoneName: string
+  zoneCategory: string
+  rack: string
+  shelf: string
+  product: string
+  sku: string
+  status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'
+  staff: string
+}
+
+const initialLocationRows: LocationRow[] = [
+  { id: 'A-R01-S03', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
+  { id: 'A-R02-S01', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
+  { id: 'A-R03-S02', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
+  { id: 'B-R01-S02', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', product: 'Chicken Breast · 40 kg', sku: 'SKU-MF-004', status: 'Occupied', staff: 'Kasun Silva' },
+  { id: 'B-R02-S04', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
+  { id: 'C-R04-S05', zoneCode: 'Zone C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', product: 'Rice 5kg · 90 bags', sku: 'SKU-GR-012', status: 'Occupied', staff: 'Amali Fernando' },
+  { id: 'H-R01-S04', zoneCode: 'Zone H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
+  { id: 'I-R02-S03', zoneCode: 'Zone I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
+]
+
+const top5Zones = [
+  { code: 'Zone A', icon: '🍎', title: 'Fruits & Vegetables', storage: 'Fresh Produce', total: 8, occupied: 6, available: 2 },
+  { code: 'Zone B', icon: '🥩', title: 'Meat & Seafood', storage: 'Cold Storage', total: 6, occupied: 5, available: 1 },
+  { code: 'Zone C', icon: '🌾', title: 'Grocery & Dry Products', storage: 'Dry Storage', total: 12, occupied: 9, available: 3 },
+  { code: 'Zone D', icon: '🥛', title: 'Dairy & Chilled Products', storage: 'Chilled Storage', total: 6, occupied: 4, available: 2 },
+  { code: 'Zone E', icon: '🧊', title: 'Frozen Products', storage: 'Freezer', total: 5, occupied: 4, available: 1 },
+]
 
 export function LocationsPage() {
-  const { zones, products } = useWarehouse()
+  const { zones } = useWarehouse()
+
+  const [rows, setRows] = useState<LocationRow[]>(initialLocationRows)
+  const [searchId, setSearchId] = useState('')
+  const [zoneFilter, setZoneFilter] = useState('All')
+  const [rackFilter, setRackFilter] = useState('All')
+  const [occupancyFilter, setOccupancyFilter] = useState('All')
+  const [staffFilter, setStaffFilter] = useState('All')
 
   const [allZonesOpen, setAllZonesOpen] = useState(false)
-  const [selectedZone, setSelectedZone] = useState<StorageZone | null>(null)
+  const [selectedRow, setSelectedRow] = useState<LocationRow | null>(rows[0])
+  const [detailDrawerRow, setDetailDrawerRow] = useState<LocationRow | null>(null)
+  const [addModalOpen, setAddModalOpen] = useState(false)
+  const [newLocId, setNewLocId] = useState('C-R05-S02')
+  const [newLocZone, setNewLocZone] = useState('Zone C')
+  const [newLocRack, setNewLocRack] = useState('05')
+  const [newLocShelf, setNewLocShelf] = useState('02')
+  const [newLocStaff, setNewLocStaff] = useState('Amali Fernando')
+  const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
-  const totalCapacity = zones.reduce((acc, z) => acc + z.totalCapacity, 0)
-  const totalOccupied = zones.reduce((acc, z) => acc + z.occupiedPallets, 0)
-  const avgUtilization = Math.round((totalOccupied / totalCapacity) * 100)
+  const filteredRows = useMemo(() => {
+    return rows.filter((r) => {
+      const mSearch =
+        searchId === '' ||
+        r.id.toLowerCase().includes(searchId.toLowerCase()) ||
+        r.product.toLowerCase().includes(searchId.toLowerCase())
+      const mZone = zoneFilter === 'All' || r.zoneCode === zoneFilter
+      const mRack = rackFilter === 'All' || r.rack === rackFilter
+      const mOcc = occupancyFilter === 'All' || r.status === occupancyFilter
+      const mStaff = staffFilter === 'All' || r.staff === staffFilter
+      return mSearch && mZone && mRack && mOcc && mStaff
+    })
+  }, [rows, searchId, zoneFilter, rackFilter, occupancyFilter, staffFilter])
 
-  // Products inside selected zone
-  const zoneProducts = selectedZone
-    ? products.filter((p) => p.zone.toLowerCase().includes(selectedZone.name.toLowerCase().split('·')[0].trim()))
-    : []
+  const resetFilters = () => {
+    setSearchId('')
+    setZoneFilter('All')
+    setRackFilter('All')
+    setOccupancyFilter('All')
+    setStaffFilter('All')
+  }
+
+  const handleAddLocation = (e: React.FormEvent) => {
+    e.preventDefault()
+    const newRow: LocationRow = {
+      id: newLocId.trim() || 'C-R05-S02',
+      zoneCode: newLocZone,
+      zoneName: newLocZone,
+      zoneCategory: zones.find((z) => z.code === newLocZone)?.category || 'General Storage',
+      rack: newLocRack,
+      shelf: newLocShelf,
+      product: 'No stock assigned',
+      sku: '0 stock · usable shelf',
+      status: 'Available',
+      staff: newLocStaff,
+    }
+    setRows((prev) => [newRow, ...prev])
+    setAddModalOpen(false)
+    setNotice({
+      title: 'Storage Location Added',
+      desc: `Created shelf location ${newRow.id} in ${newRow.zoneName} assigned to ${newRow.staff}.`,
+    })
+  }
 
   return (
     <div className="wm-page wm-fade-in">
       <WarehouseBanner />
 
+      <div className="wm-breadcrumb-bar">
+        <span className="wm-breadcrumb-left">
+          <WarehouseIcon name="inventory" size={14} />
+          AUREVIX Central Warehouse
+        </span>
+        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+      </div>
+
       <div className="wm-page-header">
         <div>
-          <h2>Storage Locations & Zone Capacity</h2>
-          <p>Multi-temperature warehouse zones, high-bay aisles and pallet utilization across WH_001.</p>
+          <h2>Storage Locations</h2>
+          <p>Manage warehouse zones, racks, shelves and product storage assignments.</p>
         </div>
         <div className="wm-page-header-actions">
           <button
             type="button"
             className="wm-btn wm-btn--primary"
-            onClick={() => setAllZonesOpen(true)}
+            onClick={() => setAddModalOpen(true)}
           >
-            <WarehouseIcon name="locations" size={16} />
-            <span>Open All 10 Zones Popout (Figma)</span>
+            <WarehouseIcon name="arrowUpRight" size={16} />
+            <span>Add New Location</span>
           </button>
         </div>
       </div>
 
-      {/* KPI row */}
+      {/* 4 KPI Cards (Figma 760:17986) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
-          <span className="wm-metric-title">TOTAL PALLET CAPACITY</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{totalCapacity}</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Total Shelves</span>
+            <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
           </div>
-          <span className="wm-metric-foot">Constructed heavy racking positions</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">120</span></div>
+          <span className="wm-metric-foot">Across all 10 storage zones</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
-          <span className="wm-metric-title">OCCUPIED PALLETS</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{totalOccupied}</span>
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Occupied Shelves</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <span className="wm-metric-foot">Current pallet inventory loaded</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">84</span></div>
+          <span className="wm-metric-foot">Stock physically present · 70% occupancy</span>
         </div>
 
-        <div className="wm-metric-card wm-metric-card--amber">
-          <span className="wm-metric-title">AVERAGE UTILIZATION</span>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{avgUtilization}%</span>
+        <div className="wm-metric-card wm-metric-card--green">
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Available Shelves</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <span className="wm-metric-foot">Optimal facility target: 80–85%</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">36</span></div>
+          <span className="wm-metric-foot">Usable shelves with zero stock</span>
+        </div>
+
+        <div className="wm-metric-card wm-metric-card--blue">
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">Active Storage Zones</span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="locations" size={22} /></span>
+          </div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">10</span></div>
+          <span className="wm-metric-foot">Zones A–J · 10 product categories</span>
         </div>
       </div>
 
-      {/* 10 Zones Cards Grid */}
-      <div className="wm-zones-grid">
-        {zones.map((zone) => (
-          <div key={zone.id} className="wm-zone-card">
-            <div className="wm-zone-card-head">
-              <div>
-                <strong>{zone.name}</strong>
-                <small>{zone.category}</small>
-              </div>
-              <span
-                className={`wm-status-pill ${
-                  zone.status === 'Critical'
-                    ? 'wm-status-pill--error'
-                    : zone.status === 'Near Capacity'
-                    ? 'wm-status-pill--warning'
-                    : 'wm-status-pill--active'
-                }`}
-              >
-                {zone.status}
-              </span>
-            </div>
-
-            <div className="wm-zone-progress-wrap">
-              <div className="wm-zone-progress-labels">
-                <span>Space Utilization</span>
-                <strong>
-                  {zone.occupiedPallets} / {zone.totalCapacity} pallets ({zone.capacityPercent}%)
-                </strong>
-              </div>
-              <div className="wm-progress-bar">
-                <div
-                  className={`wm-progress-fill ${
-                    zone.capacityPercent >= 90
-                      ? 'wm-progress-fill--red'
-                      : zone.capacityPercent >= 80
-                      ? 'wm-progress-fill--amber'
-                      : 'wm-progress-fill--blue'
-                  }`}
-                  style={{ width: `${zone.capacityPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="wm-zone-meta-grid">
-              <div>
-                <span>Aisles:</span>
-                <strong>{zone.aisles}</strong>
-              </div>
-              <div>
-                <span>Temperature:</span>
-                <strong>{zone.temperature}</strong>
-              </div>
-              <div>
-                <span>Assigned Staff:</span>
-                <strong>{zone.assignedStaff}</strong>
-              </div>
-            </div>
-
-            <p className="wm-zone-desc">{zone.description}</p>
-
+      {/* Storage Zone Overview (5 Cards + See all zones ->) */}
+      <div>
+        <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
+          <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <span className="wm-td-muted">5 of 10 zones · Sample rack counts</span>
             <button
               type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm wm-mt-2"
-              onClick={() => setSelectedZone(zone)}
+              className="wm-btn wm-btn--outline wm-btn--sm"
+              onClick={() => setAllZonesOpen(true)}
             >
-              Inspect Stored SKUs ({zone.code}) →
+              See all zones →
             </button>
           </div>
-        ))}
+        </div>
+
+        <div className="wm-zone-overview-grid">
+          {top5Zones.map((z) => (
+            <button
+              key={z.code}
+              type="button"
+              className="wm-zone-mini-card"
+              onClick={() => setZoneFilter(z.code)}
+            >
+              <span className="wm-zone-mini-title">{z.icon} {z.code}</span>
+              <div>
+                <div className="wm-zone-mini-cat">{z.title}</div>
+                <div className="wm-zone-mini-sub">{z.storage}</div>
+              </div>
+              <div style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--wm-text-muted)', letterSpacing: '0.04em' }}>
+                RACKS · SAMPLE
+              </div>
+              <div className="wm-zone-mini-stats">
+                <div>
+                  <strong className="wm-text-primary">{z.total}</strong>
+                  <small>Total</small>
+                </div>
+                <div>
+                  <strong>{z.occupied}</strong>
+                  <small>Occupied</small>
+                </div>
+                <div>
+                  <strong className="wm-text-green">{z.available}</strong>
+                  <small>Available</small>
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <p className="wm-td-muted" style={{ marginTop: '8px' }}>
+          Rack counts are sample data. Occupied racks contain stock; available racks are empty. Shelf totals above remain unchanged.
+        </p>
       </div>
 
-      {/* Zone Stored SKUs Drawer */}
-      {selectedZone && (
-        <div
-          className="wm-drawer-backdrop wm-fade-in"
-          role="presentation"
-          onClick={() => setSelectedZone(null)}
-        >
-          <aside
-            className="wm-drawer wm-slide-in"
-            role="dialog"
-            aria-label="Zone Details"
-            onClick={(e) => e.stopPropagation()}
+      {/* Warehouse Location Management Table Card */}
+      <section className="wm-card">
+        <div className="wm-card-head">
+          <div>
+            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Warehouse Location Management</h3>
+            <p>Organize storage locations, assigned products and working staff.</p>
+          </div>
+          <button
+            type="button"
+            className="wm-btn wm-btn--outline wm-btn--sm"
+            onClick={resetFilters}
           >
-            <div className="wm-drawer-header">
+            View All Locations
+          </button>
+        </div>
+
+        <div className="wm-filter-grid--5 wm-filter-grid">
+          <div className="wm-filter-field">
+            <label>Search Location ID</label>
+            <div className="wm-search-wrap">
+              <WarehouseIcon name="search" size={14} className="wm-search-icon" />
+              <input
+                type="text"
+                placeholder="Search e.g. A-R01-S03"
+                value={searchId}
+                onChange={(e) => setSearchId(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="wm-filter-field">
+            <label>Storage Zone</label>
+            <select className="wm-select" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
+              <option value="All">All zones</option>
+              {Array.from(new Set(rows.map((r) => r.zoneCode))).map((zc) => (
+                <option key={zc} value={zc}>{zc}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="wm-filter-field">
+            <label>Rack</label>
+            <select className="wm-select" value={rackFilter} onChange={(e) => setRackFilter(e.target.value)}>
+              <option value="All">All racks</option>
+              {['01', '02', '03', '04', '05'].map((rk) => (
+                <option key={rk} value={rk}>Rack {rk}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="wm-filter-field">
+            <label>Occupancy Status</label>
+            <select className="wm-select" value={occupancyFilter} onChange={(e) => setOccupancyFilter(e.target.value)}>
+              <option value="All">All statuses</option>
+              <option value="Occupied">Occupied</option>
+              <option value="Available">Available</option>
+            </select>
+          </div>
+
+          <div className="wm-filter-field">
+            <label>Assigned Staff</label>
+            <select className="wm-select" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)}>
+              <option value="All">All staff</option>
+              {Array.from(new Set(rows.map((r) => r.staff))).map((st) => (
+                <option key={st} value={st}>{st}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="wm-status-strip">
+          <div style={{ display: 'flex', gap: '8px', fontSize: '11.5px', color: 'var(--wm-text-muted)' }}>
+            {['All', 'Occupied', 'Available'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={occupancyFilter === st ? 'wm-text-primary' : ''}
+                style={{ fontWeight: occupancyFilter === st ? 700 : 500 }}
+                onClick={() => setOccupancyFilter(st)}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="wm-link-btn" onClick={resetFilters}>
+            ↻ Reset filters
+          </button>
+        </div>
+
+        <div className="wm-table-wrap">
+          <table className="wm-table">
+            <thead>
+              <tr>
+                <th>Location ID</th>
+                <th>Storage Zone</th>
+                <th>Rack Number</th>
+                <th>Shelf Number</th>
+                <th>Assigned Products</th>
+                <th>Occupancy Status</th>
+                <th>Assigned Staff</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredRows.map((row) => (
+                <tr
+                  key={row.id}
+                  className={selectedRow?.id === row.id ? 'wm-row--selected' : ''}
+                  onClick={() => setSelectedRow(row)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <td>
+                    <strong className={selectedRow?.id === row.id ? 'wm-text-primary' : ''}>{row.id}</strong>
+                  </td>
+                  <td>
+                    <strong>{row.zoneName}</strong>
+                    <small className="wm-d-block wm-td-muted">{row.zoneCategory}</small>
+                  </td>
+                  <td className="wm-td-muted">{row.rack}</td>
+                  <td className="wm-td-muted">{row.shelf}</td>
+                  <td>
+                    <strong>{row.product}</strong>
+                    <small className="wm-d-block wm-td-muted">{row.sku}</small>
+                  </td>
+                  <td>
+                    <span
+                      className={`wm-status-pill ${
+                        row.status === 'Occupied' ? 'wm-status-pill--approved' : 'wm-status-pill--blue'
+                      }`}
+                    >
+                      <span className="wm-status-dot" />
+                      {row.status}
+                    </span>
+                  </td>
+                  <td>{row.staff}</td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <button
+                        type="button"
+                        className="wm-eye-btn"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setDetailDrawerRow(row)
+                        }}
+                        title="View shelf details"
+                      >
+                        <WarehouseIcon name="eye" size={16} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="wm-info-footnote">
+          <WarehouseIcon name="alert" size={14} />
+          <span>Representative sample data · {filteredRows.length} of 120 shelf locations shown; totals cover the entire warehouse.</span>
+        </div>
+      </section>
+
+      {allZonesOpen && (
+        <AllZonesModal
+          onClose={() => setAllZonesOpen(false)}
+          onSelectZone={(z) => setZoneFilter(z.code)}
+        />
+      )}
+
+      {detailDrawerRow && (
+        <div
+          className="wm-drawer-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setDetailDrawerRow(null)}
+        >
+          <aside className="wm-drawer" role="dialog" aria-label="Storage Location Details">
+            <div className="wm-drawer-head">
               <div>
-                <span className="wm-sku-badge">{selectedZone.code}</span>
-                <h3>{selectedZone.name}</h3>
-                <small>{selectedZone.category} · {selectedZone.temperature}</small>
+                <h3>Shelf {detailDrawerRow.id}</h3>
+                <small className="wm-td-muted">{detailDrawerRow.zoneName} · {detailDrawerRow.zoneCategory}</small>
               </div>
               <button
                 type="button"
                 className="wm-modal-close"
-                onClick={() => setSelectedZone(null)}
-                aria-label="Close drawer"
+                style={{ position: 'static' }}
+                onClick={() => setDetailDrawerRow(null)}
               >
                 ×
               </button>
             </div>
-
             <div className="wm-drawer-body">
-              <div className="wm-drawer-stat-box">
-                <span>Occupied Capacity</span>
-                <strong>
-                  {selectedZone.occupiedPallets} / {selectedZone.totalCapacity}
-                </strong>
-                <small>{selectedZone.capacityPercent}% Full · {selectedZone.aisles}</small>
+              <div className="wm-callout-box">
+                <div className="wm-callout-row"><span>Rack / Shelf</span><strong>Rack {detailDrawerRow.rack} · Shelf {detailDrawerRow.shelf}</strong></div>
+                <div className="wm-callout-row"><span>Occupancy</span><strong>{detailDrawerRow.status}</strong></div>
+                <div className="wm-callout-row"><span>Assigned Product</span><strong>{detailDrawerRow.product}</strong></div>
+                <div className="wm-callout-row"><span>SKU / Reference</span><strong>{detailDrawerRow.sku}</strong></div>
+                <div className="wm-callout-row"><span>Assigned Staff</span><strong>{detailDrawerRow.staff}</strong></div>
               </div>
-
-              <div className="wm-drawer-card">
-                <h4>Assigned Shift Workers</h4>
-                <p>{selectedZone.assignedStaff}</p>
-              </div>
-
-              <div className="wm-drawer-card">
-                <h4>Items Stored in {selectedZone.code}</h4>
-                {zoneProducts.length === 0 ? (
-                  <p className="wm-td-muted">No low stock items currently mapped to this zone.</p>
-                ) : (
-                  <div className="wm-req-items-list">
-                    {zoneProducts.map((p) => (
-                      <div key={p.sku} className="wm-req-item-row">
-                        <div>
-                          <span className="wm-sku-badge">{p.sku}</span>
-                          <strong>{p.name}</strong>
-                          <small className="wm-d-block wm-td-muted">{p.bin}</small>
-                        </div>
-                        <strong>{p.stock} units</strong>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary"
+                onClick={() => setDetailDrawerRow(null)}
+              >
+                Done
+              </button>
             </div>
           </aside>
         </div>
       )}
 
-      {/* Popups */}
-      {allZonesOpen && <AllZonesModal onClose={() => setAllZonesOpen(false)} />}
+      {addModalOpen && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setAddModalOpen(false)}
+        >
+          <div className="wm-modal-card">
+            <button type="button" className="wm-modal-close" onClick={() => setAddModalOpen(false)}>×</button>
+            <h2>Add New Storage Location</h2>
+            <form onSubmit={handleAddLocation} className="wm-form-vertical">
+              <div className="wm-form-grid-2">
+                <div className="wm-field">
+                  <label>Location ID</label>
+                  <input className="wm-input" value={newLocId} onChange={(e) => setNewLocId(e.target.value)} required />
+                </div>
+                <div className="wm-field">
+                  <label>Storage Zone</label>
+                  <select className="wm-select" value={newLocZone} onChange={(e) => setNewLocZone(e.target.value)}>
+                    {zones.map((z) => (
+                      <option key={z.id} value={z.code}>{z.code} — {z.category}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="wm-field">
+                  <label>Rack Number</label>
+                  <input className="wm-input" value={newLocRack} onChange={(e) => setNewLocRack(e.target.value)} required />
+                </div>
+                <div className="wm-field">
+                  <label>Shelf Number</label>
+                  <input className="wm-input" value={newLocShelf} onChange={(e) => setNewLocShelf(e.target.value)} required />
+                </div>
+              </div>
+              <div className="wm-field">
+                <label>Assigned Staff</label>
+                <input className="wm-input" value={newLocStaff} onChange={(e) => setNewLocStaff(e.target.value)} required />
+              </div>
+              <div className="wm-modal-btn-row">
+                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setAddModalOpen(false)}>Cancel</button>
+                <button type="submit" className="wm-btn wm-btn--primary">Create Location</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {notice && (
+        <WarehouseConfirmModal
+          title={notice.title}
+          description={notice.desc}
+          badgeText="Location Saved"
+          backLabel="Done"
+          onClose={() => setNotice(null)}
+        />
+      )}
     </div>
   )
 }

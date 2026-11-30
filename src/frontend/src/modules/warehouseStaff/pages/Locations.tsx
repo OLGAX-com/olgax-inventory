@@ -290,46 +290,100 @@ export function Locations() {
         </div>
       </WarehouseStaffPanel>
 
-      {/* Warehouse Zone Overview (Figma 607:2553) */}
+      {/* Warehouse Zone Overview (10 Warehouse Zones) */}
       <WarehouseStaffPanel
         title="Warehouse zone location overview"
-        description="Quick reference for product storage; each location includes a zone, rack and bin."
+        description="Quick reference for product storage across all 10 warehouse departments; each location includes a zone, rack and bin."
       >
-        <div className="ws-grid-4">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px' }}>
+          <div className="ws-zone-card ws-zone-card--green">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">🍎</span>
+              <strong>Zone A · Fruits & Vegetables</strong>
+            </div>
+            <p>Fresh Produce, fruits, greens and roots. Temperature-controlled ambient/cool.</p>
+            <small style={{ color: 'var(--ws-green)' }}>Aisle 01–02 · 6 Bins</small>
+          </div>
+
+          <div className="ws-zone-card ws-zone-card--red">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">🥩</span>
+              <strong>Zone B · Meat & Seafood</strong>
+            </div>
+            <p>Cold Storage (0°C – 4°C), poultry, meat and seafood holding.</p>
+            <small style={{ color: 'var(--ws-red, #dc2626)' }}>Aisle 03–04 · 6 Bins</small>
+          </div>
+
           <div className="ws-zone-card ws-zone-card--blue">
             <div className="ws-zone-card-head">
               <span className="ws-zone-emoji">🌾</span>
-              <strong>Dry Goods · Zone A</strong>
+              <strong>Zone C · Grocery & Dry Products</strong>
             </div>
-            <p>Grains, flours, oils, coffee, sugars. Ambient temperature storage.</p>
-            <small style={{ color: 'var(--ws-primary)' }}>Aisle 01 – 03 · 8 Bins</small>
-          </div>
-
-          <div className="ws-zone-card ws-zone-card--green">
-            <div className="ws-zone-card-head">
-              <span className="ws-zone-emoji">🥛</span>
-              <strong>Cold Storage · Zone C</strong>
-            </div>
-            <p>Fresh milk, yoghurts, dairy and chilled items (2°C – 6°C).</p>
-            <small style={{ color: 'var(--ws-green)' }}>Chilled Aisle · 6 Bins</small>
+            <p>Dry Storage, grains, flours, pulses, spices, sugars and cooking oils.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 05–07 · 8 Bins</small>
           </div>
 
           <div className="ws-zone-card ws-zone-card--blue">
             <div className="ws-zone-card-head">
-              <span className="ws-zone-emoji">🧹</span>
-              <strong>Cleaning · Zone B</strong>
+              <span className="ws-zone-emoji">🥛</span>
+              <strong>Zone D · Dairy & Chilled</strong>
             </div>
-            <p>Detergents, disinfectants, bleaches and chemical cleaning supplies.</p>
-            <small style={{ color: 'var(--ws-primary)' }}>Aisle 04 · 6 Bins</small>
+            <p>Chilled Storage (2°C – 6°C), fresh milk, cheeses, yoghurts and butter.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 08–09 · 6 Bins</small>
+          </div>
+
+          <div className="ws-zone-card ws-zone-card--blue">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">❄️</span>
+              <strong>Zone E · Frozen Products</strong>
+            </div>
+            <p>Deep Freezer (-18°C), frozen meals, frozen veggies, meats and ice cream.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 10 · 6 Bins</small>
           </div>
 
           <div className="ws-zone-card ws-zone-card--amber">
             <div className="ws-zone-card-head">
-              <span className="ws-zone-emoji">⚠️</span>
-              <strong>Quarantine Hold · Zone Q</strong>
+              <span className="ws-zone-emoji">🥖</span>
+              <strong>Zone F · Bakery</strong>
             </div>
-            <p>Damaged, expired or returned stock awaiting destruction or pickup.</p>
-            <small style={{ color: 'var(--ws-amber)' }}>Isolated Bay · 4 Bins</small>
+            <p>Bakery Storage, artisan breads, pastries, buns and bakery ingredients.</p>
+            <small style={{ color: 'var(--ws-amber)' }}>Aisle 11 · 6 Bins</small>
+          </div>
+
+          <div className="ws-zone-card ws-zone-card--blue">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">🧃</span>
+              <strong>Zone G · Beverages</strong>
+            </div>
+            <p>Dry / Chilled, soft drinks, teas, coffees, fruit juices and mineral water.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 12–13 · 6 Bins</small>
+          </div>
+
+          <div className="ws-zone-card ws-zone-card--blue">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">🧴</span>
+              <strong>Zone H · Personal Care & Health</strong>
+            </div>
+            <p>General Storage, toiletries, skincare, soaps, hygiene and health care.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 14 · 6 Bins</small>
+          </div>
+
+          <div className="ws-zone-card ws-zone-card--blue">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">🧼</span>
+              <strong>Zone I · Household</strong>
+            </div>
+            <p>General Storage, cleaning supplies, detergents, disinfectants and paper goods.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 15 · 6 Bins</small>
+          </div>
+
+          <div className="ws-zone-card ws-zone-card--blue">
+            <div className="ws-zone-card-head">
+              <span className="ws-zone-emoji">📦</span>
+              <strong>Zone J · Other Products</strong>
+            </div>
+            <p>General Storage, general merchandise, seasonal goods, crates and packaging.</p>
+            <small style={{ color: 'var(--ws-primary)' }}>Aisle 16 · 4 Bins</small>
           </div>
         </div>
       </WarehouseStaffPanel>
@@ -354,7 +408,7 @@ export function Locations() {
                 <td>
                   <strong>SKU-S14 · Sugar 1kg</strong>
                 </td>
-                <td>Zone A / Bin A02 → Zone A / Bin A06</td>
+                <td>Zone C / Bin C02 → Zone C / Bin C06</td>
                 <td>40 units</td>
                 <td>
                   <span className="ws-pill ws-pill--green">Confirmed</span>
@@ -362,10 +416,20 @@ export function Locations() {
               </tr>
               <tr>
                 <td>
-                  <strong>SKU-CL04 · Cleaning Liquid</strong>
+                  <strong>SKU-CL04 · Bio Clean Liquid</strong>
                 </td>
-                <td>Zone B / Bin B02 → Zone Q / Quarantine Q1</td>
+                <td>Zone I / Bin I02 → Zone I / Bin I04</td>
                 <td>2 units</td>
+                <td>
+                  <span className="ws-pill ws-pill--green">Confirmed</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>SKU-FV01 · Fresh Carrots 1kg</strong>
+                </td>
+                <td>Receiving Bay A → Zone A / Bin A01</td>
+                <td>30 units</td>
                 <td>
                   <span className="ws-pill ws-pill--green">Confirmed</span>
                 </td>

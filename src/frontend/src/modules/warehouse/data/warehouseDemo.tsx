@@ -8,6 +8,7 @@ export type WarehousePage =
   | 'locations'
   | 'exceptions'
   | 'sop'
+  | 'kpi'
   | 'staff'
   | 'history'
   | 'reports'
@@ -41,6 +42,38 @@ export type BranchRequest = {
   status: 'Pending' | 'Approved' | 'Dispatched' | 'Rejected'
   destinationBay: string
   remarks?: string
+}
+
+export type PickingTask = {
+  id: string
+  requestId: string
+  branchName: string
+  branchCode: string
+  department: string
+  assignedStaff: string
+  productName: string
+  sku: string
+  barcode: string
+  batchNumber: string
+  expiryDate: string
+  storageLocation: string
+  rackShelf: string
+  approvedQty: number
+  pickedQty: number
+  remainingQty: number
+  status:
+    | 'Pending'
+    | 'In Progress'
+    | 'Picked'
+    | 'Packing'
+    | 'Packed'
+    | 'Discrepancy'
+    | 'Ready for Dispatch'
+    | 'Completed'
+  progress: number
+  fefoCompliant: boolean
+  packingSlipId?: string
+  discrepancyNote?: string
 }
 
 export type StockAdjustment = {
@@ -438,6 +471,117 @@ const initialRequests: BranchRequest[] = [
     status: 'Rejected',
     destinationBay: 'Dispatch Bay 03',
     remarks: 'Stock quantity insufficient in warehouse cooler.',
+  },
+]
+
+const initialPickingTasks: PickingTask[] = [
+  {
+    id: 'PKL-1047-01',
+    requestId: 'BREQ-1047',
+    branchName: 'Kandy Central Branch',
+    branchCode: 'BR_002',
+    department: 'Zone B · Meat & Poultry',
+    assignedStaff: 'Samantha Fernando',
+    productName: 'Chicken Breast Fillet 1kg',
+    sku: 'SKU-CHK',
+    barcode: '890103022341',
+    batchNumber: 'BATCH-2026-11-CH',
+    expiryDate: '2026-12-05',
+    storageLocation: 'Zone B · Chiller B1',
+    rackShelf: 'Rack B01 · Shelf 2',
+    approvedQty: 25,
+    pickedQty: 25,
+    remainingQty: 0,
+    status: 'Ready for Dispatch',
+    progress: 100,
+    fefoCompliant: true,
+    packingSlipId: 'PSL-1047-B',
+  },
+  {
+    id: 'PKL-1047-02',
+    requestId: 'BREQ-1047',
+    branchName: 'Kandy Central Branch',
+    branchCode: 'BR_002',
+    department: 'Zone C · Grocery & Dry Foods',
+    assignedStaff: 'Roshan Silva',
+    productName: 'Prima All-Purpose Flour 1kg',
+    sku: 'SKU-F10',
+    barcode: '890103066542',
+    batchNumber: 'BATCH-2026-10-FL',
+    expiryDate: '2027-04-10',
+    storageLocation: 'Zone C · Rack 05',
+    rackShelf: 'Rack C03 · Shelf 1',
+    approvedQty: 45,
+    pickedQty: 40,
+    remainingQty: 5,
+    status: 'In Progress',
+    progress: 89,
+    fefoCompliant: true,
+  },
+  {
+    id: 'PKL-1045-01',
+    requestId: 'BREQ-1045',
+    branchName: 'Kurunegala Town Branch',
+    branchCode: 'BR_004',
+    department: 'Zone D · Dairy & Chilled',
+    assignedStaff: 'Kapila Gamage',
+    productName: 'Highland Salted Butter 200g',
+    sku: 'SKU-BTR',
+    barcode: '890103055412',
+    batchNumber: 'BATCH-2026-11-BT',
+    expiryDate: '2027-01-20',
+    storageLocation: 'Zone D · Bin D04',
+    rackShelf: 'Rack D03 · Shelf 2',
+    approvedQty: 40,
+    pickedQty: 40,
+    remainingQty: 0,
+    status: 'Packed',
+    progress: 100,
+    fefoCompliant: true,
+    packingSlipId: 'PSL-1045-A',
+  },
+  {
+    id: 'PKL-1045-02',
+    requestId: 'BREQ-1045',
+    branchName: 'Kurunegala Town Branch',
+    branchCode: 'BR_004',
+    department: 'Zone C · Grocery & Dry Foods',
+    assignedStaff: 'Dileep Madushan',
+    productName: 'Keeri Samba Rice 5kg',
+    sku: 'SKU-R25',
+    barcode: '890103078914',
+    batchNumber: 'BATCH-2026-11-RC',
+    expiryDate: '2027-05-30',
+    storageLocation: 'Zone C · Rack 05',
+    rackShelf: 'Rack C01 · Shelf 2',
+    approvedQty: 45,
+    pickedQty: 0,
+    remainingQty: 45,
+    status: 'Pending',
+    progress: 0,
+    fefoCompliant: true,
+  },
+  {
+    id: 'PKL-1046-01',
+    requestId: 'BREQ-1046',
+    branchName: 'Galle Fort Branch',
+    branchCode: 'BR_003',
+    department: 'Zone C · Grocery & Dry Foods',
+    assignedStaff: 'Roshan Silva',
+    productName: 'Fortune Cooking Oil 1L',
+    sku: 'SKU-OIL',
+    barcode: '890103099120',
+    batchNumber: 'BATCH-2026-10-OL',
+    expiryDate: '2027-08-15',
+    storageLocation: 'Zone C · Bin C03',
+    rackShelf: 'Rack C04 · Shelf 1',
+    approvedQty: 30,
+    pickedQty: 30,
+    remainingQty: 0,
+    status: 'Completed',
+    progress: 100,
+    fefoCompliant: true,
+    packingSlipId: 'PSL-1046-A',
   },
 ]
 
@@ -1073,6 +1217,7 @@ export type WarehouseStore = {
   notifications: WarehouseNotification[]
   conversations: WarehouseConversation[]
   unreadNotificationsCount: number
+  pickingTasks: PickingTask[]
 
   // Actions
   updateProfile: (draft: WarehouseManagerProfile) => void
@@ -1088,6 +1233,16 @@ export type WarehouseStore = {
   startNewChat: (name: string, username: string, role: string) => string
   markAllNotificationsRead: () => void
   dismissNotification: (id: string) => void
+  createPickingList: (requestId: string, assignedStaff?: string) => void
+  assignPickingStaff: (taskId: string, staffName: string) => void
+  startPickingTask: (taskId: string) => void
+  confirmPickedQty: (taskId: string, qty: number) => void
+  reportPickingDiscrepancy: (taskId: string, note: string) => void
+  verifyPickingTask: (taskId: string) => void
+  startPackingTask: (taskId: string) => void
+  completePackingTask: (taskId: string) => void
+  markReadyForDispatch: (taskId: string) => void
+  completeFulfillmentTask: (taskId: string) => void
 }
 
 const WarehouseContext = createContext<WarehouseStore | null>(null)
@@ -1125,11 +1280,19 @@ export function WarehouseProvider({
   const [logs, setLogs] = useState<WarehouseAuditLog[]>(() =>
     loadStorage(prefix + 'logs', initialLogs)
   )
-  const [notifications, setNotifications] = useState<WarehouseNotification[]>(() =>
-    loadStorage(prefix + 'notifications', initialNotifications)
-  )
+  const [notifications, setNotifications] = useState<WarehouseNotification[]>(() => {
+    const loaded = loadStorage(prefix + 'notifications', initialNotifications)
+    const unread = loaded.filter((n: WarehouseNotification) => !n.read).length
+    if (unread < 3) {
+      return initialNotifications.map((n, i) => (i < 3 ? { ...n, read: false } : n))
+    }
+    return loaded
+  })
   const [conversations, setConversations] = useState<WarehouseConversation[]>(() =>
     loadStorage(prefix + 'conversations', initialConversations)
+  )
+  const [pickingTasks, setPickingTasks] = useState<PickingTask[]>(() =>
+    loadStorage(prefix + 'picking-tasks', initialPickingTasks)
   )
 
   useEffect(() => {
@@ -1143,10 +1306,11 @@ export function WarehouseProvider({
       window.localStorage.setItem(prefix + 'logs', JSON.stringify(logs))
       window.localStorage.setItem(prefix + 'notifications', JSON.stringify(notifications))
       window.localStorage.setItem(prefix + 'conversations', JSON.stringify(conversations))
+      window.localStorage.setItem(prefix + 'picking-tasks', JSON.stringify(pickingTasks))
     } catch {
       /* ignore */
     }
-  }, [prefix, profile, products, requests, adjustments, exceptions, sopDeductions, logs, notifications, conversations])
+  }, [prefix, profile, products, requests, adjustments, exceptions, sopDeductions, logs, notifications, conversations, pickingTasks])
 
   const unreadNotificationsCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -1168,6 +1332,7 @@ export function WarehouseProvider({
       notifications,
       conversations,
       unreadNotificationsCount,
+      pickingTasks,
 
       updateProfile(draft) {
         setProfile(draft)
@@ -1206,7 +1371,153 @@ export function WarehouseProvider({
             },
             ...prev,
           ])
+
+          // Auto-generate picking task if not present
+          setPickingTasks((prev) => {
+            const hasTasks = prev.some((t) => t.requestId === requestId)
+            if (hasTasks) return prev
+            const newTasks: PickingTask[] = target.items.map((item, idx) => {
+              const matchedProd = products.find((p) => p.sku === item.sku)
+              const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Foods'
+              const assignedStaffName = staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
+              return {
+                id: `PKL-${target.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
+                requestId: target.id,
+                branchName: target.branchName,
+                branchCode: target.branchCode,
+                department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Foods',
+                assignedStaff: assignedStaffName,
+                productName: item.name,
+                sku: item.sku,
+                barcode: `8901030${Math.floor(100000 + Math.random() * 900000)}`,
+                batchNumber: matchedProd?.batch || `BATCH-2026-11-${idx + 1}`,
+                expiryDate: matchedProd?.expiry || '2027-04-15',
+                storageLocation: matchedProd ? matchedProd.zone : 'Zone C · Rack 05',
+                rackShelf: matchedProd ? `${matchedProd.rack} · ${matchedProd.bin}` : 'Rack C01 · Shelf 1',
+                approvedQty: item.qty,
+                pickedQty: 0,
+                remainingQty: item.qty,
+                status: 'Pending',
+                progress: 0,
+                fefoCompliant: true,
+              }
+            })
+            return [...newTasks, ...prev]
+          })
         }
+      },
+
+      createPickingList(requestId, assignedStaffName) {
+        const targetReq = requests.find((r) => r.id === requestId)
+        if (!targetReq) return
+        setPickingTasks((prev) => {
+          const exists = prev.some((t) => t.requestId === requestId)
+          if (exists) return prev
+          const newTasks: PickingTask[] = targetReq.items.map((item, idx) => {
+            const matchedProd = products.find((p) => p.sku === item.sku)
+            return {
+              id: `PKL-${targetReq.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
+              requestId: targetReq.id,
+              branchName: targetReq.branchName,
+              branchCode: targetReq.branchCode,
+              department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Foods',
+              assignedStaff: assignedStaffName || staff[idx % staff.length]?.name || 'Roshan Silva',
+              productName: item.name,
+              sku: item.sku,
+              barcode: `8901030${Math.floor(100000 + Math.random() * 900000)}`,
+              batchNumber: matchedProd?.batch || `BATCH-2026-11-${idx + 1}`,
+              expiryDate: matchedProd?.expiry || '2027-04-15',
+              storageLocation: matchedProd ? matchedProd.zone : 'Zone C · Rack 05',
+              rackShelf: matchedProd ? `${matchedProd.rack} · ${matchedProd.bin}` : 'Rack C01 · Shelf 1',
+              approvedQty: item.qty,
+              pickedQty: 0,
+              remainingQty: item.qty,
+              status: 'Pending',
+              progress: 0,
+              fefoCompliant: true,
+            }
+          })
+          return [...newTasks, ...prev]
+        })
+      },
+
+      assignPickingStaff(taskId, staffName) {
+        setPickingTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? { ...t, assignedStaff: staffName } : t))
+        )
+      },
+
+      startPickingTask(taskId) {
+        setPickingTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'In Progress' } : t))
+        )
+      },
+
+      confirmPickedQty(taskId, qty) {
+        setPickingTasks((prev) =>
+          prev.map((t) => {
+            if (t.id !== taskId) return t
+            const nextPicked = Math.min(t.approvedQty, qty)
+            const nextRemaining = Math.max(0, t.approvedQty - nextPicked)
+            const nextProgress = Math.round((nextPicked / t.approvedQty) * 100)
+            const nextStatus: PickingTask['status'] = nextRemaining === 0 ? 'Picked' : 'In Progress'
+            return {
+              ...t,
+              pickedQty: nextPicked,
+              remainingQty: nextRemaining,
+              progress: nextProgress,
+              status: nextStatus,
+            }
+          })
+        )
+      },
+
+      reportPickingDiscrepancy(taskId, note) {
+        setPickingTasks((prev) =>
+          prev.map((t) =>
+            t.id === taskId ? { ...t, status: 'Discrepancy', discrepancyNote: note } : t
+          )
+        )
+      },
+
+      verifyPickingTask(taskId) {
+        setPickingTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'Picked' } : t))
+        )
+      },
+
+      startPackingTask(taskId) {
+        setPickingTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'Packing' } : t))
+        )
+      },
+
+      completePackingTask(taskId) {
+        const slipId = `PSL-${Date.now().toString().slice(-4)}`
+        setPickingTasks((prev) =>
+          prev.map((t) =>
+            t.id === taskId
+              ? { ...t, status: 'Packed', packingSlipId: t.packingSlipId || slipId }
+              : t
+          )
+        )
+      },
+
+      markReadyForDispatch(taskId) {
+        setPickingTasks((prev) =>
+          prev.map((t) =>
+            t.id === taskId ? { ...t, status: 'Ready for Dispatch' } : t
+          )
+        )
+      },
+
+      completeFulfillmentTask(taskId) {
+        setPickingTasks((prev) =>
+          prev.map((t) => {
+            if (t.id !== taskId) return t
+            return { ...t, status: 'Completed' }
+          })
+        )
       },
 
       rejectBranchRequest(requestId, reason) {

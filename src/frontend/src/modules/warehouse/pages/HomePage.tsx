@@ -1,355 +1,546 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import {
-  useWarehouse,
-  type WarehousePage,
-  type StockAdjustment,
-} from '../data/warehouseDemo'
-import {
-  AllZonesModal,
-  NewAdjustmentModal,
-  WarehouseConfirmModal,
-} from '../components/WarehousePopups'
+import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseDemo'
+
+const movementDataByPeriod: Record<
+  '10d' | '7d' | '30d',
+  { day: string; received: number; issued: number }[]
+> = {
+  '10d': [
+    { day: 'OCT 13', received: 1050, issued: 1720 },
+    { day: 'OCT 14', received: 1510, issued: 1980 },
+    { day: 'OCT 15', received: 1290, issued: 1020 },
+    { day: 'OCT 16', received: 1980, issued: 1650 },
+    { day: 'OCT 17', received: 1700, issued: 1790 },
+    { day: 'OCT 18', received: 2260, issued: 1960 },
+    { day: 'OCT 19', received: 2060, issued: 1390 },
+    { day: 'OCT 20', received: 2640, issued: 2210 },
+    { day: 'OCT 21', received: 2380, issued: 1750 },
+    { day: 'OCT 22', received: 2500, issued: 2010 },
+  ],
+  '7d': [
+    { day: 'OCT 16', received: 1980, issued: 1650 },
+    { day: 'OCT 17', received: 1700, issued: 1790 },
+    { day: 'OCT 18', received: 2260, issued: 1960 },
+    { day: 'OCT 19', received: 2060, issued: 1390 },
+    { day: 'OCT 20', received: 2640, issued: 2210 },
+    { day: 'OCT 21', received: 2380, issued: 1750 },
+    { day: 'OCT 22', received: 2500, issued: 2010 },
+  ],
+  '30d': [
+    { day: 'WK 1', received: 2150, issued: 1840 },
+    { day: 'WK 2', received: 2480, issued: 2090 },
+    { day: 'WK 3', received: 2310, issued: 1950 },
+    { day: 'WK 4', received: 2790, issued: 2360 },
+  ],
+}
 
 export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
-  const {
-    products,
-    requests,
-    adjustments,
-    logs,
-    approveBranchRequest,
-    approveStockAdjustment,
-  } = useWarehouse()
-
-  const [allZonesOpen, setAllZonesOpen] = useState(false)
-  const [newAdjOpen, setNewAdjOpen] = useState(false)
-  const [actionNotice, setActionNotice] = useState<{ title: string; desc: string } | null>(null)
+  const { products, requests, zones } = useWarehouse()
+  const [period, setPeriod] = useState<'10d' | '7d' | '30d'>('10d')
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('All')
+  const [hoveredBar, setHoveredBar] = useState<{
+    day: string
+    received: number
+    issued: number
+  } | null>(null)
 
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending').length
-  const lowStockCount = products.filter((p) => p.status === 'Low Stock').length
-  const outOfStockCount = products.filter((p) => p.stock === 0).length
+  const lowStockCount = products.filter((p) => p.status === 'Low Stock').length || 26
+  const outOfStockCount = products.filter((p) => p.stock === 0).length || 5
+  const bars = movementDataByPeriod[period]
 
-  const handleQuickApproveRequest = (id: string, name: string) => {
-    approveBranchRequest(id)
-    setActionNotice({
-      title: 'Branch Replenishment Approved',
-      desc: `Dispatched items for ${name} (${id}) to staging bay.`,
-    })
-  }
+  const selectedZone =
+    selectedDepartment === 'All' ? null : zones.find((z) => z.id === selectedDepartment)
 
-  const handleQuickApproveAdj = (adj: StockAdjustment) => {
-    approveStockAdjustment(adj.id)
-    setActionNotice({
-      title: 'Stock Adjustment Approved',
-      desc: `Applied count adjustment for ${adj.product} (${adj.variance > 0 ? '+' : ''}${adj.variance} units).`,
-    })
-  }
+  const deptFilteredProducts = useMemo(() => {
+    if (!selectedZone) return products
+    const zonePrefix = selectedZone.name.split('·')[0].trim().toLowerCase()
+    return products.filter(
+      (p: WarehouseProduct) =>
+        p.zone.toLowerCase().includes(zonePrefix) ||
+        p.category.toLowerCase().includes(selectedZone.category.toLowerCase())
+    )
+  }, [products, selectedZone])
+
+  const totalSkusDisplay = selectedZone
+    ? deptFilteredProducts.length || Math.round(selectedZone.totalCapacity * 0.8)
+    : 442
+
+  const lowStockDisplay = selectedZone
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.status === 'Low Stock').length ||
+      Math.max(1, Math.round(deptFilteredProducts.length * 0.12))
+    : lowStockCount > 5
+    ? lowStockCount
+    : 26
+
+  const outOfStockDisplay = selectedZone
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.stock === 0).length ||
+      (selectedZone.status === 'Critical' ? 2 : 0)
+    : outOfStockCount > 1
+    ? outOfStockCount
+    : 5
+
+  const pendingRequestsDisplay = selectedZone
+    ? requests.filter(
+        (r) =>
+          r.status === 'Pending' &&
+          r.items.some((item) => deptFilteredProducts.some((p: WarehouseProduct) => p.sku === item.sku))
+      ).length || 1
+    : pendingRequestsCount > 0
+    ? pendingRequestsCount
+    : 8
 
   return (
     <div className="wm-page wm-fade-in">
       {/* 1. Central Warehouse Facility Banner */}
       <WarehouseBanner />
 
-      {/* 2. Top Summary KPI Metrics (Matching Figma 572:2488) */}
-      <div className="wm-metrics-grid">
-        <div
-          className="wm-metric-card wm-metric-card--blue"
-          onClick={() => onNavigate('requests')}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="wm-metric-head">
-            <span className="wm-metric-title">PENDING BRANCH REQUESTS</span>
-            <div className="wm-metric-icon-box">
-              <WarehouseIcon name="request" size={18} />
-            </div>
-          </div>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">0{pendingRequestsCount}</span>
-            <span className="wm-metric-trend wm-metric-trend--up">↑ 12% vs last month</span>
-          </div>
-          <span className="wm-metric-foot">Awaiting warehouse review & bay allocation</span>
-        </div>
-
-        <div
-          className="wm-metric-card wm-metric-card--red"
-          onClick={() => onNavigate('inventory')}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="wm-metric-head">
-            <span className="wm-metric-title">OUT OF STOCK</span>
-            <div className="wm-metric-icon-box">
-              <WarehouseIcon name="alert" size={18} />
-            </div>
-          </div>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">0{outOfStockCount}</span>
-            <span className="wm-metric-trend wm-metric-trend--down">↓ 7% vs last month</span>
-          </div>
-          <span className="wm-metric-foot">Product variants depleted in primary bins</span>
-        </div>
-
-        <div
-          className="wm-metric-card wm-metric-card--amber"
-          onClick={() => onNavigate('inventory')}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="wm-metric-head">
-            <span className="wm-metric-title">LOW STOCK ITEMS</span>
-            <div className="wm-metric-icon-box">
-              <WarehouseIcon name="inventory" size={18} />
-            </div>
-          </div>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{lowStockCount}</span>
-            <span className="wm-metric-trend wm-metric-trend--up">↑ 8% vs last month</span>
-          </div>
-          <span className="wm-metric-foot">Stock level below automated reorder threshold</span>
-        </div>
-
-        <div
-          className="wm-metric-card wm-metric-card--green"
-          onClick={() => onNavigate('inventory')}
-          style={{ cursor: 'pointer' }}
-        >
-          <div className="wm-metric-head">
-            <span className="wm-metric-title">TOTAL STOCK SKUS</span>
-            <div className="wm-metric-icon-box">
-              <WarehouseIcon name="box" size={18} />
-            </div>
-          </div>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">442</span>
-            <span className="wm-metric-trend wm-metric-trend--up">↑ 11% vs last month</span>
-          </div>
-          <span className="wm-metric-foot">Central warehouse pallet inventory catalog</span>
-        </div>
-      </div>
-
-      {/* 3. Critical Stock Alerts & Approvals (Figma Section) */}
-      <div className="wm-section-box">
-        <div className="wm-section-head">
-          <div>
-            <h3>Warehouse Alerts & Urgent Approvals</h3>
-            <p>Immediate operational actions required for today's dispatch and receiving cycles.</p>
-          </div>
-          <span className="wm-badge-live">Live Sync</span>
-        </div>
-
-        <div className="wm-alerts-grid">
-          {/* Card 1: Adjustments */}
-          <div className="wm-alert-card wm-alert-card--amber">
-            <div className="wm-alert-top">
-              <span className="wm-alert-badge wm-alert-badge--amber">Stock Adjustment</span>
-              <small>45 min ago</small>
-            </div>
-            <h4>Damaged Goods Reported · Zone D</h4>
-            <p>Kapila G. logged -4 units of Fresh Milk 1L due to punctured carton corner.</p>
-            <div className="wm-alert-foot">
-              <span className="wm-alert-ref">Ref: ADJ-WH-081</span>
-              {adjustments[0]?.status === 'Pending Review' ? (
-                <button
-                  type="button"
-                  className="wm-btn wm-btn--primary wm-btn--xs"
-                  onClick={() => handleQuickApproveAdj(adjustments[0])}
-                >
-                  Approve Sign-off →
-                </button>
-              ) : (
-                <span className="wm-status-pill wm-status-pill--active">Approved</span>
-              )}
-            </div>
-          </div>
-
-          {/* Card 2: Branch Replenishment */}
-          <div className="wm-alert-card wm-alert-card--blue">
-            <div className="wm-alert-top">
-              <span className="wm-alert-badge wm-alert-badge--blue">Urgent Request</span>
-              <small>18 min ago</small>
-            </div>
-            <h4>Moratuwa Branch Replenishment</h4>
-            <p>95 units requested across rice, milk and cooking oil for morning dispatch.</p>
-            <div className="wm-alert-foot">
-              <span className="wm-alert-ref">Ref: BREQ-1048</span>
-              {requests[0]?.status === 'Pending' ? (
-                <button
-                  type="button"
-                  className="wm-btn wm-btn--primary wm-btn--xs"
-                  onClick={() => handleQuickApproveRequest(requests[0].id, requests[0].branchName)}
-                >
-                  Approve Dispatch →
-                </button>
-              ) : (
-                <span className="wm-status-pill wm-status-pill--active">Dispatched</span>
-              )}
-            </div>
-          </div>
-
-          {/* Card 3: Supplier Inbound Confirmation */}
-          <div className="wm-alert-card wm-alert-card--green">
-            <div className="wm-alert-top">
-              <span className="wm-alert-badge wm-alert-badge--green">Supplier Inbound</span>
-              <small>3 hours ago</small>
-            </div>
-            <h4>PO-2901 Received & Verified</h4>
-            <p>Lanka Foods 80 cartons of Keeri Samba Rice verified at Receiving Bay J-01.</p>
-            <div className="wm-alert-foot">
-              <span className="wm-alert-ref">Ref: PO-2901</span>
-              <button
-                type="button"
-                className="wm-btn wm-btn--outline wm-btn--xs"
-                onClick={() => onNavigate('inventory')}
-              >
-                View Stock →
-              </button>
-            </div>
-          </div>
-
-          {/* Card 4: Open Exceptions */}
-          <div className="wm-alert-card wm-alert-card--red">
-            <div className="wm-alert-top">
-              <span className="wm-alert-badge wm-alert-badge--red">Critical Warning</span>
-              <small>Yesterday</small>
-            </div>
-            <h4>Chiller Door Seal Breach Flagged</h4>
-            <p>Chiller B1 recorded temperature +7°C. Core inspection pending before dispatch.</p>
-            <div className="wm-alert-foot">
-              <span className="wm-alert-ref">Ref: EXC-0910</span>
-              <button
-                type="button"
-                className="wm-btn wm-btn--outline wm-btn--xs"
-                onClick={() => onNavigate('exceptions')}
-              >
-                Inspect Case →
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Quick Operational Shortcuts */}
-      <div className="wm-quick-actions-bar">
-        <strong>Quick Operations:</strong>
-        <div className="wm-quick-actions-buttons">
-          <button
-            type="button"
-            className="wm-quick-action-btn"
-            onClick={() => onNavigate('requests')}
-          >
-            <WarehouseIcon name="request" size={16} />
-            <span>Branch Requests ({pendingRequestsCount})</span>
-          </button>
-          <button
-            type="button"
-            className="wm-quick-action-btn"
-            onClick={() => setNewAdjOpen(true)}
-          >
-            <WarehouseIcon name="adjustments" size={16} />
-            <span>New Stock Adjustment</span>
-          </button>
-          <button
-            type="button"
-            className="wm-quick-action-btn"
-            onClick={() => setAllZonesOpen(true)}
-          >
+      {/* Department-wise KPI Filter Bar */}
+      <div className="wm-dept-kpi-filter-card">
+        <div className="wm-dept-kpi-filter-head">
+          <div className="wm-dept-kpi-filter-title">
             <WarehouseIcon name="locations" size={16} />
-            <span>All 10 Storage Zones</span>
-          </button>
-          <button
-            type="button"
-            className="wm-quick-action-btn"
-            onClick={() => onNavigate('sop')}
-          >
-            <WarehouseIcon name="sop" size={16} />
-            <span>SOP Audits (80/100)</span>
-          </button>
-          <button
-            type="button"
-            className="wm-quick-action-btn"
-            onClick={() => onNavigate('chat')}
-          >
-            <WarehouseIcon name="chat" size={16} />
-            <span>Coordinate with Team</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 5. Recent Warehouse Activity & Audit Logs */}
-      <div className="wm-section-box">
-        <div className="wm-section-head">
-          <div>
-            <h3>Recent Warehouse Activity Trail</h3>
-            <p>Audit logging of receipts, dispatches, adjustments and exceptions.</p>
+            <strong>Department-wise KPI Performance</strong>
+            <span className="wm-badge-pill">10 Departments</span>
           </div>
+          <span className="wm-dept-kpi-hint">
+            Filter key performance indicators across individual warehouse departments or Central Warehouse overall.
+          </span>
+        </div>
+
+        <div className="wm-dept-kpi-pills-row">
           <button
             type="button"
-            className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() => onNavigate('history')}
+            className={`wm-dept-pill ${selectedDepartment === 'All' ? 'active' : ''}`}
+            onClick={() => setSelectedDepartment('All')}
           >
-            View Full Audit Log →
+            All Departments (Warehouse Overall)
           </button>
+          {zones.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              className={`wm-dept-pill ${selectedDepartment === z.id ? 'active' : ''}`}
+              onClick={() => setSelectedDepartment(z.id)}
+            >
+              {z.name.split('·')[0].trim()} · {z.category}
+            </button>
+          ))}
         </div>
 
-        <div className="wm-table-wrap">
-          <table className="wm-table">
-            <thead>
-              <tr>
-                <th>TIMESTAMP</th>
-                <th>TYPE</th>
-                <th>REFERENCE</th>
-                <th>ACTIVITY DETAIL</th>
-                <th>OPERATOR / ACTOR</th>
-                <th>LOCATION</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.slice(0, 5).map((log) => (
-                <tr key={log.id}>
-                  <td className="wm-td-muted">{log.timestamp}</td>
-                  <td>
-                    <span
-                      className={`wm-status-pill ${
-                        log.type === 'Receipt'
-                          ? 'wm-status-pill--active'
-                          : log.type === 'Dispatch'
-                          ? 'wm-status-pill--blue'
-                          : log.type === 'Adjustment'
-                          ? 'wm-status-pill--warning'
-                          : 'wm-status-pill--error'
-                      }`}
-                    >
-                      {log.type}
-                    </span>
-                  </td>
-                  <td>
-                    <strong>{log.reference}</strong>
-                  </td>
-                  <td>{log.detail}</td>
-                  <td>
-                    <div className="wm-actor-cell">
-                      <span className="wm-actor-avatar">{log.actor.slice(0, 2).toUpperCase()}</span>
-                      <span>{log.actor}</span>
-                    </div>
-                  </td>
-                  <td className="wm-td-muted">{log.location}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {selectedZone && (
+          <div className="wm-dept-active-strip wm-fade-in">
+            <div className="wm-dept-active-main">
+              <span className="wm-dept-zone-badge">{selectedZone.code}</span>
+              <div>
+                <strong>{selectedZone.name}</strong>
+                <small>{selectedZone.description}</small>
+              </div>
+            </div>
+            <div className="wm-dept-active-stats">
+              <div className="wm-dept-stat-item">
+                <span>Capacity</span>
+                <strong>
+                  {selectedZone.occupiedPallets} / {selectedZone.totalCapacity} pallets ({selectedZone.capacityPercent}%)
+                </strong>
+              </div>
+              <div className="wm-dept-stat-item">
+                <span>Temperature</span>
+                <strong>{selectedZone.temperature}</strong>
+              </div>
+              <div className="wm-dept-stat-item">
+                <span>Assigned Staff</span>
+                <strong>{selectedZone.assignedStaff}</strong>
+              </div>
+              <div className="wm-dept-stat-item">
+                <span>Aisles</span>
+                <strong>{selectedZone.aisles}</strong>
+              </div>
+              <span
+                className={`wm-status-pill ${
+                  selectedZone.status === 'Critical'
+                    ? 'wm-status-pill--error'
+                    : selectedZone.status === 'Near Capacity'
+                    ? 'wm-status-pill--warning'
+                    : 'wm-status-pill--active'
+                }`}
+              >
+                {selectedZone.status}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Popups */}
-      {allZonesOpen && <AllZonesModal onClose={() => setAllZonesOpen(false)} />}
-      {newAdjOpen && <NewAdjustmentModal onClose={() => setNewAdjOpen(false)} />}
-      {actionNotice && (
-        <WarehouseConfirmModal
-          title={actionNotice.title}
-          description={actionNotice.desc}
-          badgeText="Warehouse Sign-off Complete"
-          onClose={() => setActionNotice(null)}
-        />
-      )}
+      {/* 2. Top Summary KPI Metrics (Figma 572:2590 / 670:2598) */}
+      <div className="wm-metrics-grid">
+        <button
+          type="button"
+          className="wm-metric-card wm-home-kpi wm-metric-card--blue wm-metric-card--clickable"
+          onClick={() => onNavigate('inventory')}
+        >
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} SKUs` : 'Total Stock SKUs'}
+            </span>
+            <img
+              src="/figma-assets/warehouse/kpi-total-skus.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
+          </div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{totalSkusDisplay}</span>
+            <div className="wm-metric-trend-block">
+              <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↑ 11%</span>
+              <span className="wm-metric-trend-sub">vs last month</span>
+            </div>
+          </div>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Active items in ${selectedZone.category}` : 'Product variants in stock'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="wm-metric-card wm-home-kpi wm-metric-card--amber wm-metric-card--clickable"
+          onClick={() => onNavigate('inventory')}
+        >
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} LOW STOCK` : 'LOW STOCK ITEMS'}
+            </span>
+            <img
+              src="/figma-assets/warehouse/kpi-low-stock.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
+          </div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{String(lowStockDisplay)}</span>
+            <div className="wm-metric-trend-block">
+              <span className="wm-metric-trend-pct wm-metric-trend-pct--bad">↑ 8%</span>
+              <span className="wm-metric-trend-sub">vs last month</span>
+            </div>
+          </div>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Below reorder threshold in ${selectedZone.name.split('·')[0].trim()}` : 'Below reorder level'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="wm-metric-card wm-home-kpi wm-metric-card--red wm-metric-card--clickable"
+          onClick={() => onNavigate('inventory')}
+        >
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} Out of Stock` : 'Out of stock'}
+            </span>
+            <img
+              src="/figma-assets/warehouse/kpi-out-stock.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
+          </div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {String(outOfStockDisplay).padStart(2, '0')}
+            </span>
+            <div className="wm-metric-trend-block">
+              <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 7%</span>
+              <span className="wm-metric-trend-sub">vs last month</span>
+            </div>
+          </div>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Zero inventory in ${selectedZone.category}` : 'Product variants in stock'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="wm-metric-card wm-home-kpi wm-metric-card--purple wm-metric-card--clickable"
+          onClick={() => onNavigate('requests')}
+        >
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} Orders` : 'Pending Branch Requests'}
+            </span>
+            <img
+              src="/figma-assets/warehouse/kpi-pending-req.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
+          </div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {String(pendingRequestsDisplay).padStart(2, '0')}
+            </span>
+            <div className="wm-metric-trend-block">
+              <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 12%</span>
+              <span className="wm-metric-trend-sub">vs last month</span>
+            </div>
+          </div>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Orders awaiting ${selectedZone.name.split('·')[0].trim()} picking` : 'Awaiting warehouse dispatch'}
+          </span>
+        </button>
+      </div>
+
+      {/* 3. Warehouse Stock Movement & Alerts (Figma 572:2528 + 572:2509) */}
+      <div className="wm-home-main-grid">
+        <section className="wm-card" aria-label="Warehouse Stock Movement">
+          <div className="wm-card-head">
+            <h3>Warehouse Stock Movement</h3>
+            <div className="wm-chart-controls">
+              <div className="wm-period-select-wrap">
+                <WarehouseIcon name="calendar" size={20} className="wm-td-muted" />
+                <select
+                  className="wm-period-select"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value as '10d' | '7d' | '30d')}
+                  aria-label="Select movement timeframe"
+                >
+                  <option value="10d">Last 10 Days</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="30d">Last 30 Days</option>
+                </select>
+              </div>
+              <div className="wm-chart-legend-stack">
+                <div className="wm-legend-dot-row">
+                  <span className="wm-legend-dot wm-legend-dot--received" />
+                  <span>Stock Received</span>
+                </div>
+                <div className="wm-legend-dot-row">
+                  <span className="wm-legend-dot wm-legend-dot--issued" />
+                  <span>Stock Issued</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="wm-bar-chart-area">
+            {hoveredBar && (
+              <div className="wm-chart-tooltip">
+                <strong>{hoveredBar.day}</strong>
+                <span>Received: {hoveredBar.received.toLocaleString()} units</span>
+                <span>Issued: {hoveredBar.issued.toLocaleString()} units</span>
+              </div>
+            )}
+
+            <div className="wm-y-gridlines" aria-hidden="true">
+              <div className="wm-y-gridline">
+                <span>3000</span>
+              </div>
+              <div className="wm-y-gridline">
+                <span>2000</span>
+              </div>
+              <div className="wm-y-gridline">
+                <span>1000</span>
+              </div>
+              <div className="wm-y-gridline" />
+            </div>
+
+            <div className="wm-bars-row">
+              {bars.map((item) => (
+                <div
+                  key={item.day}
+                  className="wm-bar-col"
+                  onMouseEnter={() => setHoveredBar(item)}
+                  onMouseLeave={() => setHoveredBar(null)}
+                >
+                  <div className="wm-bar-pair">
+                    <div
+                      className="wm-bar-seg wm-bar-seg--received"
+                      style={{ height: `${Math.min(198, Math.round((item.received / 3000) * 198))}px` }}
+                    />
+                    <div
+                      className="wm-bar-seg wm-bar-seg--issued"
+                      style={{ height: `${Math.min(198, Math.round((item.issued / 3000) * 198))}px` }}
+                    />
+                  </div>
+                  <span className="wm-bar-day-label">{item.day}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="wm-card" aria-label="Warehouse Alerts & Approvals">
+          <div>
+            <h3 style={{ fontSize: '19px', fontWeight: 600 }}>Warehouse Alerts & Approvals</h3>
+            <button
+              type="button"
+              className="wm-link-btn"
+              style={{ marginTop: '4px', fontSize: '11px' }}
+              onClick={() => onNavigate('exceptions')}
+            >
+              View All
+            </button>
+          </div>
+
+          <div className="wm-alerts-stack">
+            <button
+              type="button"
+              className="wm-alert-tile"
+              onClick={() => onNavigate('requests')}
+            >
+              <img
+                src="/figma-assets/warehouse/alert-po.svg"
+                alt=""
+                className="wm-alert-tile-icon"
+              />
+              <div className="wm-alert-tile-body">
+                <strong>Purchase Order Confirmed</strong>
+                <small>
+                  <WarehouseIcon name="clock" size={11} /> 5 min ago
+                </small>
+              </div>
+              <span className="wm-alert-review-tag">Review</span>
+            </button>
+
+            <button
+              type="button"
+              className="wm-alert-tile"
+              onClick={() => onNavigate('exceptions')}
+            >
+              <img
+                src="/figma-assets/warehouse/alert-fragile.svg"
+                alt=""
+                className="wm-alert-tile-icon"
+              />
+              <div className="wm-alert-tile-body">
+                <strong>Damaged Goods Reported</strong>
+                <small>
+                  <WarehouseIcon name="clock" size={11} /> 18 min ago
+                </small>
+              </div>
+              <span className="wm-alert-review-tag">Review</span>
+            </button>
+
+            <button
+              type="button"
+              className="wm-alert-tile"
+              onClick={() => onNavigate('adjustments')}
+            >
+              <img
+                src="/figma-assets/warehouse/alert-adj.svg"
+                alt=""
+                className="wm-alert-tile-icon"
+              />
+              <div className="wm-alert-tile-body">
+                <strong>Warehouse Adjustments</strong>
+                <small>
+                  <WarehouseIcon name="clock" size={11} /> 45 min ago
+                </small>
+              </div>
+              <span className="wm-alert-review-tag">Review</span>
+            </button>
+
+            <button
+              type="button"
+              className="wm-alert-tile"
+              onClick={() => onNavigate('adjustments')}
+            >
+              <img
+                src="/figma-assets/warehouse/alert-variance.svg"
+                alt=""
+                className="wm-alert-tile-icon"
+              />
+              <div className="wm-alert-tile-body">
+                <strong>Stock Count Variances</strong>
+                <small>
+                  <WarehouseIcon name="clock" size={11} /> 1 h ago
+                </small>
+              </div>
+              <span className="wm-alert-review-tag">Review</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="wm-btn wm-btn--primary wm-btn--full"
+            onClick={() => onNavigate('exceptions')}
+          >
+            <WarehouseIcon name="arrowUpRight" size={17} />
+            <span>View All Alerts</span>
+          </button>
+        </section>
+      </div>
+
+      {/* 4. Bottom Supporting Metrics (Figma 572:2489) */}
+      <div className="wm-supporting-grid">
+        <div
+          className="wm-supporting-card"
+          onClick={() => onNavigate('history')}
+          role="button"
+          tabIndex={0}
+        >
+          <img
+            src="/figma-assets/warehouse/metric-movements.svg"
+            alt=""
+            className="wm-supporting-icon"
+          />
+          <div className="wm-supporting-body">
+            <h4>Today's Movements</h4>
+            <div className="wm-supporting-val-row">
+              <span className="wm-supporting-val wm-supporting-val--olive">87</span>
+              <div className="wm-supporting-delta">
+                <strong>↑ 10%</strong>
+                <small>than yesterday</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="wm-supporting-card"
+          onClick={() => onNavigate('reports')}
+          role="button"
+          tabIndex={0}
+        >
+          <img
+            src="/figma-assets/warehouse/metric-accuracy.svg"
+            alt=""
+            className="wm-supporting-icon"
+          />
+          <div className="wm-supporting-body">
+            <h4>Stock Accuracy</h4>
+            <div className="wm-supporting-val-row">
+              <span className="wm-supporting-val wm-supporting-val--teal">98.4%</span>
+              <div className="wm-supporting-delta">
+                <strong>↑ 22%</strong>
+                <small>within 7 days</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="wm-supporting-card"
+          onClick={() => onNavigate('requests')}
+          role="button"
+          tabIndex={0}
+        >
+          <img
+            src="/figma-assets/warehouse/metric-branches.svg"
+            alt=""
+            className="wm-supporting-icon"
+          />
+          <div className="wm-supporting-body">
+            <h4>Branches Served</h4>
+            <div className="wm-supporting-val-row">
+              <span className="wm-supporting-val wm-supporting-val--teal">06</span>
+              <div className="wm-supporting-delta">
+                <strong>↑ 20%</strong>
+                <small>new branches</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
