@@ -5,7 +5,7 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal, ZoneFilterModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff, type RelocationTask } from '../warehouseStaffDemo'
+import { useWarehouseStaff, type RelocationTask } from '../warehouseStaffStore'
 
 export function Locations() {
   const { products, relocationTasks, confirmRelocation } = useWarehouseStaff()

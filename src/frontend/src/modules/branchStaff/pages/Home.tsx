@@ -1,4 +1,5 @@
-import { useStaff, type StaffPage } from '../staffDemo'
+import { useStaff } from '../staffStore'
+import type { StaffPage } from '../staffTypes'
 import { StaffTitle,StaffMetrics,StaffPanel,StaffPill } from '../components/StaffChrome'
 export function Home({navigate}:{navigate:(p:StaffPage)=>void}){
  const {tasks,activities,changeTask}=useStaff();return <>

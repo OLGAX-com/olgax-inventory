@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BranchBanner } from '../components/BranchBanner'
-import { total, type StockRequest, type RequestStatus } from '../data/portalDemo'
+import { total, type StockRequest, type RequestStatus } from '../data/portalData'
 
 export function PageFrame({title,subtitle,children,tag,overview=true,header=true}:{title:string;subtitle:string;children:ReactNode;tag?:string;overview?:boolean;header?:boolean}){
  return <div className="bm-home bm-pages">{overview&&<BranchBanner/>}{header&&<div className="bp-title"><div><h1>{title}</h1><p>{subtitle}</p></div>{tag&&<span className="bp-title-tag">{tag}</span>}</div>}{children}</div>

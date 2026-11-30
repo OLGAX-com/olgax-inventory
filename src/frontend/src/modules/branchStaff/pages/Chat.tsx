@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStaff } from '../staffDemo'
+import { useStaff } from '../staffStore'
 import { StaffTitle } from '../components/StaffChrome'
 const directory=[{name:'Sandeepa Dilmina',username:'@sandeepa.dilmina',role:'Branch Manager · Moratuwa'},{name:'Himath Kaveesha',username:'@himath.kaveesha',role:'Admin'},{name:'Amaya Perera',username:'@amaya.perera',role:'Assistant Manager'},{name:'Demo Supplier',username:'@demo.supplier',role:'Supplier'}]
 export function Chat(){const {chats,addChatMessage,addChat}=useStaff();const [selected,setSelected]=useState('sandeepa');const [search,setSearch]=useState('');const [message,setMessage]=useState('');const [newChat,setNewChat]=useState(false);const [lookup,setLookup]=useState('');const active=chats.find(x=>x.id===selected)??chats[0];const found=directory.filter(x=>x.username.toLowerCase().includes(lookup.toLowerCase())||x.name.toLowerCase().includes(lookup.toLowerCase()));function send(){if(!message.trim())return;addChatMessage(active.id,message.trim());setMessage('')}

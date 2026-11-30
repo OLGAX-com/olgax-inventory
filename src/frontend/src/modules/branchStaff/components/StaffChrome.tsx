@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BranchIcon, type BranchIconName } from '../../branch/components/BranchIcon'
-import { useStaff, type StaffPage } from '../staffDemo'
+import { useStaff } from '../staffStore'
+import type { StaffPage } from '../staffTypes'
 import { StaffNotifications } from './StaffNotifications'
 
 const menu: {id:StaffPage;label:string;icon:BranchIconName}[]=[

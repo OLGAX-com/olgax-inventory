@@ -3,7 +3,7 @@ import {
   useWarehouseStaff,
   type WarehouseSopFinding,
   type WarehouseStaffPage,
-} from '../warehouseStaffDemo'
+} from '../warehouseStaffStore'
 import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseDemo'
+import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function SopPage() {

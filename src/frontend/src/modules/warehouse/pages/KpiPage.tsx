@@ -3,7 +3,7 @@ import { appMode } from '../../../app/config'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
-import { useWarehouse, type WarehousePage } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage } from '../data/warehouseStore'
 import { deriveManagerKpiInputs } from '../kpi/kpiDataAdapters'
 import {
   formatKpiValue,

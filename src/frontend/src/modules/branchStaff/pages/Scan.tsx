@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStaff } from '../staffDemo'
+import { useStaff } from '../staffStore'
 import { StaffTitle, StaffMetrics, StaffPanel, StaffPill, StaffDialog } from '../components/StaffChrome'
 export function Scan(){const {products,activities,exceptions,updateProduct,addException}=useStaff();const [sku,setSku]=useState('SKU-M01');const [barcode,setBarcode]=useState('');const [qty,setQty]=useState('50');const [reason,setReason]=useState('Stock count correction');const [dialog,setDialog]=useState('');const [error,setError]=useState('');const product=products.find(p=>p.sku===sku)||products[0];
  const [camera,setCamera]=useState(false)

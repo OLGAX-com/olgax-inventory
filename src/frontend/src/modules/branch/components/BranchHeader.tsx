@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BranchIcon } from './BranchIcon'
 import { BranchNotifications } from './BranchNotifications'
-import { branchNavigation, type BranchPage } from './BranchSidebar'
+import { branchNavigation, type BranchPage } from './branchNavigation'
 
 type Theme = 'light' | 'dark'
 export function BranchHeader({ username, theme, onThemeChange, onLogout, onNavigate, onMenuClick }: {

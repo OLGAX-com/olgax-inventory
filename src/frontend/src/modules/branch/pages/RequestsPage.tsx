@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { inventoryProducts, useBranchDemo, type StockLine, type StockRequest } from '../data/portalDemo'
+import { inventoryProducts, type StockLine, type StockRequest } from '../data/portalData'
+import { useBranchDemo } from '../data/branchDemoStore'
 import { PageFrame, Panel, RequestTable } from './Shared'
-import { showBranchPopup } from '../components/BranchPopup'
+import { showBranchPopup } from '../components/branchPopupEvents'
 const initial:StockLine[]=[{sku:'SKU-001',name:'Milk',quantity:24},{sku:'SKU-003',name:'Sugar',quantity:30}]
 export function RequestsPage(){
  const {requests,setRequests}=useBranchDemo();const [lines,setLines]=useState<StockLine[]>(initial),[feedback,setFeedback]=useState('')

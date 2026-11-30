@@ -4,7 +4,7 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
 
 export function Settings({
   theme,

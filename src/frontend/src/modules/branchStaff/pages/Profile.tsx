@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { useStaff, type StaffProfile } from '../staffDemo'
+import { useStaff } from '../staffStore'
+import type { StaffProfile } from '../staffTypes'
 import { StaffTitle, StaffPanel, StaffBanner, StaffDialog } from '../components/StaffChrome'
 export function Profile(){const {profile,setProfile}=useStaff();const [draft,setDraft]=useState(profile);const [success,setSuccess]=useState(false);const [error,setError]=useState('');const fileInput=useRef<HTMLInputElement>(null);const update=(key:keyof StaffProfile,value:string)=>setDraft(v=>({...v,[key]:value}));
  function field(label:string,key:keyof StaffProfile,type='text'){return <label key={key}>{label}<input value={draft[key]} type={type} onChange={e=>update(key,e.target.value)}/></label>}

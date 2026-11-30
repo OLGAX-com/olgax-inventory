@@ -32,7 +32,7 @@ const field = (label, value) => evaluate(`(() => { const label = [...document.qu
 const key = async (key, code, keyCode, modifiers = 0) => { await call('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, modifiers }); await call('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, modifiers }) }
 const close = () => key('Escape', 'Escape', 27)
 const submit = async () => { await evaluate('document.querySelector("dialog[open] form").requestSubmit()'); await pause(50) }
-const login = async () => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', 'demo.nethmi'); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
+const login = async () => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', 'himath.kaveesha'); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
 const branches = async () => { await evaluate('document.querySelectorAll(".av-admin-nav button")[3].click()'); await waitFor('document.querySelectorAll(".av-location-row").length > 0') }
 const row = id => `[data-location-id="${id}"]`
 const menu = async id => { await click(row(id) + ' .av-location-trigger'); await waitFor('!!document.querySelector(".av-location-menu[open]")') }

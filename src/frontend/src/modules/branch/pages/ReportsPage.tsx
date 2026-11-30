@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { saveCsv, useBranchDemo } from '../data/portalDemo'
+import { saveCsv } from '../data/portalData'
+import { useBranchDemo } from '../data/branchDemoStore'
 import { PageFrame, Panel } from './Shared'
-import { showBranchPopup } from '../components/BranchPopup'
+import { showBranchPopup } from '../components/branchPopupEvents'
 const periods=['14 Oct','15 Oct','16 Oct','17 Oct','18 Oct','19 Oct','20 Oct'],inbound=[1560,1840,1760,2200,2070,2370,2250],outbound=[1150,1390,1520,1290,1830,1650,1980]
 const reports=[['Inventory stock summary','Oct 2026','Stock level','20 Oct, 10:00'],['Stock movement analysis','14–20 Oct','Movement','20 Oct, 09:30'],['Expiry & wastage report','Oct 2026','Exceptions','20 Oct, 08:00'],['Low-stock replenishment','Oct 2026','Alerts','19 Oct, 16:20']]
 export function ReportsPage(){const {requests}=useBranchDemo();const [period,setPeriod]=useState('01 Oct – 20 Oct 2026'),[type,setType]=useState('All report types'),[category,setCategory]=useState('All categories'),[feedback,setFeedback]=useState('');const filtered=useMemo(()=>reports.filter(r=>(type==='All report types'||r[2]===type)&&(category==='All categories'||r[0].toLowerCase().includes(category.toLowerCase()))),[type,category]);const exportFile=(name='aurevix-branch-reports-demo.csv')=>{saveCsv(name,[['Report','Period','Type','Last updated'],...filtered]);setFeedback('');showBranchPopup({kind:'report',filename:name})};return <PageFrame title="Reports" subtitle="Review stock performance, branch activity and inventory trends." tag="Moratuwa Branch · BR_001">

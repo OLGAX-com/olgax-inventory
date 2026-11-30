@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStaff } from '../staffDemo'
+import { useStaff } from '../staffStore'
 import { StaffTitle, StaffMetrics, StaffPanel, StaffPill, StaffDialog } from '../components/StaffChrome'
 export function Requests(){const {requests,products,addRequest}=useStaff();const [sku,setSku]=useState('SKU-M01');const [qty,setQty]=useState('60');const [priority,setPriority]=useState('High');const [category,setCategory]=useState('Dairy');const [note,setNote]=useState('Fresh Milk stock is running low on Shelf A3. Current stock is 24 units, but demand is high. Please arrange replenishment before the next delivery cycle.');const [sent,setSent]=useState(false);const [error,setError]=useState('');const p=products.find(v=>v.sku===sku)??products[0];const [submitted,setSubmitted]=useState('');
  function send(){const n=Number(qty);if(!Number.isInteger(n)||n<=0){setError('Requested quantity must be a positive whole number.');return}if(!note.trim()){setError('Please enter a message for the Branch Manager.');return}const ref=`REQ-${Date.now().toString().slice(-5)}`;addRequest({id:ref,sku:p.sku,product:p.name,qty:n,priority,date:new Date().toLocaleString(),status:'Pending',note});setSubmitted(`${p.name} — ${n} units`);setSent(true);setError('')}

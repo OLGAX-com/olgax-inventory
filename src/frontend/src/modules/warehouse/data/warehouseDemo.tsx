@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type WarehousePage =
   | 'home'
@@ -1199,6 +1199,8 @@ function loadStorage<T>(key: string, fallback: T): T {
   return fallback
 }
 
+import { WarehouseContext } from './warehouseStore'
+
 /* ========================================================
    STORE INTERFACE
    ======================================================== */
@@ -1245,7 +1247,6 @@ export type WarehouseStore = {
   completeFulfillmentTask: (taskId: string) => void
 }
 
-const WarehouseContext = createContext<WarehouseStore | null>(null)
 
 export function WarehouseProvider({
   username = 'demo.pasindu',
@@ -1650,16 +1651,9 @@ export function WarehouseProvider({
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
     }),
-    [profile, products, requests, adjustments, zones, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, unreadNotificationsCount]
+    [profile, products, requests, adjustments, zones, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, unreadNotificationsCount]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>
 }
 
-export function useWarehouse(): WarehouseStore {
-  const ctx = useContext(WarehouseContext)
-  if (!ctx) {
-    throw new Error('useWarehouse must be used within WarehouseProvider')
-  }
-  return ctx
-}

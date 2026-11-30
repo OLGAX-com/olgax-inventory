@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Session } from '../../services/auth'
-import { WarehouseStaffProvider, type WarehouseStaffPage } from './warehouseStaffDemo'
+import { WarehouseStaffProvider } from './warehouseStaffDemo'
+import type { WarehouseStaffPage } from './warehouseStaffStore'
 import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'

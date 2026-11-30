@@ -4,7 +4,7 @@ import type {
   StorageZone,
   WarehouseException as ManagerException,
   WarehouseProduct as ManagerProduct,
-} from '../data/warehouseDemo'
+} from '../data/warehouseStore'
 import type {
   RelocationTask,
   WarehouseActivity,

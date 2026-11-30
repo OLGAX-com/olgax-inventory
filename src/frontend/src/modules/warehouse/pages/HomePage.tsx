@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
 
 const movementDataByPeriod: Record<
   '10d' | '7d' | '30d',

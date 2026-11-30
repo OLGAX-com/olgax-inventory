@@ -1,7 +1,7 @@
 // STAFF_NOTIFICATION_LOGIN_RESET_V3: read/unread state is scoped to current sign-in.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BranchIcon } from '../../branch/components/BranchIcon'
-import { useStaff } from '../staffDemo'
+import { useStaff } from '../staffStore'
 import '../staff-notifications.css'
 
 type NotificationTone = 'teal' | 'blue' | 'red' | 'amber'
@@ -75,7 +75,7 @@ export function StaffNotifications({ username, theme, closeWhen, onOpen }: Props
   }, [readTitles, storageKey])
 
   useEffect(() => {
-    if (closeWhen) setOpen(false)
+    if (closeWhen) queueMicrotask(() => setOpen(false))
   }, [closeWhen])
 
   useEffect(() => {

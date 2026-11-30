@@ -1,6 +1,3 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
-
 export type RequestStatus = 'Pending' | 'Approved' | 'Rejected'
 export type StockLine = { sku: string; name: string; quantity: number }
 export type StockRequest = { id: string; destination: string; date: string; items: StockLine[]; status: RequestStatus; actor: string }
@@ -52,25 +49,7 @@ export const seedChats:Conversation[] = [
   {id:'amaya',name:'Amaya Perera',username:'@amaya.perera',role:'Assistant Manager',initials:'AP',messages:[message('a1','them','Thanks for the update.','Mon')]},
   {id:'supplier',name:'Demo Supplier',username:'@demo.supplier',role:'Supplier',initials:'DS',messages:[message('s1','them','Quotation details received.','Sun')]}
 ]
-const seedStaffMessages:StaffMessage[] = [
-  {id:'SM-001',type:'Offer at sell-first',subject:'Offer at sell-first · 8–12%',recipient:'Sales & Cashiers',body:'Please prioritize the short-expiry items today.',date:'20 Oct 2026 · 09:45'},
-  {id:'SM-002',type:'Stop sale & remove',subject:'Stop sale & remove · 14 units',recipient:'Stock team',body:'Keep expired units isolated until the removal request is approved.',date:'19 Oct 2026 · 08:30'}
-]
-function getInitial<T>(key:string,fallback:T):T {try {const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as T:fallback}catch{return fallback}}
-function useDemoState<T>(key:string,initial:T):[T,Dispatch<SetStateAction<T>>]{
-  const [state,setState]=useState<T>(()=>getInitial(key,initial))
-  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{/* local storage can be unavailable */}},[key,state]);return [state,setState]
-}
-type DemoContext={requests:StockRequest[];setRequests:Dispatch<SetStateAction<StockRequest[]>>;staffMessages:StaffMessage[];setStaffMessages:Dispatch<SetStateAction<StaffMessage[]>>;profile:Profile;setProfile:Dispatch<SetStateAction<Profile>>;chats:Conversation[];setChats:Dispatch<SetStateAction<Conversation[]>>}
-const Context=createContext<DemoContext|null>(null)
-export function BranchDemoProvider({children}:{children:ReactNode}){
- const [requests,setRequests]=useDemoState('aurevix-bm-requests-v1',seedRequests)
- const [staffMessages,setStaffMessages]=useDemoState('aurevix-bm-staffmsgs-v1',seedStaffMessages)
- const [profile,setProfile]=useDemoState('aurevix-bm-profile-v1',seedProfile)
- const [chats,setChats]=useDemoState('aurevix-bm-chats-v1',seedChats)
- return <Context.Provider value={{requests,setRequests,staffMessages,setStaffMessages,profile,setProfile,chats,setChats}}>{children}</Context.Provider>
-}
-export function useBranchDemo(){const value=useContext(Context);if(!value)throw new Error('BranchDemoProvider missing');return value}
+
 export function saveCsv(filename:string,rows:(string|number)[][]){
  const csv='\uFEFF'+rows.map(row=>row.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n')
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)

@@ -1,22 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { StockLine } from '../data/portalDemo'
+
 import '../branch-popups.css'
 
-/** Frontend-only confirmation dialogs matching AUREVIX Figma response screens. */
-export type BranchPopup =
-  | { kind: 'request'; id: string; items: StockLine[] }
-  | { kind: 'staff-offer' | 'staff-removal'; recipient: string; subject: string }
-  | { kind: 'password' }
-  | { kind: 'profile'; name: string }
-  | { kind: 'report'; filename: string }
-  | { kind: 'warning'; title: string; description: string }
+import { POPUP_EVENT } from './branchPopupEvents'
+import type { BranchPopup } from './branchPopupTypes'
 
-const POPUP_EVENT = 'aurevix:branch-popup'
-
-export function showBranchPopup(detail: BranchPopup) {
-  window.dispatchEvent(new CustomEvent<BranchPopup>(POPUP_EVENT, { detail }))
-}
+export type { BranchPopup } from './branchPopupTypes'
 
 function Summary({ title, badge, children, footer }: { title: string; badge?: string; children: ReactNode; footer?: string }) {
   return <div className="bm-popup-summary">

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type StockAdjustment } from '../data/warehouseDemo'
+import { useWarehouse, type StockAdjustment } from '../data/warehouseStore'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function AdjustmentsPage() {

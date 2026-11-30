@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { WarehouseIcon } from './WarehouseIcons'
 import { warehouseNavigation } from './warehouseNav'
-import type { WarehousePage } from '../data/warehouseDemo'
+import type { WarehousePage } from '../data/warehouseStore'
 
 export function WarehouseSidebar({
   activePage,

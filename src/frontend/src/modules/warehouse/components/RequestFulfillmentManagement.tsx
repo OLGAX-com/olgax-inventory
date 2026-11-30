@@ -4,7 +4,7 @@ import {
   useWarehouse,
   type PickingTask,
   type WarehouseStaffMember,
-} from '../data/warehouseDemo'
+} from '../data/warehouseStore'
 
 export function RequestFulfillmentManagement() {
   const {

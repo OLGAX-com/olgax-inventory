@@ -38,7 +38,7 @@ const navigation: {id: Screen; name: string; icon: string}[] = [
   {id:'profile',name:'Profile',icon:'profile'}, {id:'settings',name:'Settings',icon:'settings'},
 ]
 
-export function SupplierModule({session: _session,theme,onThemeChange,onLogout}:{session:Session;theme:Theme;onThemeChange:(t:Theme)=>void;onLogout:()=>void}) {
+export function SupplierModule({theme,onThemeChange,onLogout}:{session:Session;theme:Theme;onThemeChange:(t:Theme)=>void;onLogout:()=>void}) {
   const [screen,setScreen] = useState<Screen>('home')
   const [mobileOpen,setMobileOpen]=useState(false)
   const [search,setSearch]=useState('')

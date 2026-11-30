@@ -7,7 +7,7 @@ import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import type { DemoSession, Session } from '../src/services/auth.ts'
 
-const identity = (): DemoSession => ({ mode: 'demo', user: { id: 'demo-Admin', username: 'demo.nethmi', roles: ['Admin'] } })
+const identity = (): DemoSession => ({ mode: 'demo', user: { id: 'demo-Admin', username: 'himath.kaveesha', roles: ['Admin'] } })
 const first = 'demo-BranchStaff', newRecipient = 'demo-PurchasingManager'
 const actions = (session: Session) => {
   const service = createAdminPrivateChatService(session)
@@ -34,15 +34,15 @@ test('A11 recipient directory uses existing registered identities only and carri
 test('A11 username normalization, validation, self prevention and registered-only lookup', async () => {
   assert.equal(normalizeChatUsername(' @NIMAL.KARIYAWASAM '), 'nimal.kariyawasam')
   for (const query of ['', '  ', '@', '@@nimal', 'has spaces', '<script>', 'x'.repeat(121)]) assert.ok(chatUsernameError(query))
-  assert.match(chatUsernameError('@DEMO.NETHMI', 'demo.nethmi')!, /yourself/)
+  assert.match(chatUsernameError('@HIMATH.KAVEESHA', 'himath.kaveesha')!, /yourself/)
   assert.equal(chatUsernameError('@nimal.kariyawasam'), null)
   const service = createAdminPrivateChatService(identity())
   assert.equal((await service.searchContacts(' @NIMAL '))[0].id, first)
-  assert.ok((await service.searchContacts('demo.')).length > 1)
+  assert.ok((await service.searchContacts('a')).length > 1)
   assert.deepEqual(await service.searchContacts('not.registered'), [])
   assert.deepEqual(await service.searchContacts('dilini.fernando'), [])
   assert.deepEqual(await service.searchContacts('amaya.perera'), [])
-  await assert.rejects(service.searchContacts('demo.nethmi'), /yourself/)
+  await assert.rejects(service.searchContacts('himath.kaveesha'), /yourself/)
   await assert.rejects(service.searchContacts(' '), /registered username/)
   await assert.rejects(service.searchContacts('not valid'), /registered username/)
 })
@@ -129,7 +129,7 @@ test('A11 never reads or writes browser storage or sends network requests, inclu
 })
 test('A11 denies every non-Admin role and unregistered/foreign Admin identity before returning data', async () => {
   for (const account of demoUsers.filter(user => user.role !== 'Admin')) for (const action of actions({ mode: 'demo', user: { id: `demo-${account.role}`, username: account.username, roles: [account.role] } })) await assert.rejects(action(), /Admin access/)
-  for (const user of [{ id: 'foreign-admin', username: 'demo.nethmi', roles: ['Admin'] }, { id: 'demo-Admin', username: 'unknown.admin', roles: ['Admin'] }]) for (const action of actions({ mode: 'demo', user })) await assert.rejects(action(), /registered authenticated/)
+  for (const user of [{ id: 'foreign-admin', username: 'himath.kaveesha', roles: ['Admin'] }, { id: 'demo-Admin', username: 'unknown.admin', roles: ['Admin'] }]) for (const action of actions({ mode: 'demo', user })) await assert.rejects(action(), /registered authenticated/)
 })
 test('A11 Real mode rejects all operations without demo fallback or a simulated delivery', async () => {
   for (const action of actions({ mode: 'real', accessToken: 'test-only-placeholder', user: identity().user })) await assert.rejects(action(), /backend is unavailable in REAL mode/)

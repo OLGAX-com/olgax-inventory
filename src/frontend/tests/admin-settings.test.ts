@@ -67,8 +67,8 @@ test('invalid settings save is atomic and rejects invalid notification or appear
   const service = createAdminSettingsService(session(), 'light'), before = await service.getSettings(), invalid = settings()
   invalid.profile.email = 'invalid'; invalid.notifications.email = true
   await assert.rejects(service.saveSettings(invalid), SettingsValidationError); assert.deepEqual(await service.getSettings(), before)
-  const badAppearance = { ...settings(), appearance: 'unknown' } as AccountSettingsData
-  assert.ok(validateSettings(badAppearance).appearance)
+  const badAppearance: unknown = { ...settings(), appearance: 'unknown' }
+  assert.ok(validateSettings(badAppearance as AccountSettingsData).appearance)
   const badNotification = settings(); delete (badNotification.notifications as Partial<typeof badNotification.notifications>).email
   assert.ok(validateSettings(badNotification).notifications)
 })
@@ -112,7 +112,7 @@ test('Real settings read and update only the current profile; Demo mode remains 
   } finally { globalThis.fetch = original }
 })
 test('Real password change sends only current and new password to the authenticated endpoint', async () => {
-  const original = globalThis.fetch; let captured: { url: string; init?: RequestInit } | null = null
+  const original = globalThis.fetch; let captured: { url: string; init?: RequestInit } = { url: '', init: undefined }
   globalThis.fetch = async (input, init) => { captured = { url: String(input), init }; return new Response(null, { status: 204 }) }
   try {
     const identity: RealSession = { mode: 'real', user: session().user, accessToken: 'synthetic-test-only-token' }

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { WarehouseIcon } from './WarehouseIcons'
 import { warehouseNavigation } from './warehouseNav'
-import { useWarehouse, type WarehousePage } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage } from '../data/warehouseStore'
 
 export function WarehouseHeader({
   username,

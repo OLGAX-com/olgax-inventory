@@ -4,7 +4,7 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff, type WarehouseStaffProfile } from '../warehouseStaffDemo'
+import { useWarehouseStaff, type WarehouseStaffProfile } from '../warehouseStaffStore'
 
 const weeklyShiftRoster = [
   { day: 'Monday', shiftName: 'Day Shift', hours: '07:00 – 16:00', zone: 'Zone A · Fruits & Vegetables', duty: 'Inbound receiving & fresh produce check', status: 'Completed', pill: 'ws-pill--green' },

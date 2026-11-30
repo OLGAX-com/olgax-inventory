@@ -6,7 +6,8 @@ import {
   WarehouseStaffTitle,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff, type WarehouseStaffPage } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
+import type { WarehouseStaffPage } from '../warehouseStaffStore'
 import { formatKpiValue, formatLkr } from '../../warehouse/kpi/kpiCalculator'
 import { deriveStaffKpiInputs } from '../../warehouse/kpi/kpiDataAdapters'
 import {

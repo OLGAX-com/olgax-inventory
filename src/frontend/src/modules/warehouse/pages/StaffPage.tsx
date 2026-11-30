@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type WarehousePage, type WarehouseStaffMember } from '../data/warehouseDemo'
+import { useWarehouse, type WarehousePage, type WarehouseStaffMember } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function StaffPage({

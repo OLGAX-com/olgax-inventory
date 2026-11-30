@@ -70,7 +70,9 @@ export function BranchNotifications({ username, theme, onOpen, closeWhen = false
   const anchorRef = useRef<HTMLDivElement>(null)
   const unread = items.filter(item => !item.read).length
 
-  useEffect(() => { if (closeWhen) setIsOpen(false) }, [closeWhen])
+  useEffect(() => {
+    if (closeWhen) queueMicrotask(() => setIsOpen(false))
+  }, [closeWhen])
 
   useEffect(() => {
     try { window.sessionStorage.setItem(storageKey(username), JSON.stringify(items)) } catch { /* Storage may be disabled */ }

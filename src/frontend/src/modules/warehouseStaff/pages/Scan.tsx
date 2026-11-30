@@ -5,7 +5,7 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { ManualSkuModal, WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
 
 export function Scan() {
   const { products, activities, exceptions, updateStock, addException } = useWarehouseStaff()

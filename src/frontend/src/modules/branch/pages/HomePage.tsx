@@ -1,7 +1,7 @@
 import { demoBranch } from '../data/demoBranch'
 import { BranchHomeIcon, type BranchHomeIconName } from '../components/BranchHomeIcon'
 import { InventoryTrendChart } from '../components/InventoryTrendChart'
-import type { BranchPage } from '../components/BranchSidebar'
+import type { BranchPage } from '../components/branchNavigation'
 import '../home.css'
 
 const quickActions: {id: BranchPage;title:string;description:string;icon:BranchHomeIconName;tone:string}[]=[

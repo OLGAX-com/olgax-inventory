@@ -1,4 +1,3 @@
-
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Warehouse.Kpi;
@@ -232,6 +231,34 @@ if (Environment.GetEnvironmentVariable(
     }
 
     await DevPasswordReset.ResetAsync(app.Services);
+    return;
+}
+
+// Development-only Admin password reset
+if (Environment.GetEnvironmentVariable(
+        "AUREVIX_RESET_ADMIN_PASSWORD") == "1")
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Admin password reset bootstrap is allowed only in Development.");
+    }
+
+    await DevAdminPasswordReset.ResetAsync(app.Services);
+    return;
+}
+
+// Development-only existing non-Admin user password reset
+if (Environment.GetEnvironmentVariable(
+        "AUREVIX_RESET_EXISTING_USER") == "1")
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Existing-user password reset bootstrap is allowed only in Development.");
+    }
+
+    await DevExistingUserPasswordReset.ResetAsync(app.Services);
     return;
 }
 

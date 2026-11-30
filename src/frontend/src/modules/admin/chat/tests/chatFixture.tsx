@@ -13,7 +13,7 @@ import '../../admin.css'
 import '../../access.css'
 
 const scenario = new URLSearchParams(location.search).get('scenario')
-const user = { id: 'demo-Admin', username: 'demo.nethmi', roles: scenario === 'unauthorized' ? ['Supplier'] : ['Admin'] }
+const user = { id: 'demo-Admin', username: 'himath.kaveesha', roles: scenario === 'unauthorized' ? ['Supplier'] : ['Admin'] }
 const session: Session = scenario === 'real' ? { mode: 'real', user, accessToken: 'synthetic-test-only' } : { mode: 'demo', user }
 const base = createAdminPrivateChatService(session)
 let attempts = 0, searches = 0

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { WarehouseStaffTitle } from '../components/WarehouseStaffChrome'
 import { NewChatModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
 
 export function Chat() {
   const { chats, sendChatMessage, startNewChat } = useWarehouseStaff()

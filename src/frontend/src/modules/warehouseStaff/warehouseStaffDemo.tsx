@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { WarehouseStaffContext } from './warehouseStaffStore'
 
 export type WarehouseStaffPage = 'home' | 'scan' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
 
@@ -869,7 +870,7 @@ export type WarehouseStaffStore = {
   acknowledgeSopFinding: (findingId: string) => void
 }
 
-const WarehouseStaffContext = createContext<WarehouseStaffStore | null>(null)
+
 
 export function WarehouseStaffProvider({
   username,
@@ -1172,10 +1173,3 @@ export function WarehouseStaffProvider({
   return <WarehouseStaffContext.Provider value={value}>{children}</WarehouseStaffContext.Provider>
 }
 
-export function useWarehouseStaff(): WarehouseStaffStore {
-  const ctx = useContext(WarehouseStaffContext)
-  if (!ctx) {
-    throw new Error('useWarehouseStaff must be used within WarehouseStaffProvider')
-  }
-  return ctx
-}

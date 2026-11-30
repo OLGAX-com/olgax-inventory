@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { Session } from '../../services/auth'
-import { WarehouseProvider, type WarehousePage } from './data/warehouseDemo'
+import { WarehouseProvider } from './data/warehouseDemo'
+import type { WarehousePage } from './data/warehouseStore'
 import { WarehouseSidebar } from './components/WarehouseSidebar'
 import { WarehouseHeader } from './components/WarehouseHeader'
 import { HomePage } from './pages/HomePage'

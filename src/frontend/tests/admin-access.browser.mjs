@@ -31,7 +31,7 @@ const setInput = (selector, value, select = false) => evaluate(`(() => { const e
 // Selects belong to separate labels; use a small indexed helper for those groups.
 const selectAt = (scope, index, value) => evaluate(`(() => { const element = document.querySelectorAll(${JSON.stringify(scope + ' select')})[${index}]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(element, ${JSON.stringify(value)}); element.dispatchEvent(new Event('change', { bubbles: true })) })()`)
 const key = async (value, code, keyCode, modifiers = 0) => { const text = value === 'Enter' ? '\r' : undefined; await call('Input.dispatchKeyEvent', { type: 'keyDown', key: value, code, windowsVirtualKeyCode: keyCode, modifiers, text, unmodifiedText: text }); await call('Input.dispatchKeyEvent', { type: 'keyUp', key: value, code, windowsVirtualKeyCode: keyCode, modifiers }) }
-const login = async (username = 'demo.nethmi') => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', username); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
+const login = async (username = 'himath.kaveesha') => { await waitFor('!!document.querySelector("#username")'); await setInput('#username', username); await setInput('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
 const page = async name => {
   await evaluate(`location.hash = '#/admin/${name}'`)
   await waitFor(`!!document.querySelector('.av-admin-access--${name}') && !!document.querySelector('.av-access-title-row')`)

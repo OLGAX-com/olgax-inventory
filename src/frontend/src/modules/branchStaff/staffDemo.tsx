@@ -1,15 +1,8 @@
 // STAFF_NOTIFICATION_LOGIN_RESET_V3: Session-scoped Staff notifications.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { StaffContext, type StaffStore } from './staffStore'
+import type { StaffProduct, StaffRequest, StaffException, StaffActivity, StaffChat, StaffProfile, StaffTask } from './staffTypes'
 
-export type StaffPage = 'home' | 'scan' | 'requests' | 'exceptions' | 'profile' | 'settings' | 'chat'
-export type StaffProduct = { sku: string; name: string; category: string; barcode: string; supplier: string; stock: number; batch: string; expiry: string; price: string }
-export type StaffRequest = { id: string; sku: string; product: string; qty: number; priority: string; date: string; status: string; note: string }
-export type StaffException = { id: string; sku: string; product: string; type: string; qty: number; date: string; status: string; batch: string; note: string }
-export type StaffActivity = { id: string; product: string; sku: string; action: string; qty: number; time: string; status: string }
-export type StaffChatMessage = { id: number; from: 'me' | 'other'; body: string; time: string }
-export type StaffChat = { id: string; name: string; username: string; role: string; snippet: string; messages: StaffChatMessage[] }
-export type StaffProfile = { firstName: string; middleName: string; lastName: string; displayName: string; birth: string; nic: string; gender: string; homeTown: string; age: string; email: string; mobile: string; address: string; city: string; province: string; photo: string }
-export type StaffTask = { id: string; title: string; detail: string; tone: 'blue'|'amber'|'green'|'red'; status: string }
 
 const products: StaffProduct[] = [
  { sku: 'SKU-M01', name: 'Fresh Milk', category: 'Dairy', barcode: '4790123456789', supplier: 'Lanka Dairy Co.', stock: 24, batch: 'M-2710', expiry: '2026-10-27', price: 'LKR 390' },
@@ -87,8 +80,6 @@ function loadSessionNotifications(key: string): string[] {
    : [...staffSeedNotifications]
  } catch { return [...staffSeedNotifications] }
 }
-export type StaffStore = { products:StaffProduct[]; requests:StaffRequest[]; exceptions:StaffException[]; activities:StaffActivity[]; tasks:StaffTask[]; chats:StaffChat[]; profile:StaffProfile; notifications:string[]; setProfile:(v:StaffProfile)=>void; setNotifications:(v:string[])=>void; addRequest:(r:StaffRequest)=>void; addException:(e:StaffException)=>void; updateProduct:(sku:string,qty:number)=>void; changeTask:(id:string)=>void; addChatMessage:(id:string,body:string)=>void; addChat:(name:string,username:string,role:string)=>void }
-const Context = createContext<StaffStore | null>(null)
 export function StaffProvider({username,children}:{username:string;children:ReactNode}){
  const prefix=`aurevix-branch-staff-v1-${username}-`
  const [productList,setProducts]=useState(()=>load(prefix+'products',products));const [requests,setRequests]=useState(()=>load(prefix+'requests',seedRequests));const [exceptions,setExceptions]=useState(()=>load(prefix+'exceptions',seedExceptions));const [activities,setActivities]=useState(()=>load(prefix+'activities',seedActivities));const [tasks,setTasks]=useState(()=>load(prefix+'tasks',seedTasks));const [chats,setChats]=useState(()=>load(prefix+'chats',seedChats));const [profile,setProfile]=useState(()=>load(prefix+'profile',seedProfile));const [notifications,setNotifications]=useState(()=>loadSessionNotifications(prefix+'notifications'));
@@ -103,7 +94,5 @@ export function StaffProvider({username,children}:{username:string;children:Reac
   addChatMessage(id,body){setChats(v=>v.map(c=>c.id===id?{...c,snippet:body,messages:[...c.messages,{id:Date.now(),from:'me',body,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}]}:c))},
   addChat(name,username,role){setChats(v=>v.some(c=>c.username===username)?v:[{id:username.replace('@',''),name,username,role,snippet:'Start a conversation',messages:[]},...v])},
  }),[productList,requests,exceptions,activities,tasks,chats,profile,notifications]);
- return <Context.Provider value={value}>{children}</Context.Provider>
+ return <StaffContext.Provider value={value}>{children}</StaffContext.Provider>
 }
-export function useStaff(){const v=useContext(Context);if(!v)throw new Error('Missing StaffProvider');return v}
-export const staffSeedProducts=products

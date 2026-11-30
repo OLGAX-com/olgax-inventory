@@ -5,7 +5,7 @@ import {
   type WarehouseException,
   type StorageZone,
   type StockAdjustment,
-} from '../data/warehouseDemo'
+} from '../data/warehouseStore'
 
 // 1. All 10 Storage Zones Popup (Figma 1917:3575 / 1917:3638)
 export function AllZonesModal({

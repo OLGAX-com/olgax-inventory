@@ -5,7 +5,7 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff, type WarehouseStaffPage, type WarehouseTask } from '../warehouseStaffDemo'
+import { useWarehouseStaff, type WarehouseStaffPage, type WarehouseTask } from '../warehouseStaffStore'
 
 export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }) {
   const { profile, tasks, activities, toggleTask } = useWarehouseStaff()

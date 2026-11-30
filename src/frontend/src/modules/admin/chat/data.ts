@@ -3,12 +3,12 @@ import type { AdminChatContact, ChatConversation, ChatMessage } from './types.ts
 
 // Explicit demo-only allowlist, not a production permission matrix or invented accounts.
 const labels: Record<string, { name: string; initials: string; location: string }> = {
-  'nimal.kariyawasam': { name: 'Nimal Kariyawasam', initials: 'NK', location: 'Moratuwa (demo)' },
+  'nimal.kariyawasam': { name: 'Nimal Kariyawasam', initials: 'NK', location: 'Branch Staff demo' },
   'sandeepa.dilmina': { name: 'Sandeepa Dilmina', initials: 'SD', location: 'Branch Manager demo' },
-  'demo.pasindu': { name: 'Demo Warehouse Manager', initials: 'WM', location: 'Warehouse demo' },
-  'amaya.nawarathne': { name: 'Demo Supplier', initials: 'DS', location: 'Supplier demo' },
-  'demo.dinuki': { name: 'Demo Purchasing Manager', initials: 'PM', location: 'Purchasing demo' },
-  'demo.senuri': { name: 'Demo Warehouse Staff', initials: 'WS', location: 'Warehouse demo' },
+  'sakith.wijeshighe': { name: 'Sakith Wijeshighe', initials: 'SW', location: 'Purchasing Manager demo' },
+  'sahiru.sheyan': { name: 'Demo Warehouse Manager', initials: 'SS', location: 'Warehouse demo' },
+  'kapila.gamage': { name: 'Kapila Gamage', initials: 'KG', location: 'Warehouse Staff demo' },
+  'amaya.nawarathne': { name: 'Amaya Nawarathne', initials: 'AN', location: 'Supplier demo' },
 }
 export const adminChatContacts: AdminChatContact[] = Object.keys(labels).flatMap(username => {
   const account = demoUsers.find(user => user.username === username)

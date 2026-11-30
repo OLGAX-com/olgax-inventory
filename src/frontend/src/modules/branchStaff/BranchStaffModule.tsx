@@ -1,7 +1,8 @@
 // STAFF_NOTIFICATION_LOGIN_RESET_V3: reset notifications at every Staff logout.
 import { useState } from 'react'
 import type { Session } from '../../services/auth'
-import { StaffProvider,type StaffPage } from './staffDemo'
+import { StaffProvider } from './staffDemo'
+import type { StaffPage } from './staffTypes'
 import { StaffSidebar,StaffHeader } from './components/StaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
-import { useWarehouse } from '../data/warehouseDemo'
+import { useWarehouse } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function ProfilePage() {

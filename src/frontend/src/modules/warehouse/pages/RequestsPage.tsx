@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type BranchRequest } from '../data/warehouseDemo'
+import { useWarehouse, type BranchRequest } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { RequestFulfillmentManagement } from '../components/RequestFulfillmentManagement'
 

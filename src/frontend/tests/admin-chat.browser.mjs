@@ -30,7 +30,7 @@ const key = async (key, code, keyCode, modifiers = 0) => { await call('Input.dis
 const escape = () => key('Escape', 'Escape', 27)
 const navigate = index => evaluate(`document.querySelectorAll('.av-admin-nav button')[${index}].click()`)
 const chat = async () => { await navigate(6); await waitFor('!!document.querySelector(".av-a11-workspace")') }
-const login = async (username = 'demo.nethmi') => { await waitFor('!!document.querySelector("#username")'); await input('#username', username); await input('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
+const login = async (username = 'himath.kaveesha') => { await waitFor('!!document.querySelector("#username")'); await input('#username', username); await input('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
 const logout = async () => { await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")') }
 const modal = async () => { await click('.av-a11-new'); await waitFor('!!document.querySelector("dialog[open]")') }
 const lookup = async query => { await input('.av-a11-lookup-input input', query); await pause(35) }
@@ -96,7 +96,7 @@ try {
   await modal(); await evaluate('document.querySelector("dialog form").requestSubmit()')
   assert.match(await evaluate('document.querySelector(".av-access-errors").textContent'), /registered username/)
   await lookup('has spaces'); assert.equal(await evaluate('document.querySelector(".av-a11-start-submit").disabled'),true)
-  await lookup('demo.nethmi'); await waitFor('document.querySelector(".av-a11-lookup-summary").textContent.includes("yourself")')
+  await lookup('himath.kaveesha'); await waitFor('document.querySelector(".av-a11-lookup-summary").textContent.includes("yourself")')
   await lookup('not.registered'); await waitFor('!!document.querySelector(".av-a11-no-results")')
   await lookup('dilini.fernando'); await waitFor('!!document.querySelector(".av-a11-no-results")')
   await lookup('@NIMAL'); await waitFor('document.querySelectorAll(".av-a11-lookup-results li").length === 1')

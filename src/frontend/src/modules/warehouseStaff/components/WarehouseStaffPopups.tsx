@@ -1,5 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react'
-import { useWarehouseStaff, type WarehouseProduct } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
+import type { WarehouseProduct } from '../warehouseStaffStore'
 
 // 1. Manual SKU / Barcode Identification Modal (Figma 1912:3763)
 export function ManualSkuModal({

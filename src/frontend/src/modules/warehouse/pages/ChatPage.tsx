@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse } from '../data/warehouseDemo'
+import { useWarehouse } from '../data/warehouseStore'
 import { StartChatModal } from '../components/WarehousePopups'
 
 export function ChatPage({ initialChatId }: { initialChatId?: string }) {

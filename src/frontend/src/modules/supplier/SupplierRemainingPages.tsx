@@ -136,7 +136,7 @@ export function SupplierProfile({profile,onProfileChange}:SupplierProfileProps){
 
 export function SupplierSettings({profile,onProfileChange,theme,onThemeChange,username='amaya.nawarathne'}:SupplierProfileProps&{theme:Theme;onThemeChange:(theme:Theme)=>void;username?:string}){
  const [account,setAccount]=useState({name:profile.name,username,email:profile.email==='supplier@example.com'?'amaya.senadheera@example.com':profile.email}),[selection,setSelection]=useState<Theme>(theme),[current,setCurrent]=useState(''),[next,setNext]=useState(''),[confirm,setConfirm]=useState(''),[show,setShow]=useState<Record<string,boolean>>({}),[modal,setModal]=useState<'saved'|'password'|null>(null),[error,setError]=useState('')
- useEffect(()=>{setSelection(theme)},[theme])
+ useEffect(()=>{queueMicrotask(()=>setSelection(theme))},[theme])
  const save=()=>{if(!account.name.trim()||!account.username.trim()||!account.email.trim()){setError('Full name, username and email are required.');return}onProfileChange({...profile,name:account.name,email:account.email});onThemeChange(selection);setError('');setModal('saved')}
  const updatePassword=()=>{if(!current||next.length<8||next!==confirm||!/[0-9]/.test(next)||!/[^\w]/.test(next)){setError('Enter current password, a new password (8+ characters with a number and special character), and matching confirmation.');return}setError('');setModal('password');setCurrent('');setNext('');setConfirm('')}
  return <div className="srm-page srm-settings-page"><div className="srm-floating-badge">Account settings</div>

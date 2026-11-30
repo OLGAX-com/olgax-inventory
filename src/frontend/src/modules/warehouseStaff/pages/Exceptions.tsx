@@ -5,7 +5,8 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff, type ManagerInstruction } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
+import type { ManagerInstruction } from '../warehouseStaffStore'
 
 export function Exceptions() {
   const {

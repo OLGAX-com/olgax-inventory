@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { WarehouseIcon, type WarehouseIconName } from './WarehouseStaffIcons'
-import { useWarehouseStaff, type WarehouseStaffPage } from '../warehouseStaffDemo'
+import { useWarehouseStaff } from '../warehouseStaffStore'
+import type { WarehouseStaffPage } from '../warehouseStaffStore'
 import { SupportInfoModal, ZoneFilterModal } from './WarehouseStaffPopups'
 
 const navigationMenu: { id: WarehouseStaffPage; label: string; icon: WarehouseIconName }[] = [
