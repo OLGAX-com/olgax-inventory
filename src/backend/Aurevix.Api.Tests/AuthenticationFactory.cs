@@ -87,6 +87,9 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+            // EF 9+ retains AddDbContext configuration separately from its options.
+            // Remove the production provider callback before selecting the isolated test provider.
+            services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
             services.RemoveAll<ApplicationDbContext>();
             services.AddDbContext<ApplicationDbContext>(options =>
             {

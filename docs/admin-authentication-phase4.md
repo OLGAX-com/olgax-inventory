@@ -42,7 +42,7 @@ The application appends records and exposes them through read-only endpoints. Da
 
 ## Verification
 
-Run the .NET backend suite with `DOTNET_ROOT_X64` set to the local `artifacts/dotnet8` runtime. Supply `AUREVIX_TEST_POSTGRES_CONNECTION` only for a dedicated disposable PostgreSQL instance. The backend tests cover the migration chain, existing user preservation, access control, record contents, paging, rollback and the logout fallback.
+The original Phase 4 validation below used the local `artifacts/dotnet8` runtime. On the .NET 10 upgrade branch, use the installed .NET 10 SDK/runtime and clear old `DOTNET_ROOT` overrides as described in the [upgrade report](dotnet10-upgrade.md). Supply `AUREVIX_TEST_POSTGRES_CONNECTION` only for a dedicated disposable PostgreSQL instance. The backend tests cover the migration chain, existing user preservation, access control, record contents, paging, rollback and the logout fallback.
 
 For browser checks, use the two existing frontend preview ports with `VITE_APP_MODE=demo` and `VITE_APP_MODE=real` set explicitly at build time. Point `AUREVIX_PLAYWRIGHT_ENTRY` to the external Playwright package's absolute `index.mjs` path. From `src/frontend`:
 
