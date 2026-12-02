@@ -20,7 +20,9 @@ public sealed class AuditEventWriter(
         var display = actor?.Username is { Length: > 0 and <= 80 } name && name.All(SafeIdCharacter)
             ? name : actor is null ? "Unknown" : "Account";
         var accountTarget = code is AuditCode.AccountLocked or AuditCode.MfaRequired
-            or AuditCode.PasswordChanged or AuditCode.ProfileUpdated;
+            or AuditCode.PasswordChanged or AuditCode.ProfileUpdated or AuditCode.AdminAccountCreated
+            or AuditCode.AdminAccountUpdated or AuditCode.EmailVerified or AuditCode.PasswordRecoveryRequested
+            or AuditCode.PasswordRecoveryVerified or AuditCode.PasswordRecovered;
         return new AuditEvent
         {
             Id = Guid.NewGuid(),

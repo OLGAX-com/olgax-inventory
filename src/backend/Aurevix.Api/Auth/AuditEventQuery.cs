@@ -19,6 +19,12 @@ public sealed class AuditEventQuery(ApplicationDbContext database, TimeProvider 
         [nameof(AuditCode.LogoutSucceeded)] = "Signed out",
         [nameof(AuditCode.PasswordChanged)] = "Password changed",
         [nameof(AuditCode.ProfileUpdated)] = "Profile updated",
+        [nameof(AuditCode.AdminAccountCreated)] = "Admin account created",
+        [nameof(AuditCode.AdminAccountUpdated)] = "Admin account updated",
+        [nameof(AuditCode.EmailVerified)] = "Email verified",
+        [nameof(AuditCode.PasswordRecoveryRequested)] = "Password recovery requested",
+        [nameof(AuditCode.PasswordRecoveryVerified)] = "Password recovery verified",
+        [nameof(AuditCode.PasswordRecovered)] = "Password recovered",
         [nameof(AuditCode.AdminAccessDenied)] = "Admin access denied"
     };
 

@@ -10,6 +10,8 @@ public class ApplicationDbContext
 {
     public DbSet<AuthenticationSession> AuthenticationSessions => Set<AuthenticationSession>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<VerificationChallenge> VerificationChallenges => Set<VerificationChallenge>();
+    public DbSet<PasswordResetTicket> PasswordResetTickets => Set<PasswordResetTicket>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -21,6 +23,9 @@ public class ApplicationDbContext
     {
         base.OnModelCreating(builder);
         builder.Entity<ApplicationUser>().Property(user => user.IsActive).HasDefaultValue(true);
+        builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail)
+            .HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique").IsUnique()
+            .HasFilter("\"NormalizedEmail\" IS NOT NULL AND \"NormalizedEmail\" <> ''");
         builder.Entity<AuditEvent>(entity =>
         {
             entity.Property(item => item.Code).HasMaxLength(40);
@@ -47,6 +52,27 @@ public class ApplicationDbContext
             entity.HasOne(session => session.User).WithMany().HasForeignKey(session => session.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+        builder.Entity<VerificationChallenge>(entity =>
+        {
+            entity.HasKey(challenge => challenge.Id);
+            entity.Property(challenge => challenge.CodeDigest).HasMaxLength(64).IsRequired();
+            entity.Property(challenge => challenge.NormalizedEmail).HasMaxLength(256).IsRequired();
+            entity.Property(challenge => challenge.DeliveryStatus).HasMaxLength(16).IsRequired();
+            entity.HasIndex(challenge => new { challenge.UserId, challenge.Purpose, challenge.CreatedAtUtc });
+            entity.HasIndex(challenge => challenge.ExpiresAtUtc);
+            entity.HasOne(challenge => challenge.User).WithMany().HasForeignKey(challenge => challenge.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<PasswordResetTicket>(entity =>
+        {
+            entity.HasKey(ticket => ticket.Id);
+            entity.Property(ticket => ticket.TicketDigest).HasMaxLength(64).IsRequired();
+            entity.Property(ticket => ticket.NormalizedEmail).HasMaxLength(256).IsRequired();
+            entity.HasIndex(ticket => ticket.TicketDigest).IsUnique();
+            entity.HasIndex(ticket => ticket.ExpiresAtUtc);
+            entity.HasOne(ticket => ticket.User).WithMany().HasForeignKey(ticket => ticket.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     // Identity writes revoke affected sessions in the same SaveChanges transaction.
@@ -59,7 +85,9 @@ public class ApplicationDbContext
             {
                 nameof(ApplicationUser.IsActive), nameof(ApplicationUser.SecurityStamp),
                 nameof(ApplicationUser.PasswordHash), nameof(ApplicationUser.TwoFactorEnabled),
-                nameof(ApplicationUser.UserName), nameof(ApplicationUser.LockoutEnd)
+                nameof(ApplicationUser.UserName), nameof(ApplicationUser.LockoutEnd),
+                nameof(ApplicationUser.Email), nameof(ApplicationUser.NormalizedEmail),
+                nameof(ApplicationUser.EmailConfirmed)
             }.Any(property => entry.Property(property).IsModified &&
                 !Equals(entry.Property(property).OriginalValue, entry.Property(property).CurrentValue)))
             .Select(entry => entry.Entity.Id).ToHashSet();

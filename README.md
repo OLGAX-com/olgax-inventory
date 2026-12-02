@@ -601,3 +601,120 @@ Additional technical documentation:
 ## License
 
 Developed as an academic software development project for the University of Moratuwa.
+
+---
+
+# 20. Admin Account Provisioning and Password Recovery
+
+## Provision real accounts
+
+Use an authenticated JWT session for an existing `Admin` account and call:
+
+```http
+POST /api/admin/users
+Authorization: Bearer <admin-access-token>
+Content-Type: application/json
+
+{
+  "fullName": "Example Staff",
+  "username": "example.staff",
+  "workEmail": "example.staff@company.example",
+  "role": "BranchStaff",
+  "temporaryPassword": "<temporary-password>",
+  "confirmTemporaryPassword": "<temporary-password>",
+  "accountStatus": "Active"
+}
+```
+
+Allowed non-Admin roles are `BranchManager`, `BranchStaff`, `PurchasingManager`, `WarehouseManager`, `WarehouseStaff`, and `Supplier`. `Admin` is never assigned through ordinary account creation.
+
+List and update accounts with:
+
+```text
+GET /api/admin/users
+GET /api/admin/users/{id}
+PUT /api/admin/users/{id}
+```
+
+## Configure SMTP and OTP secrets
+
+Configure secrets with dotnet User Secrets; never commit credentials:
+
+```bash
+cd src/backend/Aurevix.Api
+
+dotnet user-secrets set "Email:Smtp:Host" "smtp.example.com"
+dotnet user-secrets set "Email:Smtp:Port" "587"
+dotnet user-secrets set "Email:Smtp:UseSsl" "true"
+dotnet user-secrets set "Email:Smtp:Username" "smtp-user@example.com"
+dotnet user-secrets set "Email:Smtp:Password" "<smtp-password>"
+dotnet user-secrets set "Email:Smtp:FromAddress" "noreply@example.com"
+dotnet user-secrets set "Email:Smtp:FromName" "AUREVIX IMS"
+dotnet user-secrets set "Security:OtpHmacSecret" "<random-base64-or-long-random-secret>"
+```
+
+For deployment use secure environment variables, for example:
+
+```text
+Email__Smtp__Host
+Email__Smtp__Port
+Email__Smtp__UseSsl
+Email__Smtp__Username
+Email__Smtp__Password
+Email__Smtp__FromAddress
+Email__Smtp__FromName
+Security__OtpHmacSecret
+```
+
+## Verify an email and recover a password
+
+After Admin provisioning or email assignment, the user signs in and calls the authenticated send endpoint:
+
+```http
+POST /api/auth/email-verification/send
+Authorization: Bearer <user-access-token>
+
+POST /api/auth/email-verification/verify
+Authorization: Bearer <user-access-token>
+Content-Type: application/json
+
+{"challengeId":"<opaque-challenge-id>","code":"123456"}
+```
+
+Forgot-password flow:
+
+```http
+POST /api/auth/forgot-password/request
+{"email":"example.staff@company.example"}
+
+POST /api/auth/forgot-password/verify
+{"challengeId":"<opaque-challenge-id>","code":"123456"}
+
+POST /api/auth/forgot-password/reset
+{"resetTicket":"<short-lived-reset-ticket>","newPassword":"<new-password>","confirmPassword":"<new-password>"}
+```
+
+The OTP is six digits, expires in five minutes, has a 60-second resend cooldown and five verification attempts. Reset tickets expire in five minutes and are single-use. Password reset revokes existing authentication sessions.
+
+## Existing database duplicate-email remediation
+
+Back up PostgreSQL before migrating. Generate review SQL without applying it:
+
+```bash
+dotnet ef migrations script \
+  --project src/backend/Aurevix.Api/Aurevix.Api.csproj \
+  --startup-project src/backend/Aurevix.Api/Aurevix.Api.csproj \
+  --idempotent --output /tmp/aurevix-admin-recovery.sql
+```
+
+If duplicate normalized emails exist, the migration stops with a clear remediation error. Review the accounts in a PostgreSQL transaction and resolve duplicate ownership by updating or assigning correct unique work emails. Do not delete accounts or merge identities automatically. Existing users with null/blank email addresses remain unchanged and cannot use password recovery until an Admin assigns and verifies a unique email.
+
+Apply only after explicit approval:
+
+```bash
+dotnet ef database update \
+  --project src/backend/Aurevix.Api/Aurevix.Api.csproj \
+  --startup-project src/backend/Aurevix.Api/Aurevix.Api.csproj
+```
+
+Expired challenge and reset-ticket rows should be deleted by a scheduled cleanup job. No cleanup job is included yet; this is a documented remaining operational task.
