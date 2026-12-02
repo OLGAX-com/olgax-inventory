@@ -47,7 +47,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [page, setPage] = useState(() => parseAdminPage(location.hash))
-  const accessService = useMemo(() => createAdminAccessService(session.mode), [session.mode])
+  const accessService = useMemo(() => createAdminAccessService(session), [session])
   const productService = useMemo(() => createAdminProductService(session.mode), [session.mode])
   const [initialTheme] = useState(theme)
   const settingsService = useMemo(() => createAdminSettingsService(session, initialTheme), [session, initialTheme])

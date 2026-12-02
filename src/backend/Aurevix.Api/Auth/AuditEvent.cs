@@ -9,6 +9,12 @@ internal enum AuditCode
     LogoutSucceeded,
     PasswordChanged,
     ProfileUpdated,
+    AdminAccountCreated,
+    AdminAccountUpdated,
+    EmailVerified,
+    PasswordRecoveryRequested,
+    PasswordRecoveryVerified,
+    PasswordRecovered,
     AdminAccessDenied
 }
 

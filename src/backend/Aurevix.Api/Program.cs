@@ -13,290 +13,301 @@ using System.Threading.RateLimiting;
 using System.Security.Claims;
 using System.Text;
 
-var builder = WebApplication.CreateBuilder(args);
-
-// ========================================
-// 1. PostgreSQL Database Connection
-// ========================================
-
-var connectionString = builder.Configuration
-    .GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Database connection string not found."
-    );
-
-builder.Services.AddDbContext<ApplicationDbContext>(
-    options => options.UseNpgsql(connectionString)
-);
-
-// ========================================
-// 2. Data Protection
-// ========================================
-
-builder.Services.AddDataProtection();
-
-// ========================================
-// 3. ASP.NET Core Identity
-// ========================================
-
-builder.Services
-    .AddIdentityCore<ApplicationUser>(options =>
-    {
-        // Password requirements
-        options.Password.RequireDigit = true;
-        options.Password.RequireLowercase = true;
-        options.Password.RequireUppercase = true;
-        options.Password.RequireNonAlphanumeric = true;
-        options.Password.RequiredLength = 8;
-
-        // User settings
-        options.User.RequireUniqueEmail = false;
-
-        // Account lockout
-        options.Lockout.DefaultLockoutTimeSpan =
-            TimeSpan.FromMinutes(15);
-
-        options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.AllowedForNewUsers = true;
-    })
-    .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddDefaultTokenProviders();
-
-// ========================================
-// 4. JWT Configuration
-// ========================================
-
-var jwt = JwtSettings.Read(builder.Configuration);
-builder.Services.AddSingleton(jwt);
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<LoginFailureWork>();
-builder.Services.AddScoped<AuthenticationSessionService>();
-builder.Services.AddScoped<AuditEventWriter>();
-builder.Services.AddScoped<AuditEventQuery>();
-builder.Services.AddSingleton<AuditRejectionBudget>();
-builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuthorizationAuditHandler>();
-
-// ========================================
-// 5. JWT Authentication
-// ========================================
-
-builder.Services
-    .AddAuthentication(
-        JwtBearerDefaults.AuthenticationScheme
-    )
-    .AddJwtBearer(options =>
-    {
-        options.SaveToken = false;
-        options.IncludeErrorDetails = false;
-        options.TokenValidationParameters =
-            new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = jwt.Issuer,
-
-                ValidateAudience = true,
-                ValidAudience = jwt.Audience,
-
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey =
-                    new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(jwt.Key)
-                    ),
-
-                ValidateLifetime = true,
-                RequireExpirationTime = true,
-                RequireSignedTokens = true,
-                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
-                ClockSkew = TimeSpan.FromMinutes(1),
-
-                RoleClaimType = ClaimTypes.Role,
-                NameClaimType = ClaimTypes.Name
-            };
-        options.Events = new JwtBearerEvents
-        {
-            OnTokenValidated = async context =>
-            {
-                var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
-                if (!await sessions.ValidateAsync(context.Principal!, context.HttpContext.RequestAborted))
-                    context.Fail("Invalid authentication session.");
-            }
-        };
-    });
-
-// ========================================
-// 6. Role-Based Authorization
-// ========================================
-
-builder.Services.AddAuthorization(options =>
+public partial class Program
 {
-    options.AddPolicy(AuthenticationPolicies.AdminAccess, policy => policy
-        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
-        .RequireAuthenticatedUser().RequireRole("Admin"));
-});
+    public static async Task Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(AuthenticationPolicies.LoginRateLimit, context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        // ========================================
+        // 1. PostgreSQL Database Connection
+        // ========================================
+
+        var connectionString = builder.Configuration
+            .GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException(
+                "Database connection string not found."
+            );
+
+        builder.Services.AddDbContext<ApplicationDbContext>(
+            options => options.UseNpgsql(connectionString)
+        );
+
+        // ========================================
+        // 2. Data Protection
+        // ========================================
+
+        builder.Services.AddDataProtection();
+
+        // ========================================
+        // 3. ASP.NET Core Identity
+        // ========================================
+
+        builder.Services
+            .AddIdentityCore<ApplicationUser>(options =>
             {
-                PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
-                AutoReplenishment = true
-            }));
-    options.AddPolicy(AuthenticationPolicies.PasswordChangeRateLimit, context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
+                // Password requirements
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+                options.Password.RequiredLength = 8;
+
+                // User settings
+                options.User.RequireUniqueEmail = false;
+
+                // Account lockout
+                options.Lockout.DefaultLockoutTimeSpan =
+                    TimeSpan.FromMinutes(15);
+
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.AllowedForNewUsers = true;
+            })
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddDefaultTokenProviders();
+
+        // ========================================
+        // 4. JWT Configuration
+        // ========================================
+
+        var jwt = JwtSettings.Read(builder.Configuration);
+        builder.Services.AddSingleton(jwt);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<LoginFailureWork>();
+        builder.Services.AddScoped<AuthenticationSessionService>();
+        builder.Services.AddScoped<AuditEventWriter>();
+        builder.Services.AddScoped<AuditEventQuery>();
+        builder.Services.AddSingleton<AuditRejectionBudget>();
+        builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminAuthorizationAuditHandler>();
+        builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email:Smtp"));
+        builder.Services.Configure<RecoverySettings>(builder.Configuration.GetSection("Email:PasswordRecovery"));
+        builder.Services.AddScoped<RecoveryService>();
+        builder.Services.AddScoped<EmailVerificationService>();
+        if (builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddSingleton<IAurevixEmailSender, TestEmailSender>();
+        else
+            builder.Services.AddScoped<IAurevixEmailSender, SmtpEmailSender>();
+
+        // ========================================
+        // 5. JWT Authentication
+        // ========================================
+
+        builder.Services
+            .AddAuthentication(
+                JwtBearerDefaults.AuthenticationScheme
+            )
+            .AddJwtBearer(options =>
             {
-                PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0,
-                AutoReplenishment = true
-            }));
-    options.AddPolicy(AuthenticationPolicies.AuditReadRateLimit, context => AccountLimit(context, 120));
-    options.AddPolicy(AuthenticationPolicies.ProfileUpdateRateLimit, context => AccountLimit(context, 30));
-    static RateLimitPartition<string> AccountLimit(HttpContext context, int permits) =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+                options.SaveToken = false;
+                options.IncludeErrorDetails = false;
+                options.TokenValidationParameters =
+                    new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidIssuer = jwt.Issuer,
+
+                        ValidateAudience = true,
+                        ValidAudience = jwt.Audience,
+
+                        ValidateIssuerSigningKey = true,
+                        IssuerSigningKey =
+                            new SymmetricSecurityKey(
+                                Encoding.UTF8.GetBytes(jwt.Key)
+                            ),
+
+                        ValidateLifetime = true,
+                        RequireExpirationTime = true,
+                        RequireSignedTokens = true,
+                        ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+                        ClockSkew = TimeSpan.FromMinutes(1),
+
+                        RoleClaimType = ClaimTypes.Role,
+                        NameClaimType = ClaimTypes.Name
+                    };
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
+                        if (!await sessions.ValidateAsync(context.Principal!, context.HttpContext.RequestAborted))
+                            context.Fail("Invalid authentication session.");
+                    }
+                };
             });
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(
-                System.Globalization.CultureInfo.InvariantCulture);
-        await context.HttpContext.Response.WriteAsJsonAsync(
-            new { message = "Too many authentication attempts. Please try again later." }, cancellationToken);
-    };
-});
 
-// ========================================
-// 7. API Services
-// ========================================
+        // ========================================
+        // 6. Role-Based Authorization
+        // ========================================
 
-builder.Services.AddSingleton<WarehouseKpiCalculationService>();
-builder.Services.AddControllers();
-builder.Services.AddProblemDetails();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+        builder.Services.AddAuthorization(options =>
+        {
+            options.AddPolicy(AuthenticationPolicies.AdminAccess, policy => policy
+                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser().RequireRole("Admin"));
+        });
 
-// ========================================
-// 8. Build Application
-// ========================================
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(AuthenticationPolicies.LoginRateLimit, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+            options.AddPolicy(AuthenticationPolicies.PasswordChangeRateLimit, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+            options.AddPolicy(AuthenticationPolicies.AuditReadRateLimit, context => AccountLimit(context, 120));
+            options.AddPolicy(AuthenticationPolicies.ProfileUpdateRateLimit, context => AccountLimit(context, 30));
+            static RateLimitPartition<string> AccountLimit(HttpContext context, int permits) =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+                    });
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(
+                        System.Globalization.CultureInfo.InvariantCulture);
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new { message = "Too many authentication attempts. Please try again later." }, cancellationToken);
+            };
+        });
 
-var app = builder.Build();
-app.UseExceptionHandler();
+        // ========================================
+        // 7. API Services
+        // ========================================
 
-// Seed the seven system roles
-await RoleSeeder.SeedAsync(app.Services);
+        builder.Services.AddSingleton<WarehouseKpiCalculationService>();
+        builder.Services.AddControllers();
+        builder.Services.AddProblemDetails();
+        builder.Services.AddEndpointsApiExplorer();
+        builder.Services.AddSwaggerGen();
 
-// One-time Admin bootstrap - Development only
-if (Environment.GetEnvironmentVariable(
-        "AUREVIX_SEED_ADMIN") == "1")
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException(
-            "Admin bootstrap is allowed only in Development.");
+        // ========================================
+        // 8. Build Application
+        // ========================================
+
+        var app = builder.Build();
+        app.UseExceptionHandler();
+
+        // Seed the seven system roles
+        await RoleSeeder.SeedAsync(app.Services);
+
+        // One-time Admin bootstrap - Development only
+        if (Environment.GetEnvironmentVariable(
+                "AUREVIX_SEED_ADMIN") == "1")
+        {
+            if (!app.Environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "Admin bootstrap is allowed only in Development.");
+            }
+
+            await AdminSeeder.SeedAsync(app.Services);
+            return;
+        }
+
+        // One-time development user creation
+        if (Environment.GetEnvironmentVariable(
+                "AUREVIX_SEED_USER") == "1")
+        {
+            if (!app.Environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "User bootstrap is allowed only in Development.");
+            }
+
+            await DevUserSeeder.SeedAsync(app.Services);
+            return;
+        }
+
+        // Development-only password reset
+        if (Environment.GetEnvironmentVariable(
+                "AUREVIX_RESET_PASSWORD") == "1")
+        {
+            if (!app.Environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "Password reset bootstrap is Development only.");
+            }
+
+            await DevPasswordReset.ResetAsync(app.Services);
+            return;
+        }
+
+        // Development-only Admin password reset
+        if (Environment.GetEnvironmentVariable(
+                "AUREVIX_RESET_ADMIN_PASSWORD") == "1")
+        {
+            if (!app.Environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "Admin password reset bootstrap is allowed only in Development.");
+            }
+
+            await DevAdminPasswordReset.ResetAsync(app.Services);
+            return;
+        }
+
+        // Development-only existing non-Admin user password reset
+        if (Environment.GetEnvironmentVariable(
+                "AUREVIX_RESET_EXISTING_USER") == "1")
+        {
+            if (!app.Environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "Existing-user password reset bootstrap is allowed only in Development.");
+            }
+
+            await DevExistingUserPasswordReset.ResetAsync(app.Services);
+            return;
+        }
+
+        // ========================================
+        // 9. HTTP Pipeline
+        // ========================================
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI();
+        }
+
+        app.UseHttpsRedirection();
+        app.UseRouting();
+        app.Use(async (context, next) =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api/admin/audit-events"))
+                context.Response.Headers.CacheControl = "no-store";
+            await next(context);
+        });
+
+        // JWT Authentication must run first
+        app.UseAuthentication();
+
+        // Endpoint rate limits can now key authenticated actions by the current user.
+        app.UseRateLimiter();
+
+        // Authorization checks the user roles
+        app.UseAuthorization();
+
+        app.MapControllers();
+
+        // ========================================
+        // 10. Run Application
+        // ========================================
+
+        app.Run();
     }
-
-    await AdminSeeder.SeedAsync(app.Services);
-    return;
 }
-
-// One-time development user creation
-if (Environment.GetEnvironmentVariable(
-        "AUREVIX_SEED_USER") == "1")
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException(
-            "User bootstrap is allowed only in Development.");
-    }
-
-    await DevUserSeeder.SeedAsync(app.Services);
-    return;
-}
-
-// Development-only password reset
-if (Environment.GetEnvironmentVariable(
-        "AUREVIX_RESET_PASSWORD") == "1")
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException(
-            "Password reset bootstrap is Development only.");
-    }
-
-    await DevPasswordReset.ResetAsync(app.Services);
-    return;
-}
-
-// Development-only Admin password reset
-if (Environment.GetEnvironmentVariable(
-        "AUREVIX_RESET_ADMIN_PASSWORD") == "1")
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException(
-            "Admin password reset bootstrap is allowed only in Development.");
-    }
-
-    await DevAdminPasswordReset.ResetAsync(app.Services);
-    return;
-}
-
-// Development-only existing non-Admin user password reset
-if (Environment.GetEnvironmentVariable(
-        "AUREVIX_RESET_EXISTING_USER") == "1")
-{
-    if (!app.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException(
-            "Existing-user password reset bootstrap is allowed only in Development.");
-    }
-
-    await DevExistingUserPasswordReset.ResetAsync(app.Services);
-    return;
-}
-
-// ========================================
-// 9. HTTP Pipeline
-// ========================================
-
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-
-app.UseHttpsRedirection();
-app.UseRouting();
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api/admin/audit-events"))
-        context.Response.Headers.CacheControl = "no-store";
-    await next(context);
-});
-
-// JWT Authentication must run first
-app.UseAuthentication();
-
-// Endpoint rate limits can now key authenticated actions by the current user.
-app.UseRateLimiter();
-
-// Authorization checks the user roles
-app.UseAuthorization();
-
-app.MapControllers();
-
-// ========================================
-// 10. Run Application
-// ========================================
-
-app.Run();
-
-// Allows the test host to exercise the real middleware and controllers.
-public partial class Program { }

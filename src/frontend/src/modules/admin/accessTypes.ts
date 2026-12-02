@@ -23,10 +23,11 @@ export type DirectoryAccount = {
 }
 export type DirectoryLocation = { id: string; name: string; internal: boolean; active: boolean }
 export type AccessSnapshot = { accounts: DirectoryAccount[]; roles: DirectoryRole[]; locations: DirectoryLocation[] }
-export type AccountInput = { name: string; email: string; roleId: string; locationId: string }
+export type AccountInput = { name: string; username?: string; email: string; roleId: string; locationId: string; temporaryPassword?: string; confirmTemporaryPassword?: string; accountStatus?: AccountStatus }
 export type NewRoleInput = { name: string; description: string; scope: string }
 export type DirectoryFilters = { search: string; roleId: string; locationId: string; status: string }
 export interface AdminAccessService {
+  readonly mode: 'demo' | 'real'
   getSnapshot(): Promise<AccessSnapshot>
   inviteUser(input: AccountInput): Promise<DirectoryAccount>
   updateUser(id: string, input: AccountInput): Promise<DirectoryAccount>

@@ -111,7 +111,8 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         using var scope = Services.CreateScope();
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = new ApplicationUser { UserName = "user-" + Guid.NewGuid().ToString("N"), LockoutEnabled = true };
-        Assert.True((await manager.CreateAsync(user, Password)).Succeeded);
+        var created = await manager.CreateAsync(user, Password);
+        Assert.True(created.Succeeded, string.Join(" | ", created.Errors.Select(error => $"{error.Code}: {error.Description}")));
         if (role is not null) Assert.True((await manager.AddToRoleAsync(user, role)).Succeeded);
         return user;
     }

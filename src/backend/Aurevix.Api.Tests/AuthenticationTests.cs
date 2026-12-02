@@ -331,7 +331,8 @@ public class AuthenticationTests
             "20261022070211_InitialIdentity",
             "20261127043020_AuthenticationSessions",
             "20261128070000_AddAdminAccountFullName",
-            "20261129091412_AuthenticationAuditEvents"
+            "20261129091412_AuthenticationAuditEvents",
+            "20261130202858_AdminProvisioningAndRecovery"
         }, database.Database.GetMigrations());
     }
 
@@ -425,7 +426,8 @@ public class AuthenticationTests
             "20261022070211_InitialIdentity",
             "20261127043020_AuthenticationSessions",
             "20261128070000_AddAdminAccountFullName",
-            "20261129091412_AuthenticationAuditEvents"
+            "20261129091412_AuthenticationAuditEvents",
+            "20261130202858_AdminProvisioningAndRecovery"
         }, await database.Database.GetAppliedMigrationsAsync());
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);

@@ -7,10 +7,15 @@ export function AccountForm({ data, service, account, intent = 'invite', onClose
   data: AccessSnapshot; service: AdminAccessService; account?: DirectoryAccount; intent?: 'invite' | 'edit' | 'role'
   onClose: () => void; onSaved: (account: DirectoryAccount) => Promise<void>
 }) {
-  const [input, setInput] = useState<AccountInput>(() => account ? { name: account.name, email: account.email, roleId: account.roleId, locationId: account.locationId } : { name: '', email: '', roleId: '', locationId: '' })
+  const [input, setInput] = useState<AccountInput>(() => account ? { name: account.name, username: '', email: account.email, roleId: account.roleId, locationId: account.locationId, accountStatus: account.status } : { name: '', username: '', email: '', roleId: '', locationId: 'unassigned', temporaryPassword: '', confirmTemporaryPassword: '', accountStatus: 'Active' })
   const [errors, setErrors] = useState<Record<string, string>>({}), [saving, setSaving] = useState(false)
   const change = (key: keyof AccountInput, value: string) => { setInput(previous => ({ ...previous, [key]: value })); setErrors(previous => { const next = { ...previous }; delete next[key]; return next }) }
   const invite = intent === 'invite'
+  const realMode = service.mode === 'real'
+  function generatePassword() {
+    const password = `A!${crypto.getRandomValues(new Uint32Array(4)).join('').slice(0, 16)}Z9a`
+    setInput(previous => ({ ...previous, temporaryPassword: password, confirmTemporaryPassword: password }))
+  }
   const title = invite ? 'Invite User' : intent === 'role' ? 'Change Assigned Role' : account?.status === 'Pending' ? 'Edit Invite Details' : 'Edit User Information'
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -28,9 +33,14 @@ export function AccountForm({ data, service, account, intent = 'invite', onClose
     <form noValidate onSubmit={submit}>
       <div className="av-access-account-fields">
         <AccessField label="Full Name" required value={input.name} maxLength={120} autoFocus error={errors.name} readOnly={intent === 'role'} onChange={value => change('name', value)} />
+        {realMode && invite && <AccessField label="Username" required value={input.username ?? ''} maxLength={256} error={errors.username} onChange={value => change('username', value)} />}
         <AccessField label="Work Email" required type="email" value={input.email} maxLength={254} error={errors.email} readOnly={intent === 'role'} onChange={value => change('email', value)} />
         <AccessField label="Assign Role" required value={input.roleId} error={errors.roleId} onChange={value => change('roleId', value)}><option value="">Select a role</option>{data.roles.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</AccessField>
         <AccessField label="Assign Location" required value={input.locationId} error={errors.locationId} onChange={value => change('locationId', value)}><option value="">Select a location or External</option>{data.locations.filter(location => location.active).map(location => <option value={location.id} key={location.id}>{location.name}</option>)}</AccessField>
+        {realMode && invite && <AccessField label="Temporary Password" required type="password" value={input.temporaryPassword ?? ''} maxLength={1024} error={errors.temporaryPassword} onChange={value => change('temporaryPassword', value)} />}
+        {realMode && invite && <AccessField label="Confirm Temporary Password" required type="password" value={input.confirmTemporaryPassword ?? ''} maxLength={1024} error={errors.confirmTemporaryPassword} onChange={value => change('confirmTemporaryPassword', value)} />}
+        {realMode && invite && <button type="button" className="av-access-cancel" onClick={generatePassword}>Generate secure temporary password</button>}
+        {realMode && <AccessField label="Account Status" required value={input.accountStatus ?? 'Active'} error={errors.accountStatus} onChange={value => change('accountStatus', value)}><option value="Active">Active</option><option value="Inactive">Inactive</option></AccessField>}
       </div>
       <aside className="av-access-form-note"><h3>{invite ? 'Invitation starts as Pending' : 'Demo changes only'}</h3><p>Assign a demo role and matching location.</p><p>{invite ? 'A pending record is created locally. No email or real access is granted.' : 'Changes last until reload or logout. No real account is modified.'}</p></aside>
       <AccessErrors errors={errors} />
