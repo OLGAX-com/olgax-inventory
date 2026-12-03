@@ -7,7 +7,7 @@ export type ProductInput = {
   baseUnitId: string; packaging: string; status: string
 }
 export type VariantInput = { size: string; sku: string; barcode: string }
-export type CatalogProduct = Omit<ProductInput, 'status'> & { id: string; status: ProductStatus; variants: VariantInput[] }
+export type CatalogProduct = Omit<ProductInput, 'status'> & { id: string; status: ProductStatus; variants: VariantInput[]; version?: number }
 export type CatalogOption = { id: string; name: string }
 export type CatalogSnapshot = {
   products: CatalogProduct[]; categories: CatalogReference[]; brands: CatalogReference[]
@@ -15,6 +15,7 @@ export type CatalogSnapshot = {
 }
 export type ProductFilters = { categoryId: string; status: string; variants: '' | 'with' | 'without' | 'multiple' }
 export interface AdminProductService {
+  readonly mode?: 'demo' | 'real'
   getCatalog(): Promise<CatalogSnapshot>
   createProduct(input: ProductInput, variants: VariantInput[]): Promise<CatalogProduct>
   updateProduct(id: string, input: ProductInput, variants: VariantInput[]): Promise<CatalogProduct>

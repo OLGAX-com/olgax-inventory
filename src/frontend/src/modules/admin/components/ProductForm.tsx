@@ -27,15 +27,15 @@ export function ProductForm({ data, product, variantsOnly = false, service, onCl
     try {
       const saved = product ? await service.updateProduct(product.id, input, variants) : await service.createProduct(input, variants)
       await onSaved(saved); onClose()
-    } catch (error) { setErrors(error instanceof ProductValidationError ? error.fields : { form: error instanceof Error ? error.message : 'Could not save the demo product. Retry.' }) }
+    } catch (error) { setErrors(error instanceof ProductValidationError ? error.fields : { form: error instanceof Error ? error.message : 'Could not save the product. Retry.' }) }
     finally { setSaving(false) }
   }
-  const fields: { key: keyof ProductInput; label: string; placeholder?: string; required?: boolean; maxLength?: number; options?: CatalogOption[] }[] = [
+  const fields: { key: keyof ProductInput; label: string; placeholder?: string; required?: boolean; maxLength?: number; readOnly?: boolean; options?: CatalogOption[] }[] = [
     { key: 'name', label: 'Product Name', placeholder: 'Enter product name', required: true, maxLength: 120 },
     { key: 'sku', label: 'Product Code / SKU', placeholder: 'Unique product code', required: true, maxLength: 64 },
     { key: 'categoryId', label: 'Category', placeholder: 'Select category', required: true, options: data.categories.filter(item => item.status === 'Active') },
     { key: 'brandId', label: 'Brand', placeholder: 'Not specified', options: data.brands.filter(item => item.status === 'Active') },
-    { key: 'supplierId', label: 'Supplier', placeholder: 'Not specified', options: data.suppliers },
+    { key: 'supplierId', label: service.mode === 'real' ? 'Supplier (not available)' : 'Supplier', placeholder: service.mode === 'real' ? 'Supplier integration is not available' : 'Not specified', options: data.suppliers, readOnly: service.mode === 'real' },
     { key: 'baseUnitId', label: 'Base Unit', placeholder: 'Select a unit', required: true, options: data.units.filter(item => item.status === 'Active').map(item => ({ id: item.id, name: `${item.name} (${item.code})` })) },
     { key: 'packaging', label: 'Packaging', placeholder: 'Bag / Bottle / Box', maxLength: 80 },
     { key: 'status', label: 'Status', options: productStatuses.map(value => ({ id: value, name: value })) },
@@ -43,7 +43,7 @@ export function ProductForm({ data, product, variantsOnly = false, service, onCl
   return <AdminDialog title={step === 1 ? 'Manage Variants' : product ? 'Edit Product' : 'Add New Product'} subtitle={step === 1 ? 'Each variant has a unique inventory SKU.' : product ? `Update the selected ${product.name} product.` : 'Define a product in the centralized catalog.'} onClose={onClose} className={`av-product-form av-product-form--${step === 0 ? 'details' : 'variants'}`}>
     <form noValidate onSubmit={submit}>
       {step === 0 ? <>
-        <div className="av-product-fields">{fields.map(field => <AccessField key={field.key} label={field.label} value={input[field.key]} onChange={value => change(field.key, value)} required={field.required} placeholder={field.placeholder} maxLength={field.maxLength} error={errors[field.key]} autoFocus={field.key === 'name'}>
+        <div className="av-product-fields">{fields.map(field => <AccessField key={field.key} label={field.label} value={input[field.key]} onChange={value => change(field.key, value)} required={field.required} placeholder={field.placeholder} maxLength={field.maxLength} error={errors[field.key]} autoFocus={field.key === 'name'} readOnly={field.readOnly}>
           {field.options && <><option value="">{field.placeholder ?? 'Select status'}</option>{field.options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</>}
         </AccessField>)}</div>
         <h3 className="av-product-variants-heading">VARIANTS</h3>
@@ -62,10 +62,10 @@ export function ProductForm({ data, product, variantsOnly = false, service, onCl
           </> : <button type="button" className="av-product-variant-summary" aria-label={`Edit variant ${variant.size}`} onClick={() => setEditing(index)}><strong>{input.name} • {variant.size}</strong><span>{variant.sku}</span></button>}
         </section>)}{!variants.length && <p className="av-product-no-variants">No variants configured. Add a variant or save the base product.</p>}</div>
         <button type="button" className="av-product-add-variant" onClick={() => { setVariants(previous => [...previous, { size: '', sku: '', barcode: '' }]); setEditing(variants.length); setErrors({}) }}>+ Add Variant</button>
-        <p className="av-product-form-hint av-product-variant-hint">Variant size and SKU should be validated before saving.<span>Demo only. Changes stay in memory; no live catalog or stock is changed.</span></p>
+        <p className="av-product-form-hint av-product-variant-hint">Variant size and SKU should be validated before saving.{service.mode !== 'real' && <span>Demo only. Changes stay in memory; no live catalog or stock is changed.</span>}</p>
       </>}
       <AccessErrors errors={errors} />
-      <footer className="av-access-dialog-actions"><button type="button" className="av-access-cancel" disabled={saving} onClick={() => { if (step === 1 && !variantsOnly) { setStep(0); setErrors({}) } else onClose() }}>{step === 0 ? 'Cancel' : 'Back'}</button><button type="submit" className="av-access-primary" disabled={saving}>{saving ? 'Saving demo…' : step === 0 ? product ? 'Continue to Variants' : 'Next: Manage Variants' : 'Save Product'}</button></footer>
+      <footer className="av-access-dialog-actions"><button type="button" className="av-access-cancel" disabled={saving} onClick={() => { if (step === 1 && !variantsOnly) { setStep(0); setErrors({}) } else onClose() }}>{step === 0 ? 'Cancel' : 'Back'}</button><button type="submit" className="av-access-primary" disabled={saving}>{saving ? service.mode === 'real' ? 'Saving…' : 'Saving demo…' : step === 0 ? product ? 'Continue to Variants' : 'Next: Manage Variants' : 'Save Product'}</button></footer>
     </form>
   </AdminDialog>
 }

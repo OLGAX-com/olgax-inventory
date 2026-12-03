@@ -10,6 +10,7 @@ import { adminReferenceAssets } from '../src/modules/admin/referenceAssets.ts'
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
 import type { ReferenceInput, ReferenceKind } from '../src/modules/admin/referenceTypes.ts'
+import type { RealSession } from '../src/services/auth.ts'
 
 const kinds: ReferenceKind[] = ['categories', 'brands', 'units']
 const input = (kind: ReferenceKind, name = ' Demo Reference ', code = ' NEW-001 '): ReferenceInput => ({ ...emptyReferenceInput, name, code, ...(kind === 'units' ? { measurementType: 'Weight', conversion: '1 example unit = 100 g' } : { description: ' Fictional reference ' }) })
@@ -126,6 +127,29 @@ test('all real reference methods reject explicitly without network activity or d
     for (const kind of kinds) for (const operation of [() => real.createReference(kind, input(kind)), () => real.updateReference(kind, 'grocery', input(kind)), () => real.setReferenceStatus(kind, 'grocery', 'Inactive')]) await assert.rejects(operation(), /No demo fallback in REAL mode/)
     await assert.rejects(real.getCatalog(), /No demo fallback in REAL mode/)
     assert.equal(requests, 0)
+  } finally { globalThis.fetch = original }
+})
+test('authenticated REAL reference methods call Admin APIs and honor session expiry', async () => {
+  const session: RealSession = { mode: 'real', accessToken: 'test-only-token', user: { id: 'admin-id', username: 'admin', roles: ['Admin'] } }
+  const original = globalThis.fetch, requests: { url: string; method: string; auth: string | null; body?: Record<string, unknown> }[] = []
+  globalThis.fetch = (async (url, init = {}) => {
+    requests.push({ url: String(url), method: init.method ?? 'GET', auth: new Headers(init.headers).get('Authorization'), body: init.body ? JSON.parse(String(init.body)) : undefined })
+    const method = requests.at(-1)!.method
+    const payload = method === 'POST' || method === 'PUT' ? { id: 'db-ref', name: 'Food', code: 'FOOD', description: '', status: 'Active', version: 1 } : method === 'GET' ? { products: [], categories: [], brands: [], suppliers: [], units: [] } : null
+    return new Response(payload ? JSON.stringify(payload) : null, { status: method === 'POST' ? 201 : method === 'PATCH' ? 204 : 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  try {
+    const service = createAdminProductService(session), ref = await service.createReference('categories', input('categories'))
+    await service.updateReference('categories', ref.id, input('categories'))
+    await service.setReferenceStatus('categories', ref.id, 'Inactive')
+    assert.equal(requests[0].url, '/api/admin/references/categories')
+    assert.equal((requests[1].body as { version: number }).version, 1)
+    assert.ok(requests.every(request => request.auth === 'Bearer test-only-token'))
+    let rejected = false
+    globalThis.fetch = (async () => new Response(null, { status: 401 })) as typeof fetch
+    const expired = createAdminProductService(session, () => { rejected = true })
+    await assert.rejects(expired.getCatalog(), /session has expired/i)
+    assert.equal(rejected, true)
   } finally { globalThis.fetch = original }
 })
 test('A08 exact routing preserves every existing Admin destination and rejects unknown suffixes', () => {

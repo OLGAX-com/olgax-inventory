@@ -25,7 +25,14 @@ public sealed class AuditEventQuery(ApplicationDbContext database, TimeProvider 
         [nameof(AuditCode.PasswordRecoveryRequested)] = "Password recovery requested",
         [nameof(AuditCode.PasswordRecoveryVerified)] = "Password recovery verified",
         [nameof(AuditCode.PasswordRecovered)] = "Password recovered",
-        [nameof(AuditCode.AdminAccessDenied)] = "Admin access denied"
+        [nameof(AuditCode.AdminAccessDenied)] = "Admin access denied",
+        [nameof(AuditCode.LocationCreated)] = "Location created",
+        [nameof(AuditCode.LocationUpdated)] = "Location updated",
+        [nameof(AuditCode.ReferenceCreated)] = "Catalog reference created",
+        [nameof(AuditCode.ReferenceUpdated)] = "Catalog reference updated",
+        [nameof(AuditCode.ReferenceStatusChanged)] = "Catalog reference status changed",
+        [nameof(AuditCode.ProductCreated)] = "Product created",
+        [nameof(AuditCode.ProductUpdated)] = "Product updated"
     };
 
     internal static bool SupportedCategory(string? category) =>

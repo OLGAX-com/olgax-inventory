@@ -97,13 +97,23 @@ test('demo service stays in memory, fresh workspaces reset and unrelated authent
   assert.deepEqual(await createAdminLocationService(session).getLocations(), locationData)
   assert.deepEqual({ locationData, productData, accessData, session }, originals)
 })
-test('every REAL location method rejects without demo fallback, writes, network or false success', async () => {
+test('REAL locations use authenticated APIs, retain concurrency versions and do not use demo fixtures', async () => {
   const real: RealSession = { ...session, mode: 'real', accessToken: 'test-only-token' }, service = createAdminLocationService(real)
-  let requests = 0; const originalFetch = globalThis.fetch
-  globalThis.fetch = (() => { requests++; throw new Error('Unexpected API request') }) as typeof fetch
+  const requests: { url: string; method: string; body?: unknown }[] = [], originalFetch = globalThis.fetch
+  const record = { id: 'db-branch', code: 'BR-001', name: 'Live branch', type: 'Branch', status: 'Active', parentId: null, address: '', description: '', version: 1 }
+  globalThis.fetch = (async (input, init = {}) => {
+    requests.push({ url: String(input), method: init.method ?? 'GET', body: init.body ? JSON.parse(String(init.body)) : undefined })
+    const method = requests.at(-1)?.method
+    return new Response(JSON.stringify(method === 'GET' ? [record] : method === 'PUT' ? { ...record, name: 'Edited branch', version: 2 } : record), { status: method === 'POST' ? 201 : 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
   try {
-    for (const action of [() => service.getLocations(), () => service.createLocation(input()), () => service.updateLocation('demo-hq', input()), () => service.reviewDeactivation('demo-hq')]) await assert.rejects(action(), /unavailable in REAL mode/)
-    assert.equal(requests, 0)
+    assert.equal((await service.getLocations())[0].id, 'db-branch')
+    await service.createLocation(input())
+    await service.updateLocation('db-branch', input())
+    await service.reviewDeactivation('db-branch')
+    assert.deepEqual(requests.map(item => item.method), ['GET', 'POST', 'PUT', 'POST'])
+    assert.equal((requests[2].body as { version: number }).version, 1)
+    assert.ok(requests.every(item => item.url.startsWith('/api/admin/locations')))
   } finally { globalThis.fetch = originalFetch }
 })
 test('every non-Admin role is denied by the location service in both modes', async () => {

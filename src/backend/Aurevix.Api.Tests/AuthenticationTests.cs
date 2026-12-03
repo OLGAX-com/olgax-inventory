@@ -332,7 +332,8 @@ public class AuthenticationTests
             "20261127043020_AuthenticationSessions",
             "20261128070000_AddAdminAccountFullName",
             "20261129091412_AuthenticationAuditEvents",
-            "20261130202858_AdminProvisioningAndRecovery"
+            "20261130202858_AdminProvisioningAndRecovery",
+            "20261203044912_AdminMasterData"
         }, database.Database.GetMigrations());
     }
 
@@ -380,7 +381,7 @@ public class AuthenticationTests
                 "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount")
             VALUES ({id}, 'upgrade-test', 'UPGRADE-TEST', false, false, false, true, 0)
             """);
-        await database.GetService<IMigrator>().MigrateAsync("20261128070000_AddAdminAccountFullName");
+        await database.GetService<IMigrator>().MigrateAsync("20261129091412_AuthenticationAuditEvents");
         Assert.True((await database.Users.SingleAsync(user => user.Id == id)).IsActive);
         Assert.Empty(await database.AuthenticationSessions.ToListAsync());
         Assert.Null((await database.Users.SingleAsync(user => user.Id == id)).FullName);
@@ -398,12 +399,36 @@ public class AuthenticationTests
             Id = sessionId, UserId = id, SecurityStampHash = new string('B', 64), RolesHash = new string('C', 64),
             CreatedAtUtc = DateTimeOffset.UtcNow, ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(30)
         });
+        database.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(), OccurredAtUtc = DateTime.UtcNow, Code = "LoginSucceeded", Category = "accounts",
+            Outcome = "succeeded", ActorUserId = id, ActorDisplay = "upgrade-test", ActorRoles = "Admin",
+            CorrelationId = Guid.NewGuid().ToString("N")
+        });
+        await database.SaveChangesAsync();
+        await database.GetService<IMigrator>().MigrateAsync("20261130202858_AdminProvisioningAndRecovery");
+        var challengeId = Guid.NewGuid();
+        var ticketId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        database.VerificationChallenges.Add(new VerificationChallenge
+        {
+            Id = challengeId, UserId = id, Purpose = VerificationPurpose.PasswordRecovery,
+            NormalizedEmail = "UPGRADE-TEST@EXAMPLE.TEST", CodeDigest = new string('D', 64),
+            CreatedAtUtc = now, ExpiresAtUtc = now.AddMinutes(10), DeliveryStatus = "Sent"
+        });
+        database.PasswordResetTickets.Add(new PasswordResetTicket
+        {
+            Id = ticketId, UserId = id, TicketDigest = new string('E', 64),
+            NormalizedEmail = "UPGRADE-TEST@EXAMPLE.TEST", CreatedAtUtc = now, ExpiresAtUtc = now.AddMinutes(10)
+        });
         await database.SaveChangesAsync();
         await database.Database.MigrateAsync();
         database.ChangeTracker.Clear();
         Assert.Equal("Pre-audit account", (await database.Users.SingleAsync(user => user.Id == id)).FullName);
         Assert.Equal(sessionId, (await database.AuthenticationSessions.SingleAsync()).Id);
-        Assert.Empty(await database.AuditEvents.ToListAsync());
+        Assert.Equal("LoginSucceeded", (await database.AuditEvents.SingleAsync()).Code);
+        Assert.Equal(challengeId, (await database.VerificationChallenges.SingleAsync()).Id);
+        Assert.Equal(ticketId, (await database.PasswordResetTickets.SingleAsync()).Id);
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);
         Assert.False(factory.DisposableDatabaseExists());
@@ -427,8 +452,43 @@ public class AuthenticationTests
             "20261127043020_AuthenticationSessions",
             "20261128070000_AddAdminAccountFullName",
             "20261129091412_AuthenticationAuditEvents",
-            "20261130202858_AdminProvisioningAndRecovery"
+            "20261130202858_AdminProvisioningAndRecovery",
+            "20261203044912_AdminMasterData"
         }, await database.Database.GetAppliedMigrationsAsync());
+        var schemaColumns = await database.Database.SqlQuery<string>($"""
+            SELECT table_name || '.' || column_name || ':' || character_maximum_length AS "Value"
+            FROM information_schema.columns
+            WHERE table_schema = current_schema() AND
+                (table_name, column_name) IN (('AuditEvents', 'ChangedFields'), ('Locations', 'Address'), ('Units', 'Conversion'))
+            """).ToListAsync();
+        Assert.Contains("AuditEvents.ChangedFields:256", schemaColumns);
+        Assert.Contains("Locations.Address:300", schemaColumns);
+        Assert.Contains("Units.Conversion:160", schemaColumns);
+        var uniqueIndexes = await database.Database.SqlQuery<string>($"""
+            SELECT indexname AS "Value" FROM pg_indexes
+            WHERE schemaname = current_schema() AND tablename IN ('Locations', 'Categories', 'Brands', 'Units', 'ProductSkus', 'ProductVariants')
+                AND indexdef LIKE 'CREATE UNIQUE INDEX%'
+            """).ToListAsync();
+        foreach (var name in new[]
+        {
+            "IX_Locations_NormalizedCode", "IX_Locations_NormalizedName",
+            "IX_Categories_NormalizedCode", "IX_Categories_NormalizedName",
+            "IX_Brands_NormalizedCode", "IX_Brands_NormalizedName",
+            "IX_Units_NormalizedCode", "IX_Units_NormalizedName",
+            "IX_ProductSkus_NormalizedSku", "IX_ProductVariants_ProductId_NormalizedSize"
+        }) Assert.Contains(name, uniqueIndexes);
+        var foreignKeys = await database.Database.SqlQuery<string>($"""
+            SELECT constraint_name AS "Value" FROM information_schema.table_constraints
+            WHERE constraint_schema = current_schema() AND constraint_type = 'FOREIGN KEY'
+                AND table_name IN ('Locations', 'Products', 'ProductVariants', 'ProductSkus')
+            """).ToListAsync();
+        foreach (var name in new[]
+        {
+            "FK_Locations_Locations_ParentLocationId", "FK_Products_Categories_CategoryId",
+            "FK_Products_Brands_BrandId", "FK_Products_Units_BaseUnitId",
+            "FK_ProductVariants_Products_ProductId", "FK_ProductSkus_Products_ProductId",
+            "FK_ProductSkus_ProductVariants_VariantId_ProductId"
+        }) Assert.Contains(name, foreignKeys);
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);
         Assert.False(factory.DisposableDatabaseExists());

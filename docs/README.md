@@ -47,6 +47,8 @@ For Real Mode A04 profile/password contracts, migration details and Phase 3 veri
 
 For the implemented A06 frontend demo, its boundaries and verification commands, see [Admin Branches & Warehouses](admin-branches-warehouses.md).
 
+For A06–A08 Real Mode API contracts, persistence and audit behavior, see [Admin Master Data Real Mode](admin-master-data-real-mode.md).
+
 For the integrated reporting preview and data definitions, see [Admin Reports & Analytics](admin-reports-analytics.md).
 
 For the session-only Admin messaging demo, registered recipients, privacy boundaries and verification, see [Admin Private Chat](admin-private-chat.md).

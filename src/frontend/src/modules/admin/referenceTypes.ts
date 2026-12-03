@@ -5,7 +5,7 @@ export const measurementTypes = ['Count', 'Weight', 'Volume', 'Packaging'] as co
 export type MeasurementType = typeof measurementTypes[number]
 export type CatalogReference = {
   id: string; name: string; code: string; description: string; status: ProductStatus
-  measurementType?: MeasurementType; conversion?: string
+  measurementType?: MeasurementType; conversion?: string; version?: number
 }
 export type ReferenceInput = {
   name: string; code: string; description: string; status: string
