@@ -77,7 +77,7 @@ For later local sessions, use the existing helper scripts; they preserve the per
 
 ```powershell
 $localDev = Join-Path $env:LOCALAPPDATA 'Aurevix\local-dev'
-& (Join-Path $localDev 'start.ps1')       # PostgreSQL, API at http://localhost:5000, Real UI at http://localhost:5173
+& (Join-Path $localDev 'start.ps1')       # PostgreSQL, API at http://127.0.0.1:5201, Real UI at http://localhost:5173
 & (Join-Path $localDev 'verify-admin.ps1') # Real login, /me and AdminAccess smoke check
 & (Join-Path $localDev 'stop.ps1')        # Stops only the tracked local services/container; keeps the volume
 ```
