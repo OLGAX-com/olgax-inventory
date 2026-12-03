@@ -49,11 +49,11 @@ export function AdminReferences({ service, theme, onCatalog }: { service: AdminP
   }, [service, attempt])
   const close = () => { setDialog(null); requestAnimationFrame(() => { if (origin.current?.isConnected) origin.current.focus({ preventScroll: true }) }) }
   const open = (next: Dialog, trigger: HTMLButtonElement) => { trigger.focus(); origin.current = trigger; setDialog(next) }
-  const saved = async () => { setState({ status: 'ready', data: await service.getCatalog() }); setMessage('Demo reference saved in memory. Product choices are updated; no backend or stock data was changed.') }
+  const saved = async () => { setState({ status: 'ready', data: await service.getCatalog() }); setMessage(service.mode === 'real' ? 'Catalog reference saved to the live database.' : 'Demo reference saved in memory. Product choices are updated; no backend or stock data was changed.') }
   const data = state.status === 'ready' ? state.data : null
   const record: CatalogReference | undefined = dialog && data ? data[dialog.kind].find(item => item.id === dialog.id) : undefined
   return <main className="av-admin-content av-reference-content" id="admin-dashboard-content" tabIndex={-1}>
-    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A08</p><span className="av-access-demo-label">{data ? 'DEMO · Fictional data · Changes stay in memory' : 'CATALOG REFERENCES'}</span></div>
+    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A08</p><span className="av-access-demo-label">{data ? service.mode === 'real' ? 'REAL MODE · Live catalog references' : 'DEMO · Fictional data · Changes stay in memory' : 'CATALOG REFERENCES'}</span></div>
     <div className="av-access-title-row"><div><h1>Categories, Brands &amp; Units</h1><p>Maintain standardized catalog reference data</p></div><div className="av-access-heading-actions"><button type="button" className="av-access-secondary av-reference-back" onClick={onCatalog}>← Product Catalog</button></div></div>
     <div className="av-reference-preview" role="note"><AdminIcon name="referenceBanner" theme={theme} /><p>Organize product categories, brands and units.</p></div>
     {state.status === 'loading' && <p className="av-admin-load-state" role="status">Loading catalog reference data…</p>}

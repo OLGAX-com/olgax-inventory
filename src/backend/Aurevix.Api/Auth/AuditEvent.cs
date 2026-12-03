@@ -15,7 +15,14 @@ internal enum AuditCode
     PasswordRecoveryRequested,
     PasswordRecoveryVerified,
     PasswordRecovered,
-    AdminAccessDenied
+    AdminAccessDenied,
+    LocationCreated,
+    LocationUpdated,
+    ReferenceCreated,
+    ReferenceUpdated,
+    ReferenceStatusChanged,
+    ProductCreated,
+    ProductUpdated
 }
 
 public sealed class AuditEvent

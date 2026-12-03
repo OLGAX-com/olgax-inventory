@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +26,8 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     private readonly string? postgresAdmin;
     private readonly string? databaseName;
     private readonly string? postgresConnection;
+    private readonly string dataProtectionPath = Path.Combine(
+        AppContext.BaseDirectory, "test-data-protection", Guid.NewGuid().ToString("N"));
     private int cleanupStarted;
     public string? CleanupFailure { get; private set; }
     public bool DisposableDatabaseExists()
@@ -86,6 +89,11 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         builder.UseSetting("Logging:EventLog:LogLevel:Default", "None");
         builder.ConfigureServices(services =>
         {
+            // Identity reset/recovery tokens require a Data Protection key ring.
+            // Keep test keys isolated under the test output directory rather than
+            // writing into the developer's persistent Windows profile.
+            services.AddDataProtection()
+                .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             // EF 9+ retains AddDbContext configuration separately from its options.
             // Remove the production provider callback before selecting the isolated test provider.
@@ -158,6 +166,19 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                             ? $"PostgreSQL cleanup failed ({postgresError.SqlState})."
                             : $"PostgreSQL cleanup failed ({error.GetType().Name}).";
                     }
+                }
+
+                try
+                {
+                    if (Directory.Exists(dataProtectionPath)) Directory.Delete(dataProtectionPath, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // Test key cleanup must not mask the test failure.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Test key cleanup must not mask the test failure.
                 }
             }
         }

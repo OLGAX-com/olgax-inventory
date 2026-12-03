@@ -167,6 +167,7 @@ public partial class Program
                     }));
             options.AddPolicy(AuthenticationPolicies.AuditReadRateLimit, context => AccountLimit(context, 120));
             options.AddPolicy(AuthenticationPolicies.ProfileUpdateRateLimit, context => AccountLimit(context, 30));
+            options.AddPolicy(AuthenticationPolicies.AdminMasterDataWriteRateLimit, context => AccountLimit(context, 60));
             static RateLimitPartition<string> AccountLimit(HttpContext context, int permits) =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",

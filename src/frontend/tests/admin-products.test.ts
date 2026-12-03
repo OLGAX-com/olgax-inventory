@@ -10,6 +10,7 @@ import { createAdminAccessService } from '../src/modules/admin/services/adminAcc
 import { createAdminDashboardService } from '../src/modules/admin/services/adminDashboardService.ts'
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import type { ProductInput, VariantInput } from '../src/modules/admin/productTypes.ts'
+import type { RealSession } from '../src/services/auth.ts'
 
 const input = (sku = 'DEMO-NEW'): ProductInput => ({ ...emptyProductInput, name: ' Demo Product ', sku, categoryId: 'grocery', baseUnitId: 'pcs' })
 const variant = (sku = 'DEMO-NEW-250G'): VariantInput => ({ size: '250 g', sku, barcode: 'DEMO-BARCODE-NEW' })
@@ -95,6 +96,24 @@ test('REAL catalog rejects reads and mutations with no network request or demo f
     for (const operation of [() => real.getCatalog(), () => real.createProduct(input(), []), () => real.updateProduct('coffee', input(), [])]) await assert.rejects(operation(), /No demo fallback in REAL mode/)
     await createAdminProductService('demo').createProduct(input(), [variant()])
     assert.equal(requests, 0)
+  } finally { globalThis.fetch = original }
+})
+test('authenticated REAL catalog loads and saves through the backend without a supplier fixture', async () => {
+  const session: RealSession = { mode: 'real', accessToken: 'test-only-token', user: { id: 'admin-id', username: 'admin', roles: ['Admin'] } }
+  const original = globalThis.fetch, requests: { url: string; method: string; auth: string | null; body?: Record<string, unknown> }[] = []
+  globalThis.fetch = (async (url, init = {}) => {
+    requests.push({ url: String(url), method: init.method ?? 'GET', auth: new Headers(init.headers).get('Authorization'), body: init.body ? JSON.parse(String(init.body)) : undefined })
+    const payload = requests.at(-1)?.method === 'POST' ? { id: 'db-product', name: 'Tea', sku: 'TEA-1', categoryId: 'c1', brandId: null, baseUnitId: 'u1', packaging: '', status: 'Active', variants: [], version: 1 } : { products: [], categories: [], brands: [], suppliers: [], units: [] }
+    return new Response(JSON.stringify(payload), { status: requests.at(-1)?.method === 'POST' ? 201 : 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  try {
+    const service = createAdminProductService(session)
+    assert.deepEqual((await service.getCatalog()).products, [])
+    const saved = await service.createProduct({ ...input(), supplierId: 'ignored-demo-supplier' }, [])
+    assert.equal(saved.id, 'db-product')
+    assert.equal(requests[0].auth, 'Bearer test-only-token')
+    assert.equal(requests[1].url, '/api/admin/products')
+    assert.equal(Object.hasOwn(requests[1].body!, 'supplierId'), false)
   } finally { globalThis.fetch = original }
 })
 test('Products routing is exact and preserves existing Admin destinations and the A08 handoff', async () => {

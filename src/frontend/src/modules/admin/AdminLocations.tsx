@@ -47,7 +47,7 @@ export function AdminLocations({ service, theme }: { service: AdminLocationServi
   }, [service, attempt])
   const open = (next: Dialog, trigger: HTMLButtonElement) => { trigger.focus(); origin.current = trigger; setDialog(next) }
   const close = () => { setDialog(null); requestAnimationFrame(() => origin.current?.isConnected && origin.current.focus({ preventScroll: true })) }
-  const saved = async () => { setState({ status: 'ready', records: await service.getLocations() }); setMessage('Fictional demo location saved in memory. No backend, stock, requests or staff assignments were changed.') }
+  const saved = async () => { setState({ status: 'ready', records: await service.getLocations() }); setMessage(service.mode === 'demo' ? 'Fictional demo location saved in memory. No backend, stock, requests or staff assignments were changed.' : 'Location changes were saved to the live catalog.') }
   const records = state.status === 'ready' ? state.records : null, record = records?.find(item => item.id === dialog?.id)
   const counts = records ? locationCounts(records) : null
   const choose = (action: LocationAction) => {
@@ -56,18 +56,18 @@ export function AdminLocations({ service, theme }: { service: AdminLocationServi
   }
   const row = (item: AdminLocation) => <LocationRow key={item.id} record={item} records={records!} theme={theme} dialog={dialog} onOpen={open} />
   return <main className="av-admin-content av-location-content" id="admin-dashboard-content" tabIndex={-1}>
-    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A06</p><span className="av-access-demo-label">{service.mode === 'demo' ? 'DEMO · Fictional locations · Changes stay in memory' : 'REAL MODE · Location integration unavailable'}</span></div>
+    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A06</p><span className="av-access-demo-label">{service.mode === 'demo' ? 'DEMO · Fictional locations · Changes stay in memory' : 'REAL MODE · Live location records'}</span></div>
     <div className="av-access-title-row"><div><h1>Branches &amp; Warehouses</h1><p>Manage company locations and inventory facilities</p></div><div className="av-access-heading-actions"><button type="button" className="av-access-primary" disabled={!records} onClick={event => open({ action: 'add' }, event.currentTarget)}>Add Location<AdminIcon name="forwardArrow" theme={theme} /></button></div></div>
     {state.status === 'loading' && <p className="av-admin-load-state" role="status">Loading locations…</p>}
     {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Branches &amp; Warehouses unavailable</h2><p>{state.message}</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
     {records && counts && <>
       <section className="av-location-structure" aria-labelledby="admin-company-structure"><div className="av-location-structure-heading"><AdminIcon name="locationStructure" theme={theme} /><div><h2 id="admin-company-structure">AUREVIX Company Structure</h2><p>{counts.activeLocations} active locations · {records.find(item => item.id === 'demo-storage')?.name === 'Branch Storage' && records.find(item => item.id === 'demo-storage')?.parentId === 'demo-branch-01' ? 'Branch Storage is a sub-location of Branch 01.' : 'Storage sub-locations are excluded from independent facility counts.'}</p></div></div>
-        <div className="av-location-hierarchy" aria-label="Active demo location hierarchy"><div className="av-location-organization"><strong>AUREVIX Organization</strong><span>HQ • Inventory Network</span></div><StructureNodes records={records} /></div>
+        <div className="av-location-hierarchy" aria-label="Active location hierarchy"><div className="av-location-organization"><strong>AUREVIX Organization</strong><span>HQ • Inventory Network</span></div><StructureNodes records={records} /></div>
       </section>
       <div className="av-location-directories">
         <section className="av-location-directory" aria-labelledby="admin-branches-title"><header><h2 id="admin-branches-title">Branches</h2><span className="av-location-count">{counts.branches} Active {counts.branches === 1 ? 'Branch' : 'Branches'}</span></header><ul className="av-location-list" aria-label="Active branches">{records.filter(item => item.type === 'Branch' && item.status === 'Active').map(row)}</ul></section>
         <section className="av-location-directory av-location-warehouses" aria-labelledby="admin-warehouses-title"><header><h2 id="admin-warehouses-title">Warehouse &amp; Storage</h2><span className="av-location-count">{counts.warehouses} Active {counts.warehouses === 1 ? 'Warehouse' : 'Warehouses'}</span></header><ul className="av-location-list" aria-label="Active warehouses and storage">{records.filter(item => item.type !== 'Branch' && item.status === 'Active').map(row)}</ul>
-          <section className="av-location-planned" aria-labelledby="admin-planned-title"><h3 id="admin-planned-title">PLANNED FACILITIES</h3><ul aria-label="Planned facilities">{records.filter(item => item.status === 'Planned').map(row)}</ul>{!records.some(item => item.status === 'Planned') && <p>No planned demo facilities.</p>}</section>
+          <section className="av-location-planned" aria-labelledby="admin-planned-title"><h3 id="admin-planned-title">PLANNED FACILITIES</h3><ul aria-label="Planned facilities">{records.filter(item => item.status === 'Planned').map(row)}</ul>{!records.some(item => item.status === 'Planned') && <p>No planned facilities.</p>}</section>
         </section>
       </div>
     </>}

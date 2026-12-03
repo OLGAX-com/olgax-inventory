@@ -28,15 +28,15 @@ export function AdminProductCatalog({ service, theme, onReferences }: { service:
     const snapshot = await service.getCatalog()
     setState({ status: 'ready', data: snapshot }); setFilters({ ...emptyProductFilters }); setSearch(''); setSelectedId(product.id)
     setPage(Math.floor(snapshot.products.findIndex(item => item.id === product.id) / 5) + 1)
-    setMessage('Demo product saved in memory. No live catalog, stock or backend data was changed.')
+    setMessage(service.mode === 'demo' ? 'Demo product saved in memory. No live catalog, stock or backend data was changed.' : 'Product and variants were saved to the live catalog.')
   }
   return <main className="av-admin-content av-product-content" id="admin-dashboard-content" tabIndex={-1}>
-    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A07</p><span className="av-access-demo-label">{state.status === 'ready' ? 'DEMO · Fictional data · Changes stay in memory' : 'PRODUCT CATALOG PREVIEW'}</span></div>
+    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A07</p><span className="av-access-demo-label">{state.status === 'ready' ? service.mode === 'real' ? 'REAL MODE · Live catalog records' : 'DEMO · Fictional data · Changes stay in memory' : 'PRODUCT CATALOG'}</span></div>
     <div className="av-access-title-row"><div><h1>Product Catalog</h1><p>Maintain the centralized catalog and product variants</p></div><div className="av-access-heading-actions av-product-heading-actions">
       <button type="button" className="av-access-secondary av-product-taxonomy" onClick={onReferences}>Categories, Brands &amp; Units <span aria-hidden="true">→</span></button>
       {data && <button type="button" className="av-access-primary av-product-create" onClick={() => setForm('add')}>Add Product<AdminIcon name="forwardArrow" theme={theme} /></button>}
     </div></div>
-    <div className="av-product-preview" role="note"><AdminIcon name="roleAdmin" theme={theme} /><p>Browse and manage product information.<span className="av-dashboard-sr-only"> Fictional demo catalog. Nothing changes real inventory.</span></p></div>
+    <div className="av-product-preview" role="note"><AdminIcon name="roleAdmin" theme={theme} /><p>Browse and manage product information.{service.mode !== 'real' && <span className="av-dashboard-sr-only"> Fictional demo catalog. Nothing changes real inventory.</span>}</p></div>
     {state.status === 'loading' && <p className="av-admin-load-state" role="status">Loading Product Catalog…</p>}
     {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Product Catalog unavailable</h2><p>{state.message}</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
     {data && <>

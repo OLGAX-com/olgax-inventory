@@ -2,6 +2,7 @@ using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Aurevix.Api.Modules.Admin.MasterData;
 
 namespace Aurevix.Api.Data;
 
@@ -12,6 +13,14 @@ public class ApplicationDbContext
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<VerificationChallenge> VerificationChallenges => Set<VerificationChallenge>();
     public DbSet<PasswordResetTicket> PasswordResetTickets => Set<PasswordResetTicket>();
+    public DbSet<Location> Locations => Set<Location>();
+    public DbSet<LocationCodeCounter> LocationCodeCounters => Set<LocationCodeCounter>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+    public DbSet<ProductSku> ProductSkus => Set<ProductSku>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -37,7 +46,7 @@ public class ApplicationDbContext
             entity.Property(item => item.TargetType).HasMaxLength(32);
             entity.Property(item => item.TargetId).HasMaxLength(128);
             entity.Property(item => item.CorrelationId).HasMaxLength(32);
-            entity.Property(item => item.ChangedFields).HasMaxLength(32);
+            entity.Property(item => item.ChangedFields).HasMaxLength(256);
             entity.HasIndex(item => new { item.OccurredAtUtc, item.Id });
             entity.HasIndex(item => new { item.Category, item.OccurredAtUtc, item.Id });
         });
@@ -73,6 +82,100 @@ public class ApplicationDbContext
             entity.HasOne(ticket => ticket.User).WithMany().HasForeignKey(ticket => ticket.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+        ConfigureMasterData(builder);
+    }
+
+    private static void ConfigureMasterData(ModelBuilder builder)
+    {
+        builder.Entity<Location>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Code).HasMaxLength(32).IsRequired();
+            entity.Property(item => item.NormalizedCode).HasMaxLength(32).IsRequired();
+            entity.Property(item => item.Name).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.NormalizedName).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.Type).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Status).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Address).HasMaxLength(300).IsRequired();
+            entity.Property(item => item.Description).HasMaxLength(500).IsRequired();
+            entity.Property(item => item.Version).IsConcurrencyToken();
+            entity.HasIndex(item => item.NormalizedCode).IsUnique();
+            entity.HasIndex(item => item.NormalizedName).IsUnique();
+            entity.HasOne(item => item.Parent).WithMany(item => item.Children).HasForeignKey(item => item.ParentLocationId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<LocationCodeCounter>(entity =>
+        {
+            entity.HasKey(item => item.Type);
+            entity.Property(item => item.Type).HasMaxLength(16);
+            entity.Property(item => item.Version).IsConcurrencyToken();
+            entity.HasData(
+                new LocationCodeCounter { Type = "Branch", NextValue = 1, Version = 1 },
+                new LocationCodeCounter { Type = "Warehouse", NextValue = 1, Version = 1 },
+                new LocationCodeCounter { Type = "Storage", NextValue = 1, Version = 1 });
+        });
+        ConfigureReference<Category>(builder, "Categories");
+        ConfigureReference<Brand>(builder, "Brands");
+        builder.Entity<Unit>(entity =>
+        {
+            ConfigureReferenceProperties(entity);
+            entity.Property(item => item.MeasurementType).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Conversion).HasMaxLength(160).IsRequired();
+        });
+        builder.Entity<Product>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(160).IsRequired();
+            entity.Property(item => item.Packaging).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.Status).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Version).IsConcurrencyToken();
+            entity.HasOne(item => item.Category).WithMany().HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.Brand).WithMany().HasForeignKey(item => item.BrandId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.BaseUnit).WithMany().HasForeignKey(item => item.BaseUnitId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ProductVariant>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Size).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.NormalizedSize).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Barcode).HasMaxLength(80).IsRequired();
+            entity.HasIndex(item => new { item.ProductId, item.NormalizedSize }).IsUnique();
+            entity.HasAlternateKey(item => new { item.Id, item.ProductId });
+            entity.HasOne<Product>().WithMany(item => item.Variants).HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ProductSku>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(item => item.NormalizedSku).HasMaxLength(64).IsRequired();
+            entity.HasIndex(item => item.NormalizedSku).IsUnique();
+            entity.HasIndex(item => item.ProductId).IsUnique().HasFilter("\"VariantId\" IS NULL");
+            entity.HasIndex(item => item.VariantId).IsUnique().HasFilter("\"VariantId\" IS NOT NULL");
+            entity.HasOne<Product>().WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ProductVariant>().WithMany().HasForeignKey(item => new { item.VariantId, item.ProductId })
+                .HasPrincipalKey(item => new { item.Id, item.ProductId }).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureReference<TEntity>(ModelBuilder builder, string table)
+        where TEntity : class
+    {
+        var entity = builder.Entity<TEntity>();
+        ConfigureReferenceProperties(entity);
+    }
+
+    private static void ConfigureReferenceProperties<TEntity>(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entity)
+        where TEntity : class
+    {
+        entity.HasKey("Id");
+        entity.Property<string>("Name").HasMaxLength(120).IsRequired();
+        entity.Property<string>("NormalizedName").HasMaxLength(120).IsRequired();
+        entity.Property<string>("Code").HasMaxLength(32).IsRequired();
+        entity.Property<string>("NormalizedCode").HasMaxLength(32).IsRequired();
+        entity.Property<string>("Description").HasMaxLength(500).IsRequired();
+        entity.Property<string>("Status").HasMaxLength(16).IsRequired();
+        entity.Property<int>("Version").IsConcurrencyToken();
+        entity.HasIndex("NormalizedName").IsUnique();
+        entity.HasIndex("NormalizedCode").IsUnique();
     }
 
     // Identity writes revoke affected sessions in the same SaveChanges transaction.

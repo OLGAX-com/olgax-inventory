@@ -4,7 +4,7 @@ export type LocationType = typeof locationTypes[number]
 export type LocationStatus = typeof locationStatuses[number]
 export type AdminLocation = {
   id: string; code: string; name: string; type: LocationType; status: LocationStatus
-  parentId: string; address: string; description: string
+  parentId: string; address: string; description: string; version?: number
 }
 export type LocationInput = {
   name: string; type: string; status: string; parentId: string; address: string

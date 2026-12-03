@@ -52,6 +52,26 @@ public sealed class AuditEventWriter(
         };
     }
 
+    internal AuditEvent CreateBusiness(AuditCode code, string category, AuthenticatedUser? actor,
+        string targetType, string targetId, string changedFields)
+    {
+        var allowedCategories = new[] { "catalog", "locations" };
+        var allowedFields = new[] { "name", "code", "type", "status", "parent", "address", "description", "category", "brand", "unit", "packaging", "variants", "sku", "measurementType" };
+        var fields = string.Join(",", changedFields.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Where(allowedFields.Contains).Distinct());
+        var actorName = actor?.Username is { Length: > 0 and <= 80 } name && name.All(SafeIdCharacter) ? name : "Account";
+        return new AuditEvent
+        {
+            Id = Guid.NewGuid(), OccurredAtUtc = clock.GetUtcNow().UtcDateTime, Code = code.ToString(),
+            Category = allowedCategories.Contains(category) ? category : "catalog", Outcome = "succeeded",
+            ActorUserId = SafeAccountId(actor?.Id), ActorDisplay = actorName,
+            ActorRoles = actor is null ? "" : string.Join(", ", KnownRoles.Where(actor.Roles.Contains)),
+            TargetType = targetType.Length <= 32 ? targetType : "MasterData",
+            TargetId = targetId.Length <= 128 && targetId.All(SafeIdCharacter) ? targetId : null,
+            CorrelationId = Guid.NewGuid().ToString("N"), ChangedFields = fields.Length <= 256 ? fields : null
+        };
+    }
+
     internal async Task<bool> CommitAsync(IDbContextTransaction transaction, AuditEvent auditEvent, CancellationToken cancellationToken)
     {
         try

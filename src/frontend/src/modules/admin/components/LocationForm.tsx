@@ -45,11 +45,11 @@ export function LocationForm({ record, records, service, theme, parentOnly, onCl
           <input type="radio" name={statusId} value={status} checked={input.status === status} disabled={record?.status === 'Active' && status === 'Planned'} onChange={() => change('status')(status)} />
           <AdminIcon name={input.status === status ? 'locationRadioSelected' : 'locationRadioEmpty'} theme={theme} />{status}
         </label>)}</div>
-        <p id={`${statusId}-help`}>{record?.status === 'Active' ? 'Demo only. Deactivation requires review; Edit cannot make an active location inactive.' : 'Demo only. Planned locations are excluded from the active count.'}</p>
+        <p id={`${statusId}-help`}>{record?.status === 'Active' ? 'Deactivation requires review; Edit cannot make an active location inactive.' : 'Planned locations are excluded from the active count.'}</p>
         {errors.status && <p className="av-access-field-error" id={statusError}>{errors.status}</p>}
       </fieldset>
-      <p className="av-dashboard-sr-only">Fictional demo only. Saved in memory, not to a backend.</p>
-      <div className="av-access-dialog-actions"><button type="button" className="av-access-cancel" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" className="av-access-primary" disabled={saving}>{saving ? 'Saving demo…' : record ? 'Save Changes' : 'Add Location'}</button></div>
+      {service.mode === 'demo' && <p className="av-dashboard-sr-only">Fictional demo only. Saved in memory, not to a backend.</p>}
+      <div className="av-access-dialog-actions"><button type="button" className="av-access-cancel" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" className="av-access-primary" disabled={saving}>{saving ? service.mode === 'demo' ? 'Saving demo…' : 'Saving…' : record ? 'Save Changes' : 'Add Location'}</button></div>
     </form>
   </AdminDialog>
 }
