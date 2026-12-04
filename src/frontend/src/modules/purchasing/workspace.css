@@ -53,6 +53,11 @@
 .p01 .p-editor-steps li { display:flex; align-items:center; gap:10px; font-weight:500; }
 .p01 .p-editor-steps span,.p01 .p-lifecycle li>span:first-child { border-radius:50%; background:var(--p-tint); color:var(--p-primary); width:30px; height:30px; display:grid; place-items:center; flex:none; }
 .p01 .p-draft-form>.p-panel { margin-bottom:24px; }
+.p01 .p-draft-list { display:grid; gap:10px; }
+.p01 .p-draft-list article { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 14px; border:1px solid var(--p-border); border-radius:9px; }
+.p01 .p-draft-list article>div { display:grid; gap:4px; }
+.p01 .p-draft-list article span { color:var(--p-muted); font-size:13px; }
+.p01 .p-draft-list button { flex:none; }
 .p01 .p-editor-columns { margin:24px 0; align-items:start; grid-template-columns:minmax(0,2.1fr) minmax(0,1fr); }
 .p01 .p-editor-toolbar { display:flex; justify-content:flex-end; margin:16px 0; }
 .p01 .p-line-header,.p01 .p-edit-lines>li { display:grid; grid-template-columns:minmax(130px,2fr) minmax(65px,.7fr) minmax(90px,1fr) minmax(85px,1fr) 40px; gap:10px; align-items:start; }

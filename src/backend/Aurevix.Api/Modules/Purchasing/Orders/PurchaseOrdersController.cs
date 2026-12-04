@@ -1,0 +1,78 @@
+using System.Security.Claims;
+using Aurevix.Api.Modules.Purchasing.Orders.Contracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aurevix.Api.Modules.Purchasing.Orders;
+
+[ApiController]
+[Route("api/purchasing/purchase-orders")]
+[Authorize(Roles = "PurchasingManager")]
+public sealed class PurchaseOrdersController(PurchaseOrderService service, ILogger<PurchaseOrdersController> logger) : ControllerBase
+{
+    [HttpGet("references")]
+    public ActionResult<PurchasingReferenceChoices> GetReferences()
+    {
+        try { return Ok(service.GetChoices()); }
+        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+    }
+
+    [HttpGet("drafts")]
+    public async Task<ActionResult<IReadOnlyList<PurchaseOrderResponse>>> GetDrafts(CancellationToken cancellationToken)
+    {
+        try { return Ok(await service.GetDraftsAsync(CurrentUserId(), cancellationToken)); }
+        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+    }
+
+    [HttpPost("drafts")]
+    public async Task<ActionResult<PurchaseOrderResponse>> CreateDraft(
+        [FromBody] DraftPurchaseOrderRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await service.CreateDraftAsync(CurrentUserId(), request, cancellationToken);
+            return CreatedAtAction(nameof(GetDraft), new { id = result.Id }, result);
+        }
+        catch (PurchaseOrderValidationException error) { return ValidationErrors(error.Errors); }
+        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+    }
+
+    [HttpGet("drafts/{id:guid}")]
+    public async Task<ActionResult<PurchaseOrderResponse>> GetDraft(Guid id, CancellationToken cancellationToken)
+    {
+        try { return Ok(await service.GetDraftAsync(id, CurrentUserId(), cancellationToken)); }
+        catch (PurchaseOrderNotFoundException) { return NotFound(); }
+        catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders are available in this pilot." }); }
+        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+    }
+
+    [HttpPut("drafts/{id:guid}")]
+    public async Task<ActionResult<PurchaseOrderResponse>> UpdateDraft(Guid id,
+        [FromBody] DraftPurchaseOrderRequest request, [FromQuery] int revision, CancellationToken cancellationToken)
+    {
+        if (revision < 1) return ValidationErrors(new Dictionary<string, string[]> { ["revision"] = ["A positive revision is required."] });
+        try { return Ok(await service.UpdateDraftAsync(id, CurrentUserId(), revision, request, cancellationToken)); }
+        catch (PurchaseOrderValidationException error) { return ValidationErrors(error.Errors); }
+        catch (PurchaseOrderNotFoundException) { return NotFound(); }
+        catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders can be edited." }); }
+        catch (DbUpdateConcurrencyException error)
+        {
+            logger.LogWarning("Draft {PurchaseOrderId} update conflicted on entities {EntityTypes}.", id,
+                string.Join(",", error.Entries.Select(entry => entry.Metadata.ClrType.Name)));
+            return Conflict(new ProblemDetails { Status = 409, Title = "The Draft changed. Reload it before editing." });
+        }
+        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+    }
+
+    private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new InvalidOperationException("Authenticated user ID claim is missing.");
+
+    private BadRequestObjectResult ValidationErrors(IEnumerable<KeyValuePair<string, string[]>> errors)
+    {
+        foreach (var (field, messages) in errors)
+            foreach (var message in messages)
+                ModelState.AddModelError(field, message);
+        return BadRequest(new ValidationProblemDetails(ModelState));
+    }
+}

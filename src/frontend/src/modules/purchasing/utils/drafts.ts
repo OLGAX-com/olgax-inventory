@@ -40,3 +40,17 @@ export function validateDraft(input: DraftInput, data: PurchasingData): Record<s
   if (!Object.keys(errors).length && draftSubtotal(input) === null) errors.lines = 'The demo subtotal is too large.'
   return errors
 }
+
+export function validateRealDraft(input: DraftInput, data: PurchasingData): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (!data.suppliers.some(supplier => supplier.id === input.supplierId)) errors.supplierId = 'Select an available supplier.'
+  if (!data.warehouses.some(warehouse => warehouse.id === input.warehouseId)) errors.warehouseId = 'Select an available warehouse.'
+  if (typeof input.notes !== 'string' || input.notes.length > 2000) errors.notes = 'Use at most 2,000 characters.'
+  if (typeof input.expectedOn !== 'string' || (input.expectedOn !== '' && (!/^\d{4}-\d{2}-\d{2}$/.test(input.expectedOn) || Number.isNaN(Date.parse(input.expectedOn)) || new Date(input.expectedOn).toISOString().slice(0, 10) !== input.expectedOn))) errors.expectedOn = 'Enter a valid delivery date.'
+  if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 50) { errors.lines = 'Add between 1 and 50 product lines.'; return errors }
+  input.lines.forEach((line, index) => {
+    if (!data.products.some(product => product.id === line.productId)) errors[`lines.${index}.productId`] = 'Select an available product.'
+    if (!/^\d+$/.test(line.quantity) || !Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) < 1 || Number(line.quantity) > 1_000_000) errors[`lines.${index}.quantity`] = 'Enter a whole quantity from 1 to 1,000,000.'
+  })
+  return errors
+}

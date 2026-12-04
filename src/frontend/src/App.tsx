@@ -14,6 +14,7 @@ import { BranchManagerModule } from './modules/branch/BranchManagerModule'
 import { BranchStaffModule } from './modules/branchStaff/BranchStaffModule'
 import { WarehouseStaffModule } from './modules/warehouseStaff/WarehouseStaffModule'
 import { SupplierModule } from './modules/supplier/SupplierModule'
+import { RealPurchasingPilot } from './modules/purchasing/RealPurchasingPilot'
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
 
@@ -149,6 +150,10 @@ function App() {
 
   if (session && session.user.roles.includes('Admin')) {
     return <AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />
+  }
+
+  if (session?.mode === 'real' && session.user.roles.includes('PurchasingManager')) {
+    return <RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }
 
 if (session?.mode === 'demo' && session.user.roles.includes('BranchManager')) {

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { workspaceData } from '../src/modules/purchasing/mocks/workspaceData.ts'
 import { createDemoWorkspaceService, createWorkspaceService, PURCHASING_STORAGE_KEY } from '../src/modules/purchasing/services/workspaceService.ts'
-import { validateDraft, draftSubtotal, priceToCents } from '../src/modules/purchasing/utils/drafts.ts'
+import { validateDraft, validateRealDraft, draftSubtotal, priceToCents } from '../src/modules/purchasing/utils/drafts.ts'
+import { createRealPurchasingService, PurchasingApiError } from '../src/modules/purchasing/services/realPurchasingService.ts'
 import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src/modules/purchasing/utils/workspace.ts'
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
@@ -32,6 +33,36 @@ test('workspace fixture references, totals, receipts, and counts are coherent', 
     assert.equal(candidate.sku, data.products.find(product => product.id === alert.productId)!.sku)
     assert.equal(candidate.location, data.warehouses.find(warehouse => warehouse.id === alert.warehouseId)!.name)
   })
+})
+
+test('REAL P04 validation excludes fictional price fields and validates API reference IDs', () => {
+  const input = draft()
+  input.lines[0].unitPriceLkr = ''
+  assert.deepEqual(validateRealDraft(input, workspaceData), {})
+  assert.equal(validateRealDraft({ ...input, supplierId: 'unknown' }, workspaceData).supplierId, 'Select an available supplier.')
+})
+
+test('REAL Purchasing service sends authenticated API requests and never falls back to fixtures', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: { url: string; authorization: string | null }[] = []
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), authorization: new Headers(init?.headers).get('Authorization') })
+    if (String(input).endsWith('/references') && requests.length > 2) return new Response(JSON.stringify({ title: 'Unavailable' }), { status: 503 })
+    if (String(input).endsWith('/references')) return new Response(JSON.stringify({ suppliers: [], warehouses: [], products: [], isDevelopmentSample: true }), { status: 200 })
+    if (String(input).endsWith('/drafts')) return new Response('[]', { status: 200 })
+    return new Response(JSON.stringify({ title: 'Unavailable' }), { status: 503 })
+  }) as typeof fetch
+  try {
+    const service = createRealPurchasingService('test-access-token')
+    const snapshot = await service.getWorkspace()
+    assert.equal(snapshot.data.orders.length, 0)
+    assert.equal(requests.length, 2)
+    assert.ok(requests.every(request => request.authorization === 'Bearer test-access-token'))
+    await assert.rejects(createRealPurchasingService('test-access-token').getReferenceChoices(),
+      error => error instanceof PurchasingApiError && error.status === 503)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 test('draft validation uses exact cents and rejects invalid dates, quantities, duplicate products, and references', () => {
   assert.deepEqual(validateDraft(draft(), workspaceData), {})
