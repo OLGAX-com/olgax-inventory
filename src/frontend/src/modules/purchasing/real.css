@@ -19,3 +19,57 @@
 .p-real-draft-table-wrap .p01-status {
   display: inline-block;
 }
+
+.p01 .p-revision-timeline {
+  border-left: 2px solid var(--p-border);
+  list-style: none;
+  margin: 20px 0 20px 8px;
+  padding: 0 0 0 20px;
+}
+
+.p01 .p-revision-timeline > li {
+  border-bottom: 1px solid var(--p-border);
+  margin: 0 0 18px;
+  padding: 0 0 18px;
+  position: relative;
+}
+
+.p01 .p-revision-timeline > li::before {
+  background: var(--p-primary);
+  border: 3px solid var(--p-surface);
+  border-radius: 50%;
+  content: '';
+  height: 10px;
+  left: -28px;
+  position: absolute;
+  top: 2px;
+  width: 10px;
+}
+
+.p01 .p-revision-timeline h3,
+.p01 .p-revision-comparison h3 {
+  color: var(--p-text);
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+.p01 .p-revision-timeline p,
+.p01 .p-revision-timeline ul {
+  color: var(--p-copy);
+  line-height: 1.6;
+  margin: 6px 0;
+}
+
+.p01 .p-revision-timeline ul {
+  padding-left: 20px;
+}
+
+.p01 .p-revision-comparison {
+  border-top: 1px solid var(--p-border);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+
+.p01 .p-revision-comparison .p-two-column {
+  align-items: start;
+}

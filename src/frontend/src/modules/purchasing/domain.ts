@@ -16,6 +16,13 @@ export type PurchaseOrder = PurchaseOrderSummary & {
   origin: 'fixture' | 'local'; sourceReference?: string
   createdAtUtc?: string; updatedAtUtc?: string; revision?: number
 }
+export type PurchaseOrderRevision = {
+  id: string; purchaseOrderId: string; reference: string; revision: number; status: 'Draft'
+  supplierId: string; supplierName: string; warehouseId: string; warehouseName: string
+  orderCreatedAtUtc: string; expectedDeliveryDate: string | null; notes: string | null
+  changedByUsername: string; changedAtUtc: string; changes: string[]
+  lines: { lineNumber: number; productId: string; productCode: string; productName: string; unit: string; quantity: number }[]
+}
 export type StockAlert = {
   id: string; productId: string; warehouseId: string; severity: 'Critical' | 'Low' | 'Review'
   state: 'Active' | 'Reviewed'; onHand: number; reorderThreshold: number; reserved: number | null
@@ -42,5 +49,6 @@ export interface PurchasingWorkspaceService {
   saveDraft(input: DraftInput): Promise<{ order: PurchaseOrder; storageWarning: string | null }>
   saveReviewNote(proposalId: string, note: string): Promise<void>
   resetDemoData(): Promise<WorkspaceSnapshot>
+  getRevisionHistory?(orderId: string): Promise<PurchaseOrderRevision[]>
 }
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }

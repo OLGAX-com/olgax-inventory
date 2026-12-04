@@ -36,6 +36,7 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, ILogg
         }
         catch (PurchaseOrderValidationException error) { return ValidationErrors(error.Errors); }
         catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+        catch (PurchaseOrderActorNotFoundException) { return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded."); }
     }
 
     [HttpGet("drafts/{id:guid}")]
@@ -45,6 +46,14 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, ILogg
         catch (PurchaseOrderNotFoundException) { return NotFound(); }
         catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders are available in this pilot." }); }
         catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+    }
+
+    [HttpGet("drafts/{id:guid}/revisions")]
+    public async Task<ActionResult<IReadOnlyList<PurchaseOrderRevisionResponse>>> GetDraftHistory(
+        Guid id, CancellationToken cancellationToken)
+    {
+        try { return Ok(await service.GetDraftHistoryAsync(id, CurrentUserId(), cancellationToken)); }
+        catch (PurchaseOrderNotFoundException) { return NotFound(); }
     }
 
     [HttpPut("drafts/{id:guid}")]
@@ -63,6 +72,7 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, ILogg
             return Conflict(new ProblemDetails { Status = 409, Title = "The Draft changed. Reload it before editing." });
         }
         catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+        catch (PurchaseOrderActorNotFoundException) { return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded."); }
     }
 
     private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)

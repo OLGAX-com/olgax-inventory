@@ -17,6 +17,7 @@ public sealed class PurchaseOrder
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public int Revision { get; set; } = 1;
     public List<PurchaseOrderLine> Lines { get; set; } = [];
+    public List<PurchaseOrderRevision> Revisions { get; set; } = [];
 }
 
 public sealed class PurchaseOrderLine

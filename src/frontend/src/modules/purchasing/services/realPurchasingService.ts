@@ -1,4 +1,4 @@
-import type { DraftInput, PurchasingData, PurchasingWorkspaceService, PurchaseOrder } from '../domain.ts'
+import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingWorkspaceService } from '../domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -57,6 +57,7 @@ function toPurchaseOrder(draft: DraftResponse): PurchaseOrder {
 export function createRealPurchasingService(token: string): PurchasingWorkspaceService & {
   getReferenceChoices(): Promise<ReferenceChoices>
   getDraft(id: string): Promise<DraftResponse>
+  getRevisionHistory(id: string): Promise<PurchaseOrderRevision[]>
 } {
   let choices: ReferenceChoices | null = null
   const revisions = new Map<string, number>()
@@ -71,6 +72,7 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   return {
     async getReferenceChoices() { return choices ?? await getReferences() },
     async getDraft(id) { return api<DraftResponse>(token, `/drafts/${encodeURIComponent(id)}`) },
+    async getRevisionHistory(id) { return api<PurchaseOrderRevision[]>(token, `/drafts/${encodeURIComponent(id)}/revisions`) },
     async getWorkspace() {
       const [draftResult, referenceResult] = await Promise.allSettled([getDrafts(), getReferences()])
       if (draftResult.status === 'rejected') throw draftResult.reason

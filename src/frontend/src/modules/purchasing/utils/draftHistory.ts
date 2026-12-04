@@ -1,4 +1,4 @@
-import type { PurchaseOrder, PurchasingData } from '../domain'
+import type { PurchaseOrder, PurchaseOrderRevision, PurchasingData } from '../domain'
 
 export type DraftHistoryFilters = { month: string; supplierId: string; search: string }
 
@@ -12,13 +12,24 @@ export function getDraftHistory(data: PurchasingData, filters: DraftHistoryFilte
     .sort((left, right) => timestamp(right) - timestamp(left))
 }
 
-export function draftHistoryCsvRows(orders: PurchaseOrder[], data: PurchasingData): (string | number)[][] {
+export function draftHistoryCsvRows(orders: PurchaseOrder[], data: PurchasingData,
+  revisions: PurchaseOrderRevision[] = []): (string | number | null)[][] {
+  const orderIds = new Set(orders.map(order => order.id))
+  const snapshots = revisions.filter(revision => orderIds.has(revision.purchaseOrderId))
   return [
-    ['AUREVIX REAL - authenticated account Draft history; no completed-order or financial history'],
+    ['AUREVIX REAL - authenticated account Draft history; no unrecorded or inferred data'],
+    ['Current Drafts'],
     ['PO reference', 'Supplier', 'Warehouse', 'Created UTC', 'Last saved UTC', 'Current revision', 'Lines', 'Quantity', 'Status'],
     ...orders.map(order => [order.reference, supplierName(data, order.supplierId), order.warehouse,
       order.createdOn, dateOnly(order.updatedAtUtc) ?? order.createdOn, order.revision ?? 1,
       order.lines.length, order.lines.reduce((sum, line) => sum + line.quantity, 0), order.status]),
+    ['Revision snapshots'],
+    ['PO reference', 'Revision', 'Saved by', 'Changed at UTC', 'Changes', 'Supplier', 'Warehouse',
+      'Expected delivery', 'Notes', 'Line number', 'Product', 'Product code', 'Quantity', 'Unit'],
+    ...snapshots.flatMap(revision => revision.lines.map(line => [revision.reference, revision.revision,
+      revision.changedByUsername, revision.changedAtUtc, revision.changes.join('; '), revision.supplierName,
+      revision.warehouseName, revision.expectedDeliveryDate, revision.notes, line.lineNumber,
+      line.productName, line.productCode, line.quantity, line.unit])),
   ]
 }
 

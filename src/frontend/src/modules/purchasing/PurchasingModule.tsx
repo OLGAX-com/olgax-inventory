@@ -99,7 +99,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
         ? <RealDraftDashboard data={ready.data} search={search} supplierId={filters.supplierId} onSupplierChange={supplierId => setFilters({ ...filters, supplierId })} navigate={navigate} />
         : <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />)}
       {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage data={ready.data} search={search} navigate={navigate} notify={setDialog} />}
-      {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage data={ready.data} search={search} navigate={navigate} notify={setDialog} />}
+      {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage key={routeHash(route)} data={ready.data} search={search} navigate={navigate} notify={setDialog} routeOrderId={route.orderId} service={adapter} />}
       {ready && route.screen === 'P02' && session.mode === 'demo' && <LowStockPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P03' && session.mode === 'demo' && <ReportsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} mode={session.mode} {...props!} />}

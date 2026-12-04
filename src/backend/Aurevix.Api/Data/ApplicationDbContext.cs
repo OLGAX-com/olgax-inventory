@@ -24,6 +24,8 @@ public class ApplicationDbContext
     public DbSet<ProductSku> ProductSkus => Set<ProductSku>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseOrderRevision> PurchaseOrderRevisions => Set<PurchaseOrderRevision>();
+    public DbSet<PurchaseOrderRevisionLine> PurchaseOrderRevisionLines => Set<PurchaseOrderRevisionLine>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -129,6 +131,47 @@ public class ApplicationDbContext
             entity.HasOne(line => line.PurchaseOrder).WithMany(order => order.Lines)
                 .HasForeignKey(line => line.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
             // Product ID is intentionally not a local FK; product master data has another owner.
+        });
+
+        builder.Entity<PurchaseOrderRevision>(entity =>
+        {
+            entity.HasKey(revision => revision.Id);
+            entity.Property(revision => revision.Reference).HasMaxLength(32).IsRequired();
+            entity.Property(revision => revision.Status).HasMaxLength(16).IsRequired();
+            entity.Property(revision => revision.SupplierId).HasMaxLength(128).IsRequired();
+            entity.Property(revision => revision.SupplierNameSnapshot).HasMaxLength(160).IsRequired();
+            entity.Property(revision => revision.WarehouseId).HasMaxLength(128).IsRequired();
+            entity.Property(revision => revision.WarehouseNameSnapshot).HasMaxLength(160).IsRequired();
+            entity.Property(revision => revision.Notes).HasMaxLength(2000);
+            entity.Property(revision => revision.CreatedByUserId).HasMaxLength(450).IsRequired();
+            entity.Property(revision => revision.ChangedByUserId).HasMaxLength(450).IsRequired();
+            entity.Property(revision => revision.ChangedByUsernameSnapshot).HasMaxLength(256).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint("CK_PurchaseOrderRevisions_DraftOnly", "\"Status\" = 'Draft'"));
+            entity.HasIndex(revision => new { revision.PurchaseOrderId, revision.Revision }).IsUnique();
+            entity.HasIndex(revision => new { revision.PurchaseOrderId, revision.ChangedAtUtc });
+            entity.HasOne(revision => revision.PurchaseOrder).WithMany(order => order.Revisions)
+                .HasForeignKey(revision => revision.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(revision => revision.ChangedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(revision => revision.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<PurchaseOrderRevisionLine>(entity =>
+        {
+            entity.HasKey(line => line.Id);
+            entity.Property(line => line.ProductId).HasMaxLength(128).IsRequired();
+            entity.Property(line => line.ProductCodeSnapshot).HasMaxLength(64).IsRequired();
+            entity.Property(line => line.ProductNameSnapshot).HasMaxLength(160).IsRequired();
+            entity.Property(line => line.UnitSnapshot).HasMaxLength(64).IsRequired();
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_PurchaseOrderRevisionLines_LineNumber_Positive", "\"LineNumber\" > 0");
+                table.HasCheckConstraint("CK_PurchaseOrderRevisionLines_Quantity_Positive", "\"Quantity\" > 0");
+            });
+            entity.HasIndex(line => new { line.PurchaseOrderRevisionId, line.LineNumber }).IsUnique();
+            entity.HasOne(line => line.RevisionSnapshot).WithMany(revision => revision.Lines)
+                .HasForeignKey(line => line.PurchaseOrderRevisionId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -253,8 +296,17 @@ public class ApplicationDbContext
                 entry.Property(role => role.Name).OriginalValue != entry.Entity.Name)
         .Select(entry => entry.Entity.Id).ToArray();
 
+    private void EnsurePurchasingRevisionsAreAppendOnly()
+    {
+        ChangeTracker.DetectChanges();
+        if (ChangeTracker.Entries<PurchaseOrderRevision>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted) ||
+            ChangeTracker.Entries<PurchaseOrderRevisionLine>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Purchasing Draft revision snapshots are append-only.");
+    }
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        EnsurePurchasingRevisionsAreAppendOnly();
         var users = ChangedUsers();
         var roles = ChangedRoles();
         if (roles.Length > 0)
@@ -269,6 +321,7 @@ public class ApplicationDbContext
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        EnsurePurchasingRevisionsAreAppendOnly();
         var users = ChangedUsers();
         var roles = ChangedRoles();
         if (roles.Length > 0)
