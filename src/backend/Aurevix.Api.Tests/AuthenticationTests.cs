@@ -334,7 +334,10 @@ public class AuthenticationTests
             "20261129091412_AuthenticationAuditEvents",
             "20261130202858_AdminProvisioningAndRecovery",
             "20261203044912_AdminMasterData",
-            "20261204080609_PurchasingDraftOrders"
+            "20261204080609_PurchasingDraftOrders",
+            "20261204122613_PurchasingDraftRevisionHistory",
+            "20261204134651_PurchasingQuotationCapture",
+            "20261204150612_PurchasingUserPreferences"
         }, database.Database.GetMigrations());
     }
 

@@ -81,7 +81,19 @@ npm.cmd run build
 
 Sign in with the existing public Purchasing demo account, then choose Settings and its internal sections. `tests/purchasing-account.test.ts` covers validation/storage; `tests/purchasing-account.browser.mjs` requires a DEMO preview on port 4173 and isolated Chrome debugging on 9227, and captures 1440px screenshots in the system temporary `aurevix-p10-settings-review` directory. Browser tests use fictional local data and should run in a dedicated test browser profile.
 
-This module extends the existing React application. Only PurchasingManager **DEMO** sessions enter it through the approved App.tsx integration. Shared login/password handling, JWT verification, logout state, other roles, backend, migrations and Docker are preserved. REAL login remains on the existing shared account screen. The replaceable REAL Purchasing adapter explicitly rejects operations until approved API contracts exist; it never falls back to mocks or invents endpoints.
+This module extends the existing React application. PurchasingManager DEMO sessions retain the complete P01-P11 demonstration workspace. REAL PurchasingManager sessions use the shared login/JWT flow and a separate API adapter. The currently connected REAL surface includes P01 saved Drafts, P03 Draft activity counts/export, P04 create/edit, P05 read-only Draft details with revision activity, P06 Purchasing-owned quotation capture/comparison, P08 persisted Draft revision history, and P10 Purchasing-only preferences. P02, P07, P09 and P11 still depend on source-owner APIs or approved business contracts. No REAL route silently loads demo fixtures. Shared authentication, other roles, and non-Purchasing modules are preserved.
+
+### Current REAL capability boundary
+
+- P01 lists only Drafts returned by the authenticated Purchasing API and provides search, supplier filtering, persisted record counts, and navigation to details or edit. It does not report outstanding, received, or historical orders.
+- P03 filters those same persisted Drafts by month, supplier, and search; it reports record counts, lines, and quantities and exports only those records as CSV. It does not calculate spend, supplier performance, or delivery metrics.
+- P04 creates and edits authenticated-user Drafts through the existing API. Development supplier/warehouse/product choices are visibly identified as fictional samples. The API and PostgreSQL persist order headers and quantities; prices and totals remain excluded pending TBD-12.
+- P05 displays the selected persisted Draft as read-only details, with edit navigation back to P04 and its recorded revision actors, timestamps, and field-change summary. It does not approve, dispatch, receive, or transition an order.
+- P06 records the Purchasing Manager's transcription of an externally received quotation. It stores external Supplier/product IDs and name/code/unit snapshots without creating Supplier or Product master records. The API owner-scopes records, validates dates and decimal precision, uses optimistic revisions, and persists immutable capture history. Comparison keeps each currency and unit visible and never ranks a winner or calculates tax, freight, discounts, or a final payable amount. This does not verify that a Supplier issued the quote; Supplier and Product lookup APIs are not available.
+- P10 stores the authenticated user's preferred Purchasing screen, compact/comfortable display, default search text, report period and notification choices through `GET/PUT /api/purchasing/preferences`. Compact density is applied within the Purchasing workspace. These settings do not edit the user's identity, profile, role or credentials. Notification choices are saved preferences only and do not send notifications while their owning APIs are absent.
+- P08 lists the authenticated account's persisted Draft records and loads immutable revision snapshots through `GET /api/purchasing/purchase-orders/drafts/{id}/revisions`. It supports month/supplier/search filters, revision timelines, two-snapshot comparison, P05 links, and CSV export. History begins when revision tracking is deployed; earlier actor/change snapshots are not fabricated. The API does not retain status events, completed purchase orders, supplier performance, or unit prices, so those remain unavailable.
+- P07 indicates that Branch purchase-request and Supplier proposal sources are disconnected; empty counts are explicitly labelled unknown rather than presented as a confirmed empty queue. It does not create proposals from missing or invented external records.
+- P02 cannot show real low-stock records because the current Warehouse API has KPI summaries/targets only. P07 identifies missing Branch and Supplier feeds; P09 lacks the shared authorized chat API; P11 lacks Supplier shipment and Warehouse receipt/invoice APIs. P10 identity/profile/security fields remain Administration-owned. No external records or permissions are fabricated.
 
 ## Implemented screens and flows
 
@@ -103,11 +115,11 @@ The connected path is **low stock -> compare offers -> explicitly select an offe
 
 - `PurchasingModule.tsx`: module-local hash navigation, loading/error/retry, service injection, feedback, unsaved-draft guards and reset.
 - `PurchasingDashboard.tsx`, `purchasing.css`: preserved P01 foundation, now with working Purchasing links.
-- `pages/`: one component per P02-P08 plus common typed page props.
+- `pages/`: one component per Purchasing screen plus common typed page props; `RealSupplierComparisonPage.tsx` is the REAL P06 view.
 - `components/`: existing shell/icons/P01 controls plus reusable filters, pagination, detail panels and accessible native dialogs.
 - `domain.ts`, `types.ts`: typed records, routes, draft input and replaceable service contracts.
 - `mocks/dashboardData.ts`, `mocks/workspaceData.ts`: fictional Sri Lankan supplier/warehouse/product records; no fixtures in components.
-- `services/workspaceService.ts`: isolated DEMO persistence and explicit unavailable REAL adapter.
+- `services/workspaceService.ts`: isolated DEMO persistence; `services/realPurchasingService.ts` keeps authenticated API calls separate and fails closed without demo fallback.
 - `utils/drafts.ts`: safe input checks and exact-cent demo line subtotals; no tax/discount/freight or final invoice policy.
 - `utils/workspace.ts`: route parsing, shared display helpers, actual CSV generation with formula-injection protection.
 - `workspace.css`: scoped P02-P08 styles using existing P01 tokens, Light/Dark and mobile/table layouts.
@@ -175,7 +187,7 @@ $env:VITE_APP_MODE = 'real'
 npm.cmd run dev
 ```
 
-REAL is the configuration default when no override exists. Existing API configuration/backend availability is required for real login; Purchasing APIs are not implemented by this task. Vite mode variables are compiled into a production build, so rebuild after changing them.
+REAL is the configuration default when no override exists. Existing API configuration/backend availability is required for real login. The Purchasing API currently supports persisted Drafts for P01/P03/P04/P05/P08 only; other routes show their missing integration requirements. Vite mode variables are compiled into a production build, so rebuild after changing them.
 
 ```powershell
 npm.cmd run lint
@@ -260,7 +272,7 @@ Files: `chat/types.ts` defines the replaceable service contract; `chat/fixtures.
 
 ### REAL integration dependencies
 
-`PrivateChatService` provides load, authorized username search, open, send, mark-read and reset operations. The REAL adapter rejects every operation explicitly and never calls a guessed endpoint or substitutes demo records. P09 does not change the existing shared App routing: REAL users retain the current account screen until the shared owner integrates real Purchasing routes.
+`PrivateChatService` provides load, authorized username search, open, send, mark-read and reset operations. The REAL adapter rejects every operation explicitly and never calls a guessed endpoint or substitutes demo records. REAL Purchasing users enter the Purchasing workspace, where P09 displays an explicit unavailable state until the shared chat contract exists.
 
 Before enabling REAL chat, coordinate with authentication/shared chat/Supplier owners on:
 

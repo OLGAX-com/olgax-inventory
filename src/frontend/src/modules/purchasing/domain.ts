@@ -14,6 +14,61 @@ export type PurchaseOrder = PurchaseOrderSummary & {
   warehouseId: string; expectedOn: string; lines: OrderLine[]; notes: string; history: OrderEvent[]
   supplierResponse: SupplierResponse | null; deliveries: DeliveryEvent[]
   origin: 'fixture' | 'local'; sourceReference?: string
+  createdAtUtc?: string; updatedAtUtc?: string; revision?: number
+}
+export type PurchaseOrderRevision = {
+  id: string; purchaseOrderId: string; reference: string; revision: number; status: 'Draft'
+  supplierId: string; supplierName: string; warehouseId: string; warehouseName: string
+  orderCreatedAtUtc: string; expectedDeliveryDate: string | null; notes: string | null
+  changedByUsername: string; changedAtUtc: string; changes: string[]
+  lines: { lineNumber: number; productId: string; productCode: string; productName: string; unit: string; quantity: number }[]
+}
+export type PurchasingQuotationLine = {
+  lineNumber: number
+  productExternalId: string
+  productCodeSnapshot: string
+  productNameSnapshot: string
+  unitSnapshot: string
+  quotedQuantity: string
+  unitPrice: string
+  availableQuantity: string | null
+}
+export type PurchasingQuotation = {
+  id: string
+  reference: string
+  supplierExternalId: string
+  supplierNameSnapshot: string
+  externalQuotationReference: string | null
+  quotationDate: string
+  validFrom: string | null
+  validUntil: string | null
+  currencyCode: string
+  notes: string | null
+  createdAtUtc: string
+  updatedAtUtc: string
+  revision: number
+  lines: PurchasingQuotationLine[]
+}
+export type PurchasingQuotationHistory = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc'> & {
+  changedByUsername: string
+  changedAtUtc: string
+}
+export type PurchasingPreferences = {
+  defaultScreen: 'P01' | 'P03' | 'P06' | 'P08'
+  displayDensity: 'comfortable' | 'compact'
+  defaultSearchText: string
+  defaultReportPeriodDays: 30 | 90 | 180 | 365
+  notifyOnSupplierResponses: boolean
+  notifyOnDeliveryUpdates: boolean
+  notifyOnInvoiceUpdates: boolean
+  updatedAtUtc: string | null
+  revision: number
+}
+export type PurchasingPreferencesDraft = Omit<PurchasingPreferences, 'updatedAtUtc'>
+export type PurchasingQuotationDraft = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc' | 'revision' | 'lines'> & {
+  id?: string
+  revision?: number
+  lines: Omit<PurchasingQuotationLine, 'lineNumber'>[]
 }
 export type StockAlert = {
   id: string; productId: string; warehouseId: string; severity: 'Critical' | 'Low' | 'Review'
@@ -28,6 +83,9 @@ export type PurchasingData = Omit<DashboardData, 'orders'> & {
   orders: PurchaseOrder[]; products: Product[]; warehouses: Warehouse[]; offers: Offer[]
   alerts: StockAlert[]; proposals: Proposal[]; notifications: BuyerNotification[]
   reviewNotes: Record<string, string>
+  referenceChoicesAvailable?: boolean
+  referenceChoicesAreDevelopmentSample?: boolean
+  proposalSourcesAvailable?: boolean
 }
 export type DraftInput = {
   id?: string; supplierId: string; warehouseId: string; expectedOn: string; notes: string
@@ -39,5 +97,12 @@ export interface PurchasingWorkspaceService {
   saveDraft(input: DraftInput): Promise<{ order: PurchaseOrder; storageWarning: string | null }>
   saveReviewNote(proposalId: string, note: string): Promise<void>
   resetDemoData(): Promise<WorkspaceSnapshot>
+  getRevisionHistory?(orderId: string): Promise<PurchaseOrderRevision[]>
+  getQuotations?(filters?: { search?: string; supplierId?: string; productId?: string; currency?: string }): Promise<PurchasingQuotation[]>
+  getQuotation?(id: string): Promise<PurchasingQuotation>
+  getQuotationHistory?(id: string): Promise<PurchasingQuotationHistory[]>
+  saveQuotation?(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
+  getPurchasingPreferences?(): Promise<PurchasingPreferences>
+  savePurchasingPreferences?(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
 }
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }

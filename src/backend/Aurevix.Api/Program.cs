@@ -2,6 +2,8 @@ using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Modules.Purchasing.Orders;
+using Aurevix.Api.Modules.Purchasing.Preferences;
+using Aurevix.Api.Modules.Purchasing.Quotations;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -192,6 +194,8 @@ public partial class Program
 
         builder.Services.AddSingleton<WarehouseKpiCalculationService>();
         builder.Services.AddScoped<PurchaseOrderService>();
+        builder.Services.AddScoped<PurchasingQuotationService>();
+        builder.Services.AddScoped<PurchasingPreferenceService>();
         if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddSingleton<IPurchasingReferenceCatalog, DevelopmentPurchasingReferenceCatalog>();
         else

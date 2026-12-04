@@ -52,3 +52,33 @@ public sealed class PurchaseOrderLineResponse
     public string Unit { get; init; } = string.Empty;
     public int Quantity { get; init; }
 }
+
+public sealed class PurchaseOrderRevisionResponse
+{
+    public Guid Id { get; init; }
+    public Guid PurchaseOrderId { get; init; }
+    public string Reference { get; init; } = string.Empty;
+    public int Revision { get; init; }
+    public string Status { get; init; } = PurchaseOrder.DraftStatus;
+    public string SupplierId { get; init; } = string.Empty;
+    public string SupplierName { get; init; } = string.Empty;
+    public string WarehouseId { get; init; } = string.Empty;
+    public string WarehouseName { get; init; } = string.Empty;
+    public DateTimeOffset OrderCreatedAtUtc { get; init; }
+    public DateOnly? ExpectedDeliveryDate { get; init; }
+    public string? Notes { get; init; }
+    public string ChangedByUsername { get; init; } = string.Empty;
+    public DateTimeOffset ChangedAtUtc { get; init; }
+    public IReadOnlyList<string> Changes { get; init; } = [];
+    public IReadOnlyList<PurchaseOrderRevisionLineResponse> Lines { get; init; } = [];
+}
+
+public sealed class PurchaseOrderRevisionLineResponse
+{
+    public int LineNumber { get; init; }
+    public string ProductId { get; init; } = string.Empty;
+    public string ProductCode { get; init; } = string.Empty;
+    public string ProductName { get; init; } = string.Empty;
+    public string Unit { get; init; } = string.Empty;
+    public int Quantity { get; init; }
+}

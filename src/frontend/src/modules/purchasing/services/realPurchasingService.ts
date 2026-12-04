@@ -1,4 +1,4 @@
-import type { DraftInput, PurchasingData, PurchasingWorkspaceService, PurchaseOrder } from '../domain.ts'
+import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWorkspaceService } from '../domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -25,10 +25,10 @@ export class PurchasingApiError extends Error {
   }
 }
 
-async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+async function apiAt<T>(token: string, base: string, path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api/purchasing/purchase-orders${path}`, {
+    response = await fetch(`${base}${path}`, {
       ...init,
       headers: { Authorization: `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     })
@@ -41,11 +41,16 @@ async function api<T>(token: string, path: string, init: RequestInit = {}): Prom
   return await response.json() as T
 }
 
+async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  return apiAt(token, '/api/purchasing/purchase-orders', path, init)
+}
+
 function toPurchaseOrder(draft: DraftResponse): PurchaseOrder {
   const createdOn = draft.createdAtUtc.slice(0, 10)
   return {
     id: draft.id, reference: draft.reference, supplierId: draft.supplier.id, warehouse: draft.warehouse.name,
     warehouseId: draft.warehouse.id, status: 'Draft', createdOn, totalLkr: 0, note: draft.notes ?? '',
+    createdAtUtc: draft.createdAtUtc, updatedAtUtc: draft.updatedAtUtc, revision: draft.revision,
     outstanding: true, awaitingReview: false, supplierReplyToReview: false, receiptToReview: false,
     expectedOn: draft.expectedDeliveryDate ?? '', notes: draft.notes ?? '',
     lines: draft.lines.map(line => ({ productId: line.productId, quantity: line.quantity, unitPriceLkr: '', receivedQuantity: null })),
@@ -56,6 +61,13 @@ function toPurchaseOrder(draft: DraftResponse): PurchaseOrder {
 export function createRealPurchasingService(token: string): PurchasingWorkspaceService & {
   getReferenceChoices(): Promise<ReferenceChoices>
   getDraft(id: string): Promise<DraftResponse>
+  getRevisionHistory(id: string): Promise<PurchaseOrderRevision[]>
+  getQuotations(filters?: { search?: string; supplierId?: string; productId?: string; currency?: string }): Promise<PurchasingQuotation[]>
+  getQuotation(id: string): Promise<PurchasingQuotation>
+  getQuotationHistory(id: string): Promise<PurchasingQuotationHistory[]>
+  saveQuotation(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
+  getPurchasingPreferences(): Promise<PurchasingPreferences>
+  savePurchasingPreferences(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
 } {
   let choices: ReferenceChoices | null = null
   const revisions = new Map<string, number>()
@@ -70,13 +82,64 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   return {
     async getReferenceChoices() { return choices ?? await getReferences() },
     async getDraft(id) { return api<DraftResponse>(token, `/drafts/${encodeURIComponent(id)}`) },
+    async getRevisionHistory(id) { return api<PurchaseOrderRevision[]>(token, `/drafts/${encodeURIComponent(id)}/revisions`) },
+    async getQuotations(filters = {}) {
+      const query = new URLSearchParams()
+      for (const [key, value] of Object.entries(filters)) if (value?.trim()) query.set(key, value.trim())
+      return apiAt<PurchasingQuotation[]>(token, '/api/purchasing/quotations', `${query.size ? `?${query}` : ''}`)
+    },
+    async getQuotation(id) { return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}`) },
+    async getQuotationHistory(id) { return apiAt<PurchasingQuotationHistory[]>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}/history`) },
+    async getPurchasingPreferences() { return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '') },
+    async savePurchasingPreferences(input) {
+      return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '', { method: 'PUT', body: JSON.stringify(input) })
+    },
+    async saveQuotation(input) {
+      const body = JSON.stringify({
+        supplierExternalId: input.supplierExternalId,
+        supplierNameSnapshot: input.supplierNameSnapshot,
+        externalQuotationReference: input.externalQuotationReference || null,
+        quotationDate: input.quotationDate,
+        validFrom: input.validFrom || null,
+        validUntil: input.validUntil || null,
+        currencyCode: input.currencyCode,
+        notes: input.notes || null,
+        lines: input.lines.map(line => ({
+          productExternalId: line.productExternalId,
+          productCodeSnapshot: line.productCodeSnapshot,
+          productNameSnapshot: line.productNameSnapshot,
+          unitSnapshot: line.unitSnapshot,
+          quotedQuantity: line.quotedQuantity,
+          unitPrice: line.unitPrice,
+          availableQuantity: line.availableQuantity,
+        })),
+      })
+      if (input.id) return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', `/${encodeURIComponent(input.id)}?revision=${input.revision ?? 0}`, { method: 'PUT', body })
+      return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', '', { method: 'POST', body })
+    },
     async getWorkspace() {
-      const [references, drafts] = await Promise.all([getReferences(), getDrafts()])
+      const [draftResult, referenceResult] = await Promise.allSettled([getDrafts(), getReferences()])
+      if (draftResult.status === 'rejected') throw draftResult.reason
+      const drafts = draftResult.value
+      const references = referenceResult.status === 'fulfilled'
+        ? referenceResult.value
+        : { suppliers: [], warehouses: [], products: [], isDevelopmentSample: false }
+      const orders = drafts.map(recordRevision)
+      const suppliers = new Map(references.suppliers.map(item => [item.id, { id: item.id, name: item.name }]))
+      const warehouses = new Map(references.warehouses.map(item => [item.id, { id: item.id, name: item.name }]))
+      const products = new Map(references.products.map(item => [item.id, { id: item.id, sku: item.code, name: item.name, unit: item.unit, category: '' }]))
+      for (const draft of drafts) {
+        if (!suppliers.has(draft.supplier.id)) suppliers.set(draft.supplier.id, { id: draft.supplier.id, name: draft.supplier.name })
+        if (!warehouses.has(draft.warehouse.id)) warehouses.set(draft.warehouse.id, { id: draft.warehouse.id, name: draft.warehouse.name })
+        for (const line of draft.lines)
+          if (!products.has(line.productId)) products.set(line.productId, { id: line.productId, sku: line.productCode, name: line.productName, unit: line.unit, category: '' })
+      }
       const data: PurchasingData = {
-        orders: drafts.map(recordRevision), suppliers: references.suppliers.filter(item => item.isActive),
-        warehouses: references.warehouses.filter(item => item.isActive), products: references.products.filter(item => item.isActive)
-          .map(item => ({ id: item.id, sku: item.code, name: item.name, unit: item.unit, category: '' })),
+        orders, suppliers: [...suppliers.values()], warehouses: [...warehouses.values()], products: [...products.values()],
         offers: [], alerts: [], proposals: [], notifications: [], reviewNotes: {}, lowStockCandidates: [],
+        referenceChoicesAvailable: referenceResult.status === 'fulfilled',
+        referenceChoicesAreDevelopmentSample: referenceResult.status === 'fulfilled' && references.isDevelopmentSample,
+        proposalSourcesAvailable: false,
       }
       return { data, storageWarning: null }
     },

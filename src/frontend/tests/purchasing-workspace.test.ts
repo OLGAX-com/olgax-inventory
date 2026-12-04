@@ -6,6 +6,9 @@ import { validateDraft, validateRealDraft, draftSubtotal, priceToCents } from '.
 import { createRealPurchasingService, PurchasingApiError } from '../src/modules/purchasing/services/realPurchasingService.ts'
 import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src/modules/purchasing/utils/workspace.ts'
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
+import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing/utils/realDashboard.ts'
+import { draftReportCsvRows, filterDraftsByDatePeriod, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
+import { draftHistoryCsvRows, getDraftHistory } from '../src/modules/purchasing/utils/draftHistory.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
@@ -42,24 +45,201 @@ test('REAL P04 validation excludes fictional price fields and validates API refe
   assert.equal(validateRealDraft({ ...input, supplierId: 'unknown' }, workspaceData).supplierId, 'Select an available supplier.')
 })
 
+test('REAL draft dashboard filters only persisted Draft records and derives truthful counts', () => {
+  const data = structuredClone(workspaceData)
+  const drafts = data.orders.filter(order => order.status === 'Draft')
+  assert.deepEqual(filterRealDrafts(data, ''), drafts)
+  assert.ok(filterRealDrafts(data, drafts[0].reference.toLowerCase()).every(order => order.reference === drafts[0].reference))
+  assert.ok(filterRealDrafts(data, '', drafts[0].supplierId).every(order => order.supplierId === drafts[0].supplierId))
+  assert.deepEqual(getRealDraftMetrics(data), {
+    draftCount: drafts.length,
+    lineCount: drafts.reduce((sum, order) => sum + order.lines.length, 0),
+    supplierCount: new Set(drafts.map(order => order.supplierId)).size,
+  })
+})
+
+test('REAL P03 reports only filtered Draft API records and exports no financial estimates', () => {
+  const data = structuredClone(workspaceData)
+  const report = getDraftActivityReport(data, { month: '', supplierId: '', search: '' })
+  assert.deepEqual(report.orders, data.orders.filter(order => order.status === 'Draft'))
+  assert.equal(report.draftCount, report.orders.length)
+  assert.equal(report.lineCount, report.orders.reduce((sum, order) => sum + order.lines.length, 0))
+  assert.equal(report.quantity, report.orders.reduce((sum, order) => sum + order.lines.reduce((lineSum, line) => lineSum + line.quantity, 0), 0))
+  const selected = report.orders[0]
+  const filtered = getDraftActivityReport(data, { month: selected.createdOn.slice(0, 7), supplierId: selected.supplierId, search: selected.reference.toLowerCase() })
+  assert.deepEqual(filtered.orders, [selected])
+  const rows = draftReportCsvRows(filtered.orders, data)
+  assert.match(String(rows[0][0]), /Draft activity.*not spend/)
+  assert.deepEqual(rows[1], ['PO reference', 'Supplier', 'Warehouse', 'Created', 'Lines', 'Quantity', 'Status'])
+  assert.ok(!JSON.stringify(rows).includes('LKR'))
+})
+
+test('REAL P03 applies the saved date period inclusively by UTC order date', () => {
+  const data = structuredClone(workspaceData)
+  const drafts = data.orders.filter(order => order.status === 'Draft')
+  drafts[0].createdOn = '2026-11-04'
+  drafts[1].createdOn = '2026-11-03'
+  drafts[2].createdOn = '2026-12-04'
+  const recent = filterDraftsByDatePeriod(data, 30, new Date('2026-12-04T18:00:00Z'))
+  assert.deepEqual(recent.orders.map(order => order.reference), [drafts[0].reference, drafts[2].reference])
+  assert.equal(filterDraftsByDatePeriod(data, null).orders, data.orders)
+})
+
+test('REAL P08 shows only persisted Drafts with current timestamps and exports no inferred history or spend', () => {
+  const data = structuredClone(workspaceData)
+  const drafts = data.orders.filter(order => order.status === 'Draft')
+  drafts.forEach((order, index) => {
+    order.createdAtUtc = `${order.createdOn}T08:00:00Z`
+    order.updatedAtUtc = `${order.createdOn}T${String(9 + index).padStart(2, '0')}:30:00Z`
+    order.revision = index + 1
+  })
+  const history = getDraftHistory(data, { month: '', supplierId: '', search: '' })
+  assert.equal(history.length, drafts.length)
+  assert.equal(history[0].updatedAtUtc, [...drafts].map(order => order.updatedAtUtc).sort().at(-1))
+  assert.ok(history.every(order => order.status === 'Draft'))
+
+  const selected = history[0]
+  assert.deepEqual(getDraftHistory(data, {
+    month: selected.createdOn.slice(0, 7), supplierId: selected.supplierId, search: selected.reference.toLowerCase(),
+  }), [selected])
+  const revision = {
+    id: 'revision-1', purchaseOrderId: selected.id, reference: selected.reference, revision: 1, status: 'Draft' as const,
+    supplierId: selected.supplierId, supplierName: 'Fictional Supplier', warehouseId: selected.warehouseId,
+    warehouseName: selected.warehouse, orderCreatedAtUtc: `${selected.createdOn}T08:00:00Z`, expectedDeliveryDate: null,
+    notes: null, changedByUsername: 'fictional-user', changedAtUtc: `${selected.createdOn}T08:00:00Z`,
+    changes: ['Draft created'], lines: [{ lineNumber: 1, productId: 'prd-1', productCode: 'SKU-1',
+      productName: 'Fictional Product', unit: 'case', quantity: 3 }],
+  }
+  const rows = draftHistoryCsvRows([selected], data, [revision])
+  assert.deepEqual(rows[2], ['PO reference', 'Supplier', 'Warehouse', 'Created UTC', 'Last saved UTC', 'Current revision', 'Lines', 'Quantity', 'Status'])
+  assert.equal(rows[3][5], selected.revision)
+  assert.equal(rows[3][6], selected.lines.length)
+  assert.ok(!JSON.stringify(rows).includes('LKR'))
+  assert.match(String(rows[0][0]), /no unrecorded or inferred data/)
+  assert.deepEqual(rows[5], ['PO reference', 'Revision', 'Saved by', 'Changed at UTC', 'Changes', 'Supplier', 'Warehouse', 'Expected delivery', 'Notes', 'Line number', 'Product', 'Product code', 'Quantity', 'Unit'])
+  assert.ok(JSON.stringify(rows).includes('fictional-user'))
+})
+
 test('REAL Purchasing service sends authenticated API requests and never falls back to fixtures', async () => {
   const originalFetch = globalThis.fetch
   const requests: { url: string; authorization: string | null }[] = []
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     requests.push({ url: String(input), authorization: new Headers(init?.headers).get('Authorization') })
-    if (String(input).endsWith('/references') && requests.length > 2) return new Response(JSON.stringify({ title: 'Unavailable' }), { status: 503 })
+    if (String(input).endsWith('/references') && requests.length > 3) return new Response(JSON.stringify({ title: 'Unavailable' }), { status: 503 })
     if (String(input).endsWith('/references')) return new Response(JSON.stringify({ suppliers: [], warehouses: [], products: [], isDevelopmentSample: true }), { status: 200 })
     if (String(input).endsWith('/drafts')) return new Response('[]', { status: 200 })
+    if (String(input).endsWith('/revisions')) return new Response('[]', { status: 200 })
     return new Response(JSON.stringify({ title: 'Unavailable' }), { status: 503 })
   }) as typeof fetch
   try {
     const service = createRealPurchasingService('test-access-token')
     const snapshot = await service.getWorkspace()
     assert.equal(snapshot.data.orders.length, 0)
+    assert.equal(snapshot.data.proposalSourcesAvailable, false)
+    assert.deepEqual(snapshot.data.proposals, [])
     assert.equal(requests.length, 2)
     assert.ok(requests.every(request => request.authorization === 'Bearer test-access-token'))
+    assert.deepEqual(await service.getRevisionHistory('draft-1'), [])
+    assert.match(requests[2].url, /\/drafts\/draft-1\/revisions$/)
+    assert.equal(requests[2].authorization, 'Bearer test-access-token')
     await assert.rejects(createRealPurchasingService('test-access-token').getReferenceChoices(),
       error => error instanceof PurchasingApiError && error.status === 503)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('REAL P06 quotation service uses authenticated APIs and preserves decimal strings without demo fallback', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: { url: string; method: string; authorization: string | null; body?: string }[] = []
+  const saved = {
+    id: 'quote-1', reference: 'PQC-00000001', supplierExternalId: 'SUP-EXT-1', supplierNameSnapshot: 'Supplier snapshot',
+    externalQuotationReference: 'EXT-QUO-9', quotationDate: '2026-12-03', validFrom: null, validUntil: '2026-12-20',
+    currencyCode: 'LKR', notes: null, createdAtUtc: '2026-12-03T12:00:00Z', updatedAtUtc: '2026-12-03T12:00:00Z', revision: 1,
+    lines: [{ lineNumber: 1, productExternalId: 'PROD-EXT-1', productCodeSnapshot: 'SKU-1', productNameSnapshot: 'Product snapshot',
+      unitSnapshot: 'case', quotedQuantity: '12.500', unitPrice: '123.4567', availableQuantity: '8.000' }],
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), method: init?.method ?? 'GET', authorization: new Headers(init?.headers).get('Authorization'), body: init?.body?.toString() })
+    if (requests.at(-1)?.method === 'POST') return new Response(JSON.stringify(saved), { status: 201 })
+    if (requests.at(-1)?.url.includes('/history')) return new Response('[]', { status: 200 })
+    return new Response(JSON.stringify([saved]), { status: 200 })
+  }) as typeof fetch
+  try {
+    const service = createRealPurchasingService('test-access-token')
+    const quotes = await service.getQuotations({ search: 'rice', supplierId: 'SUP-EXT-1', currency: 'LKR' })
+    assert.equal(quotes[0].lines[0].unitPrice, '123.4567')
+    assert.match(requests[0].url, /\/api\/purchasing\/quotations\?search=rice&supplierId=SUP-EXT-1&currency=LKR$/)
+    assert.deepEqual(await service.getQuotationHistory('quote-1'), [])
+    assert.match(requests[1].url, /\/api\/purchasing\/quotations\/quote-1\/history$/)
+    const created = await service.saveQuotation({
+      supplierExternalId: 'SUP-EXT-1', supplierNameSnapshot: 'Supplier snapshot', externalQuotationReference: null,
+      quotationDate: '2026-12-03', validFrom: null, validUntil: null, currencyCode: 'LKR', notes: null,
+      lines: [{ productExternalId: 'PROD-EXT-1', productCodeSnapshot: 'SKU-1', productNameSnapshot: 'Product snapshot',
+        unitSnapshot: 'case', quotedQuantity: '12.500', unitPrice: '123.4567', availableQuantity: '8.000' }],
+    })
+    assert.equal(created.id, 'quote-1')
+    assert.equal(requests[2].method, 'POST')
+    assert.equal(requests[2].authorization, 'Bearer test-access-token')
+    assert.equal(JSON.parse(requests[2].body!).lines[0].unitPrice, '123.4567')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('REAL P10 preferences use user-scoped authenticated API requests without local/demo persistence', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: { url: string; method: string; authorization: string | null; body?: string }[] = []
+  const preferences = {
+    defaultScreen: 'P06', displayDensity: 'compact', defaultSearchText: 'supplier query', defaultReportPeriodDays: 180,
+    notifyOnSupplierResponses: true, notifyOnDeliveryUpdates: false, notifyOnInvoiceUpdates: false,
+    updatedAtUtc: '2026-12-04T12:00:00Z', revision: 1,
+  } as const
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), method: init?.method ?? 'GET', authorization: new Headers(init?.headers).get('Authorization'), body: init?.body?.toString() })
+    return new Response(JSON.stringify(preferences), { status: 200 })
+  }) as typeof fetch
+  try {
+    const service = createRealPurchasingService('test-access-token')
+    assert.deepEqual(await service.getPurchasingPreferences(), preferences)
+    const saved = await service.savePurchasingPreferences({
+      defaultScreen: preferences.defaultScreen, displayDensity: preferences.displayDensity,
+      defaultSearchText: preferences.defaultSearchText, defaultReportPeriodDays: preferences.defaultReportPeriodDays,
+      notifyOnSupplierResponses: preferences.notifyOnSupplierResponses, notifyOnDeliveryUpdates: preferences.notifyOnDeliveryUpdates,
+      notifyOnInvoiceUpdates: preferences.notifyOnInvoiceUpdates, revision: 0,
+    })
+    assert.equal(saved.displayDensity, 'compact')
+    assert.deepEqual(requests.map(item => [item.url, item.method]), [
+      ['/api/purchasing/preferences', 'GET'], ['/api/purchasing/preferences', 'PUT'],
+    ])
+    assert.ok(requests.every(item => item.authorization === 'Bearer test-access-token'))
+    assert.equal(JSON.parse(requests[1].body!).revision, 0)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('REAL Draft viewing survives unavailable reference choices without exposing fixtures', async () => {
+  const originalFetch = globalThis.fetch
+  const savedDraft = {
+    id: 'order-1', reference: 'POD-000001', status: 'Draft',
+    supplier: { id: 'supplier-external-1', name: 'Persisted Supplier Snapshot' },
+    warehouse: { id: 'warehouse-external-1', name: 'Persisted Warehouse Snapshot' },
+    expectedDeliveryDate: null, notes: 'Stored note',
+    lines: [{ id: 'line-1', productId: 'product-external-1', productCode: 'SKU-1', productName: 'Persisted Product Snapshot', unit: 'case', quantity: 4 }],
+    createdAtUtc: '2026-12-01T00:00:00Z', updatedAtUtc: '2026-12-01T00:00:00Z', revision: 1,
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL) => String(input).endsWith('/references')
+    ? new Response(JSON.stringify({ title: 'Purchasing references unavailable' }), { status: 503 })
+    : new Response(JSON.stringify([savedDraft]), { status: 200 })) as typeof fetch
+  try {
+    const snapshot = await createRealPurchasingService('test-access-token').getWorkspace()
+    assert.equal(snapshot.data.referenceChoicesAvailable, false)
+    assert.equal(snapshot.data.orders[0].reference, savedDraft.reference)
+    assert.equal(snapshot.data.suppliers[0].name, savedDraft.supplier.name)
+    assert.equal(snapshot.data.warehouses[0].name, savedDraft.warehouse.name)
+    assert.equal(snapshot.data.products[0].name, savedDraft.lines[0].productName)
+    assert.deepEqual(snapshot.data.alerts, [])
   } finally {
     globalThis.fetch = originalFetch
   }
