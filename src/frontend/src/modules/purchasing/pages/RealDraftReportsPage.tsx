@@ -59,6 +59,7 @@ export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, 
     </div>
     <ActionBar title="REAL Draft activity report" note="CSV contains only the filtered API records, quantities, and Draft status.">
       <button type="button" disabled={!report.orders.length} onClick={exportCsv}>Export CSV</button>
+      <button type="button" onClick={() => navigate({ screen: 'P08' })}>Review Draft revision history</button>
       <button className="p01-primary" onClick={() => navigate({ screen: 'P04' })}>Create Draft</button>
     </ActionBar>
   </>

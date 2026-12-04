@@ -108,6 +108,7 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
     </Panel>}
     <Information title="History coverage"><p>The current REAL Draft model does not store unit prices, approval, dispatch, receipt, status transitions, or supplier performance. Revisions created before history tracking was added cannot be reconstructed and are not backfilled.</p></Information>
     <ActionBar title="Draft history" note="CSV contains filtered persisted Drafts and any revision snapshots loaded above. Unrecorded financial or lifecycle history is never inferred.">
+      <button type="button" onClick={() => navigate({ screen: 'P03' })}>View Draft activity report</button>
       <button type="button" disabled={!records.length} onClick={exportCsv}>Export CSV</button>
       <button className="p01-primary" onClick={() => navigate({ screen: 'P04' })}>Create Draft</button>
     </ActionBar>
