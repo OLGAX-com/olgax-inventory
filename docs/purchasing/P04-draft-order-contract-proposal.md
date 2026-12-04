@@ -1,6 +1,6 @@
 # P04 REAL Purchasing Pilot: Draft Order Contract Proposal
 
-**Status:** The initial contract proposal is retained as design history. A P04 REAL draft-only implementation is now present on `feature/purchasing-p04-contract-prep`; review the implementation addendum below. Its EF migration is scaffolded but has not been applied to any database.
+**Status:** The initial contract proposal is retained as design history. The current branch implements REAL draft create/read/update plus a draft dashboard and read-only draft details. The local setup task applied the Purchasing migration to the developer's `aurevix_db`; this does not establish the state of any other database.
 
 ## Implementation addendum — 2026-12-04
 
@@ -10,12 +10,12 @@ Implemented for the P04 pilot:
 - All endpoints require the `PurchasingManager` role. Draft records are restricted to the authenticated creator; another user's ID is returned as not found.
 - Server-side validation checks reference IDs, quantities, notes and line counts. Updates use a revision concurrency token and replace header/line data in one transaction.
 - Development and test environments use explicitly labelled fictional reference choices. Other environments return unavailable until Supplier, Warehouse and Product owners provide approved reference integrations. REAL mode never falls back to browser fixtures.
-- REAL Purchasing Manager sessions are routed to P04 only. They can create, list, retrieve and edit their Drafts. Approval and other Purchasing screens remain unavailable in REAL mode.
+- REAL Purchasing Manager sessions can view their persisted Drafts on P01, create/edit them on P04, and inspect read-only Draft details on P05. P02, P03, and P06-P11 show explicit unavailable states in REAL mode; they do not use demo fixtures.
 - Unit prices and calculated amounts are omitted from the REAL request and database model pending TBD-12.
-- `20261204080609_PurchasingDraftOrders` is scaffolded against the EF Core 10.0.15 model. It adds `PurchaseOrders` and `PurchaseOrderLines`; it has not been applied. Review this migration before separately approving a database update.
-- Backend tests use an isolated SQLite test database. PostgreSQL migration/integration checks remain pending an explicitly disposable test database; local `aurevix_db` was not migrated.
+- `20261204080609_PurchasingDraftOrders` adds `PurchaseOrders` and `PurchaseOrderLines`. It was applied to the local `aurevix_db` during the separately authorized local database setup; do not infer its status on another environment.
+- Backend tests use an isolated SQLite test database. They do not replace PostgreSQL end-to-end checks.
 
-Still unresolved: approved Supplier/Warehouse/Product reference APIs and identifiers, cross-user Draft visibility, audit expectations, date policy, and pricing/quote rules. Current Development sample references are not authoritative production master data.
+Still unresolved: approved Supplier/Warehouse/Product reference APIs and identifiers, cross-user Draft visibility, audit expectations, date policy, and pricing/quote rules. P02, P03, P06-P11 also depend on agreed stock, report, quote, proposal, history, chat, account, shipment, receipt, and invoice contracts. Current Development sample references are not authoritative production master data.
 
 Labels used below:
 

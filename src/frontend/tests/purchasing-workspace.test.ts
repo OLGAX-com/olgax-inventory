@@ -6,6 +6,7 @@ import { validateDraft, validateRealDraft, draftSubtotal, priceToCents } from '.
 import { createRealPurchasingService, PurchasingApiError } from '../src/modules/purchasing/services/realPurchasingService.ts'
 import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src/modules/purchasing/utils/workspace.ts'
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
+import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing/utils/realDashboard.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
@@ -42,6 +43,19 @@ test('REAL P04 validation excludes fictional price fields and validates API refe
   assert.equal(validateRealDraft({ ...input, supplierId: 'unknown' }, workspaceData).supplierId, 'Select an available supplier.')
 })
 
+test('REAL draft dashboard filters only persisted Draft records and derives truthful counts', () => {
+  const data = structuredClone(workspaceData)
+  const drafts = data.orders.filter(order => order.status === 'Draft')
+  assert.deepEqual(filterRealDrafts(data, ''), drafts)
+  assert.ok(filterRealDrafts(data, drafts[0].reference.toLowerCase()).every(order => order.reference === drafts[0].reference))
+  assert.ok(filterRealDrafts(data, '', drafts[0].supplierId).every(order => order.supplierId === drafts[0].supplierId))
+  assert.deepEqual(getRealDraftMetrics(data), {
+    draftCount: drafts.length,
+    lineCount: drafts.reduce((sum, order) => sum + order.lines.length, 0),
+    supplierCount: new Set(drafts.map(order => order.supplierId)).size,
+  })
+})
+
 test('REAL Purchasing service sends authenticated API requests and never falls back to fixtures', async () => {
   const originalFetch = globalThis.fetch
   const requests: { url: string; authorization: string | null }[] = []
@@ -60,6 +74,32 @@ test('REAL Purchasing service sends authenticated API requests and never falls b
     assert.ok(requests.every(request => request.authorization === 'Bearer test-access-token'))
     await assert.rejects(createRealPurchasingService('test-access-token').getReferenceChoices(),
       error => error instanceof PurchasingApiError && error.status === 503)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('REAL Draft viewing survives unavailable reference choices without exposing fixtures', async () => {
+  const originalFetch = globalThis.fetch
+  const savedDraft = {
+    id: 'order-1', reference: 'POD-000001', status: 'Draft',
+    supplier: { id: 'supplier-external-1', name: 'Persisted Supplier Snapshot' },
+    warehouse: { id: 'warehouse-external-1', name: 'Persisted Warehouse Snapshot' },
+    expectedDeliveryDate: null, notes: 'Stored note',
+    lines: [{ id: 'line-1', productId: 'product-external-1', productCode: 'SKU-1', productName: 'Persisted Product Snapshot', unit: 'case', quantity: 4 }],
+    createdAtUtc: '2026-12-01T00:00:00Z', updatedAtUtc: '2026-12-01T00:00:00Z', revision: 1,
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL) => String(input).endsWith('/references')
+    ? new Response(JSON.stringify({ title: 'Purchasing references unavailable' }), { status: 503 })
+    : new Response(JSON.stringify([savedDraft]), { status: 200 })) as typeof fetch
+  try {
+    const snapshot = await createRealPurchasingService('test-access-token').getWorkspace()
+    assert.equal(snapshot.data.referenceChoicesAvailable, false)
+    assert.equal(snapshot.data.orders[0].reference, savedDraft.reference)
+    assert.equal(snapshot.data.suppliers[0].name, savedDraft.supplier.name)
+    assert.equal(snapshot.data.warehouses[0].name, savedDraft.warehouse.name)
+    assert.equal(snapshot.data.products[0].name, savedDraft.lines[0].productName)
+    assert.deepEqual(snapshot.data.alerts, [])
   } finally {
     globalThis.fetch = originalFetch
   }

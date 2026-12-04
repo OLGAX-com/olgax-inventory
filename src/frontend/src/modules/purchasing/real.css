@@ -1,0 +1,21 @@
+.p-real-draft-table-wrap {
+  overflow-x: auto;
+}
+
+.p-real-draft-table-wrap .p-table {
+  min-width: 760px;
+}
+
+.p-real-draft-table-wrap th,
+.p-real-draft-table-wrap td {
+  text-align: left;
+  vertical-align: middle;
+}
+
+.p-real-draft-table-wrap tbody th {
+  font-weight: 600;
+}
+
+.p-real-draft-table-wrap .p01-status {
+  display: inline-block;
+}

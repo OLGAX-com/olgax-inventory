@@ -28,6 +28,8 @@ export type PurchasingData = Omit<DashboardData, 'orders'> & {
   orders: PurchaseOrder[]; products: Product[]; warehouses: Warehouse[]; offers: Offer[]
   alerts: StockAlert[]; proposals: Proposal[]; notifications: BuyerNotification[]
   reviewNotes: Record<string, string>
+  referenceChoicesAvailable?: boolean
+  referenceChoicesAreDevelopmentSample?: boolean
 }
 export type DraftInput = {
   id?: string; supplierId: string; warehouseId: string; expectedOn: string; notes: string

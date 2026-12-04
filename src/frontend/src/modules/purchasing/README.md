@@ -81,7 +81,14 @@ npm.cmd run build
 
 Sign in with the existing public Purchasing demo account, then choose Settings and its internal sections. `tests/purchasing-account.test.ts` covers validation/storage; `tests/purchasing-account.browser.mjs` requires a DEMO preview on port 4173 and isolated Chrome debugging on 9227, and captures 1440px screenshots in the system temporary `aurevix-p10-settings-review` directory. Browser tests use fictional local data and should run in a dedicated test browser profile.
 
-This module extends the existing React application. Only PurchasingManager **DEMO** sessions enter it through the approved App.tsx integration. Shared login/password handling, JWT verification, logout state, other roles, backend, migrations and Docker are preserved. REAL login remains on the existing shared account screen. The replaceable REAL Purchasing adapter explicitly rejects operations until approved API contracts exist; it never falls back to mocks or invents endpoints.
+This module extends the existing React application. PurchasingManager DEMO sessions retain the complete P01-P11 demonstration workspace. REAL PurchasingManager sessions use the shared login/JWT flow and a separate API adapter. The currently connected REAL surface is intentionally limited to P01 saved Drafts, P04 create/edit, and P05 read-only Draft details. P02, P03, and P06-P11 display explicit unavailable states until their data owners and business contracts are connected. No REAL route silently loads demo fixtures. Shared authentication, other roles, and non-Purchasing modules are preserved.
+
+### Current REAL capability boundary
+
+- P01 lists only Drafts returned by the authenticated Purchasing API and provides search, supplier filtering, persisted record counts, and navigation to details or edit. It does not report outstanding, received, or historical orders.
+- P04 creates and edits authenticated-user Drafts through the existing API. Development supplier/warehouse/product choices are visibly identified as fictional samples. The API and PostgreSQL persist order headers and quantities; prices and totals remain excluded pending TBD-12.
+- P05 displays the selected persisted Draft as read-only details, with edit navigation back to P04. It does not approve, dispatch, receive, or transition an order.
+- All other REAL screens state the specific missing contracts. In particular, this is not an implementation of Branch purchase requests, Supplier quotations/chat/shipment data, Warehouse stock/receiving, or Administration profile/security APIs.
 
 ## Implemented screens and flows
 
@@ -175,7 +182,7 @@ $env:VITE_APP_MODE = 'real'
 npm.cmd run dev
 ```
 
-REAL is the configuration default when no override exists. Existing API configuration/backend availability is required for real login; Purchasing APIs are not implemented by this task. Vite mode variables are compiled into a production build, so rebuild after changing them.
+REAL is the configuration default when no override exists. Existing API configuration/backend availability is required for real login. The Purchasing API currently supports persisted Drafts for P01/P04/P05 only; other routes show their missing integration requirements. Vite mode variables are compiled into a production build, so rebuild after changing them.
 
 ```powershell
 npm.cmd run lint
@@ -260,7 +267,7 @@ Files: `chat/types.ts` defines the replaceable service contract; `chat/fixtures.
 
 ### REAL integration dependencies
 
-`PrivateChatService` provides load, authorized username search, open, send, mark-read and reset operations. The REAL adapter rejects every operation explicitly and never calls a guessed endpoint or substitutes demo records. P09 does not change the existing shared App routing: REAL users retain the current account screen until the shared owner integrates real Purchasing routes.
+`PrivateChatService` provides load, authorized username search, open, send, mark-read and reset operations. The REAL adapter rejects every operation explicitly and never calls a guessed endpoint or substitutes demo records. REAL Purchasing users enter the Purchasing workspace, where P09 displays an explicit unavailable state until the shared chat contract exists.
 
 Before enabling REAL chat, coordinate with authentication/shared chat/Supplier owners on:
 

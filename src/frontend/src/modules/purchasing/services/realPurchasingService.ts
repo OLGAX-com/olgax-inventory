@@ -71,12 +71,27 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     async getReferenceChoices() { return choices ?? await getReferences() },
     async getDraft(id) { return api<DraftResponse>(token, `/drafts/${encodeURIComponent(id)}`) },
     async getWorkspace() {
-      const [references, drafts] = await Promise.all([getReferences(), getDrafts()])
+      const [draftResult, referenceResult] = await Promise.allSettled([getDrafts(), getReferences()])
+      if (draftResult.status === 'rejected') throw draftResult.reason
+      const drafts = draftResult.value
+      const references = referenceResult.status === 'fulfilled'
+        ? referenceResult.value
+        : { suppliers: [], warehouses: [], products: [], isDevelopmentSample: false }
+      const orders = drafts.map(recordRevision)
+      const suppliers = new Map(references.suppliers.map(item => [item.id, { id: item.id, name: item.name }]))
+      const warehouses = new Map(references.warehouses.map(item => [item.id, { id: item.id, name: item.name }]))
+      const products = new Map(references.products.map(item => [item.id, { id: item.id, sku: item.code, name: item.name, unit: item.unit, category: '' }]))
+      for (const draft of drafts) {
+        if (!suppliers.has(draft.supplier.id)) suppliers.set(draft.supplier.id, { id: draft.supplier.id, name: draft.supplier.name })
+        if (!warehouses.has(draft.warehouse.id)) warehouses.set(draft.warehouse.id, { id: draft.warehouse.id, name: draft.warehouse.name })
+        for (const line of draft.lines)
+          if (!products.has(line.productId)) products.set(line.productId, { id: line.productId, sku: line.productCode, name: line.productName, unit: line.unit, category: '' })
+      }
       const data: PurchasingData = {
-        orders: drafts.map(recordRevision), suppliers: references.suppliers.filter(item => item.isActive),
-        warehouses: references.warehouses.filter(item => item.isActive), products: references.products.filter(item => item.isActive)
-          .map(item => ({ id: item.id, sku: item.code, name: item.name, unit: item.unit, category: '' })),
+        orders, suppliers: [...suppliers.values()], warehouses: [...warehouses.values()], products: [...products.values()],
         offers: [], alerts: [], proposals: [], notifications: [], reviewNotes: {}, lowStockCandidates: [],
+        referenceChoicesAvailable: referenceResult.status === 'fulfilled',
+        referenceChoicesAreDevelopmentSample: referenceResult.status === 'fulfilled' && references.isDevelopmentSample,
       }
       return { data, storageWarning: null }
     },
