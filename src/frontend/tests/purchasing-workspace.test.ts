@@ -8,6 +8,7 @@ import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
 import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing/utils/realDashboard.ts'
 import { draftReportCsvRows, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
+import { draftHistoryCsvRows, getDraftHistory } from '../src/modules/purchasing/utils/draftHistory.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
@@ -71,6 +72,31 @@ test('REAL P03 reports only filtered Draft API records and exports no financial 
   assert.match(String(rows[0][0]), /Draft activity.*not spend/)
   assert.deepEqual(rows[1], ['PO reference', 'Supplier', 'Warehouse', 'Created', 'Lines', 'Quantity', 'Status'])
   assert.ok(!JSON.stringify(rows).includes('LKR'))
+})
+
+test('REAL P08 shows only persisted Drafts with current timestamps and exports no inferred history or spend', () => {
+  const data = structuredClone(workspaceData)
+  const drafts = data.orders.filter(order => order.status === 'Draft')
+  drafts.forEach((order, index) => {
+    order.createdAtUtc = `${order.createdOn}T08:00:00Z`
+    order.updatedAtUtc = `${order.createdOn}T${String(9 + index).padStart(2, '0')}:30:00Z`
+    order.revision = index + 1
+  })
+  const history = getDraftHistory(data, { month: '', supplierId: '', search: '' })
+  assert.equal(history.length, drafts.length)
+  assert.equal(history[0].updatedAtUtc, [...drafts].map(order => order.updatedAtUtc).sort().at(-1))
+  assert.ok(history.every(order => order.status === 'Draft'))
+
+  const selected = history[0]
+  assert.deepEqual(getDraftHistory(data, {
+    month: selected.createdOn.slice(0, 7), supplierId: selected.supplierId, search: selected.reference.toLowerCase(),
+  }), [selected])
+  const rows = draftHistoryCsvRows([selected], data)
+  assert.deepEqual(rows[1], ['PO reference', 'Supplier', 'Warehouse', 'Created UTC', 'Last saved UTC', 'Current revision', 'Lines', 'Quantity', 'Status'])
+  assert.equal(rows[2][5], selected.revision)
+  assert.equal(rows[2][6], selected.lines.length)
+  assert.ok(!JSON.stringify(rows).includes('LKR'))
+  assert.match(String(rows[0][0]), /no completed-order or financial history/)
 })
 
 test('REAL Purchasing service sends authenticated API requests and never falls back to fixtures', async () => {

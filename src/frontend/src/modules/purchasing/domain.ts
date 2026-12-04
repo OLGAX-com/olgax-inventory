@@ -14,6 +14,7 @@ export type PurchaseOrder = PurchaseOrderSummary & {
   warehouseId: string; expectedOn: string; lines: OrderLine[]; notes: string; history: OrderEvent[]
   supplierResponse: SupplierResponse | null; deliveries: DeliveryEvent[]
   origin: 'fixture' | 'local'; sourceReference?: string
+  createdAtUtc?: string; updatedAtUtc?: string; revision?: number
 }
 export type StockAlert = {
   id: string; productId: string; warehouseId: string; severity: 'Critical' | 'Low' | 'Review'

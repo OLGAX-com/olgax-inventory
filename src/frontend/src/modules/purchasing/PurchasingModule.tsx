@@ -22,6 +22,7 @@ import { AccountWorkspace } from './account/AccountWorkspace'
 import { RealDraftDashboard } from './pages/RealDraftDashboard'
 import { RealFeatureUnavailable } from './pages/RealFeatureUnavailable'
 import { RealDraftReportsPage } from './pages/RealDraftReportsPage'
+import { RealDraftHistoryPage } from './pages/RealDraftHistoryPage'
 import './real.css'
 
 
@@ -85,12 +86,12 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
   const props = ready ? { data: ready.data, route, navigate, search, onSearch: setSearch, notify: setDialog, service: adapter, onChanged: refresh, onDirty: (value: boolean) => { dirty.current = value } } : null
   return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={() => guard(() => { history.replaceState(null, '', location.pathname); onLogout() })}
     screen={route.screen} searchEnabled={!['P03', 'P04', 'P05', 'P10Settings'].includes(route.screen)} onNavigate={navigate} onNotifications={pilotOnly ? undefined : notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
-    allowedScreens={pilotOnly ? ['P01', 'P03', 'P04', 'P05'] : undefined} realPilot={pilotOnly}
+    allowedScreens={pilotOnly ? ['P01', 'P03', 'P04', 'P05', 'P08'] : undefined} realPilot={pilotOnly}
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
       <p className="p01-eyebrow">{route.screen === 'P09' ? 'PURCHASING WORKSPACE / PRIVATE CHAT' : `PURCHASING / ${route.screen}`}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
       <p className="p01-subtitle">{route.screen === 'P01' ? session.mode === 'real' ? 'Review Draft purchase orders saved to your account' : 'Monitor draft, outstanding, and received purchase orders' : route.screen === 'P09' ? 'Contact suppliers and authorized teams about purchase orders and deliveries.' : route.screen === 'P10Settings' ? route.section === 'security' ? 'Account security, appearance and preferences for your purchasing role.' : 'Profile, contact information and assigned purchasing access.' : route.screen === 'P11' ? 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.' : 'Purchasing Manager workspace'}</p>
-      {route.screen !== 'P09' && <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : pilotOnly ? 'P01, P04 and P05 use persisted Drafts from the Purchasing API. Development reference choices are fictional samples. Other screens do not use demo data in REAL mode.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>}
+      {route.screen !== 'P09' && <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : pilotOnly ? 'P01, P03, P04, P05 and P08 use persisted Drafts from the Purchasing API. Development reference choices are fictional samples. Other screens do not use demo data in REAL mode.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>}
       {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {route.screen !== 'P09' && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
       {route.screen !== 'P09' && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
@@ -98,6 +99,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
         ? <RealDraftDashboard data={ready.data} search={search} supplierId={filters.supplierId} onSupplierChange={supplierId => setFilters({ ...filters, supplierId })} navigate={navigate} />
         : <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />)}
       {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage data={ready.data} search={search} navigate={navigate} notify={setDialog} />}
+      {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage data={ready.data} search={search} navigate={navigate} notify={setDialog} />}
       {ready && route.screen === 'P02' && session.mode === 'demo' && <LowStockPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P03' && session.mode === 'demo' && <ReportsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} mode={session.mode} {...props!} />}
@@ -108,7 +110,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P08' && session.mode === 'demo' && <HistoryPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P11' && session.mode === 'demo' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
       {route.screen === 'P10Settings' && session.mode === 'demo' && <AccountWorkspace key={route.screen} session={session} section={route.section} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}
-      {session.mode === 'real' && !['P01', 'P04', 'P05'].includes(route.screen) && <RealFeatureUnavailable screen={route.screen} onBack={() => navigate({ screen: 'P01' })} />}
+      {session.mode === 'real' && !['P01', 'P03', 'P04', 'P05', 'P08'].includes(route.screen) && <RealFeatureUnavailable screen={route.screen} onBack={() => navigate({ screen: 'P01' })} />}
 
     </main>
     {dialog && <FeedbackDialog content={dialog} onClose={() => setDialog(null)} />}

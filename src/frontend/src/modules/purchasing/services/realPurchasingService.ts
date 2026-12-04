@@ -46,6 +46,7 @@ function toPurchaseOrder(draft: DraftResponse): PurchaseOrder {
   return {
     id: draft.id, reference: draft.reference, supplierId: draft.supplier.id, warehouse: draft.warehouse.name,
     warehouseId: draft.warehouse.id, status: 'Draft', createdOn, totalLkr: 0, note: draft.notes ?? '',
+    createdAtUtc: draft.createdAtUtc, updatedAtUtc: draft.updatedAtUtc, revision: draft.revision,
     outstanding: true, awaitingReview: false, supplierReplyToReview: false, receiptToReview: false,
     expectedOn: draft.expectedDeliveryDate ?? '', notes: draft.notes ?? '',
     lines: draft.lines.map(line => ({ productId: line.productId, quantity: line.quantity, unitPriceLkr: '', receivedQuantity: null })),
