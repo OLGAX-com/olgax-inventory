@@ -124,6 +124,8 @@ test('REAL Purchasing service sends authenticated API requests and never falls b
     const service = createRealPurchasingService('test-access-token')
     const snapshot = await service.getWorkspace()
     assert.equal(snapshot.data.orders.length, 0)
+    assert.equal(snapshot.data.proposalSourcesAvailable, false)
+    assert.deepEqual(snapshot.data.proposals, [])
     assert.equal(requests.length, 2)
     assert.ok(requests.every(request => request.authorization === 'Bearer test-access-token'))
     assert.deepEqual(await service.getRevisionHistory('draft-1'), [])
@@ -131,6 +133,44 @@ test('REAL Purchasing service sends authenticated API requests and never falls b
     assert.equal(requests[2].authorization, 'Bearer test-access-token')
     await assert.rejects(createRealPurchasingService('test-access-token').getReferenceChoices(),
       error => error instanceof PurchasingApiError && error.status === 503)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('REAL P06 quotation service uses authenticated APIs and preserves decimal strings without demo fallback', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: { url: string; method: string; authorization: string | null; body?: string }[] = []
+  const saved = {
+    id: 'quote-1', reference: 'PQC-00000001', supplierExternalId: 'SUP-EXT-1', supplierNameSnapshot: 'Supplier snapshot',
+    externalQuotationReference: 'EXT-QUO-9', quotationDate: '2026-12-03', validFrom: null, validUntil: '2026-12-20',
+    currencyCode: 'LKR', notes: null, createdAtUtc: '2026-12-03T12:00:00Z', updatedAtUtc: '2026-12-03T12:00:00Z', revision: 1,
+    lines: [{ lineNumber: 1, productExternalId: 'PROD-EXT-1', productCodeSnapshot: 'SKU-1', productNameSnapshot: 'Product snapshot',
+      unitSnapshot: 'case', quotedQuantity: '12.500', unitPrice: '123.4567', availableQuantity: '8.000' }],
+  }
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), method: init?.method ?? 'GET', authorization: new Headers(init?.headers).get('Authorization'), body: init?.body?.toString() })
+    if (requests.at(-1)?.method === 'POST') return new Response(JSON.stringify(saved), { status: 201 })
+    if (requests.at(-1)?.url.includes('/history')) return new Response('[]', { status: 200 })
+    return new Response(JSON.stringify([saved]), { status: 200 })
+  }) as typeof fetch
+  try {
+    const service = createRealPurchasingService('test-access-token')
+    const quotes = await service.getQuotations({ search: 'rice', supplierId: 'SUP-EXT-1', currency: 'LKR' })
+    assert.equal(quotes[0].lines[0].unitPrice, '123.4567')
+    assert.match(requests[0].url, /\/api\/purchasing\/quotations\?search=rice&supplierId=SUP-EXT-1&currency=LKR$/)
+    assert.deepEqual(await service.getQuotationHistory('quote-1'), [])
+    assert.match(requests[1].url, /\/api\/purchasing\/quotations\/quote-1\/history$/)
+    const created = await service.saveQuotation({
+      supplierExternalId: 'SUP-EXT-1', supplierNameSnapshot: 'Supplier snapshot', externalQuotationReference: null,
+      quotationDate: '2026-12-03', validFrom: null, validUntil: null, currencyCode: 'LKR', notes: null,
+      lines: [{ productExternalId: 'PROD-EXT-1', productCodeSnapshot: 'SKU-1', productNameSnapshot: 'Product snapshot',
+        unitSnapshot: 'case', quotedQuantity: '12.500', unitPrice: '123.4567', availableQuantity: '8.000' }],
+    })
+    assert.equal(created.id, 'quote-1')
+    assert.equal(requests[2].method, 'POST')
+    assert.equal(requests[2].authorization, 'Bearer test-access-token')
+    assert.equal(JSON.parse(requests[2].body!).lines[0].unitPrice, '123.4567')
   } finally {
     globalThis.fetch = originalFetch
   }

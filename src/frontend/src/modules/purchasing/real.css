@@ -73,3 +73,16 @@
 .p01 .p-revision-comparison .p-two-column {
   align-items: start;
 }
+
+.p01 .p-quote-secondary { display:block; margin-top:3px; color:var(--p-muted); font-size:12px; }
+.p01 .p-quote-row-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.p01 .p-quotation-form { display:grid; gap:18px; }
+.p01 .p-quotation-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; }
+.p01 .p-quotation-line { min-width:0; margin:0; padding:16px; border:1px solid var(--p-border); border-radius:12px; }
+.p01 .p-quotation-line legend { padding:0 8px; color:var(--p-text); font-weight:700; }
+.p01 .p-field-error { display:block; margin-top:4px; color:var(--p-danger); font-size:12px; }
+.p01 .p-quotation-form [aria-invalid="true"] { border-color:var(--p-danger); }
+
+@media (max-width:760px) {
+  .p01 .p-quotation-fields { grid-template-columns:minmax(0,1fr); }
+}

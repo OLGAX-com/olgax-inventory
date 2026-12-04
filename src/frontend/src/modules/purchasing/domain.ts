@@ -23,6 +23,41 @@ export type PurchaseOrderRevision = {
   changedByUsername: string; changedAtUtc: string; changes: string[]
   lines: { lineNumber: number; productId: string; productCode: string; productName: string; unit: string; quantity: number }[]
 }
+export type PurchasingQuotationLine = {
+  lineNumber: number
+  productExternalId: string
+  productCodeSnapshot: string
+  productNameSnapshot: string
+  unitSnapshot: string
+  quotedQuantity: string
+  unitPrice: string
+  availableQuantity: string | null
+}
+export type PurchasingQuotation = {
+  id: string
+  reference: string
+  supplierExternalId: string
+  supplierNameSnapshot: string
+  externalQuotationReference: string | null
+  quotationDate: string
+  validFrom: string | null
+  validUntil: string | null
+  currencyCode: string
+  notes: string | null
+  createdAtUtc: string
+  updatedAtUtc: string
+  revision: number
+  lines: PurchasingQuotationLine[]
+}
+export type PurchasingQuotationHistory = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc'> & {
+  changedByUsername: string
+  changedAtUtc: string
+}
+export type PurchasingQuotationDraft = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc' | 'revision' | 'lines'> & {
+  id?: string
+  revision?: number
+  lines: Omit<PurchasingQuotationLine, 'lineNumber'>[]
+}
 export type StockAlert = {
   id: string; productId: string; warehouseId: string; severity: 'Critical' | 'Low' | 'Review'
   state: 'Active' | 'Reviewed'; onHand: number; reorderThreshold: number; reserved: number | null
@@ -38,6 +73,7 @@ export type PurchasingData = Omit<DashboardData, 'orders'> & {
   reviewNotes: Record<string, string>
   referenceChoicesAvailable?: boolean
   referenceChoicesAreDevelopmentSample?: boolean
+  proposalSourcesAvailable?: boolean
 }
 export type DraftInput = {
   id?: string; supplierId: string; warehouseId: string; expectedOn: string; notes: string
@@ -50,5 +86,9 @@ export interface PurchasingWorkspaceService {
   saveReviewNote(proposalId: string, note: string): Promise<void>
   resetDemoData(): Promise<WorkspaceSnapshot>
   getRevisionHistory?(orderId: string): Promise<PurchaseOrderRevision[]>
+  getQuotations?(filters?: { search?: string; supplierId?: string; productId?: string; currency?: string }): Promise<PurchasingQuotation[]>
+  getQuotation?(id: string): Promise<PurchasingQuotation>
+  getQuotationHistory?(id: string): Promise<PurchasingQuotationHistory[]>
+  saveQuotation?(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
 }
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }

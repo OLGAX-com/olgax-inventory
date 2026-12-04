@@ -1,4 +1,4 @@
-import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingWorkspaceService } from '../domain.ts'
+import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWorkspaceService } from '../domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -25,10 +25,10 @@ export class PurchasingApiError extends Error {
   }
 }
 
-async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+async function apiAt<T>(token: string, base: string, path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api/purchasing/purchase-orders${path}`, {
+    response = await fetch(`${base}${path}`, {
       ...init,
       headers: { Authorization: `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     })
@@ -39,6 +39,10 @@ async function api<T>(token: string, path: string, init: RequestInit = {}): Prom
   }
   if (response.status === 204) return undefined as T
   return await response.json() as T
+}
+
+async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  return apiAt(token, '/api/purchasing/purchase-orders', path, init)
 }
 
 function toPurchaseOrder(draft: DraftResponse): PurchaseOrder {
@@ -58,6 +62,10 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   getReferenceChoices(): Promise<ReferenceChoices>
   getDraft(id: string): Promise<DraftResponse>
   getRevisionHistory(id: string): Promise<PurchaseOrderRevision[]>
+  getQuotations(filters?: { search?: string; supplierId?: string; productId?: string; currency?: string }): Promise<PurchasingQuotation[]>
+  getQuotation(id: string): Promise<PurchasingQuotation>
+  getQuotationHistory(id: string): Promise<PurchasingQuotationHistory[]>
+  saveQuotation(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
 } {
   let choices: ReferenceChoices | null = null
   const revisions = new Map<string, number>()
@@ -73,6 +81,36 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     async getReferenceChoices() { return choices ?? await getReferences() },
     async getDraft(id) { return api<DraftResponse>(token, `/drafts/${encodeURIComponent(id)}`) },
     async getRevisionHistory(id) { return api<PurchaseOrderRevision[]>(token, `/drafts/${encodeURIComponent(id)}/revisions`) },
+    async getQuotations(filters = {}) {
+      const query = new URLSearchParams()
+      for (const [key, value] of Object.entries(filters)) if (value?.trim()) query.set(key, value.trim())
+      return apiAt<PurchasingQuotation[]>(token, '/api/purchasing/quotations', `${query.size ? `?${query}` : ''}`)
+    },
+    async getQuotation(id) { return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}`) },
+    async getQuotationHistory(id) { return apiAt<PurchasingQuotationHistory[]>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}/history`) },
+    async saveQuotation(input) {
+      const body = JSON.stringify({
+        supplierExternalId: input.supplierExternalId,
+        supplierNameSnapshot: input.supplierNameSnapshot,
+        externalQuotationReference: input.externalQuotationReference || null,
+        quotationDate: input.quotationDate,
+        validFrom: input.validFrom || null,
+        validUntil: input.validUntil || null,
+        currencyCode: input.currencyCode,
+        notes: input.notes || null,
+        lines: input.lines.map(line => ({
+          productExternalId: line.productExternalId,
+          productCodeSnapshot: line.productCodeSnapshot,
+          productNameSnapshot: line.productNameSnapshot,
+          unitSnapshot: line.unitSnapshot,
+          quotedQuantity: line.quotedQuantity,
+          unitPrice: line.unitPrice,
+          availableQuantity: line.availableQuantity,
+        })),
+      })
+      if (input.id) return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', `/${encodeURIComponent(input.id)}?revision=${input.revision ?? 0}`, { method: 'PUT', body })
+      return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', '', { method: 'POST', body })
+    },
     async getWorkspace() {
       const [draftResult, referenceResult] = await Promise.allSettled([getDrafts(), getReferences()])
       if (draftResult.status === 'rejected') throw draftResult.reason
@@ -95,6 +133,7 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
         offers: [], alerts: [], proposals: [], notifications: [], reviewNotes: {}, lowStockCandidates: [],
         referenceChoicesAvailable: referenceResult.status === 'fulfilled',
         referenceChoicesAreDevelopmentSample: referenceResult.status === 'fulfilled' && references.isDevelopmentSample,
+        proposalSourcesAvailable: false,
       }
       return { data, storageWarning: null }
     },
