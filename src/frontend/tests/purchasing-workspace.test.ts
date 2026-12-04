@@ -7,6 +7,7 @@ import { createRealPurchasingService, PurchasingApiError } from '../src/modules/
 import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src/modules/purchasing/utils/workspace.ts'
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
 import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing/utils/realDashboard.ts'
+import { draftReportCsvRows, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
@@ -54,6 +55,22 @@ test('REAL draft dashboard filters only persisted Draft records and derives trut
     lineCount: drafts.reduce((sum, order) => sum + order.lines.length, 0),
     supplierCount: new Set(drafts.map(order => order.supplierId)).size,
   })
+})
+
+test('REAL P03 reports only filtered Draft API records and exports no financial estimates', () => {
+  const data = structuredClone(workspaceData)
+  const report = getDraftActivityReport(data, { month: '', supplierId: '', search: '' })
+  assert.deepEqual(report.orders, data.orders.filter(order => order.status === 'Draft'))
+  assert.equal(report.draftCount, report.orders.length)
+  assert.equal(report.lineCount, report.orders.reduce((sum, order) => sum + order.lines.length, 0))
+  assert.equal(report.quantity, report.orders.reduce((sum, order) => sum + order.lines.reduce((lineSum, line) => lineSum + line.quantity, 0), 0))
+  const selected = report.orders[0]
+  const filtered = getDraftActivityReport(data, { month: selected.createdOn.slice(0, 7), supplierId: selected.supplierId, search: selected.reference.toLowerCase() })
+  assert.deepEqual(filtered.orders, [selected])
+  const rows = draftReportCsvRows(filtered.orders, data)
+  assert.match(String(rows[0][0]), /Draft activity.*not spend/)
+  assert.deepEqual(rows[1], ['PO reference', 'Supplier', 'Warehouse', 'Created', 'Lines', 'Quantity', 'Status'])
+  assert.ok(!JSON.stringify(rows).includes('LKR'))
 })
 
 test('REAL Purchasing service sends authenticated API requests and never falls back to fixtures', async () => {
