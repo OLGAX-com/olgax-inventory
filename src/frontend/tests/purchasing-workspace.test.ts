@@ -7,7 +7,7 @@ import { createRealPurchasingService, PurchasingApiError } from '../src/modules/
 import { csvText, parsePurchasingRoute, routeHash, ordersForQueue } from '../src/modules/purchasing/utils/workspace.ts'
 import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
 import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing/utils/realDashboard.ts'
-import { draftReportCsvRows, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
+import { draftReportCsvRows, filterDraftsByDatePeriod, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
 import { draftHistoryCsvRows, getDraftHistory } from '../src/modules/purchasing/utils/draftHistory.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
@@ -72,6 +72,17 @@ test('REAL P03 reports only filtered Draft API records and exports no financial 
   assert.match(String(rows[0][0]), /Draft activity.*not spend/)
   assert.deepEqual(rows[1], ['PO reference', 'Supplier', 'Warehouse', 'Created', 'Lines', 'Quantity', 'Status'])
   assert.ok(!JSON.stringify(rows).includes('LKR'))
+})
+
+test('REAL P03 applies the saved date period inclusively by UTC order date', () => {
+  const data = structuredClone(workspaceData)
+  const drafts = data.orders.filter(order => order.status === 'Draft')
+  drafts[0].createdOn = '2026-11-04'
+  drafts[1].createdOn = '2026-11-03'
+  drafts[2].createdOn = '2026-12-04'
+  const recent = filterDraftsByDatePeriod(data, 30, new Date('2026-12-04T18:00:00Z'))
+  assert.deepEqual(recent.orders.map(order => order.reference), [drafts[0].reference, drafts[2].reference])
+  assert.equal(filterDraftsByDatePeriod(data, null).orders, data.orders)
 })
 
 test('REAL P08 shows only persisted Drafts with current timestamps and exports no inferred history or spend', () => {

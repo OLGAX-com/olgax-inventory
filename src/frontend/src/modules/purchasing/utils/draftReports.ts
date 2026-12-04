@@ -2,6 +2,14 @@ import type { PurchaseOrder, PurchasingData } from '../domain'
 
 export type DraftReportFilters = { month: string; supplierId: string; search: string }
 
+export function filterDraftsByDatePeriod(data: PurchasingData, periodDays: number | null, now = new Date()): PurchasingData {
+  if (periodDays === null) return data
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  start.setUTCDate(start.getUTCDate() - periodDays)
+  const startDate = start.toISOString().slice(0, 10)
+  return { ...data, orders: data.orders.filter(order => order.createdOn >= startDate) }
+}
+
 export function getDraftActivityReport(data: PurchasingData, filters: DraftReportFilters) {
   const search = filters.search.trim().toLocaleLowerCase()
   const orders = data.orders.filter(order => order.status === 'Draft'

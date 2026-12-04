@@ -18,8 +18,8 @@ const defaults: PurchasingPreferencesDraft = {
   notifyOnSupplierResponses: false, notifyOnDeliveryUpdates: false, notifyOnInvoiceUpdates: false, revision: 0,
 }
 
-export function RealPurchasingPreferencesPage({ service, onDensityChange }: {
-  service: PurchasingWorkspaceService; onDensityChange: (density: PurchasingPreferences['displayDensity']) => void
+export function RealPurchasingPreferencesPage({ service, onPreferencesChange }: {
+  service: PurchasingWorkspaceService; onPreferencesChange: (preferences: PurchasingPreferences) => void
 }) {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [saved, setSaved] = useState<PurchasingPreferences | null>(null)
@@ -38,13 +38,13 @@ export function RealPurchasingPreferencesPage({ service, onDensityChange }: {
         defaultSearchText: result.defaultSearchText, defaultReportPeriodDays: result.defaultReportPeriodDays,
         notifyOnSupplierResponses: result.notifyOnSupplierResponses, notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
         notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates, revision: result.revision })
-      onDensityChange(result.displayDensity)
+      onPreferencesChange(result)
       setLoadState('ready')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Purchasing preferences could not be loaded.')
       setLoadState('error')
     }
-  }, [service, onDensityChange])
+  }, [service, onPreferencesChange])
 
   useEffect(() => { void Promise.resolve().then(load) }, [load])
 
@@ -59,7 +59,7 @@ export function RealPurchasingPreferencesPage({ service, onDensityChange }: {
         defaultSearchText: result.defaultSearchText, defaultReportPeriodDays: result.defaultReportPeriodDays,
         notifyOnSupplierResponses: result.notifyOnSupplierResponses, notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
         notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates, revision: result.revision })
-      onDensityChange(result.displayDensity)
+      onPreferencesChange(result)
     } catch (reason) {
       if (reason instanceof PurchasingApiError && Object.keys(reason.errors).length) setFieldErrors(reason.errors)
       else setError(reason instanceof Error ? reason.message : 'Purchasing preferences could not be saved.')

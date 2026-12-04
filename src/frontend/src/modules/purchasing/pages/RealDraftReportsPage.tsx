@@ -3,18 +3,21 @@ import type { PurchasingData, PurchasingRoute } from '../domain'
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
 import { downloadCsv, dateLabel } from '../utils/workspace'
-import { draftReportCsvRows, getDraftActivityReport } from '../utils/draftReports'
+import { draftReportCsvRows, filterDraftsByDatePeriod, getDraftActivityReport } from '../utils/draftReports'
 
-export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, notify }: {
+export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, notify, defaultReportPeriodDays }: {
   data: PurchasingData
   search: string
   navigate: (route: PurchasingRoute) => void
   notify: (content: DialogContent) => void
+  defaultReportPeriodDays: 30 | 90 | 180 | 365
 }) {
   const [month, setMonth] = useState('')
   const [supplierId, setSupplierId] = useState('')
   const [search, setSearch] = useState('')
-  const report = getDraftActivityReport(data, { month, supplierId, search: search || workspaceSearch })
+  const [periodDays, setPeriodDays] = useState<number | null>(defaultReportPeriodDays)
+  const reportData = filterDraftsByDatePeriod(data, periodDays)
+  const report = getDraftActivityReport(reportData, { month, supplierId, search: search || workspaceSearch })
   const months = [...new Set(data.orders.filter(order => order.status === 'Draft').map(order => order.createdOn.slice(0, 7)))].sort().reverse()
   const exportCsv = () => {
     try {
@@ -33,6 +36,7 @@ export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, 
     ]} />
     <div className="p-filter-bar">
       <label className="p-filter-field"><span className="p01-sr-only">Search saved Drafts</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search reference, supplier, warehouse, or notes" /></label>
+      <SelectField label="Date range" value={periodDays === null ? '' : String(periodDays)} onChange={value => setPeriodDays(value ? Number(value) : null)} options={[{ value: '', label: 'All dates' }, ...[30, 90, 180, 365].map(days => ({ value: String(days), label: `Last ${days} days` }))]} />
       <SelectField label="Created month" value={month} onChange={setMonth} options={months.map(value => ({ value, label: value }))} />
       <SelectField label="Supplier" value={supplierId} onChange={setSupplierId} options={data.suppliers.map(item => ({ value: item.id, label: item.name }))} />
     </div>
