@@ -1,0 +1,133 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Aurevix.Api.Modules.Purchasing.Orders.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace Aurevix.Api.Tests;
+
+public sealed class PurchasingOrderTests
+{
+    [Fact]
+    public async Task PurchasingManagerCanCreateListAndUpdateOwnedDraft()
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        var user = await factory.CreateUserAsync("PurchasingManager");
+        await AuthenticateAsync(factory, client, user);
+
+        var createdResponse = await client.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request());
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = await createdResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
+        Assert.NotNull(created);
+        Assert.NotEqual(Guid.Empty, created.Id);
+        Assert.StartsWith("POD-", created.Reference);
+        Assert.Equal("Draft", created.Status);
+        Assert.Equal("sup-01", created.Supplier.Id);
+        Assert.Equal("wh-kelaniya", created.Warehouse.Id);
+        Assert.Single(created.Lines);
+        Assert.Equal("SKU-C01", created.Lines[0].ProductCode);
+        Assert.Equal(12, created.Lines[0].Quantity);
+        Assert.Equal(1, created.Revision);
+
+        var list = await client.GetFromJsonAsync<PurchaseOrderResponse[]>("/api/purchasing/purchase-orders/drafts");
+        Assert.NotNull(list);
+        Assert.Single(list);
+        Assert.Equal(created.Id, list[0].Id);
+
+        var fetched = await client.GetFromJsonAsync<PurchaseOrderResponse>(
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}");
+        Assert.NotNull(fetched);
+        Assert.Equal(created.Id, fetched.Id);
+
+        var update = Request(quantity: 18, notes: "Updated draft note");
+        var updateResponse = await client.PutAsJsonAsync(
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision={created.Revision}", update);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+        var updated = await updateResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
+        Assert.NotNull(updated);
+        Assert.Equal(2, updated.Revision);
+        Assert.Equal(18, Assert.Single(updated.Lines).Quantity);
+        Assert.Equal("Updated draft note", updated.Notes);
+
+        await factory.MutateAsync(async (database, _) =>
+        {
+            var stored = await database.PurchaseOrders.Include(order => order.Lines)
+                .SingleOrDefaultAsync(order => order.Id == created.Id);
+            Assert.NotNull(stored);
+            Assert.Equal(user.Id, stored.CreatedByUserId);
+            Assert.Equal("Draft", stored.Status);
+            Assert.Equal(18, Assert.Single(stored.Lines).Quantity);
+        });
+    }
+
+    [Fact]
+    public async Task DraftEndpointsRequirePurchasingManagerAndCreatorOwnership()
+    {
+        using var factory = new AuthenticationFactory();
+        using var buyer = factory.NewClient();
+        var purchasingUser = await factory.CreateUserAsync("PurchasingManager");
+        await AuthenticateAsync(factory, buyer, purchasingUser);
+        var createdResponse = await buyer.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request());
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = (await createdResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
+
+        using var otherBuyer = factory.NewClient();
+        var otherUser = await factory.CreateUserAsync("PurchasingManager");
+        await AuthenticateAsync(factory, otherBuyer, otherUser);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await otherBuyer.GetAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await otherBuyer.PutAsJsonAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=1", Request())).StatusCode);
+
+        using var warehouseClient = factory.NewClient();
+        var warehouseUser = await factory.CreateUserAsync("WarehouseManager");
+        await AuthenticateAsync(factory, warehouseClient, warehouseUser);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await warehouseClient.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request())).StatusCode);
+    }
+
+    [Fact]
+    public async Task DraftValidationRejectsInvalidReferencesQuantitiesAndStaleRevision()
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        var user = await factory.CreateUserAsync("PurchasingManager");
+        await AuthenticateAsync(factory, client, user);
+
+        var invalid = Request(quantity: 0);
+        invalid = new DraftPurchaseOrderRequest
+        {
+            SupplierId = "unknown-supplier", WarehouseId = invalid.WarehouseId,
+            ExpectedDeliveryDate = invalid.ExpectedDeliveryDate, Notes = invalid.Notes, Lines = invalid.Lines
+        };
+        var invalidResponse = await client.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", invalid);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+
+        var createResponse = await client.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request());
+        var created = (await createResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
+        var staleResponse = await client.PutAsJsonAsync(
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=0", Request());
+        Assert.Equal(HttpStatusCode.BadRequest, staleResponse.StatusCode);
+        var outdatedResponse = await client.PutAsJsonAsync(
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=7", Request());
+        Assert.Equal(HttpStatusCode.Conflict, outdatedResponse.StatusCode);
+    }
+
+    private static DraftPurchaseOrderRequest Request(int quantity = 12, string? notes = "Pilot draft") => new()
+    {
+        SupplierId = "sup-01",
+        WarehouseId = "wh-kelaniya",
+        ExpectedDeliveryDate = new DateOnly(2027, 1, 15),
+        Notes = notes,
+        Lines = [new DraftPurchaseOrderLineRequest { ProductId = "prd-coffee", Quantity = quantity }]
+    };
+
+    private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,
+        Aurevix.Api.Auth.ApplicationUser user)
+    {
+        var login = await factory.LoginAsync(client, user);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+    }
+}

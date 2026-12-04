@@ -1,6 +1,7 @@
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Warehouse.Kpi;
+using Aurevix.Api.Modules.Purchasing.Orders;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -190,6 +191,11 @@ public partial class Program
         // ========================================
 
         builder.Services.AddSingleton<WarehouseKpiCalculationService>();
+        builder.Services.AddScoped<PurchaseOrderService>();
+        if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddSingleton<IPurchasingReferenceCatalog, DevelopmentPurchasingReferenceCatalog>();
+        else
+            builder.Services.AddSingleton<IPurchasingReferenceCatalog, UnavailablePurchasingReferenceCatalog>();
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddEndpointsApiExplorer();

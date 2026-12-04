@@ -333,7 +333,8 @@ public class AuthenticationTests
             "20261128070000_AddAdminAccountFullName",
             "20261129091412_AuthenticationAuditEvents",
             "20261130202858_AdminProvisioningAndRecovery",
-            "20261203044912_AdminMasterData"
+            "20261203044912_AdminMasterData",
+            "20261204080609_PurchasingDraftOrders"
         }, database.Database.GetMigrations());
     }
 
