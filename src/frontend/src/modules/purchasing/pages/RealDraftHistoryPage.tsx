@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PurchaseOrderRevision, PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../domain'
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Panel, SelectField } from '../components/WorkspaceUI'
@@ -27,7 +27,7 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
   const records = getDraftHistory(data, { month, supplierId, search: search || workspaceSearch })
   const months = [...new Set(data.orders.filter(order => order.status === 'Draft').map(order => order.createdOn.slice(0, 7)))].sort().reverse()
 
-  const loadHistory = async (orderId: string) => {
+  const loadHistory = useCallback(async (orderId: string) => {
     const requestId = ++historyRequest.current
     setSelectedOrderId(orderId)
     setRevisions([])
@@ -44,7 +44,11 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
       if (requestId !== historyRequest.current) return
       setHistoryState('error')
     }
-  }
+  }, [service])
+
+  useEffect(() => {
+    if (routeOrderId) queueMicrotask(() => { void loadHistory(routeOrderId) })
+  }, [routeOrderId, loadHistory])
 
   const exportCsv = () => {
     try {

@@ -38,8 +38,21 @@ public sealed class PurchasingOrderTests
         Assert.Equal(1, initialRevision.Revision);
         Assert.Equal(created.Reference, initialRevision.Reference);
         Assert.Equal(user.UserName, initialRevision.ChangedByUsername);
+        Assert.Equal(created.Supplier.Id, initialRevision.SupplierId);
+        Assert.Equal(created.Supplier.Name, initialRevision.SupplierName);
+        Assert.Equal(created.Warehouse.Id, initialRevision.WarehouseId);
+        Assert.Equal(created.Warehouse.Name, initialRevision.WarehouseName);
+        Assert.Equal(created.CreatedAtUtc, initialRevision.OrderCreatedAtUtc);
+        Assert.Equal(new DateOnly(2027, 1, 15), initialRevision.ExpectedDeliveryDate);
+        Assert.Equal("Pilot draft", initialRevision.Notes);
         Assert.Equal("Draft created", Assert.Single(initialRevision.Changes));
-        Assert.Equal(12, Assert.Single(initialRevision.Lines).Quantity);
+        var initialLine = Assert.Single(initialRevision.Lines);
+        Assert.Equal("prd-coffee", initialLine.ProductId);
+        Assert.Equal("SKU-C01", initialLine.ProductCode);
+        Assert.Equal("Coffee Beans 1kg", initialLine.ProductName);
+        Assert.Equal("bag", initialLine.Unit);
+        Assert.Equal(12, initialLine.Quantity);
+        Assert.Equal(DateTimeKind.Utc, initialRevision.ChangedAtUtc.UtcDateTime.Kind);
 
         var list = await client.GetFromJsonAsync<PurchaseOrderResponse[]>("/api/purchasing/purchase-orders/drafts");
         Assert.NotNull(list);
@@ -76,6 +89,22 @@ public sealed class PurchasingOrderTests
             var snapshot = await database.PurchaseOrderRevisions.SingleAsync(item =>
                 item.PurchaseOrderId == created.Id && item.Revision == 1);
             snapshot.Notes = "attempted historical rewrite";
+            await database.SaveChangesAsync();
+        }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
+        {
+            var snapshot = await database.PurchaseOrderRevisions.SingleAsync(item =>
+                item.PurchaseOrderId == created.Id && item.Revision == 1);
+            database.PurchaseOrderRevisions.Remove(snapshot);
+            await database.SaveChangesAsync();
+        }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
+        {
+            var line = await database.PurchaseOrderRevisionLines.SingleAsync(item =>
+                item.RevisionSnapshot!.PurchaseOrderId == created.Id && item.LineNumber == 1);
+            database.PurchaseOrderRevisionLines.Remove(line);
             await database.SaveChangesAsync();
         }));
 
