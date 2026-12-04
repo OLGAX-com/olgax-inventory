@@ -120,6 +120,56 @@ public sealed class PurchasingQuotationTests
             (await client.PostAsJsonAsync("/api/purchasing/quotations", Request())).StatusCode);
     }
 
+    [Fact]
+    public async Task PurchasingManagerCanPersistAndReadMultipleQuotationLines()
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        var user = await factory.CreateUserAsync("PurchasingManager");
+        await AuthenticateAsync(factory, client, user);
+
+        var source = Request();
+        var secondLine = new PurchasingQuotationLineRequest
+        {
+            ProductExternalId = "PROD-EXT-TEA",
+            ProductCodeSnapshot = "SKU-TEA-02",
+            ProductNameSnapshot = "Tea as described on quote",
+            UnitSnapshot = "pack",
+            QuotedQuantity = 12m,
+            UnitPrice = 456.7890m,
+            AvailableQuantity = 9m,
+        };
+        var request = new PurchasingQuotationRequest
+        {
+            SupplierExternalId = source.SupplierExternalId,
+            SupplierNameSnapshot = source.SupplierNameSnapshot,
+            ExternalQuotationReference = source.ExternalQuotationReference,
+            QuotationDate = source.QuotationDate,
+            ValidFrom = source.ValidFrom,
+            ValidUntil = source.ValidUntil,
+            CurrencyCode = source.CurrencyCode,
+            Notes = source.Notes,
+            Lines = [.. source.Lines, secondLine],
+        };
+
+        var response = await client.PostAsJsonAsync("/api/purchasing/quotations", request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<PurchasingQuotationResponse>())!;
+        Assert.Equal(2, created.Lines.Count);
+        Assert.Equal(["SKU-RICE-01", "SKU-TEA-02"], created.Lines.Select(line => line.ProductCodeSnapshot));
+
+        var reloaded = await client.GetFromJsonAsync<PurchasingQuotationResponse>(
+            $"/api/purchasing/quotations/{created.Id}");
+        Assert.NotNull(reloaded);
+        Assert.Equal(2, reloaded.Lines.Count);
+        Assert.Equal(456.7890m, reloaded.Lines[1].UnitPrice);
+
+        var history = await client.GetFromJsonAsync<PurchasingQuotationHistoryResponse[]>(
+            $"/api/purchasing/quotations/{created.Id}/history");
+        Assert.NotNull(history);
+        Assert.Equal(2, Assert.Single(history).Lines.Count);
+    }
+
     private static PurchasingQuotationRequest Request(decimal unitPrice = 123.4567m, decimal? available = 11.250m) => new()
     {
         SupplierExternalId = "SUP-EXT-104",

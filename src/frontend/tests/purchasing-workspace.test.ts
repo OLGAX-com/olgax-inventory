@@ -176,6 +176,38 @@ test('REAL P06 quotation service uses authenticated APIs and preserves decimal s
   }
 })
 
+test('REAL P10 preferences use user-scoped authenticated API requests without local/demo persistence', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: { url: string; method: string; authorization: string | null; body?: string }[] = []
+  const preferences = {
+    defaultScreen: 'P06', displayDensity: 'compact', defaultSearchText: 'supplier query', defaultReportPeriodDays: 180,
+    notifyOnSupplierResponses: true, notifyOnDeliveryUpdates: false, notifyOnInvoiceUpdates: false,
+    updatedAtUtc: '2026-12-04T12:00:00Z', revision: 1,
+  } as const
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    requests.push({ url: String(input), method: init?.method ?? 'GET', authorization: new Headers(init?.headers).get('Authorization'), body: init?.body?.toString() })
+    return new Response(JSON.stringify(preferences), { status: 200 })
+  }) as typeof fetch
+  try {
+    const service = createRealPurchasingService('test-access-token')
+    assert.deepEqual(await service.getPurchasingPreferences(), preferences)
+    const saved = await service.savePurchasingPreferences({
+      defaultScreen: preferences.defaultScreen, displayDensity: preferences.displayDensity,
+      defaultSearchText: preferences.defaultSearchText, defaultReportPeriodDays: preferences.defaultReportPeriodDays,
+      notifyOnSupplierResponses: preferences.notifyOnSupplierResponses, notifyOnDeliveryUpdates: preferences.notifyOnDeliveryUpdates,
+      notifyOnInvoiceUpdates: preferences.notifyOnInvoiceUpdates, revision: 0,
+    })
+    assert.equal(saved.displayDensity, 'compact')
+    assert.deepEqual(requests.map(item => [item.url, item.method]), [
+      ['/api/purchasing/preferences', 'GET'], ['/api/purchasing/preferences', 'PUT'],
+    ])
+    assert.ok(requests.every(item => item.authorization === 'Bearer test-access-token'))
+    assert.equal(JSON.parse(requests[1].body!).revision, 0)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('REAL Draft viewing survives unavailable reference choices without exposing fixtures', async () => {
   const originalFetch = globalThis.fetch
   const savedDraft = {

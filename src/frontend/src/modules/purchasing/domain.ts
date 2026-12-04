@@ -53,6 +53,18 @@ export type PurchasingQuotationHistory = Omit<PurchasingQuotation, 'id' | 'refer
   changedByUsername: string
   changedAtUtc: string
 }
+export type PurchasingPreferences = {
+  defaultScreen: 'P01' | 'P03' | 'P06' | 'P08'
+  displayDensity: 'comfortable' | 'compact'
+  defaultSearchText: string
+  defaultReportPeriodDays: 30 | 90 | 180 | 365
+  notifyOnSupplierResponses: boolean
+  notifyOnDeliveryUpdates: boolean
+  notifyOnInvoiceUpdates: boolean
+  updatedAtUtc: string | null
+  revision: number
+}
+export type PurchasingPreferencesDraft = Omit<PurchasingPreferences, 'updatedAtUtc'>
 export type PurchasingQuotationDraft = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc' | 'revision' | 'lines'> & {
   id?: string
   revision?: number
@@ -90,5 +102,7 @@ export interface PurchasingWorkspaceService {
   getQuotation?(id: string): Promise<PurchasingQuotation>
   getQuotationHistory?(id: string): Promise<PurchasingQuotationHistory[]>
   saveQuotation?(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
+  getPurchasingPreferences?(): Promise<PurchasingPreferences>
+  savePurchasingPreferences?(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
 }
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }

@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../domain'
+import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
+import { PurchasingApiError } from '../services/realPurchasingService'
+
+type LoadState = 'loading' | 'ready' | 'error'
+
+const screenOptions: { value: PurchasingPreferences['defaultScreen']; label: string }[] = [
+  { value: 'P01', label: 'Purchase Order Dashboard' },
+  { value: 'P03', label: 'Purchasing Reports' },
+  { value: 'P06', label: 'Supplier Comparison' },
+  { value: 'P08', label: 'Purchase History' },
+]
+const reportPeriods: PurchasingPreferences['defaultReportPeriodDays'][] = [30, 90, 180, 365]
+const defaults: PurchasingPreferencesDraft = {
+  defaultScreen: 'P01', displayDensity: 'comfortable', defaultSearchText: '', defaultReportPeriodDays: 90,
+  notifyOnSupplierResponses: false, notifyOnDeliveryUpdates: false, notifyOnInvoiceUpdates: false, revision: 0,
+}
+
+export function RealPurchasingPreferencesPage({ service, onDensityChange }: {
+  service: PurchasingWorkspaceService; onDensityChange: (density: PurchasingPreferences['displayDensity']) => void
+}) {
+  const [loadState, setLoadState] = useState<LoadState>('loading')
+  const [saved, setSaved] = useState<PurchasingPreferences | null>(null)
+  const [draft, setDraft] = useState<PurchasingPreferencesDraft>(defaults)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+
+  const load = useCallback(async () => {
+    setLoadState('loading'); setError(''); setFieldErrors({})
+    try {
+      if (!service.getPurchasingPreferences) throw new Error('Purchasing preferences API is unavailable.')
+      const result = await service.getPurchasingPreferences()
+      setSaved(result)
+      setDraft({ defaultScreen: result.defaultScreen, displayDensity: result.displayDensity,
+        defaultSearchText: result.defaultSearchText, defaultReportPeriodDays: result.defaultReportPeriodDays,
+        notifyOnSupplierResponses: result.notifyOnSupplierResponses, notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
+        notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates, revision: result.revision })
+      onDensityChange(result.displayDensity)
+      setLoadState('ready')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Purchasing preferences could not be loaded.')
+      setLoadState('error')
+    }
+  }, [service, onDensityChange])
+
+  useEffect(() => { void Promise.resolve().then(load) }, [load])
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!service.savePurchasingPreferences || !saved) return
+    setSaving(true); setError(''); setFieldErrors({})
+    try {
+      const result = await service.savePurchasingPreferences({ ...draft, revision: saved.revision })
+      setSaved(result)
+      setDraft({ defaultScreen: result.defaultScreen, displayDensity: result.displayDensity,
+        defaultSearchText: result.defaultSearchText, defaultReportPeriodDays: result.defaultReportPeriodDays,
+        notifyOnSupplierResponses: result.notifyOnSupplierResponses, notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
+        notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates, revision: result.revision })
+      onDensityChange(result.displayDensity)
+    } catch (reason) {
+      if (reason instanceof PurchasingApiError && Object.keys(reason.errors).length) setFieldErrors(reason.errors)
+      else setError(reason instanceof Error ? reason.message : 'Purchasing preferences could not be saved.')
+    } finally { setSaving(false) }
+  }
+
+  const update = <K extends keyof PurchasingPreferencesDraft>(key: K, value: PurchasingPreferencesDraft[K]) =>
+    setDraft(current => ({ ...current, [key]: value }))
+  const checkbox = (key: 'notifyOnSupplierResponses' | 'notifyOnDeliveryUpdates' | 'notifyOnInvoiceUpdates', label: string) =>
+    <label className="p-pref-check"><input type="checkbox" checked={draft[key]} onChange={event => update(key, event.target.checked)} />{label}</label>
+
+  return <>
+    {loadState === 'loading' && <Panel title="Purchasing preferences"><p role="status">Loading preferences from your authenticated account…</p></Panel>}
+    {loadState === 'error' && <Panel title="Purchasing preferences unavailable"><p role="alert">{error}</p><button type="button" onClick={() => void load()}>Retry</button></Panel>}
+    {loadState === 'ready' && saved && <form className="p-pref-form" onSubmit={event => void save(event)}>
+      {error && <p role="alert">{error}</p>}
+      <Panel title="Purchasing workspace" subtitle="These settings belong to your Purchasing account. Identity, profile, access and password settings remain Administration-owned.">
+        <div className="p-quotation-fields">
+          <label className="p-form-label" htmlFor="purchasing-default-screen">Preferred Purchasing screen<select id="purchasing-default-screen" value={draft.defaultScreen} onChange={event => update('defaultScreen', event.target.value as PurchasingPreferences['defaultScreen'])}>{screenOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <label className="p-form-label" htmlFor="purchasing-display-density">Display density<select id="purchasing-display-density" value={draft.displayDensity} onChange={event => update('displayDensity', event.target.value as PurchasingPreferences['displayDensity'])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label className="p-form-label" htmlFor="purchasing-report-period">Preferred report period<select id="purchasing-report-period" value={draft.defaultReportPeriodDays} onChange={event => update('defaultReportPeriodDays', Number(event.target.value) as PurchasingPreferences['defaultReportPeriodDays'])}>{reportPeriods.map(days => <option key={days} value={days}>{days} days</option>)}</select></label>
+        </div>
+        <label className="p-form-label" htmlFor="purchasing-default-search">Default Purchasing search text<input id="purchasing-default-search" maxLength={128} value={draft.defaultSearchText} onChange={event => update('defaultSearchText', event.target.value)} aria-invalid={Boolean(fieldErrors.defaultSearchText)} aria-describedby={fieldErrors.defaultSearchText ? 'purchasing-default-search-error' : undefined} />{fieldErrors.defaultSearchText && <span id="purchasing-default-search-error" className="p-field-error">{fieldErrors.defaultSearchText.join(' ')}</span>}</label>
+        <p className="p-pref-note">Saved choices are preferences only; they do not change orders, report definitions, stock, or approval rules.</p>
+      </Panel>
+      <Panel title="Notification preferences" subtitle="Choose which Purchasing events you would want notifications for.">
+        <div className="p-pref-checks">{checkbox('notifyOnSupplierResponses', 'Supplier response updates')}{checkbox('notifyOnDeliveryUpdates', 'Delivery updates')}{checkbox('notifyOnInvoiceUpdates', 'Invoice updates')}</div>
+        <Information title="Notification delivery is not connected"><p>These choices are stored with your account. They do not enable delivery or create notifications while Supplier, Warehouse and notification APIs are unavailable.</p></Information>
+      </Panel>
+      <ActionBar title="Your Purchasing preferences" note={`Saved for your authenticated account${saved.updatedAtUtc ? ` · updated ${new Date(saved.updatedAtUtc).toLocaleString()}` : ' · defaults not yet saved'} · revision ${saved.revision}`}>
+        <button type="button" disabled={saving} onClick={() => setDraft({ ...defaults, revision: saved.revision })}>Restore defaults</button>
+        <button type="submit" className="p01-primary" disabled={saving}>{saving ? 'Saving…' : 'Save preferences'}</button>
+      </ActionBar>
+    </form>}
+  </>
+}

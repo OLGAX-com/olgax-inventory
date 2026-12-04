@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Purchasing.Orders;
+using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
 
 namespace Aurevix.Api.Data;
@@ -31,6 +32,7 @@ public class ApplicationDbContext
     public DbSet<PurchasingQuotationLine> PurchasingQuotationLines => Set<PurchasingQuotationLine>();
     public DbSet<PurchasingQuotationHistory> PurchasingQuotationHistory => Set<PurchasingQuotationHistory>();
     public DbSet<PurchasingQuotationHistoryLine> PurchasingQuotationHistoryLines => Set<PurchasingQuotationHistoryLine>();
+    public DbSet<PurchasingUserPreference> PurchasingUserPreferences => Set<PurchasingUserPreference>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -94,7 +96,24 @@ public class ApplicationDbContext
         });
         ConfigurePurchasing(builder);
         ConfigurePurchasingQuotations(builder);
+        ConfigurePurchasingPreferences(builder);
         ConfigureMasterData(builder);
+    }
+
+    private static void ConfigurePurchasingPreferences(ModelBuilder builder)
+    {
+        builder.Entity<PurchasingUserPreference>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(item => item.DefaultScreen).HasMaxLength(3).IsRequired();
+            entity.Property(item => item.DisplayDensity).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.DefaultSearchText).HasMaxLength(128).IsRequired();
+            entity.Property(item => item.Revision).IsConcurrencyToken();
+            entity.HasIndex(item => item.UserId).IsUnique();
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigurePurchasingQuotations(ModelBuilder builder)

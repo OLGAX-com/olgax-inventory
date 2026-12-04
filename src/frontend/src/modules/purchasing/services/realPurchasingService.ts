@@ -1,4 +1,4 @@
-import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWorkspaceService } from '../domain.ts'
+import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWorkspaceService } from '../domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -66,6 +66,8 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   getQuotation(id: string): Promise<PurchasingQuotation>
   getQuotationHistory(id: string): Promise<PurchasingQuotationHistory[]>
   saveQuotation(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
+  getPurchasingPreferences(): Promise<PurchasingPreferences>
+  savePurchasingPreferences(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
 } {
   let choices: ReferenceChoices | null = null
   const revisions = new Map<string, number>()
@@ -88,6 +90,10 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     },
     async getQuotation(id) { return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}`) },
     async getQuotationHistory(id) { return apiAt<PurchasingQuotationHistory[]>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}/history`) },
+    async getPurchasingPreferences() { return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '') },
+    async savePurchasingPreferences(input) {
+      return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '', { method: 'PUT', body: JSON.stringify(input) })
+    },
     async saveQuotation(input) {
       const body = JSON.stringify({
         supplierExternalId: input.supplierExternalId,

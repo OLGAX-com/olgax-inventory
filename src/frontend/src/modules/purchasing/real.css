@@ -82,6 +82,14 @@
 .p01 .p-quotation-line legend { padding:0 8px; color:var(--p-text); font-weight:700; }
 .p01 .p-field-error { display:block; margin-top:4px; color:var(--p-danger); font-size:12px; }
 .p01 .p-quotation-form [aria-invalid="true"] { border-color:var(--p-danger); }
+.p01 .p-pref-form { display:grid; gap:18px; }
+.p01 .p-pref-checks { display:grid; gap:12px; }
+.p01 .p-pref-check { display:flex; align-items:center; gap:10px; }
+.p01 .p-pref-check input { width:18px; height:18px; }
+.p01 .p-pref-note { color:var(--p-muted); font-size:13px; }
+.p01-content.p-purchasing-density-compact .p01-panel { padding-block:14px; }
+.p01-content.p-purchasing-density-compact .p-table th,
+.p01-content.p-purchasing-density-compact .p-table td { padding-block:8px; }
 
 @media (max-width:760px) {
   .p01 .p-quotation-fields { grid-template-columns:minmax(0,1fr); }

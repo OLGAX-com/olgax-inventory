@@ -930,6 +930,59 @@ namespace Aurevix.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Preferences.PurchasingUserPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DefaultReportPeriodDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DefaultScreen")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("DefaultSearchText")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("DisplayDensity")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("NotifyOnDeliveryUpdates")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotifyOnInvoiceUpdates")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotifyOnSupplierResponses")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("PurchasingUserPreferences");
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Quotations.PurchasingQuotation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1464,6 +1517,15 @@ namespace Aurevix.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("RevisionSnapshot");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Preferences.PurchasingUserPreference", b =>
+                {
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Quotations.PurchasingQuotation", b =>
