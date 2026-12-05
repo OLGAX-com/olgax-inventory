@@ -26,11 +26,7 @@ public partial class Program
         // 1. PostgreSQL Database Connection
         // ========================================
 
-        var connectionString = builder.Configuration
-            .GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException(
-                "Database connection string not found."
-            );
+        var connectionString = DatabaseConnectionSelector.Select(builder.Configuration);
 
         builder.Services.AddDbContext<ApplicationDbContext>(
             options => options.UseNpgsql(connectionString)

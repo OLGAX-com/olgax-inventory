@@ -41,6 +41,8 @@ The PDFs and DOCX files are **outside this Git repository** and are not copied h
 
 For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real API and database requirements remain applicable to real mode.
 
+For connecting the ASP.NET Core API to an explicitly selected Neon branch while keeping local PostgreSQL as the default, see [Neon development](neon-development.md).
+
 For shared JWT session validation, server logout, Admin authorization and verification, see [Admin authentication Phase 1](admin-authentication-phase1.md).
 
 For Real Mode A04 profile/password contracts, migration details and Phase 3 verification status, see [Admin authentication Phase 3](admin-authentication-phase3.md).

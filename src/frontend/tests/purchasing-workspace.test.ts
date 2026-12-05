@@ -9,6 +9,7 @@ import { getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.
 import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing/utils/realDashboard.ts'
 import { draftReportCsvRows, filterDraftsByDatePeriod, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
 import { draftHistoryCsvRows, getDraftHistory } from '../src/modules/purchasing/utils/draftHistory.ts'
+import { compareDecimalStrings, filterQuotationActivity, getCompatibleQuotationGroups, getQuotationActivityReport, purchasingActivityCsvRows, sumDecimalStrings } from '../src/modules/purchasing/utils/quotationActivity.ts'
 import type { DraftInput } from '../src/modules/purchasing/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
@@ -83,6 +84,53 @@ test('REAL P03 applies the saved date period inclusively by UTC order date', () 
   const recent = filterDraftsByDatePeriod(data, 30, new Date('2026-12-04T18:00:00Z'))
   assert.deepEqual(recent.orders.map(order => order.reference), [drafts[0].reference, drafts[2].reference])
   assert.equal(filterDraftsByDatePeriod(data, null).orders, data.orders)
+})
+
+test('REAL quotation activity filters supplier, month, and searchable recorded fields', () => {
+  const quote = (id: string, supplierExternalId: string, currencyCode: string, unitSnapshot: string) => ({
+    id, reference: `PQC-${id}`, supplierExternalId, supplierNameSnapshot: `Supplier ${supplierExternalId}`,
+    externalQuotationReference: `EXT-${id}`, quotationDate: '2026-12-03', validFrom: null, validUntil: '2026-12-20',
+    currencyCode, notes: 'Rice quotation', createdAtUtc: '2026-12-04T10:00:00Z', updatedAtUtc: '2026-12-04T10:00:00Z', revision: 1,
+    lines: [{ lineNumber: 1, productExternalId: 'prod-rice', productCodeSnapshot: 'RICE-01', productNameSnapshot: 'Red rice', unitSnapshot, quotedQuantity: '10.125', unitPrice: '250.50', availableQuantity: '8.5' }],
+  })
+  const quotations = [quote('1', 'SUP-1', 'LKR', 'kg'), quote('2', 'SUP-2', 'LKR', 'KG'), quote('3', 'SUP-3', 'USD', 'kg')]
+  assert.deepEqual(filterQuotationActivity(quotations, { month: '2026-12', supplierId: 'SUP-2', search: 'RED RICE' }).map(item => item.id), ['2'])
+  assert.deepEqual(filterQuotationActivity(quotations, { month: '2026-11', supplierId: '', search: '' }), [])
+  assert.deepEqual(filterQuotationActivity(quotations, { month: '', supplierId: '', search: 'ext-3' }).map(item => item.id), ['3'])
+  assert.deepEqual(getQuotationActivityReport(quotations), { quotations, quotationCount: 3, productCount: 1, lineCount: 3, quantity: '30.375' })
+})
+
+test('REAL quotation comparisons require matching product, unit, and currency and do not select a winner', () => {
+  const quotation = (id: string, productExternalId: string, unitSnapshot: string, currencyCode: string) => ({
+    id, reference: `PQC-${id}`, supplierExternalId: `SUP-${id}`, supplierNameSnapshot: `Supplier ${id}`,
+    externalQuotationReference: null, quotationDate: '2026-12-03', validFrom: null, validUntil: null,
+    currencyCode, notes: null, createdAtUtc: '2026-12-04T10:00:00Z', updatedAtUtc: '2026-12-04T10:00:00Z', revision: 1,
+    lines: [{ lineNumber: 1, productExternalId, productCodeSnapshot: productExternalId, productNameSnapshot: productExternalId,
+      unitSnapshot, quotedQuantity: '1', unitPrice: id === '1' ? '250.50' : '251.5', availableQuantity: null }],
+  })
+  const groups = getCompatibleQuotationGroups([
+    quotation('1', 'P1', 'kg', 'LKR'), quotation('2', 'P1', 'KG', 'lkr'),
+    quotation('3', 'P2', 'kg', 'LKR'), quotation('4', 'P1', 'box', 'LKR'), quotation('5', 'P1', 'kg', 'USD'),
+  ])
+  assert.equal(groups.length, 1)
+  assert.deepEqual(groups[0].offers.map(item => item.quotation.id), ['1', '2'])
+  assert.equal(compareDecimalStrings('250.50', '251.5'), -1)
+  assert.equal(compareDecimalStrings('invalid', '1'), null)
+})
+
+test('REAL quotation CSV includes persisted quotation fields without financial totals', () => {
+  const quotation = {
+    id: 'quote-1', reference: 'PQC-1', supplierExternalId: 'SUP-1', supplierNameSnapshot: 'Fictional Supplier',
+    externalQuotationReference: 'EXT-1', quotationDate: '2026-12-03', validFrom: null, validUntil: null,
+    currencyCode: 'LKR', notes: null, createdAtUtc: '2026-12-04T10:00:00Z', updatedAtUtc: '2026-12-04T10:00:00Z', revision: 1,
+    lines: [{ lineNumber: 1, productExternalId: 'P1', productCodeSnapshot: 'RICE-1', productNameSnapshot: 'Red rice', unitSnapshot: 'kg', quotedQuantity: '2.5', unitPrice: '250.50', availableQuantity: null }],
+  }
+  assert.equal(sumDecimalStrings(['0.1', '0.2', '1.25']), '1.55')
+  const rows = purchasingActivityCsvRows([], workspaceData, [quotation])
+  assert.ok(JSON.stringify(rows).includes('Quoted unit price'))
+  assert.ok(JSON.stringify(rows).includes('250.50'))
+  assert.deepEqual(rows.slice(4, 6), [['Saved quotation count', 'Distinct product references', 'Quoted line count', 'Quoted quantity total'], [1, 1, 1, '2.5']])
+  assert.match(String(rows[0][0]), /no spend or savings calculated/i)
 })
 
 test('REAL P08 shows only persisted Drafts with current timestamps and exports no inferred history or spend', () => {
@@ -311,6 +359,8 @@ test('CSV safely quotes content and neutralizes spreadsheet formulas; routes acc
   assert.deepEqual(parsePurchasingRoute('#/purchasing/INVALID?password=secret'), { screen: 'P01' })
   const route = { screen: 'P04' as const, productId: 'prod-01', warehouseId: 'wh-01' }
   assert.deepEqual(parsePurchasingRoute(routeHash(route)), route)
+  const quotationRoute = { screen: 'P06' as const, quotationId: 'quote-1', supplierId: 'supplier-1' }
+  assert.deepEqual(parsePurchasingRoute(routeHash(quotationRoute)), quotationRoute)
 })
 
 test('the storage limit also counts first-time fixture overrides without invalidating saved data', async () => {

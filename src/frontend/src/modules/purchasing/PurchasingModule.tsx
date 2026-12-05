@@ -128,10 +128,10 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {route.screen !== 'P09' && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
       {route.screen !== 'P09' && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
       {ready && route.screen === 'P01' && (session.mode === 'real'
-        ? <RealDraftDashboard data={ready.data} search={search} supplierId={filters.supplierId} onSupplierChange={supplierId => setFilters({ ...filters, supplierId })} navigate={navigate} />
+        ? <RealDraftDashboard data={ready.data} search={search} supplierId={filters.supplierId} onSupplierChange={supplierId => setFilters({ ...filters, supplierId })} navigate={navigate} service={adapter} />
         : <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />)}
-      {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage data={ready.data} search={search} navigate={navigate} notify={setDialog} defaultReportPeriodDays={preferences?.defaultReportPeriodDays ?? 90} />}
-      {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage key={routeHash(route)} data={ready.data} search={search} navigate={navigate} notify={setDialog} routeOrderId={route.orderId} service={adapter} />}
+      {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage data={ready.data} search={search} navigate={navigate} notify={setDialog} defaultReportPeriodDays={preferences?.defaultReportPeriodDays ?? 90} service={adapter} />}
+      {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage key={routeHash(route)} data={ready.data} search={search} navigate={navigate} notify={setDialog} routeOrderId={route.orderId} routeQuotationId={route.quotationId} service={adapter} />}
       {ready && route.screen === 'P02' && session.mode === 'demo' && <LowStockPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P03' && session.mode === 'demo' && <ReportsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} mode={session.mode} {...props!} />}
