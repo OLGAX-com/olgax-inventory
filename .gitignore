@@ -70,3 +70,4 @@ dist/
 # Secrets
 secrets.json
 
+.neon
