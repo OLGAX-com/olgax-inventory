@@ -126,6 +126,15 @@ public partial class Program
                     };
                 options.Events = new JwtBearerEvents
                 {
+                    OnMessageReceived = context =>
+                    {
+                        if (context.Request.Path == "/api/auth/branch-session" && HttpMethods.IsPost(context.Request.Method)
+                            && context.Request.Headers["X-Aurevix-Restore"] == "1"
+                            && !context.Request.Headers.ContainsKey("Authorization")
+                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.BranchCookie, out var token))
+                            context.Token = token;
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = async context =>
                     {
                         var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
@@ -207,6 +216,12 @@ public partial class Program
 
         var app = builder.Build();
         app.UseExceptionHandler();
+
+        if (args.Contains("--branch-locations") || args.Contains("--provision-branch-tests"))
+        {
+            await Aurevix.Api.Modules.Branch.BranchDevAccounts.Run(app, args.Contains("--branch-locations"));
+            return;
+        }
 
         // Seed the seven system roles
         await RoleSeeder.SeedAsync(app.Services);

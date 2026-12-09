@@ -1,3 +1,4 @@
+import { BranchWorkspace } from '../branch/real/BranchWorkspace'
 import { useState } from 'react'
 import type { Session } from '../../services/auth'
 import { BranchHeader } from './components/BranchHeader'
@@ -20,7 +21,7 @@ import './portal-pages.css'
 
 type Theme = 'light' | 'dark'
 
-export function BranchManagerModule({ session, theme, onThemeChange, onLogout }: {
+function DemoBranchManagerModule({ session, theme, onThemeChange, onLogout }: {
   session: Session
   theme: Theme
   onThemeChange: (theme: Theme) => void
@@ -49,4 +50,9 @@ export function BranchManagerModule({ session, theme, onThemeChange, onLogout }:
       <BranchPopupHost/>
     </div>
   </div></BranchDemoProvider>
+}
+
+export function BranchManagerModule(props: Parameters<typeof DemoBranchManagerModule>[0] & {onExpired:()=>void}) {
+  if (props.session.mode === 'real') return <BranchWorkspace {...props} session={props.session}/>
+  return <DemoBranchManagerModule {...props}/>
 }

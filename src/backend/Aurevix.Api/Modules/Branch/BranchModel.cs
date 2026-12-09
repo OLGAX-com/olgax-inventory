@@ -1,0 +1,68 @@
+using Aurevix.Api.Auth;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
+
+namespace Aurevix.Api.Modules.Branch;
+
+public sealed class BranchMember
+{
+    [Key] public string UserId { get; set; } = "";
+    public ApplicationUser User { get; set; } = null!;
+    public Guid LocationId { get; set; }
+    public Location Location { get; set; } = null!;
+    public string? ProfileDetails { get; set; }
+    public DateTime? NotificationsReadUtc { get; set; }
+    public string Theme { get; set; } = "light";
+}
+
+public sealed class BranchStock
+{
+    public Guid LocationId { get; set; }
+    public Guid ProductSkuId { get; set; }
+    public ProductSku ProductSku { get; set; } = null!;
+    public int Quantity { get; set; }
+    public int Threshold { get; set; }
+    [ConcurrencyCheck] public Guid Version { get; set; }
+}
+
+public sealed class BranchEntry
+{
+    public Guid Id { get; set; }
+    public Guid LocationId { get; set; }
+    public string ActorId { get; set; } = "";
+    public string? RecipientId { get; set; }
+    public Guid? ProductSkuId { get; set; }
+    [MaxLength(32)] public string Kind { get; set; } = "";
+    [MaxLength(24), ConcurrencyCheck] public string Status { get; set; } = "";
+    [MaxLength(1000)] public string Note { get; set; } = "";
+    public int Quantity { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public Guid? RequestGroupId { get; set; }
+    public Guid? DestinationId { get; set; }
+    [MaxLength(10)] public string? Priority { get; set; }
+    public string? ReviewedById { get; set; }
+    public DateTime? ReviewedUtc { get; set; }
+}
+
+internal static class BranchModel
+{
+    internal static void Configure(ModelBuilder model)
+    {
+        model.Entity<BranchMember>().HasOne(x => x.Location).WithMany().OnDelete(DeleteBehavior.Restrict);
+        model.Entity<BranchMember>().HasOne(x => x.User).WithOne().HasForeignKey<BranchMember>(x => x.UserId);
+        var stock = model.Entity<BranchStock>();
+        stock.HasKey(x => new { x.LocationId, x.ProductSkuId });
+        stock.HasOne<Location>().WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
+        stock.HasOne(x => x.ProductSku).WithMany().OnDelete(DeleteBehavior.Restrict);
+        stock.ToTable("BranchStocks", t => t.HasCheckConstraint("CK_BranchStock_Quantity", "\"Quantity\" >= 0 AND \"Threshold\" >= 0"));
+        var entry = model.Entity<BranchEntry>();
+        entry.HasOne<Location>().WithMany().HasForeignKey(x => x.DestinationId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasIndex(x => new { x.LocationId, x.CreatedUtc });
+        entry.HasOne<Location>().WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne<ProductSku>().WithMany().HasForeignKey(x => x.ProductSkuId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecipientId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+    }
+}

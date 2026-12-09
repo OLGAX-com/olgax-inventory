@@ -1,3 +1,4 @@
+using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -16,6 +17,9 @@ public class ApplicationDbContext
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<VerificationChallenge> VerificationChallenges => Set<VerificationChallenge>();
     public DbSet<PasswordResetTicket> PasswordResetTickets => Set<PasswordResetTicket>();
+    public DbSet<BranchMember> BranchMembers => Set<BranchMember>();
+    public DbSet<BranchStock> BranchStocks => Set<BranchStock>();
+    public DbSet<BranchEntry> BranchEntries => Set<BranchEntry>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<LocationCodeCounter> LocationCodeCounters => Set<LocationCodeCounter>();
     public DbSet<Category> Categories => Set<Category>();
@@ -43,6 +47,7 @@ public class ApplicationDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        BranchModel.Configure(builder);
         builder.Entity<ApplicationUser>().Property(user => user.IsActive).HasDefaultValue(true);
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail)
             .HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique").IsUnique()
