@@ -31,11 +31,14 @@ export function InventoryTrendChart({entries}:{entries?:Entry[]} = {}) {
   const gradientId=useId().replace(/:/g,'')
   const values=useMemo(()=>{
     if (!entries) return thirtyDayTrend.slice(-Number(period))
+    const recorded=entries.filter(e=>e.kind==='Count'&&e.productSkuId)
+    const latest=recorded.reduce((value,e)=>Math.max(value,Date.parse(e.createdUtc)),0)
+    const end=latest?new Date(latest):new Date()
     return Array.from({length:Number(period)},(_,i)=>{
-      const day=new Date()
+      const day=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate()))
       day.setUTCDate(day.getUTCDate()-Number(period)+i+1)
       const key=day.toISOString().slice(0,10)
-      const counts=entries.filter(e=>e.kind==='Count' && e.createdUtc.startsWith(key))
+      const counts=recorded.filter(e=>e.createdUtc.startsWith(key))
       return {day:key.slice(5),received:counts.reduce((n,e)=>n+Math.max(0,e.quantity),0),issued:counts.reduce((n,e)=>n+Math.max(0,-e.quantity),0)}
     })
   },[period,entries])

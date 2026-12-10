@@ -23,18 +23,27 @@ public static class BranchDevAccounts
         await ProvisionAsync(db,scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
             Environment.GetEnvironmentVariable("AUREVIX_BRANCH_CODE"),
             Environment.GetEnvironmentVariable("AUREVIX_MANAGER_PASSWORD"),
-            Environment.GetEnvironmentVariable("AUREVIX_STAFF_PASSWORD"));
+            Environment.GetEnvironmentVariable("AUREVIX_STAFF_PASSWORD"),
+            Environment.GetEnvironmentVariable("AUREVIX_MANAGER_BRANCH_CODE"),
+            Environment.GetEnvironmentVariable("AUREVIX_STAFF_BRANCH_CODE"));
     }
 
     public static async Task ProvisionAsync(ApplicationDbContext db, UserManager<ApplicationUser> users,
-        string? code, string? managerPassword, string? staffPassword)
+        string? code, string? managerPassword, string? staffPassword,
+        string? managerBranchCode = null, string? staffBranchCode = null)
     {
-        var branch = await db.Locations.SingleOrDefaultAsync(x => x.Type == "Branch" && x.Status == "Active" && x.Code == code)
-            ?? throw new InvalidOperationException("Select an existing active development branch.");
+        managerBranchCode = string.IsNullOrWhiteSpace(managerBranchCode) ? code : managerBranchCode;
+        staffBranchCode = string.IsNullOrWhiteSpace(staffBranchCode) ? code : staffBranchCode;
+        if (string.IsNullOrWhiteSpace(managerBranchCode) || string.IsNullOrWhiteSpace(staffBranchCode))
+            throw new InvalidOperationException("Select an active development branch for each test account.");
+        var branches = await db.Locations.Where(x => x.Type == "Branch" && x.Status == "Active" &&
+            (x.Code == managerBranchCode || x.Code == staffBranchCode)).ToDictionaryAsync(x => x.Code);
+        if (!branches.TryGetValue(managerBranchCode, out var managerBranch) || !branches.TryGetValue(staffBranchCode, out var staffBranch))
+            throw new InvalidOperationException("Select existing active development branches for both test accounts.");
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-        foreach (var (username, role, name, password) in new[] {
-            ("branchmanager_test", "BranchManager", "Branch Manager Test", managerPassword),
-            ("branchstaff_test", "BranchStaff", "Branch Staff Test", staffPassword) })
+        foreach (var (username, role, name, password, branch) in new[] {
+            ("branchmanager_test", "BranchManager", "Branch Manager Test", managerPassword, managerBranch),
+            ("branchstaff_test", "BranchStaff", "Branch Staff Test", staffPassword, staffBranch) })
         {
             var existing = await users.FindByNameAsync(username);
             if (existing != null)
@@ -44,8 +53,8 @@ public static class BranchDevAccounts
                     throw new InvalidOperationException($"Existing {username} has conflicting assignments. Review it manually.");
                 continue;
             }
-            if (password == null || password.Length < 12 || managerPassword == staffPassword)
-                throw new InvalidOperationException("Supply distinct passwords of at least 12 characters.");
+            if (password == null || password.Length < 8 || managerPassword == staffPassword)
+                throw new InvalidOperationException("Supply distinct passwords of at least 8 characters.");
             var user = new ApplicationUser { UserName = username, FullName = name, IsActive = true, LockoutEnabled = true };
             var result = await users.CreateAsync(user, password);
             if (!result.Succeeded) throw new InvalidOperationException(string.Join(", ", result.Errors.Select(x => x.Code)));
@@ -55,6 +64,6 @@ public static class BranchDevAccounts
             await db.SaveChangesAsync();
         }
         await transaction.CommitAsync();
-        Console.WriteLine($"Development accounts verified for {branch.Code}.");
+        Console.WriteLine($"Development accounts verified for {managerBranch.Code} (manager) and {staffBranch.Code} (staff).");
     }
 }

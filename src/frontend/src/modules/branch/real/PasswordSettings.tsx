@@ -3,14 +3,19 @@ import type { RealSession } from '../../../services/auth'
 export function PasswordSettings({
   session,
   onExpired,
+  manager,
 }: {
   session: RealSession
   onExpired: () => void
+  manager: boolean
 }) {
   const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false)
+    [busy, setBusy] = useState(false),
+    [reveal, setReveal] = useState(false)
   return (
-    <form
+    <section className={manager ? 'bp-panel' : 'bs-panel'}>
+      <div className={manager ? 'bp-panel-head' : 'bs-panel-head'}><div><h2>Change password</h2><p>Keep your account secure by updating your password regularly.</p></div></div>
+    <form className={manager ? 'bp-profile-grid bp-profile-grid--two' : 'bs-form-grid'}
       onSubmit={async (e) => {
         e.preventDefault()
         const form = e.currentTarget,
@@ -50,7 +55,6 @@ export function PasswordSettings({
         }
       }}
     >
-      <h3>Change password</h3>
       {[
         ['current', 'Current password'],
         ['new', 'New password'],
@@ -59,7 +63,7 @@ export function PasswordSettings({
         <label key={name}>
           {label}
           <input
-            type="password"
+            type={reveal ? 'text' : 'password'}
             name={name}
             autoComplete={name === 'current' ? 'current-password' : 'new-password'}
             maxLength={1024}
@@ -67,8 +71,11 @@ export function PasswordSettings({
           />
         </label>
       ))}
-      <button disabled={busy}>Change password and sign in again</button>
+      <div className={manager ? 'bp-password-hint' : 'bs-info'}><b>Password requirements</b><small>At least 8 characters. Your Identity policy also requires a digit, uppercase, lowercase, and symbol.</small></div>
+      <button type="button" className={manager ? 'bp-secondary' : 'bs-link'} onClick={() => setReveal((value) => !value)}>{reveal ? 'Hide' : 'Show'} passwords</button>
+      <button disabled={busy} className={manager ? 'bp-primary' : 'bs-primary'}>Change password and sign in again</button>
       {error && <p role="alert">{error}</p>}
     </form>
+    </section>
   )
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BranchIcon } from '../components/BranchIcon'
 import { BranchOverview } from '../components/BranchOverview'
+import type { Workspace } from '../real/branchApi'
 import '../inventory.css'
 
 /** Figma node 41:1300 — illustrative inventory, not a backend inventory API. */
@@ -45,7 +46,7 @@ function exportCsv(items: InventoryItem[], filename:string) {
   URL.revokeObjectURL(url)
 }
 
-export function InventoryPage({items=sampleItems,branch}:{items?:InventoryItem[];branch?:string}={}) {
+export function InventoryPage({items=sampleItems,branch,workspace}:{items?:InventoryItem[];branch?:string;workspace?:Workspace}={}) {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StockStatus | null>(null)
   const visibleItems = useMemo(() => {
@@ -58,7 +59,7 @@ export function InventoryPage({items=sampleItems,branch}:{items?:InventoryItem[]
   }, [search, status, items])
 
   return <div className="bm-home bm-inventory-page" aria-label="Branch Manager Inventory Dashboard">
-    {!branch && <BranchOverview />}
+    {(!branch||workspace) && <BranchOverview workspace={workspace} />}
     <section className="bm-inventory-card" aria-label="Branch inventory stock table">
       <div className="bm-inventory-toolbar">
         <div className="bm-inventory-heading"><h2>Branch inventory</h2><p>Item-level stock</p></div>

@@ -3,6 +3,7 @@
  */
 import { demoBranch } from '../data/demoBranch'
 import { BranchHomeIcon, type BranchHomeIconName } from './BranchHomeIcon'
+import type { Workspace } from '../real/branchApi'
 import '../home.css'
 
 const fields: { label: string; value: string; icon: BranchHomeIconName }[] = [
@@ -13,21 +14,35 @@ const fields: { label: string; value: string; icon: BranchHomeIconName }[] = [
   { label: 'Opening Hours', value: demoBranch.openingHours, icon: 'clock' },
 ]
 
-export function BranchOverview() {
+export function BranchOverview({workspace}:{workspace?:Workspace}={}) {
+  const manager=workspace?.members.find(x=>x.roles.includes('BranchManager'))?.name??'Unavailable'
+  const low=workspace?.stocks.filter(x=>x.quantity>0&&x.quantity<=x.threshold).length??0
+  const out=workspace?.stocks.filter(x=>x.quantity===0).length??0
+  const pending=workspace?.entries.filter(x=>['Request','Warehouse request'].includes(x.kind)&&x.status==='Pending').length??0
+  const liveMetrics=workspace?[workspace.stocks.length,low,out,pending]:[]
+  const liveFields=workspace?[
+    {label:'Location',value:workspace.member.address||'Not recorded',icon:'location' as const},
+    {label:'Phone',value:'Unavailable',icon:'phone' as const},
+    {label:'Branch Manager',value:manager,icon:'manager' as const},
+    {label:'Total Staff',value:String(workspace.members.length),icon:'staff' as const},
+    {label:'Opening Hours',value:'Unavailable',icon:'clock' as const},
+  ]:fields
+  const name=workspace?.member.name??demoBranch.name
+  const code=workspace?.member.code??demoBranch.code
   return <>
-    <section className="bm-branch-banner" aria-label="Moratuwa Branch information">
+    <section className="bm-branch-banner" aria-label={`${name} information`}>
       <div className="bm-banner-photo-wrap">
         <BranchHomeIcon name="shield" size={15} className="bm-banner-shield" />
-        <div className="bm-branch-photo" role="img" aria-label="Moratuwa Branch storefront photograph">
-          <img src="/branch-assets/moratuwa-branch.png" alt="Moratuwa Branch storefront" onError={event => { event.currentTarget.style.display = 'none' }} />
-          <span className="bm-branch-photo-fallback"><span>AUREVIX</span>Moratuwa Branch</span>
-        </div>
+        {(!workspace||code==='BR-TEST-01')?<div className="bm-branch-photo" role="img" aria-label="Branch storefront sample image">
+          <img src="/branch-assets/moratuwa-branch.png" alt="Branch storefront sample" onError={event => { event.currentTarget.style.display = 'none' }} />
+          <span className="bm-branch-photo-fallback"><span>AUREVIX</span>{name}</span>
+        </div>:<BranchHomeIcon name="shield" size={64}/>}
       </div>
       <div className="bm-branch-banner-detail">
-        <div className="bm-branch-title"><h1>{demoBranch.name}</h1><span className="bm-branch-active">{demoBranch.status}</span><span className="bm-branch-sample">DEMO DATA</span></div>
-        <div className="bm-branch-id">Branch ID: {demoBranch.code}</div>
+        <div className="bm-branch-title"><h1>{name}</h1><span className="bm-branch-active">Active</span><span className="bm-branch-sample">{workspace?'DEVELOPMENT SAMPLE':'DEMO DATA'}</span></div>
+        <div className="bm-branch-id">Branch ID: {code}</div>
         <div className="bm-branch-attributes">
-          {fields.map(field => <div className="bm-branch-attribute" key={field.label}>
+          {liveFields.map(field => <div className="bm-branch-attribute" key={field.label}>
             <span className="bm-attribute-icon"><BranchHomeIcon name={field.icon} size={25}/></span>
             <span className="bm-attribute-copy"><strong>{field.label}</strong><small>{field.value}</small></span>
           </div>)}
@@ -35,12 +50,12 @@ export function BranchOverview() {
       </div>
     </section>
     <section className="bm-kpi-grid" aria-label="Branch stock summary">
-      {demoBranch.metrics.map(metric => <article className={`bm-kpi bm-kpi--${metric.tone}`} key={metric.id}>
+      {demoBranch.metrics.map((metric,index) => <article className={`bm-kpi bm-kpi--${metric.tone}`} key={metric.id}>
         <h2>{metric.label}</h2>
-        <span className="bm-kpi-value">{metric.count}</span>
+        <span className="bm-kpi-value">{workspace?liveMetrics[index]:metric.count}</span>
         <BranchHomeIcon name={metric.icon} size={35} className="bm-kpi-icon" />
-        <div className={`bm-kpi-change ${metric.direction === 'up' ? 'bm-kpi-up' : 'bm-kpi-down'}`}>
-          <strong>{metric.direction === 'up' ? '↑' : '↓'} {metric.change}</strong><small>{metric.note}</small>
+        <div className={`bm-kpi-change ${workspace||metric.direction === 'up' ? 'bm-kpi-up' : 'bm-kpi-down'}`}>
+          <strong>{workspace?'Live total':`${metric.direction === 'up' ? '↑' : '↓'} ${metric.change}`}</strong><small>{workspace?'from branch records':metric.note}</small>
         </div>
       </article>)}
     </section>

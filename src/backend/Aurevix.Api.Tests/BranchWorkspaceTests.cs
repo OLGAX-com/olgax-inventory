@@ -42,6 +42,133 @@ public sealed class BranchWorkspaceTests
     }
 
     [Fact]
+    public async Task BranchSampleDataIsIdempotentScopedAndPreservesChangedStock()
+    {
+        using var factory = new AuthenticationFactory();
+        var manager = await factory.CreateUserAsync("BranchManager");
+        var staff = await factory.CreateUserAsync("BranchStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var existingManager = await db.Users.SingleAsync(x => x.Id == manager.Id);
+            var existingStaff = await db.Users.SingleAsync(x => x.Id == staff.Id);
+            existingManager.UserName = "renamed-manager-account";
+            existingManager.NormalizedUserName = "RENAMED-MANAGER-ACCOUNT";
+            existingStaff.UserName = "renamed-staff-account";
+            existingStaff.NormalizedUserName = "RENAMED-STAFF-ACCOUNT";
+            await db.SaveChangesAsync();
+        });
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.Locations.AddRange(
+                new Location { Code = BranchSampleData.ManagerBranchCode, NormalizedCode = BranchSampleData.ManagerBranchCode,
+                    Name = "Moratuwa Test Branch", NormalizedName = "MORATUWA TEST BRANCH", Type = "Branch", Status = "Active", Version = 1 },
+                new Location { Code = BranchSampleData.StaffBranchCode, NormalizedCode = BranchSampleData.StaffBranchCode,
+                    Name = "Colombo Test Branch", NormalizedName = "COLOMBO TEST BRANCH", Type = "Branch", Status = "Active", Version = 1 });
+            await db.SaveChangesAsync();
+            var managerBranch = await db.Locations.SingleAsync(x => x.Code == BranchSampleData.ManagerBranchCode);
+            db.BranchMembers.AddRange(new BranchMember { UserId = manager.Id, LocationId = managerBranch.Id },
+                new BranchMember { UserId = staff.Id, LocationId = managerBranch.Id });
+            await db.SaveChangesAsync();
+        });
+
+        await factory.MutateAsync((db, _) => BranchSampleData.SeedAsync(db, BranchSampleData.ManagerBranchCode));
+        await factory.MutateAsync((db, _) => BranchSampleData.SeedAsync(db, BranchSampleData.ManagerBranchCode));
+        await factory.MutateAsync((db, _) => BranchSampleData.SeedAsync(db, BranchSampleData.StaffBranchCode));
+
+        Guid changedSkuId;
+        Guid managerBranchId;
+        string managerId;
+        Guid changedEntryId;
+        using (var verify = new ApplicationDbContext(factory.DatabaseOptions))
+        {
+            managerBranchId = await verify.Locations.Where(x => x.Code == BranchSampleData.ManagerBranchCode)
+                .Select(x => x.Id).SingleAsync();
+            var staffBranchId = await verify.Locations.Where(x => x.Code == BranchSampleData.StaffBranchCode)
+                .Select(x => x.Id).SingleAsync();
+            var managerMember = await verify.BranchMembers.SingleAsync(x => x.LocationId == managerBranchId &&
+                verify.UserRoles.Any(r => r.UserId == x.UserId && verify.Roles.Any(role => role.Id == r.RoleId && role.Name == "BranchManager")));
+            managerId = managerMember.UserId;
+            Assert.Equal(5, await verify.BranchStocks.CountAsync(x => x.LocationId == managerBranchId));
+            Assert.Equal(19, await verify.BranchEntries.CountAsync(x => x.LocationId == managerBranchId && x.Note.StartsWith("[DEVELOPMENT SAMPLE] ")));
+            Assert.Equal(5, await verify.BranchStocks.CountAsync(x => x.LocationId == staffBranchId));
+            Assert.Empty(await verify.BranchEntries.Where(x => x.LocationId == staffBranchId && x.Note.StartsWith("[DEVELOPMENT SAMPLE] ")).ToListAsync());
+            changedSkuId = await verify.BranchStocks.Where(x => x.LocationId == managerBranchId)
+                .Select(x => x.ProductSkuId).FirstAsync();
+            changedEntryId = await verify.BranchEntries.Where(x => x.LocationId == managerBranchId &&
+                x.Kind == "Request" && x.Status == "Pending" && x.Note.StartsWith("[DEVELOPMENT SAMPLE] "))
+                .Select(x => x.Id).SingleAsync();
+        }
+
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var stock = await db.BranchStocks.FindAsync(managerBranchId, changedSkuId);
+            stock!.Quantity += 1;
+            stock.Version = Guid.NewGuid();
+            var changedEntry = await db.BranchEntries.FindAsync(changedEntryId);
+            changedEntry!.Status = "Approved";
+            changedEntry.ReviewedById = managerId;
+            changedEntry.ReviewedUtc = DateTime.UtcNow;
+            db.BranchEntries.Add(new BranchEntry
+            {
+                Id = Guid.NewGuid(), LocationId = managerBranchId, ActorId = managerId,
+                Kind = "Request", Status = "Pending", Note = "Manually created record", Quantity = 1,
+                CreatedUtc = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await factory.MutateAsync((db, _) => BranchSampleData.ResetAsync(db, BranchSampleData.ManagerBranchCode, dryRun: true));
+        await factory.MutateAsync((db, _) => BranchSampleData.ResetAsync(db, BranchSampleData.ManagerBranchCode, dryRun: false));
+        await factory.MutateAsync((db, _) => BranchSampleData.ResetAsync(db, BranchSampleData.ManagerBranchCode, dryRun: false));
+
+        using (var verify = new ApplicationDbContext(factory.DatabaseOptions))
+        {
+            Assert.Single(await verify.BranchStocks.Where(x => x.LocationId == managerBranchId).ToListAsync());
+            Assert.Empty(await verify.BranchEntries.Where(x => x.LocationId == managerBranchId &&
+                x.Note.StartsWith("[DEVELOPMENT SAMPLE] ") && x.Id != changedEntryId).ToListAsync());
+            Assert.Equal("Approved", (await verify.BranchEntries.FindAsync(changedEntryId))!.Status);
+            Assert.Equal("Manually created record", (await verify.BranchEntries.SingleAsync(x =>
+                x.LocationId == managerBranchId && x.Note == "Manually created record")).Note);
+            Assert.Equal(5, await verify.BranchStocks.CountAsync(x => x.LocationId != managerBranchId));
+        }
+
+        await factory.MutateAsync((db, _) => BranchSampleData.ResetAsync(db, BranchSampleData.StaffBranchCode, dryRun: false));
+        await factory.MutateAsync((db, _) => BranchSampleData.ResetAsync(db, BranchSampleData.StaffBranchCode, dryRun: false));
+        using var final = new ApplicationDbContext(factory.DatabaseOptions);
+        Assert.Single(await final.BranchStocks.ToListAsync());
+        Assert.Equal("Manually created record", (await final.BranchEntries.SingleAsync(x => x.Note == "Manually created record")).Note);
+        Assert.Equal("Approved", (await final.BranchEntries.SingleAsync(x => x.Id == changedEntryId)).Status);
+        Assert.Equal(2, await final.BranchMembers.CountAsync());
+        Assert.Equal("renamed-manager-account", (await final.Users.FindAsync(manager.Id))!.UserName);
+        Assert.Equal("renamed-staff-account", (await final.Users.FindAsync(staff.Id))!.UserName);
+        Assert.Equal(1, await final.UserRoles.CountAsync(role => role.UserId == manager.Id));
+        Assert.Equal(1, await final.UserRoles.CountAsync(role => role.UserId == staff.Id));
+        Assert.True(await final.ProductSkus.CountAsync() < 5);
+        Assert.False(await final.Locations.AnyAsync(location => location.Code == "SAMPLE-WH-01"));
+    }
+
+    [Fact]
+    public void BranchSampleCommandsRejectUnapprovedBranchesAndDatabaseTargets()
+    {
+        Assert.Equal("BR-TEST-01", BranchSampleData.ValidateBranchCode("br-test-01"));
+        Assert.Equal("BR-TEST-02", BranchSampleData.ValidateBranchCode("BR-TEST-02"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateBranchCode("BR-REAL-01"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateBranchCode("DEV-BR-MANAGER"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Production", "neon-development", "Host=dev.neon.tech;Database=neondb", "dev.neon.tech"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Development", "local", "Host=localhost;Database=aurevix", "dev.neon.tech"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Development", "neon-development", "Host=other.neon.tech;Database=neondb", "dev.neon.tech"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Development", "neon-development", "Host=dev-pooler.neon.tech;Database=neondb", "dev-pooler.neon.tech"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Development", "neon-development", "Host=dev.neon.tech;Database=other", "dev.neon.tech"));
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Development", "neon-development", "Host=dev.neon.tech;Database=neondb", null));
+    }
+
+    [Fact]
     public async Task RefreshValidatesBranchCookieAndLogoutRevokesIt()
     {
         using var factory = new AuthenticationFactory();

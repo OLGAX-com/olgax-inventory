@@ -26,7 +26,8 @@ export function BranchChat({
         .slice(0, 2)
         .join(''),
       messages: data.entries
-        .filter((e) => e.kind === 'Message' && (e.actorId === m.id || e.recipientId === m.id))
+        .filter((e) => e.kind === 'Message' &&
+          ((e.actorId === actor && e.recipientId === m.id) || (e.actorId === m.id && e.recipientId === actor)))
         .reverse()
         .map((e) => ({
           id: e.id,

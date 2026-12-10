@@ -2,23 +2,26 @@ import { useState, type FormEvent } from 'react'
 import { StaffPanel, StaffPill } from '../../branchStaff/components/StaffChrome'
 import { StaffExceptionView } from '../../branchStaff/pages/Exceptions'
 import { StaffRequestView } from '../../branchStaff/pages/Requests'
-import { CameraScan } from './CameraScan'
 import { InventoryPage } from '../pages/InventoryPage'
-import { WarehouseRequest } from './WarehouseRequest'
 import { Panel } from '../pages/Shared'
 import { BranchReports } from '../pages/ReportsPage'
 import type { Entry, Workspace } from './branchApi'
+import { RealStaffScan } from './RealStaffScan'
+import { RealManagerRequests } from './RealManagerRequests'
+import { RealManagerHistory } from './RealManagerHistory'
+import { RealManagerExceptions } from './RealManagerExceptions'
+import { RealManagerStaffDetails } from './RealManagerStaffDetails'
+import { RealBranchSettings } from './RealBranchSettings'
+import { RealStaffSettings } from './RealStaffSettings'
 
 type Save = (path: string, method: string, body: unknown) => Promise<boolean>
 type Props = { data: Workspace; page: string; manager: boolean; actor: string; save: Save }
 
 export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
-  const [search, setSearch] = useState('')
   const [skuId, setSkuId] = useState('')
   const [recipient, setRecipient] = useState('')
   const [status, setStatus] = useState('')
   const [days, setDays] = useState(0)
-  const [scanError, setScanError] = useState('')
   const [editVersion, setEditVersion] = useState<string | null>(null)
   const [quantity, setQuantity] = useState('')
   const [threshold, setThreshold] = useState('')
@@ -39,7 +42,6 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
     setQuantity(String(current?.quantity ?? 0))
     setThreshold(String(current?.threshold ?? 0))
     setEditVersion(current?.version ?? null)
-    setScanError('')
   }
   const create = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -67,25 +69,13 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
     })
     if (ok) onSelect('')
   }
-  const identify = async (value = search) => {
-    const term = value.trim().toLowerCase()
-    const item = data.catalog.find(
-      (x) =>
-        (x.sku.toLowerCase() === term || x.barcode?.toLowerCase() === term) &&
-        data.stocks.some((s) => s.skuId === x.id)
-    )
-    if (!item) {
-      setScanError('No assigned branch SKU matches this barcode or SKU.')
-      return
-    }
-    onSelect(item.id)
-    await save('entries', 'POST', {
-      kind: 'Scan',
-      skuId: item.id,
-      quantity: 1,
-      note: 'Barcode / SKU lookup',
-    })
-  }
+  if (manager && page === 'requests') return <RealManagerRequests data={data} save={save} />
+  if (manager && page === 'history') return <RealManagerHistory data={data} save={save} />
+  if (manager && page === 'exceptions') return <RealManagerExceptions data={data} save={save} />
+  if (manager && page === 'staff') return <RealManagerStaffDetails data={data} />
+  if (page === 'settings') return manager
+    ? <RealBranchSettings data={data} manager={manager} actorId={actor} save={save} />
+    : <RealStaffSettings data={data} actorId={actor} save={save} />
   const available = data.catalog.filter(
     (x) =>
       x.status === 'Active' &&
@@ -270,27 +260,13 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
         }
       />
     )
-  if (page === 'settings')
-    return (
-      <Section title="Workspace settings">
-        <label>
-          Theme
-          <select
-            value={data.member.theme}
-            onChange={(e) => void save('settings', 'PUT', { theme: e.target.value })}
-          >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
-      </Section>
-    )
   if (isStock)
     return (
       <>
         {manager ? (
           <InventoryPage
             branch={data.member.name}
+            workspace={data}
             items={data.stocks.map((s) => {
               const item = data.catalog.find((x) => x.id === s.skuId)!
               return {
@@ -309,62 +285,40 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
             })}
           />
         ) : (
-          <Section title={manager ? 'Branch inventory' : 'Scan products'}>
-            <CameraScan
-              onScan={(value) => {
-                setSearch(value)
-                void identify(value)
-              }}
-            />
-            <label>
-              Search name, barcode or SKU
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void identify()
-                }}
-              />
-            </label>
-            <button onClick={() => void identify()}>Identify barcode / SKU</button>
-            {scanError && <p role="alert">{scanError}</p>}
-            <table className={manager ? 'bp-native-table' : 'bs-table'}>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>SKU</th>
-                  <th>On hand</th>
-                  <th>Threshold</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {data.stocks
-                  .map((s) => ({ s, item: data.catalog.find((i) => i.id === s.skuId) }))
-                  .filter(
-                    ({ item }) =>
-                      item &&
-                      [item.name, item.sku, item.barcode].some((v) =>
-                        v?.toLowerCase().includes(search.toLowerCase())
-                      )
-                  )
-                  .map(({ s, item }) => (
-                    <tr key={s.skuId}>
-                      <td>{item?.name}</td>
-                      <td>{item?.sku}</td>
-                      <td>{s.quantity}</td>
-                      <td>{s.threshold}</td>
-                      <td>
-                        <button onClick={() => onSelect(s.skuId)}>Select</button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-            {!data.stocks.length && <p>No stock counts have been recorded at this branch.</p>}
-          </Section>
+          <RealStaffScan
+            branch={data.member.name}
+            products={data.stocks.flatMap((stockRow) => {
+              const product = data.catalog.find((item) => item.id === stockRow.skuId)
+              return product ? [{
+                sku: product.sku, name: product.name, category: product.category,
+                barcode: product.barcode ?? '', supplier: '', stock: stockRow.quantity,
+                batch: '', expiry: '', price: '',
+              }] : []
+            })}
+            activities={data.entries.filter((entry) => ['Scan', 'Count'].includes(entry.kind)).map((entry) => ({
+              id: entry.id, product: productName(entry.productSkuId),
+              sku: data.catalog.find((item) => item.id === entry.productSkuId)?.sku ?? '',
+              action: entry.kind, qty: entry.quantity, time: new Date(entry.createdUtc).toLocaleString(), status: entry.status,
+            }))}
+            exceptions={data.entries.filter((entry) => exceptionKinds.includes(entry.kind)).map((entry) => ({
+              id: entry.id, sku: data.catalog.find((item) => item.id === entry.productSkuId)?.sku ?? '',
+              product: productName(entry.productSkuId), type: entry.kind, qty: entry.quantity,
+              date: new Date(entry.createdUtc).toLocaleString(), status: entry.status, batch: '', note: entry.note,
+            }))}
+            onCount={async (sku, counted, reason) => {
+              const item = data.catalog.find((product) => product.sku === sku)
+              const current = item && data.stocks.find((row) => row.skuId === item.id)
+              if (!item || !current) return false
+              return save('stock', 'PUT', { skuId: item.id, quantity: counted, expectedVersion: current.version, reason, threshold: null })
+            }}
+            onException={({ kind, skuId: productSku, quantity: reported, note }) => save('entries', 'POST', {
+              kind, skuId: data.catalog.find((product) => product.sku === productSku)?.id,
+              quantity: reported, note, recipientId: null,
+            })}
+            onScan={(sku) => save('entries', 'POST', { kind: 'Scan', skuId: data.catalog.find((item) => item.sku === sku)?.id, quantity: 1, note: 'Barcode / SKU lookup' })}
+          />
         )}
-        <Section title="Physical stock count">
+        {manager && <Section title="Physical stock count">
           <form onSubmit={count}>
             {productSelect}
             {selected && (
@@ -403,7 +357,7 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
             </label>
             <button>Save count</button>
           </form>
-        </Section>
+        </Section>}
       </>
     )
   if (page === 'reports')
@@ -415,27 +369,6 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
     )
   return (
     <>
-      {page === 'requests' && manager && <WarehouseRequest data={data} save={save} />}{' '}
-      {page === 'staff' && (
-        <Section title="Branch staff directory">
-          <label>
-            Search name or role
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
-          </label>
-          {data.members
-            .filter((m) =>
-              [m.name, m.username, ...m.roles]
-                .join(' ')
-                .toLowerCase()
-                .includes(search.toLowerCase())
-            )
-            .map((m) => (
-              <p key={m.id}>
-                {m.name} · {m.username} · {m.roles.join(', ')}
-              </p>
-            ))}
-        </Section>
-      )}
       {['exceptions', 'staff'].includes(page) && (
         <Section
           title={

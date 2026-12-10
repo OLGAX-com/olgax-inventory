@@ -23,6 +23,7 @@ export type Entry = {
   destinationId: string | null
   requestGroupId: string | null
   reviewedUtc: string | null
+  reviewedById: string | null
 }
 export type Workspace = {
   member: {

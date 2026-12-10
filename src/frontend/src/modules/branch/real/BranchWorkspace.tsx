@@ -233,7 +233,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
                   save={save}
                 />
                 {page === 'settings' && (
-                  <PasswordSettings session={session} onExpired={onExpired} />
+                  <PasswordSettings session={session} onExpired={onExpired} manager={manager} />
                 )}
               </div>
             )}
