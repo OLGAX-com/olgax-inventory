@@ -676,6 +676,133 @@ namespace Aurevix.Api.Data.Migrations
                     b.ToTable("Units");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DestinationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid?>("ProductSkuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RecipientId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("RequestGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReviewedById")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReviewedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("DestinationId");
+
+                    b.HasIndex("ProductSkuId");
+
+                    b.HasIndex("RecipientId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("LocationId", "CreatedUtc");
+
+                    b.ToTable("BranchEntries");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchMember", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NotificationsReadUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProfileDetails")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("LocationId");
+
+                    b.ToTable("BranchMembers");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchStock", b =>
+                {
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductSkuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("LocationId", "ProductSkuId");
+
+                    b.HasIndex("ProductSkuId");
+
+                    b.ToTable("BranchStocks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BranchStock_Quantity", "\"Quantity\" >= 0 AND \"Threshold\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Orders.PurchaseOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1463,6 +1590,77 @@ namespace Aurevix.Api.Data.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchEntry", b =>
+                {
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Location", null)
+                        .WithMany()
+                        .HasForeignKey("DestinationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.ProductSku", null)
+                        .WithMany()
+                        .HasForeignKey("ProductSkuId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchMember", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", "User")
+                        .WithOne()
+                        .HasForeignKey("Aurevix.Api.Modules.Branch.BranchMember", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Location");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchStock", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Location", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.ProductSku", "ProductSku")
+                        .WithMany()
+                        .HasForeignKey("ProductSkuId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProductSku");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Orders.PurchaseOrder", b =>

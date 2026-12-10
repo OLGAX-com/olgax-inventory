@@ -1,0 +1,43 @@
+.branch-content {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.branch-refresh {
+  margin: 0 0 0.75rem auto;
+  display: block;
+}
+.branch-forms {
+  display: grid;
+  gap: 1rem;
+}
+.branch-forms form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.branch-forms label {
+  display: inline-grid;
+  gap: 0.3rem;
+  margin: 0.4rem 0.6rem 0.4rem 0;
+}
+.branch-forms :is(input, textarea, select, button),
+.branch-refresh {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.45rem;
+  padding: 0.45rem 0.65rem;
+}
+.branch-forms section {
+  overflow-x: auto;
+}
+.branch-alerts {
+  max-height: 24rem;
+  overflow: auto;
+  min-width: 15rem;
+  z-index: 10;
+}

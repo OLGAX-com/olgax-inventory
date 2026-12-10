@@ -57,7 +57,25 @@ public class AuthController(
         var reset = await users.ResetAccessFailedCountAsync(user);
         if (!reset.Succeeded) return StatusCode(503, new { message = "Unable to complete login." });
         var login = await sessions.CreateAsync(user, roles, cancellationToken);
+        if (login != null && roles.Count == 1 && roles[0] is "BranchManager" or "BranchStaff")
+            Response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
         return login is null ? StatusCode(503, new { message = "Unable to complete login." }) : Ok(login);
+    }
+
+    internal const string BranchCookie = "aurevix-branch-session";
+    private static CookieOptions BranchCookieOptions() => new() {
+        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/branch-session"
+    };
+
+    [HttpPost("branch-session"), Authorize(Roles = "BranchManager,BranchStaff")]
+    public IActionResult RestoreBranchSession()
+    {
+        if (Request.Headers["X-Aurevix-Restore"] != "1" || !Request.Cookies.TryGetValue(BranchCookie, out var token)
+            || Request.Headers.ContainsKey("Authorization") || sessions.CurrentUser is not { } user)
+            return Unauthorized();
+        var expires = User.FindFirstValue("exp");
+        if (!long.TryParse(expires, out var timestamp)) return Unauthorized();
+        return Ok(new LoginResponse("Session restored.", token, DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime, user));
     }
 
     [HttpGet("me")]
@@ -68,6 +86,7 @@ public class AuthController(
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
+        Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }

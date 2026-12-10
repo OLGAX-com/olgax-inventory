@@ -21,7 +21,7 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
             .AddEnvironmentVariables()
             .Build();
 
-        var connectionString = DatabaseConnectionSelector.Select(configuration, forMigrations: true);
+        var connectionString = DatabaseConnectionSelector.Select(configuration, DatabaseConnectionPurpose.Direct);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(connectionString)

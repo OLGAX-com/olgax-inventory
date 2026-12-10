@@ -3,16 +3,23 @@ using Npgsql;
 
 namespace Aurevix.Api.Data;
 
+public enum DatabaseConnectionPurpose
+{
+    Runtime,
+    Direct,
+}
+
 public static class DatabaseConnectionSelector
 {
-    public static string Select(IConfiguration configuration, bool forMigrations = false)
+    public static string Select(IConfiguration configuration, DatabaseConnectionPurpose purpose = DatabaseConnectionPurpose.Runtime)
     {
+        var direct = purpose == DatabaseConnectionPurpose.Direct;
         var target = configuration["AUREVIX_DATABASE_TARGET"]?.Trim().ToLowerInvariant();
         var connectionName = target switch
         {
             null or "" or "local" => "DefaultConnection",
-            "neon" => forMigrations ? "NeonUnpooled" : "Neon",
-            "neon-development" => forMigrations ? "NeonDevelopmentUnpooled" : "NeonDevelopment",
+            "neon" => direct ? "NeonUnpooled" : "Neon",
+            "neon-development" => direct ? "NeonDevelopmentUnpooled" : "NeonDevelopment",
             _ => throw new InvalidOperationException(
                 "AUREVIX_DATABASE_TARGET must be 'local', 'neon', or 'neon-development'.")
         };

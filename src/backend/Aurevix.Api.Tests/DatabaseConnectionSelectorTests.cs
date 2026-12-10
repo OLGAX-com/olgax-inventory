@@ -1,4 +1,5 @@
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Branch;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Xunit;
@@ -20,7 +21,7 @@ public sealed class DatabaseConnectionSelectorTests
         });
 
         Assert.Equal("Host=local;Database=aurevix", DatabaseConnectionSelector.Select(configuration));
-        Assert.Equal("Host=local;Database=aurevix", DatabaseConnectionSelector.Select(configuration, forMigrations: true));
+        Assert.Equal("Host=local;Database=aurevix", DatabaseConnectionSelector.Select(configuration, DatabaseConnectionPurpose.Direct));
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class DatabaseConnectionSelectorTests
         });
 
         var pooled = new NpgsqlConnectionStringBuilder(DatabaseConnectionSelector.Select(configuration));
-        var direct = new NpgsqlConnectionStringBuilder(DatabaseConnectionSelector.Select(configuration, forMigrations: true));
+        var direct = new NpgsqlConnectionStringBuilder(DatabaseConnectionSelector.Select(configuration, DatabaseConnectionPurpose.Direct));
 
         Assert.Contains("-pooler", pooled.Host);
         Assert.Equal("ep-example.neon.tech", direct.Host);
@@ -43,6 +44,16 @@ public sealed class DatabaseConnectionSelectorTests
         Assert.Equal("direct-test-password", direct.Password);
         Assert.Equal(SslMode.Require, pooled.SslMode);
         Assert.Equal(SslMode.Require, direct.SslMode);
+        var fixtureConnections = Configuration(new Dictionary<string, string?>
+        {
+            ["AUREVIX_DATABASE_TARGET"] = "neon-development",
+            ["ConnectionStrings:NeonDevelopment"] = "postgresql://test_owner:pooled-password@ep-example-pooler.neon.tech:5432/neondb?sslmode=require",
+            ["ConnectionStrings:NeonDevelopmentUnpooled"] = "postgresql://test_owner:direct-password@ep-example.neon.tech:5432/neondb?sslmode=require",
+        });
+        BranchSampleData.ValidateTarget("Development", "neon-development",
+            DatabaseConnectionSelector.Select(fixtureConnections, DatabaseConnectionPurpose.Direct), "ep-example.neon.tech");
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget("Development", "neon-development",
+            DatabaseConnectionSelector.Select(fixtureConnections), "ep-example-pooler.neon.tech"));
     }
 
     [Fact]
@@ -57,7 +68,7 @@ public sealed class DatabaseConnectionSelectorTests
         });
 
         var pooled = new NpgsqlConnectionStringBuilder(DatabaseConnectionSelector.Select(configuration));
-        var direct = new NpgsqlConnectionStringBuilder(DatabaseConnectionSelector.Select(configuration, forMigrations: true));
+        var direct = new NpgsqlConnectionStringBuilder(DatabaseConnectionSelector.Select(configuration, DatabaseConnectionPurpose.Direct));
 
         Assert.Contains("-pooler", pooled.Host);
         Assert.Equal("ep-example.neon.tech", direct.Host);
@@ -65,6 +76,28 @@ public sealed class DatabaseConnectionSelectorTests
         Assert.Equal(SslMode.Require, pooled.SslMode);
         Assert.Equal("require", pooled["Channel Binding"]?.ToString()?.ToLowerInvariant());
         Assert.Equal("direct-test-password", direct.Password);
+    }
+
+    [Fact]
+    public void BranchFixtureTargetValidationRejectsProductionEvenWithDirectConnection()
+    {
+        var configuration = Configuration(new Dictionary<string, string?>
+        {
+            ["AUREVIX_DATABASE_TARGET"] = "neon-development",
+            ["ConnectionStrings:NeonDevelopmentUnpooled"] = "postgresql://test_owner:test-password@ep-example.neon.tech:5432/neondb?sslmode=require",
+        });
+        var direct = DatabaseConnectionSelector.Select(configuration, DatabaseConnectionPurpose.Direct);
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Production", "neon-development", direct, "ep-example.neon.tech"));
+        var productionConfiguration = Configuration(new Dictionary<string, string?>
+        {
+            ["AUREVIX_DATABASE_TARGET"] = "neon-development",
+            ["ConnectionStrings:NeonDevelopmentUnpooled"] = "postgresql://test_owner:test-password@ep-production.neon.tech:5432/neondb?sslmode=require",
+        });
+        Assert.Throws<InvalidOperationException>(() => BranchSampleData.ValidateTarget(
+            "Development", "neon-development",
+            DatabaseConnectionSelector.Select(productionConfiguration, DatabaseConnectionPurpose.Direct),
+            "ep-production.neon.tech"));
     }
 
     [Fact]
