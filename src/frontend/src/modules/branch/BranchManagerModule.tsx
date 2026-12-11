@@ -52,7 +52,7 @@ function DemoBranchManagerModule({ session, theme, onThemeChange, onLogout }: {
   </div></BranchDemoProvider>
 }
 
-export function BranchManagerModule(props: Parameters<typeof DemoBranchManagerModule>[0] & {onExpired:()=>void}) {
+export function BranchManagerModule(props: Parameters<typeof DemoBranchManagerModule>[0] & {onExpired:()=>void;onPasswordChanged?:()=>void}) {
   if (props.session.mode === 'real') return <BranchWorkspace {...props} session={props.session}/>
   return <DemoBranchManagerModule {...props}/>
 }

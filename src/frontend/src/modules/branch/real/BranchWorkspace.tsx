@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { RealSession } from '../../../services/auth'
 import { BranchHeader } from '../components/BranchHeader'
 import { BranchSidebar } from '../components/BranchSidebar'
@@ -9,10 +9,15 @@ import type { StaffPage } from '../../branchStaff/staffTypes'
 import { branchApi, SessionExpired, type Workspace } from './branchApi'
 import { BranchWorkflow } from './BranchWorkflow'
 import { BranchIcon } from '../components/BranchIcon'
+import { ManagerNotifications } from './ManagerNotifications'
 import { BranchChat } from './BranchChat'
 import { PasswordSettings } from './PasswordSettings'
 import { PersonalProfile } from './PersonalProfile'
 import './real.css'
+
+declare const __AUREVIX_MANAGER_PREVIEW__: boolean
+const Preview = typeof __AUREVIX_MANAGER_PREVIEW__ !== 'undefined' && __AUREVIX_MANAGER_PREVIEW__
+  ? lazy(() => import('./preview/ManagerPreview')) : null
 
 type Props = {
   session: RealSession
@@ -20,8 +25,9 @@ type Props = {
   onThemeChange: (t: 'light' | 'dark') => void
   onLogout: () => void
   onExpired: () => void
+  onPasswordChanged?: () => void
 }
-export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExpired }: Props) {
+export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExpired, onPasswordChanged }: Props) {
   const manager = session.user.roles.includes('BranchManager')
   const [page, setPage] = useState('home'),
     [mobile, setMobile] = useState(false)
@@ -35,30 +41,33 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
   useEffect(() => {
     expired.current = onExpired
   }, [onExpired])
-  const latestRead = useRef(0)
+  const reads = useRef({ version: 0 })
   const report = useCallback((e: unknown) => {
     if (e instanceof SessionExpired) expired.current()
     else setError(e instanceof Error ? e.message : 'Connection failed.')
   }, [])
   const refresh = useCallback(async () => {
-    const read = ++latestRead.current
+    const read = ++reads.current.version
     try {
       const result = await branchApi(session, 'workspace')
-      if (read !== latestRead.current) return
+      if (read !== reads.current.version) return
       if (!result) throw new Error('Branch data unavailable.')
       setData(result)
       setError('')
       onThemeChange(result.member.theme)
     } catch (e) {
-      if (read !== latestRead.current) return
+      if (read !== reads.current.version) return
       setData(undefined)
       report(e)
     }
   }, [session, onThemeChange, report])
   useEffect(() => {
-    void refresh()
+    const generation = reads.current
+    let active = true
+    void Promise.resolve().then(() => { if (active) return refresh() })
     return () => {
-      latestRead.current++
+      active = false
+      generation.version++
     }
   }, [refresh])
   useEffect(() => {
@@ -88,6 +97,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
     }
   }
   const nav = (p: string) => {
+    if (manager) setMobile(false)
     setPage(p)
     setError('')
     setNotice('')
@@ -161,6 +171,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
       {!data && !error && <p role="status">Loading branch workspace…</p>}
       {data && (
         <>
+          {manager && Preview && <span className="bm-preview-indicator">Development preview · sample panels are labelled</span>}
           <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
             Refresh
           </button>
@@ -208,7 +219,6 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
             ) : page === 'chat' ? (
               <BranchChat
                 data={data}
-                manager={manager}
                 actor={session.user.id}
                 send={(recipientId, note) =>
                   save('entries', 'POST', {
@@ -223,7 +233,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
             ) : page === 'profile' ? (
               <PersonalProfile session={session} data={data} save={save} onExpired={onExpired} />
             ) : (
-              <div className="branch-forms">
+              <div className={manager ? "bm-manager-forms" : page === "settings" ? "bs-shared-settings" : "branch-forms"}>
                 <BranchWorkflow
                   key={page}
                   data={data}
@@ -231,19 +241,27 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
                   manager={manager}
                   actor={session.user.id}
                   save={save}
+                  passwordPanel={
+                    page === 'settings' ? (
+                      <PasswordSettings
+                        session={session}
+                        onExpired={onExpired}
+                        onPasswordChanged={onPasswordChanged}
+                        manager={manager}
+                      />
+                    ) : undefined
+                  }
                 />
-                {page === 'settings' && (
-                  <PasswordSettings session={session} onExpired={onExpired} manager={manager} />
-                )}
               </div>
             )}
           </fieldset>
+          {manager && Preview && <Suspense fallback={<p role="status">Loading preview…</p>}><Preview key={page} page={page}/></Suspense>}
         </>
       )}
     </>
   )
   return manager ? (
-    <div className={'bm-shell bm-shell--' + theme}>
+    <div className={'bm-shell bm-real-manager bm-shell--' + theme}>
       <BranchSidebar
         activePage={page}
         onNavigate={nav}
@@ -252,7 +270,9 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
         onMobileClose={() => setMobile(false)}
       />
       <div className="bm-workspace">
-        <BranchHeader {...header} notifications={notifications} />
+        <BranchHeader {...header} notifications={<ManagerNotifications key={page} data={data} issues={issues} low={low} theme={theme} busy={busy}
+          deliveryPreview={data && Preview ? <Suspense fallback={null}><Preview page="notifications"/></Suspense> : null}
+          read={()=>void save('notifications/read','PUT',{})}/>}/>
         <main className="bm-main">{content}</main>
       </div>
     </div>

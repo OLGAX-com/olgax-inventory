@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Workspace } from './branchApi'
 import type { StockLine } from '../data/portalData'
 import { RequestLines } from '../pages/RequestsPage'
+import { ManagerDialog } from './ManagerDialog'
 import { Panel } from '../pages/Shared'
 export function WarehouseRequest({
   data,
@@ -12,9 +13,10 @@ export function WarehouseRequest({
 }) {
   const [lines, setLines] = useState<StockLine[]>([{ sku: '', name: '', quantity: 1 }]),
     [destination, setDestination] = useState('')
+  const [receipt, setReceipt] = useState<{ destination: string; lines: StockLine[] } | null>(null)
   return (
     <Panel title="New warehouse stock request" subtitle={data.member.name}>
-      <form
+      <form className="bm-warehouse-form"
         onSubmit={async (e) => {
           e.preventDefault()
           if (
@@ -25,8 +27,10 @@ export function WarehouseRequest({
                 quantity: x.quantity,
               })),
             })
-          )
+          ) {
+            setReceipt({ destination: data.warehouses.find(w=>w.id===destination)?.name ?? 'Warehouse', lines })
             setLines([{ sku: '', name: '', quantity: 1 }])
+          }
         }}
       >
         <label>
@@ -45,10 +49,13 @@ export function WarehouseRequest({
           setLines={setLines}
           products={data.catalog.filter((p) => p.status === 'Active')}
         />
-        <button disabled={!lines.length || lines.some((x) => !x.sku || x.quantity < 1)}>
+        <div className="bp-request-submit"><p><strong>{data.member.fullName ?? "Branch manager"} · {data.member.name}</strong></p><button className="bp-primary" disabled={!destination || !lines.length || lines.some((x) => !x.sku || x.quantity < 1)}>
           Send request
-        </button>
+        </button></div>
       </form>
+      {receipt && <ManagerDialog title="Stock request sent" onClose={()=>setReceipt(null)}>
+        <p>{receipt.destination}</p>{receipt.lines.map((line,i)=><div className="bp-detail" key={i}><span>{line.name} · {line.sku}</span><strong>{line.quantity} units</strong></div>)}
+      </ManagerDialog>}
     </Panel>
   )
 }

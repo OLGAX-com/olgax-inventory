@@ -750,6 +750,48 @@ namespace Aurevix.Api.Data.Migrations
                     b.ToTable("BranchEntries");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchManagerEmployment", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EmployeeId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("EmploymentType")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("ExperienceMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("JoinedDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("MonthlySalary")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)");
+
+                    b.Property<string>("SalaryCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.ToTable("BranchManagerEmployment", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BranchManagerEmployment_Experience", "\"ExperienceMonths\" >= 0");
+
+                            t.HasCheckConstraint("CK_BranchManagerEmployment_Salary", "(\"MonthlySalary\" IS NULL AND \"SalaryCurrency\" IS NULL) OR (\"MonthlySalary\" IS NOT NULL AND \"MonthlySalary\" >= 0 AND \"SalaryCurrency\" IS NOT NULL AND length(\"SalaryCurrency\") = 3)");
+                        });
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchMember", b =>
                 {
                     b.Property<string>("UserId")
@@ -1625,6 +1667,22 @@ namespace Aurevix.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchManagerEmployment", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Branch.BranchMember", null)
+                        .WithOne()
+                        .HasForeignKey("Aurevix.Api.Modules.Branch.BranchManagerEmployment", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Location", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchMember", b =>

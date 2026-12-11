@@ -190,10 +190,10 @@ function App() {
   }
 
   if (session && session.user.roles.includes('BranchManager')) {
-    return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)}/>
+    return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>
   }
   if (session && session.user.roles.includes('BranchStaff')) {
-    return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)}/>
+    return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>
   }
 
 // Warehouse Staff is a dedicated frontend role adhering to Figma design.

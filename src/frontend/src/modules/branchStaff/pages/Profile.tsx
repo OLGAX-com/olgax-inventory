@@ -1,15 +1,61 @@
-import { useRef, useState } from 'react'
 import { useStaff } from '../staffStore'
 import type { StaffProfile } from '../staffTypes'
-import { StaffTitle, StaffPanel, StaffBanner, StaffDialog } from '../components/StaffChrome'
-export function Profile(){const {profile,setProfile}=useStaff();return <StaffProfileView profile={profile} onSave={value=>{setProfile(value);return true}}/>}
-export function StaffProfileView({profile,onSave,account}:{profile:StaffProfile;onSave:(p:StaffProfile)=>Promise<boolean>|boolean;account?:{branch:string;username:string}}){const [draft,setDraft]=useState(profile);const [success,setSuccess]=useState(false);const [error,setError]=useState('');const fileInput=useRef<HTMLInputElement>(null);const update=(key:keyof StaffProfile,value:string)=>setDraft(v=>({...v,[key]:value}));
- function field(label:string,key:keyof StaffProfile,type='text'){return <label key={key}>{label}<input value={draft[key]} type={type} onChange={e=>update(key,e.target.value)}/></label>}
- const readOnly=(label:string,value:string)=><label key={label}>{label}<input readOnly value={value}/></label>;
- return <>{!account&&<StaffBanner/>}<StaffTitle title="My Profile" description="Manage your personal information, contact details and account settings."><span className="bs-small-tag">{account?.username??'My account · EMP-014'}</span></StaffTitle>
- <StaffPanel title="Profile picture" description="Upload or update the image shown on your profile."><div className="bs-photo-picker"><div className="bs-photo-avatar">{draft.photo?<img src={draft.photo} alt="Profile preview"/>:(account?draft.displayName[0]:'NK')}</div><div><div className="bs-button-inline"><input type="file" accept="image/png,image/jpeg" ref={fileInput} hidden onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>5*1024*1024){setError('Image must be 5 MB or less.');return}const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')update('photo',reader.result)};reader.readAsDataURL(f)}}/><button className="bs-primary" onClick={()=>fileInput.current?.click()}>Upload photo</button><button className="bs-secondary" onClick={()=>update('photo','')}>Remove photo</button></div><small>JPG or PNG · Max 5 MB · Recommended 400 × 400 px</small></div></div>{error&&<p className="bs-error">{error}</p>}</StaffPanel>
- <StaffPanel title="Personal information" description="Edit the name and personal details on your profile."><div className="bs-form-grid bs-three">{field('First name *','firstName')}{field('Middle name','middleName')}{field('Last name *','lastName')}{field('Display name','displayName')}{field('Date of birth','birth','date')}{field('NIC / National ID','nic')}{field('Gender','gender')}{field('Home town','homeTown')}{field('Age','age')}</div></StaffPanel>
- <StaffPanel title="Contact & address" description="Update your preferred contact methods and address."><div className="bs-form-grid">{field('Email address *','email','email')}{field('Mobile number *','mobile')}{field('Address line 1','address')}{field('City','city')}{field('Province','province')}</div></StaffPanel>
- <StaffPanel title="Employment & account details" description="Current branch details shown for reference. HR-controlled fields may need approval."><div className="bs-form-grid bs-four">{readOnly('Job role','Branch Staff')}{readOnly('Branch',account?.branch??'Moratuwa · BR_001')}{!account&&<>{readOnly('Joined date','15 March 2021')}{readOnly('Experience','5 years, 7 months')}{readOnly('Employment type','Full time')}{readOnly('Employee ID','EMP-014')}{readOnly('Monthly salary','LKR 75,000')}</>}{readOnly('Account status','Active')}</div></StaffPanel>
- <div className="bs-bottom-bar"><div><strong>Profile changes</strong><p>Review your updates before saving to your profile.</p></div><div className="bs-button-inline"><button className="bs-secondary" onClick={()=>{setDraft(profile);setError('')}}>Cancel</button><button className="bs-primary" onClick={async()=>{if(!draft.firstName.trim()||!draft.lastName.trim()||!draft.email.includes('@')){setError('First name, last name and valid email are required.');return}if(!await onSave(draft))return;setSuccess(true);setError('')}}>Save Changes</button></div></div>
- {success&&account&&<p role="status">Profile saved.</p>}{success&&!account&&<StaffDialog title="Profile saved!" message="Your sample profile changes were saved locally in this browser." back="Back to Profile" onClose={()=>setSuccess(false)}/>}</>}
+import { ProfilePage as SharedProfilePage } from '../../shared'
+import type { SharedProfileField, SharedProfileSection } from '../../shared'
+
+const fieldGroups = [
+  { id: 'personal', title: 'Personal information', fields: [
+    ['firstName', 'First name', 'text', true], ['middleName', 'Middle name', 'text', false],
+    ['lastName', 'Last name', 'text', true], ['displayName', 'Display name', 'text', false],
+    ['birth', 'Date of birth', 'date', false], ['nic', 'NIC / National ID', 'text', false],
+    ['gender', 'Gender', 'text', false], ['homeTown', 'Home town', 'text', false], ['age', 'Age', 'text', false],
+  ] },
+  { id: 'contact', title: 'Contact & address', fields: [
+    ['email', 'Email address', 'email', true], ['mobile', 'Mobile number', 'tel', false],
+    ['address', 'Address line 1', 'text', false], ['city', 'City', 'text', false], ['province', 'Province', 'text', false],
+  ] },
+] as const
+
+export function Profile({ username }: { username: string }) {
+  const { profile, setProfile } = useStaff()
+  return <StaffProfileView profile={profile} demoUsername={username} onSave={value => { setProfile(value); return true }}/>
+}
+
+export function StaffProfileView({ profile, onSave, account, demoUsername }: {
+  profile: StaffProfile
+  onSave: (profile: StaffProfile) => Promise<boolean> | boolean
+  account?: { branch: string; username: string }
+  demoUsername?: string
+}) {
+  const sections: SharedProfileSection[] = fieldGroups.map(({ id, title, fields }) => ({
+    id, title, fields: fields.map(([key, label, type, required]) => ({ key, label, type, required, value: profile[key] })),
+  }))
+  const employment: SharedProfileField[] = [
+    { key: 'jobRole', label: 'Job role', value: 'Branch Staff', readOnly: true },
+    { key: 'branch', label: 'Branch', value: account?.branch ?? 'Moratuwa · BR_001', readOnly: true },
+    // Only the existing Demo store provides fictional HR information. Real Staff
+    // must not call the manager-only employment API or display manager data.
+    ...(!account ? [
+      { key: 'joined', label: 'Joined date', value: '15 March 2021', readOnly: true },
+      { key: 'experience', label: 'Experience', value: '5 years, 7 months', readOnly: true },
+      { key: 'type', label: 'Employment type', value: 'Full time', readOnly: true },
+      { key: 'employeeId', label: 'Employee ID', value: 'EMP-014', readOnly: true },
+      { key: 'salary', label: 'Monthly salary', value: 'LKR 75,000', readOnly: true },
+    ] : []),
+    { key: 'status', label: 'Account status', value: 'Active', readOnly: true },
+  ]
+  return <SharedProfilePage adapter={{
+    state: 'ready',
+    account: { name: profile.displayName || `${profile.firstName} ${profile.lastName}`.trim(), username: account?.username ?? demoUsername,
+      role: 'Branch Staff', status: 'Active', avatar: profile.photo },
+    sections: [...sections, { id: 'employment', title: 'Employment & Account Details',
+      description: account ? 'Current branch assignment is shown for reference. HR-controlled details are not available for this account.'
+        : 'Fictional Demo employment details shown for reference.', fields: employment }],
+    onSave: async values => {
+      const updated = { ...profile, photo: values.avatar ?? '' }
+      for (const group of fieldGroups) for (const [key] of group.fields) updated[key] = values[key] ?? ''
+      if (!updated.firstName.trim() || !updated.lastName.trim() || !updated.email.includes('@')) throw new Error('First name, last name and valid email are required.')
+      if (!await onSave(updated)) throw new Error('Profile could not be saved. Try again.')
+    },
+  }}/>
+}

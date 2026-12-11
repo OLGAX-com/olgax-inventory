@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { StaffPanel, StaffPill } from '../../branchStaff/components/StaffChrome'
 import { StaffExceptionView } from '../../branchStaff/pages/Exceptions'
 import { StaffRequestView } from '../../branchStaff/pages/Requests'
@@ -12,12 +12,11 @@ import { RealManagerHistory } from './RealManagerHistory'
 import { RealManagerExceptions } from './RealManagerExceptions'
 import { RealManagerStaffDetails } from './RealManagerStaffDetails'
 import { RealBranchSettings } from './RealBranchSettings'
-import { RealStaffSettings } from './RealStaffSettings'
 
 type Save = (path: string, method: string, body: unknown) => Promise<boolean>
-type Props = { data: Workspace; page: string; manager: boolean; actor: string; save: Save }
+type Props = { data: Workspace; page: string; manager: boolean; actor: string; save: Save; passwordPanel?: ReactNode }
 
-export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
+export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel }: Props) {
   const [skuId, setSkuId] = useState('')
   const [recipient, setRecipient] = useState('')
   const [status, setStatus] = useState('')
@@ -72,10 +71,8 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
   if (manager && page === 'requests') return <RealManagerRequests data={data} save={save} />
   if (manager && page === 'history') return <RealManagerHistory data={data} save={save} />
   if (manager && page === 'exceptions') return <RealManagerExceptions data={data} save={save} />
-  if (manager && page === 'staff') return <RealManagerStaffDetails data={data} />
-  if (page === 'settings') return manager
-    ? <RealBranchSettings data={data} manager={manager} actorId={actor} save={save} />
-    : <RealStaffSettings data={data} actorId={actor} save={save} />
+  if (manager && page === 'staff') return <RealManagerStaffDetails data={data} save={save} actor={actor} />
+  if (page === 'settings') return <RealBranchSettings data={data} manager={manager} actorId={actor} save={save} passwordPanel={passwordPanel} />
   const available = data.catalog.filter(
     (x) =>
       x.status === 'Active' &&
@@ -318,8 +315,8 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
             onScan={(sku) => save('entries', 'POST', { kind: 'Scan', skuId: data.catalog.find((item) => item.sku === sku)?.id, quantity: 1, note: 'Barcode / SKU lookup' })}
           />
         )}
-        {manager && <Section title="Physical stock count">
-          <form onSubmit={count}>
+        {manager && <div className="bm-pages"><Panel title="Physical stock count" subtitle="Record a verified count and the reason for the adjustment.">
+          <form className="bm-operation-form" onSubmit={count}>
             {productSelect}
             {selected && (
               <p>
@@ -355,9 +352,9 @@ export function BranchWorkflow({ data, page, manager, actor, save }: Props) {
               Reason
               <input name="reason" required maxLength={500} />
             </label>
-            <button>Save count</button>
+            <button className="bp-primary">Save count</button>
           </form>
-        </Section>}
+        </Panel></div>}
       </>
     )
   if (page === 'reports')

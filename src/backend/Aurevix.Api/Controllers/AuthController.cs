@@ -95,21 +95,41 @@ public class AuthController(
     [Authorize]
     [EnableRateLimiting(AuthenticationPolicies.PasswordChangeRateLimit)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
+        => await ChangePasswordAsync(request, cancellationToken, requireActiveBranch: false);
+
+    [HttpPost("~/api/branch/me/change-password")]
+    [Authorize(Roles = "BranchManager")]
+    [EnableRateLimiting(AuthenticationPolicies.PasswordChangeRateLimit)]
+    public async Task<IActionResult> ChangeBranchManagerPassword([FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken) => await ChangePasswordAsync(request, cancellationToken, requireActiveBranch: true);
+
+    private async Task<IActionResult> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken,
+        bool requireActiveBranch)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
         var user = await users.FindByIdAsync(userId);
         if (user is null || !user.IsActive || await users.IsLockedOutAsync(user)) return Unauthorized();
+        if (requireActiveBranch && !await database.BranchMembers.AnyAsync(member => member.UserId == userId
+            && member.User.IsActive && member.Location.Type == "Branch" && member.Location.Status == "Active", cancellationToken))
+            return Forbid();
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (result.Succeeded)
+        {
+            if (requireActiveBranch)
+            {
+                await sessions.RevokeAllAsync(userId, cancellationToken);
+                Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+            }
             return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
                 ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
+        }
 
         var currentPasswordFailed = result.Errors.Any(error => error.Code == "PasswordMismatch");
         return BadRequest(new { message = currentPasswordFailed
-            ? "The current password is incorrect."
+            ? "Current password is incorrect."
             : "The new password does not meet the account password requirements." });
     }
 }
