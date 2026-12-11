@@ -1,13 +1,25 @@
-// STAFF_THEME_LOGOUT_FIX_V2: Apply Light/Dark instantly on selection.
-import { useState } from 'react'
 import { useStaff } from '../staffStore'
-import { StaffTitle,StaffPanel,StaffDialog } from '../components/StaffChrome'
-export function Settings({theme,onThemeChange}:{theme:'light'|'dark';onThemeChange:(v:'light'|'dark')=>void}){const {profile,setProfile}=useStaff();const [name,setName]=useState(profile.displayName);const [email,setEmail]=useState(profile.email);const [username,setUsername]=useState('nimal.kariyawasam');const [draftTheme,setDraftTheme]=useState(theme);const [old,setOld]=useState('');const [next,setNext]=useState('');const [confirm,setConfirm]=useState('');const [reveal,setReveal]=useState(false);const [popup,setPopup]=useState('');const [error,setError]=useState('');
- function save(){if(!name.trim()||!email.includes('@')||!username.trim()){setError('Enter a valid name, username and email address.');return}setProfile({...profile,displayName:name,email});onThemeChange(draftTheme);setPopup('Preferences saved!');setError('')}
- function password(){if(!old||next.length<8||!/[0-9]/.test(next)||!/[!@#$%^&*(),.?":{}|<>_+-]/.test(next)||next!==confirm){setError('Enter current password, use at least 8 characters with a number and symbol, and confirm the new password.');return}setError('');setOld('');setNext('');setConfirm('');setPopup('Password form validated')}
- return <><StaffTitle title="Settings" description="Manage your account details, appearance and password security."><span className="bs-small-tag">Account settings</span></StaffTitle>
- <StaffPanel title="Account information" description="Update your identity and account contact information."><div className="bs-account-summary"><span className="bs-photo-avatar">NK</span><div><strong>{profile.displayName}</strong><small>Branch Staff · EMP-014</small></div><span className="bs-pill bs-pill--green">Active</span></div><div className="bs-form-grid"><label>Full name *<input value={name} onChange={e=>setName(e.target.value)}/></label><label>Username *<input value={username} onChange={e=>setUsername(e.target.value)}/></label><label>Email address *<input value={email} type="email" onChange={e=>setEmail(e.target.value)}/></label><label>Account role<input readOnly value="Branch Staff"/></label></div></StaffPanel>
- <StaffPanel title="Appearance & theme" description="Choose Light or Dark. Your theme changes instantly."><div className="bs-theme-options">{(['light','dark'] as const).map(t=><button type="button" className={draftTheme===t?'chosen':''} key={t} onClick={()=>{setDraftTheme(t);onThemeChange(t)}}><div className={`bs-theme-mini bs-theme-mini--${t}`}><span/><span/></div><div className="bs-theme-label"><strong>{t==='light'?'Light':'Dark'}</strong><i>{draftTheme===t?'◉':'○'}</i></div><small>{t==='light'?'Bright, clean interface':'Easy on the eyes at night'}</small></button>)}</div></StaffPanel>
- <StaffPanel title="Change password" description="Keep your account secure by updating your password regularly."><div className="bs-form-grid"><label>Current password<input type={reveal?'text':'password'} autoComplete="off" placeholder="Enter current password" value={old} onChange={e=>setOld(e.target.value)}/></label><label>New password<input type={reveal?'text':'password'} autoComplete="new-password" placeholder="Create a new password" value={next} onChange={e=>setNext(e.target.value)}/></label><label>Confirm new password<input type={reveal?'text':'password'} autoComplete="new-password" placeholder="Re-enter new password" value={confirm} onChange={e=>setConfirm(e.target.value)}/></label><div className="bs-info"><strong>Password requirements</strong><p>At least 8 characters · uppercase & lowercase recommended</p><p>Include a number and a special character.</p></div></div><button type="button" className="bs-link" onClick={()=>setReveal(x=>!x)}>{reveal?'Hide':'Show'} passwords</button><div className="bs-settings-action"><span>For your security, never share your password.</span><button type="button" className="bs-primary" onClick={password}>Update Password</button></div><small className="bs-muted">Demo mode: password changes are not sent to an authentication server.</small></StaffPanel>
- {error&&<p className="bs-error">{error}</p>}<div className="bs-bottom-bar"><div><strong>Preferences</strong><p>Account details are saved with Save Changes. Theme changes apply immediately.</p></div><div className="bs-button-inline"><button className="bs-secondary" onClick={()=>{setName(profile.displayName);setEmail(profile.email);setDraftTheme(theme);setError('')}}>Cancel</button><button className="bs-primary" onClick={save}>Save Changes</button></div></div>
- {popup&&<StaffDialog title={popup} message={popup.includes('Password')?'Password fields passed the demonstration validation. Your real account password was not changed.':'Preferences have been saved locally in this browser.'} back="Back to Settings" onClose={()=>setPopup('')}/>}</>}
+import { SettingsPage as SharedSettingsPage } from '../../shared'
+import type { SharedSettingsAdapter } from '../../shared'
+
+export function Settings({ username, theme, onThemeChange }: { username: string; theme: 'light' | 'dark'; onThemeChange: (value: 'light' | 'dark') => void }) {
+  const { profile, setProfile } = useStaff()
+  const adapter: SharedSettingsAdapter = {
+    account: [
+      { key: 'name', label: 'Full name', value: profile.displayName, required: true },
+      { key: 'username', label: 'Username', value: username, readOnly: true },
+      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: true },
+      { key: 'role', label: 'Account role', value: 'Branch Staff', readOnly: true },
+    ],
+    theme: { value: theme, options: ['light', 'dark'], supported: true, onChange: value => onThemeChange(value as 'light' | 'dark') },
+    notifications: { items: [{ key: 'branch-alerts', label: 'Branch notifications', description: 'Notification preferences are not configured for this role.', supported: false }] },
+    password: { supported: false, unavailableMessage: 'Demo mode cannot change login credentials. No password was verified or changed.' },
+    onSaveAccount: values => {
+      const name = values.name?.trim() ?? ''
+      const email = values.email?.trim() ?? ''
+      if (!name || !email.includes('@')) throw new Error('Enter a valid name and email address.')
+      setProfile({ ...profile, displayName: name, email })
+    },
+  }
+  return <SharedSettingsPage adapter={adapter} description="Manage your account details, appearance and password security."/>
+}

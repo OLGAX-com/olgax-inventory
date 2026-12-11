@@ -32,8 +32,7 @@ export function InventoryTrendChart({entries}:{entries?:Entry[]} = {}) {
   const values=useMemo(()=>{
     if (!entries) return thirtyDayTrend.slice(-Number(period))
     const recorded=entries.filter(e=>e.kind==='Count'&&e.productSkuId)
-    const latest=recorded.reduce((value,e)=>Math.max(value,Date.parse(e.createdUtc)),0)
-    const end=latest?new Date(latest):new Date()
+    const end=new Date()
     return Array.from({length:Number(period)},(_,i)=>{
       const day=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate()))
       day.setUTCDate(day.getUTCDate()-Number(period)+i+1)
@@ -69,12 +68,12 @@ export function InventoryTrendChart({entries}:{entries?:Entry[]} = {}) {
           <path d={fillArea(receivedPath,received)} fill={`url(#${gradientId})`}/>
           <path d={receivedPath} fill="none" stroke="#0d9488" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
           <path d={issuedPath} fill="none" stroke="#2865f5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
-          {received.map((p,i)=><circle key={`r${i}`} cx={p.x} cy={p.y} r="3.5" fill="var(--bm-surface)" stroke="#0d9488" strokeWidth="2.4"><title>{`${values[i].day} Stock Received: ${values[i].received}`}</title></circle>)}
-          {issued.map((p,i)=><circle key={`i${i}`} cx={p.x} cy={p.y} r="3.5" fill="var(--bm-surface)" stroke="#2865f5" strokeWidth="2.4"><title>{`${values[i].day} Stock Issued: ${values[i].issued}`}</title></circle>)}
+          {received.map((p,i)=><circle key={`r${i}`} cx={p.x} cy={p.y} r="3.5" fill="var(--bm-surface)" stroke="#0d9488" strokeWidth="2.4"><title>{`${values[i].day} ${entries ? 'Increase' : 'Stock Received'}: ${values[i].received}`}</title></circle>)}
+          {issued.map((p,i)=><circle key={`i${i}`} cx={p.x} cy={p.y} r="3.5" fill="var(--bm-surface)" stroke="#2865f5" strokeWidth="2.4"><title>{`${values[i].day} ${entries ? 'Decrease' : 'Stock Issued'}: ${values[i].issued}`}</title></circle>)}
           {values.map((p,i)=><rect key={p.day+i} x={Math.max(0,received[i].x-(WIDTH/values.length)/2)} y="0" width={WIDTH/values.length} height={HEIGHT} fill="transparent"
-            onMouseEnter={()=>setHoverIndex(i)} onMouseLeave={()=>setHoverIndex(null)}><title>{`${p.day}: Received ${p.received}, Issued ${p.issued}`}</title></rect>)}
+            onMouseEnter={()=>setHoverIndex(i)} onMouseLeave={()=>setHoverIndex(null)}><title>{`${p.day}: ${entries?'Increase':'Received'} ${p.received}, ${entries?'Decrease':'Issued'} ${p.issued}`}</title></rect>)}
         </svg>
-        {current && <div className="bm-chart-tooltip" role="status"><strong>{current.day}</strong><span>Received: {current.received.toLocaleString()}</span><span>Issued: {current.issued.toLocaleString()}</span></div>}
+        {current && <div className="bm-chart-tooltip" role="status"><strong>{current.day}</strong><span>{entries?'Increase':'Received'}: {current.received.toLocaleString()}</span><span>{entries?'Decrease':'Issued'}: {current.issued.toLocaleString()}</span></div>}
         <div className={`bm-x-axis ${period==='30'?'bm-x-axis--dense':''}`}>{values.map((p,i)=><span key={p.day+i}>{period==='30' && i%3!==0?'':p.day}</span>)}</div>
       </div>
     </div>

@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from 'react'
 import type { Session } from '../../services/auth'
 import './supplier.css'
-import { SupplierProposals, SupplierHistory, SupplierTracking, SupplierChat, SupplierProfile, SupplierSettings } from './SupplierRemainingPages'
+import { SupplierProposals, SupplierHistory, SupplierTracking } from './SupplierRemainingPages'
+import { SupplierSharedChat, SupplierSharedProfile, SupplierSharedSettings } from './SupplierSharedPages'
 import SupplierPurchaseOrders from './SupplierPurchaseOrders'
 
 type Theme = 'light' | 'dark'
@@ -141,9 +142,9 @@ export function SupplierModule({theme,onThemeChange,onLogout}:{session:Session;t
       {screen==='proposal'&&<SupplierProposals search={search}/>}
       {screen==='history'&&<SupplierHistory search={search}/>}
       {screen==='tracking'&&<SupplierTracking search={search}/>}
-      {screen==='chat'&&<SupplierChat search={search}/>}
-      {screen==='profile'&&<SupplierProfile profile={profile} onProfileChange={setProfile}/>}
-      {screen==='settings'&&<SupplierSettings profile={profile} onProfileChange={setProfile} theme={theme} onThemeChange={onThemeChange} username="amaya.nawarathne"/>}
+      {screen==='chat'&&<SupplierSharedChat/>}
+      {screen==='profile'&&<SupplierSharedProfile profile={profile} onProfileChange={setProfile}/>}
+      {screen==='settings'&&<SupplierSharedSettings profile={profile} onProfileChange={setProfile} theme={theme} onThemeChange={onThemeChange} username="amaya.nawarathne"/>}
       </main>
     </div>
     {dialog&&<div className="sp-dialog-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setDialog(null)}}><div className="sp-dialog" role="dialog" aria-modal="true" aria-labelledby="sp-dialog-title"><h2 id="sp-dialog-title">{dialog.title}</h2><p>{dialog.body}</p><div className="sp-dialog-actions"><button type="button" className="sp-secondary" onClick={()=>setDialog(null)}>Cancel</button>{dialog.run&&<button type="button" className="sp-primary" onClick={()=>{dialog.run?.();setDialog(null)}}>{dialog.action||'Confirm'}</button>}</div></div></div>}

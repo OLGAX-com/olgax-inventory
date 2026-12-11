@@ -17,7 +17,7 @@ import { RealSupplierComparisonPage } from './pages/RealSupplierComparisonPage'
 import { RealPurchasingPreferencesPage } from './pages/RealPurchasingPreferencesPage'
 import { ProposalsPage } from './pages/ProposalsPage'
 import { HistoryPage } from './pages/HistoryPage'
-import { PrivateChatPage } from './chat/PrivateChatPage'
+import { SharedPrivateChatPage } from './chat/SharedPrivateChatPage'
 import './workspace.css'
 import { DeliveryTrackingPage } from './delivery/DeliveryTrackingPage'
 import { AccountWorkspace } from './account/AccountWorkspace'
@@ -141,7 +141,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P07' && session.mode === 'demo' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && session.mode === 'real' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P10Settings' && session.mode === 'real' && <RealPurchasingPreferencesPage key={routeHash(route)} service={adapter} onPreferencesChange={onPreferencesChange} />}
-      {route.screen === 'P09' && session.mode === 'demo' && <PrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onSearch={setSearch} />}
+      {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} />}
       {ready && route.screen === 'P08' && session.mode === 'demo' && <HistoryPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P11' && session.mode === 'demo' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
       {route.screen === 'P10Settings' && session.mode === 'demo' && <AccountWorkspace key={route.screen} session={session} section={route.section} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}

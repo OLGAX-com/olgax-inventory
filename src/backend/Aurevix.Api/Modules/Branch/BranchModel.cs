@@ -51,6 +51,16 @@ internal static class BranchModel
     {
         model.Entity<BranchMember>().HasOne(x => x.Location).WithMany().OnDelete(DeleteBehavior.Restrict);
         model.Entity<BranchMember>().HasOne(x => x.User).WithOne().HasForeignKey<BranchMember>(x => x.UserId);
+        var employment = model.Entity<BranchManagerEmployment>();
+        employment.HasOne<BranchMember>().WithOne().HasForeignKey<BranchManagerEmployment>(x => x.UserId);
+        employment.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        employment.ToTable("BranchManagerEmployment", table =>
+        {
+            table.HasCheckConstraint("CK_BranchManagerEmployment_Experience", "\"ExperienceMonths\" >= 0");
+            table.HasCheckConstraint("CK_BranchManagerEmployment_Salary",
+                "(\"MonthlySalary\" IS NULL AND \"SalaryCurrency\" IS NULL) OR " +
+                "(\"MonthlySalary\" IS NOT NULL AND \"MonthlySalary\" >= 0 AND \"SalaryCurrency\" IS NOT NULL AND length(\"SalaryCurrency\") = 3)");
+        });
         var stock = model.Entity<BranchStock>();
         stock.HasKey(x => new { x.LocationId, x.ProductSkuId });
         stock.HasOne<Location>().WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);

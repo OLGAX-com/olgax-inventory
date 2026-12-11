@@ -50,6 +50,12 @@ try {
         .getByRole('button', { name: 'Refresh', exact: true })
         .waitFor()
       for (const title of pages) {
+        const managerProfile = title === 'Profile' && shell === '.bm-shell'
+        const employmentUrl = base + '/api/branch/me/employment'
+        if (managerProfile) {
+          // Exercise recovery without changing the account or its employment data.
+          await page.route(employmentUrl, route => route.fulfill({ status: 503 }))
+        }
         await page
           .locator(shell + ' nav')
           .getByRole('button', { name: title, exact: true })
@@ -58,6 +64,29 @@ try {
           .locator(shell + ' main h2, ' + shell + ' main h1')
           .first()
           .waitFor()
+        if (managerProfile) {
+          const panel = page.locator('section.bp-panel').filter({
+            has: page.getByRole('heading', { name: 'Employment & Account Details', exact: true }),
+          })
+          await panel.getByRole('alert').waitFor()
+          await page.unroute(employmentUrl)
+          const loaded = page.waitForResponse(r => r.url() === employmentUrl)
+          await panel.getByRole('button', { name: 'Retry' }).click()
+          const response = await loaded
+          assert.equal(response.status(), 200)
+          const record = await response.json()
+          const labels = ['Job role', 'Warehouse', 'Joined date', 'Experience', 'Employment type', 'Employee ID', 'Monthly salary', 'Account status']
+          await panel.getByLabel('Account status', { exact: true }).waitFor()
+          assert.deepEqual(await panel.locator('label').allTextContents(), labels)
+          assert.equal(await panel.locator('input[readonly]').count(), 8)
+          for (const [label, expected] of [
+            ['Job role', 'Branch Manager'], ['Warehouse', record.warehouse || 'Not assigned'],
+            ['Account status', record.accountStatus], ['Employee ID', record.employeeId || 'Not provided'],
+          ]) {
+            assert.ok(await panel.getByLabel(label, { exact: true }).inputValue() === expected, label + ' must match the response')
+          }
+          await page.getByRole('button', { name: 'Save Changes', exact: true }).waitFor()
+        }
       }
       const restored = page.waitForResponse((r) => r.url() === base + '/api/branch/workspace')
       await page.reload()

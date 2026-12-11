@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { StaffProfileView } from '../../branchStaff/pages/Profile'
+import { ManagerEmploymentSection } from './ManagerEmploymentSection'
 import { ProfileView } from '../pages/ProfilePage'
 import type { Profile } from '../data/portalData'
 import type { RealSession } from '../../../services/auth'
@@ -86,16 +87,17 @@ export function PersonalProfile({
   }
   const account = {
     branch: data.member.name,
-    role: 'Branch Manager',
     username: session.user.username,
   }
   if (session.user.roles.includes('BranchManager'))
-    return <ProfileView profile={profile} account={account} onSave={saveProfile} />
+    return <ProfileView workspace={data} profile={profile} account={account} onSave={saveProfile}
+      employmentSection={<ManagerEmploymentSection key={session.user.id} session={session} onExpired={onExpired}/>}
+    />
   const { dob, hometown, phone, ...fields } = profile
   return (
     <StaffProfileView
       profile={{ ...fields, birth: dob, homeTown: hometown, mobile: phone }}
-      account={account}
+      account={{ ...account, branch: `${data.member.name} · ${data.member.code}` }}
       onSave={({ birth, homeTown, mobile, ...updated }) =>
         saveProfile({ ...updated, dob: birth, hometown: homeTown, phone: mobile })
       }

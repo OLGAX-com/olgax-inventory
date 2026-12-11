@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
+import { SettingsPage } from '../../shared'
 import { PurchasingApiError } from '../services/realPurchasingService'
 
 type LoadState = 'loading' | 'ready' | 'error'
@@ -71,7 +72,7 @@ export function RealPurchasingPreferencesPage({ service, onPreferencesChange }: 
   const checkbox = (key: 'notifyOnSupplierResponses' | 'notifyOnDeliveryUpdates' | 'notifyOnInvoiceUpdates', label: string) =>
     <label className="p-pref-check"><input type="checkbox" checked={draft[key]} onChange={event => update(key, event.target.checked)} />{label}</label>
 
-  return <>
+  const preferences = <>
     {loadState === 'loading' && <Panel title="Purchasing preferences"><p role="status">Loading preferences from your authenticated account…</p></Panel>}
     {loadState === 'error' && <Panel title="Purchasing preferences unavailable"><p role="alert">{error}</p><button type="button" onClick={() => void load()}>Retry</button></Panel>}
     {loadState === 'ready' && saved && <form className="p-pref-form" onSubmit={event => void save(event)}>
@@ -95,4 +96,5 @@ export function RealPurchasingPreferencesPage({ service, onPreferencesChange }: 
       </ActionBar>
     </form>}
   </>
+  return <SettingsPage adapter={{ account: [], password: { supported: false, unavailableMessage: 'Identity profile and password settings are not available through the Purchasing API.' }, extension: preferences }} title="Purchasing settings" description="Manage preferences for your authenticated Purchasing account."/>
 }
