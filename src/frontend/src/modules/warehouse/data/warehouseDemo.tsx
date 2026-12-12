@@ -6,6 +6,7 @@ import {
   type InboundPurchaseOrderApi,
   type KpiRevisionRequestApi,
   type ReplenishmentRequestApi,
+  type SupplyAdjustmentRequestApi,
   type WarehouseFullWorkspaceApi,
   type WarehouseOverviewApi,
   type WarehouseReportsApi,
@@ -1257,6 +1258,7 @@ export type WarehouseStore = {
   goodsReceipts: GoodsReceiptApi[]
   inboundPurchaseOrders: InboundPurchaseOrderApi[]
   kpiRevisionRequests: KpiRevisionRequestApi[]
+  supplyAdjustments: SupplyAdjustmentRequestApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -1297,6 +1299,8 @@ export type WarehouseStore = {
   createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
   receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
   createKpiRevisionRequest: (payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }) => Promise<void>
+  createSupplyAdjustment: (payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }) => Promise<void>
+  requestSopFollowUp: () => Promise<void>
 }
 
 
@@ -1465,6 +1469,7 @@ export function WarehouseProvider({
   const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceiptApi[]>([])
   const [inboundPurchaseOrders, setInboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
   const [kpiRevisionRequests, setKpiRevisionRequests] = useState<KpiRevisionRequestApi[]>([])
+  const [supplyAdjustments, setSupplyAdjustments] = useState<SupplyAdjustmentRequestApi[]>([])
 
   const applyOverview = useCallback((overview: WarehouseOverviewApi) => {
     setRealSummary(overview.summary)
@@ -1482,6 +1487,7 @@ export function WarehouseProvider({
     setGoodsReceipts(ws.goodsReceipts ?? [])
     setInboundPurchaseOrders(ws.inboundPurchaseOrders ?? [])
     setKpiRevisionRequests(ws.kpiRevisionRequests ?? [])
+    setSupplyAdjustments(ws.supplyAdjustments ?? [])
     setAdjustments(ws.adjustments)
     setExceptions(
       ws.exceptions.map((e) => ({
@@ -1620,8 +1626,18 @@ export function WarehouseProvider({
           setSyncLoading(false)
         }
       })
+    const intervalId = window.setInterval(() => {
+      if (cancelled || document.visibilityState !== 'visible') return
+      void warehouseService
+        .getFullWorkspace(authToken)
+        .then((ws) => {
+          if (!cancelled) applyFullWorkspace(ws)
+        })
+        .catch(() => { /* Silent background sync retry on next tick */ })
+    }, 15000)
     return () => {
       cancelled = true
+      window.clearInterval(intervalId)
     }
   }, [authToken, applyFullWorkspace])
 
@@ -1669,6 +1685,7 @@ export function WarehouseProvider({
       goodsReceipts,
       inboundPurchaseOrders,
       kpiRevisionRequests,
+      supplyAdjustments,
       isRealMode,
       realSummary,
       shelfLocations,
@@ -2230,8 +2247,37 @@ export function WarehouseProvider({
           ...prev,
         ])
       },
+
+      async createSupplyAdjustment(payload) {
+        if (authToken) {
+          await warehouseService.createSupplyAdjustment(authToken, payload)
+          await refreshWarehouse()
+          return
+        }
+        setSupplyAdjustments((prev) => [
+          {
+            id: `SUP-2026-${String(15 + prev.length).padStart(3, '0')}`,
+            product: payload.product,
+            current: payload.currentQty || '200 units',
+            requested: payload.requestedQty,
+            frequency: payload.deliveryFrequency || 'Weekly',
+            effectiveDate: payload.effectiveDate || 'Next cycle',
+            reason: payload.reason,
+            requestedBy: profile.displayName,
+            status: 'Pending Review',
+          },
+          ...prev,
+        ])
+      },
+
+      async requestSopFollowUp() {
+        if (authToken) {
+          await warehouseService.requestSopFollowUp(authToken)
+          await refreshWarehouse()
+        }
+      },
     }),
-    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
+    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

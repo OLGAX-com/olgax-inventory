@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
 import type { Session } from '../../services/auth'
 import { warehouseService } from '../../services/api/warehouseService'
-import { WarehouseStaffProvider } from './warehouseStaffDemo'
-import type { WarehouseStaffPage } from './warehouseStaffStore'
+import { WarehouseStaffProvider, type WarehouseStaffPage } from './warehouseStaffDemo'
+import { useWarehouseStaff } from './warehouseStaffStore'
 import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
@@ -90,26 +90,71 @@ export function WarehouseStaffModule({
           />
 
           <main className="ws-content">
-            <WarehouseStaffFacilityBanner />
-            {currentPage === 'home' && <Home navigate={setCurrentPage} />}
-            {currentPage === 'scan' && <Scan />}
-            {currentPage === 'sop' && <Sop onNavigate={setCurrentPage} />}
-            {currentPage === 'kpi' && (
-              <Kpi
-                navigate={setCurrentPage}
-                authToken={session.mode === 'real' ? session.accessToken : undefined}
-              />
-            )}
-            {currentPage === 'exceptions' && <Exceptions />}
-            {currentPage === 'locations' && <Locations />}
-            {currentPage === 'profile' && <Profile />}
-            {currentPage === 'settings' && (
-              <Settings theme={staffTheme} onThemeChange={changeTheme} />
-            )}
-            {currentPage === 'chat' && <Chat />}
+            <WarehouseStaffMainContent
+              currentPage={currentPage}
+              setCurrentPage={setCurrentPage}
+              staffTheme={staffTheme}
+              changeTheme={changeTheme}
+              realToken={session.mode === 'real' ? session.accessToken : undefined}
+            />
           </main>
         </div>
       </div>
     </WarehouseStaffProvider>
+  )
+}
+
+function WarehouseStaffMainContent({
+  currentPage,
+  setCurrentPage,
+  staffTheme,
+  changeTheme,
+  realToken,
+}: {
+  currentPage: WarehouseStaffPage
+  setCurrentPage: (p: WarehouseStaffPage) => void
+  staffTheme: 'light' | 'dark'
+  changeTheme: (v: 'light' | 'dark') => void
+  realToken?: string
+}) {
+  const { isRealMode, syncLoading, realSummary, syncError, refreshStaffWarehouse } = useWarehouseStaff()
+
+  if (isRealMode && syncLoading && !realSummary) {
+    return (
+      <section className="ws-panel" style={{ marginTop: '12px' }} role="status">
+        <div className="ws-panel-head">
+          <div>
+            <h2>Loading Central Warehouse Workspace…</h2>
+            <p>Syncing live stock, shift tasks, and SOP compliance records from PostgreSQL.</p>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <>
+      {isRealMode && syncError && (
+        <div className="ws-priority-banner" style={{ marginBottom: '12px', borderColor: '#ef4444' }} role="alert">
+          <div>
+            <strong>Unable to refresh live workspace</strong>
+            <span style={{ display: 'block', fontSize: '13px' }}>{syncError}</span>
+          </div>
+          <button type="button" className="ws-btn-primary" onClick={() => { void refreshStaffWarehouse() }}>
+            Retry
+          </button>
+        </div>
+      )}
+      <WarehouseStaffFacilityBanner />
+      {currentPage === 'home' && <Home navigate={setCurrentPage} />}
+      {currentPage === 'scan' && <Scan />}
+      {currentPage === 'sop' && <Sop onNavigate={setCurrentPage} />}
+      {currentPage === 'kpi' && <Kpi navigate={setCurrentPage} authToken={realToken} />}
+      {currentPage === 'exceptions' && <Exceptions />}
+      {currentPage === 'locations' && <Locations />}
+      {currentPage === 'profile' && <Profile />}
+      {currentPage === 'settings' && <Settings theme={staffTheme} onThemeChange={changeTheme} />}
+      {currentPage === 'chat' && <Chat />}
+    </>
   )
 }

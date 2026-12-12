@@ -256,11 +256,32 @@ public sealed class WarehouseWorkflowService(
                 k.Reason, k.RequestedBy, k.Status, k.CreatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm")))
             .ToList();
 
+        var supplyAdjustments = (await db.WarehouseSupplyAdjustmentRequests
+            .AsNoTracking()
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct))
+            .OrderByDescending(s => s.CreatedAtUtc)
+            .Select(s => new SupplyAdjustmentRequestDto(
+                s.RequestCode, s.ProductSummary, s.CurrentQtyLabel, s.RequestedQtyLabel,
+                s.DeliveryFrequency, s.EffectiveDate, s.Reason, s.RequestedBy, s.Status))
+            .ToList();
+
+        var sopChecklist = (await db.WarehouseSopChecklistItems
+            .AsNoTracking()
+            .Where(c => c.WarehouseCode == DefaultWarehouseCode)
+            .OrderBy(c => c.SortOrder)
+            .ToListAsync(ct))
+            .Select(c => new SopChecklistItemDto(
+                c.Code, c.Title, c.Description, c.IsChecked, c.UpdatedBy,
+                c.UpdatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm")))
+            .ToList();
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
-            replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests);
+            replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
+            supplyAdjustments, sopChecklist);
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct)
@@ -702,6 +723,64 @@ public sealed class WarehouseWorkflowService(
 
         AddAudit("Exception", findingCode, $"Acknowledged SOP corrective finding {finding.Criterion}.", actor, finding.Zone);
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task RequestSopFollowUpAsync(string actor, CancellationToken ct)
+    {
+        AddAudit("Receipt", "SOP-WH-019", "Warehouse Manager requested Central Operations Admin SOP restoration follow-up review.", actor, "Central Warehouse");
+        AddNotification("All", "SOP Restoration Follow-Up Requested", $"{actor} submitted SOP-WH-019 follow-up review request to Operations Admin.", "blue", "◈", "#2563eb", "sop");
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<SopChecklistItemDto> ToggleSopChecklistAsync(string code, string actor, CancellationToken ct)
+    {
+        var item = await db.WarehouseSopChecklistItems
+            .SingleOrDefaultAsync(c => c.WarehouseCode == DefaultWarehouseCode && c.Code == code, ct)
+            ?? throw new WarehouseNotFoundException($"SOP checklist item '{code}' was not found.");
+
+        item.IsChecked = !item.IsChecked;
+        item.UpdatedBy = actor;
+        item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+        AddAudit("Exception", item.Code, $"{actor} marked shift checklist '{item.Title}' as {(item.IsChecked ? "completed" : "unchecked")}.", actor, "Central Warehouse");
+        await db.SaveChangesAsync(ct);
+
+        return new SopChecklistItemDto(
+            item.Code, item.Title, item.Description, item.IsChecked, item.UpdatedBy,
+            item.UpdatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm"));
+    }
+
+    public async Task<SupplyAdjustmentRequestDto> CreateSupplyAdjustmentAsync(
+        CreateSupplyAdjustmentInput input, string actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Product))
+            throw new WarehouseValidationException(nameof(input.Product), "Select a product.");
+
+        var count = await db.WarehouseSupplyAdjustmentRequests.CountAsync(s => s.WarehouseCode == DefaultWarehouseCode, ct);
+        var code = $"SUP-2026-{15 + count:D3}";
+        var entity = new WarehouseSupplyAdjustmentRequest
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            RequestCode = code,
+            ProductSummary = input.Product.Trim(),
+            CurrentQtyLabel = string.IsNullOrWhiteSpace(input.CurrentQty) ? "200 units" : input.CurrentQty.Trim(),
+            RequestedQtyLabel = input.RequestedQty.Trim(),
+            DeliveryFrequency = string.IsNullOrWhiteSpace(input.DeliveryFrequency) ? "Weekly" : input.DeliveryFrequency.Trim(),
+            EffectiveDate = string.IsNullOrWhiteSpace(input.EffectiveDate) ? DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM yyyy") : input.EffectiveDate.Trim(),
+            Reason = input.Reason.Trim(),
+            RequestedBy = actor,
+            Status = "Pending Review",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
+        db.WarehouseSupplyAdjustmentRequests.Add(entity);
+        AddAudit("Adjustment", code, $"Submitted recurring supply adjustment {code} for {entity.ProductSummary} ({entity.RequestedQtyLabel}).", actor, "Central Warehouse");
+        AddNotification("All", $"Supply Adjustment {code}", $"Requested {entity.RequestedQtyLabel} ({entity.DeliveryFrequency}) for {entity.ProductSummary}.", "blue", "◈", "#2563eb", "adjustments");
+        await db.SaveChangesAsync(ct);
+
+        return new SupplyAdjustmentRequestDto(
+            entity.RequestCode, entity.ProductSummary, entity.CurrentQtyLabel, entity.RequestedQtyLabel,
+            entity.DeliveryFrequency, entity.EffectiveDate, entity.Reason, entity.RequestedBy, entity.Status);
     }
 
     public async Task<ReplenishmentRequestDto> CreateReplenishmentRequestAsync(

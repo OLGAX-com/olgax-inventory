@@ -241,6 +241,67 @@ public static class WarehouseWorkflowSeeder
                 });
         }
 
+        if (!await db.WarehouseSupplyAdjustmentRequests.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
+        {
+            db.WarehouseSupplyAdjustmentRequests.AddRange(
+                new WarehouseSupplyAdjustmentRequest
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    RequestCode = "SUP-2026-014",
+                    ProductSummary = "White Sugar 1kg · SKU-SUG",
+                    CurrentQtyLabel = "200 units",
+                    RequestedQtyLabel = "250 units",
+                    DeliveryFrequency = "Weekly",
+                    EffectiveDate = "01 Dec 2026",
+                    Reason = "Higher demand in weekend retail replenishment cycle.",
+                    RequestedBy = "Sahiru Sheyan",
+                    Status = "Pending Review",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-1),
+                },
+                new WarehouseSupplyAdjustmentRequest
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    RequestCode = "SUP-2026-012",
+                    ProductSummary = "Zesta Tea 200g · SKU-TEA",
+                    CurrentQtyLabel = "150 units",
+                    RequestedQtyLabel = "120 units",
+                    DeliveryFrequency = "Bi-weekly",
+                    EffectiveDate = "28 Nov 2026",
+                    Reason = "Align order cadence with current dry zone buffer.",
+                    RequestedBy = "Sahiru Sheyan",
+                    Status = "Approved / Scheduled",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-3),
+                },
+                new WarehouseSupplyAdjustmentRequest
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    RequestCode = "SUP-2026-009",
+                    ProductSummary = "Wheat Flour 1kg · SKU-FLR",
+                    CurrentQtyLabel = "120 units",
+                    RequestedQtyLabel = "150 units",
+                    DeliveryFrequency = "Weekly",
+                    EffectiveDate = "20 Nov 2026",
+                    Reason = "Seasonal bakery replenishment spike.",
+                    RequestedBy = "Sahiru Sheyan",
+                    Status = "Rejected",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-5),
+                });
+        }
+
+        if (!await db.WarehouseSopChecklistItems.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
+        {
+            db.WarehouseSopChecklistItems.AddRange(
+                new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-01", Title = "SOP-01 · Bulk-bin hygiene & crate cleanliness", Description = "Wash and disinfect produce crates before refilling with fresh stock.", IsChecked = true, UpdatedBy = "Kapila Gamage", SortOrder = 1 },
+                new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-02", Title = "SOP-02 · Expiry date monitoring & FIFO rotation", Description = "Rotate oldest goods to front. Quarantine items within 48h of expiry.", IsChecked = true, UpdatedBy = "Kapila Gamage", SortOrder = 2 },
+                new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-03", Title = "SOP-03 · Date identification & barcode labels", Description = "Every stored carton must have visible thermal label and SKU barcode.", IsChecked = true, UpdatedBy = "Kapila Gamage", SortOrder = 3 },
+                new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-04", Title = "SOP-04 · Chemical & Food Segregation", Description = "Store cleaning liquids on isolated lower shelves in Zone I only.", IsChecked = true, UpdatedBy = "Kapila Gamage", SortOrder = 4 },
+                new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-05", Title = "SOP-05 · Meat & Seafood drip tray containment", Description = "Never store raw poultry directly above prepared foods or fish.", IsChecked = true, UpdatedBy = "Samantha Fernando", SortOrder = 5 }
+            );
+        }
+
         await db.SaveChangesAsync(ct);
     }
 

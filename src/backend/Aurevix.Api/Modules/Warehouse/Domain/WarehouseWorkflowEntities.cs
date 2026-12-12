@@ -342,3 +342,32 @@ public sealed class WarehouseKpiRevisionRequest
     public string Status { get; set; } = "Pending Audit";
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
+
+public sealed class WarehouseSupplyAdjustmentRequest
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string RequestCode { get; set; } = string.Empty;
+    public string ProductSummary { get; set; } = string.Empty;
+    public string CurrentQtyLabel { get; set; } = string.Empty;
+    public string RequestedQtyLabel { get; set; } = string.Empty;
+    public string DeliveryFrequency { get; set; } = "Weekly";
+    public string EffectiveDate { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string RequestedBy { get; set; } = string.Empty;
+    public string Status { get; set; } = "Pending Review";
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WarehouseSopChecklistItem
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string Code { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public bool IsChecked { get; set; } = true;
+    public string UpdatedBy { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}

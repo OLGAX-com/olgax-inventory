@@ -6,7 +6,7 @@ import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function SopPage() {
-  const { sopScorecards, sopDeductions, submitSopRestorationSignoff, isRealMode } = useWarehouse()
+  const { sopScorecards, sopDeductions, submitSopRestorationSignoff, requestSopFollowUp, isRealMode } = useWarehouse()
 
   const totalScore = sopScorecards.reduce((sum, c) => sum + Number(c.score || 0), 0)
   const totalMaxScore = sopScorecards.reduce((sum, c) => sum + Number(c.maxScore || 25), 0) || 100
@@ -55,9 +55,15 @@ export function SopPage() {
           <button
             type="button"
             className="wm-btn wm-btn--primary wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              if (isRealMode) {
+                void requestSopFollowUp().then(() =>
+                  setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin and logged in audit trail.' })
+                )
+                return
+              }
               setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin.' })
-            }
+            }}
           >
             Request follow-up
           </button>

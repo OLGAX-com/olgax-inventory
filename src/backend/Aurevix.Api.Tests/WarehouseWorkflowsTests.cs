@@ -282,6 +282,27 @@ public sealed class WarehouseWorkflowsTests
         var branchStock = verifyDb.BranchStocks.Single(s => s.LocationId == branchId && s.ProductSkuId == skuId);
         Assert.Equal("Dispatched", branchEntry.Status);
         Assert.Equal(12, branchStock.Quantity);
+
+        // 7. Supply adjustments, SOP follow-up, and Staff SOP checklist toggle
+        var supResp = await managerClient.PostAsJsonAsync("/api/warehouse/supply-adjustments", new CreateSupplyAdjustmentInput
+        {
+            Product = "White Sugar 1kg · SKU-SUG",
+            CurrentQty = "200 units",
+            RequestedQty = "320 units",
+            DeliveryFrequency = "Weekly",
+            EffectiveDate = "15 Dec 2026",
+            Reason = "Holiday demand buffer",
+        });
+        supResp.EnsureSuccessStatusCode();
+
+        (await managerClient.PostAsync("/api/warehouse/sop/follow-up", null)).EnsureSuccessStatusCode();
+        var toggleResp = await staffClient.PostAsync("/api/warehouse/sop/checklist/SOP-01/toggle", null);
+        toggleResp.EnsureSuccessStatusCode();
+
+        var afterChecklist = await (await staffClient.GetAsync("/api/warehouse/workspace")).Content.ReadFromJsonAsync<WarehouseFullWorkspaceDto>();
+        Assert.NotNull(afterChecklist);
+        Assert.Contains(afterChecklist.SupplyAdjustments!, s => s.Requested == "320 units");
+        Assert.False(afterChecklist.SopChecklist!.Single(c => c.Code == "SOP-01").IsChecked);
     }
 
     private static async Task AuthenticateAsync(

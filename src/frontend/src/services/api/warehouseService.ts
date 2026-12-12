@@ -346,6 +346,27 @@ export type KpiRevisionRequestApi = {
   createdAt: string
 }
 
+export type SupplyAdjustmentRequestApi = {
+  id: string
+  product: string
+  current: string
+  requested: string
+  frequency: string
+  effectiveDate: string
+  reason: string
+  requestedBy: string
+  status: string
+}
+
+export type SopChecklistItemApi = {
+  code: string
+  title: string
+  description: string
+  isChecked: boolean
+  updatedBy: string
+  updatedAt: string
+}
+
 export type WarehouseReportsApi = {
   period: string
   reportType: string
@@ -383,6 +404,8 @@ export type WarehouseFullWorkspaceApi = {
   goodsReceipts?: GoodsReceiptApi[]
   inboundPurchaseOrders?: InboundPurchaseOrderApi[]
   kpiRevisionRequests?: KpiRevisionRequestApi[]
+  supplyAdjustments?: SupplyAdjustmentRequestApi[]
+  sopChecklist?: SopChecklistItemApi[]
 }
 
 export type CreateShelfLocationInput = {
@@ -635,6 +658,26 @@ export const warehouseService = {
     return apiRequest('/api/warehouse/kpi/revision-requests', accessToken, {
       method: 'POST',
       body: JSON.stringify(payload),
+    })
+  },
+
+  createSupplyAdjustment(
+    accessToken: string,
+    payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }
+  ): Promise<SupplyAdjustmentRequestApi> {
+    return apiRequest('/api/warehouse/supply-adjustments', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  requestSopFollowUp(accessToken: string): Promise<void> {
+    return apiRequest('/api/warehouse/sop/follow-up', accessToken, { method: 'POST' })
+  },
+
+  toggleSopChecklist(accessToken: string, code: string): Promise<SopChecklistItemApi> {
+    return apiRequest(`/api/warehouse/sop/checklist/${encodeURIComponent(code)}/toggle`, accessToken, {
+      method: 'POST',
     })
   },
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { WarehouseStaffContext } from './warehouseStaffStore'
 import {
   warehouseService,
+  type SopChecklistItemApi,
   type WarehouseFullWorkspaceApi,
   type WarehouseOverviewApi,
   type WarehouseShelfLocationApi,
@@ -872,6 +873,7 @@ export type WarehouseStaffStore = {
   unreadCount: number
   sopScorecards: WarehouseSopDepartmentScore[]
   sopFindings: WarehouseSopFinding[]
+  sopChecklist: SopChecklistItemApi[]
   refreshStaffWarehouse: () => Promise<void>
   markNotificationsAllRead: () => void
   dismissNotification: (id: string) => void
@@ -887,6 +889,7 @@ export type WarehouseStaffStore = {
   startNewChat: (name: string, username: string, role: string) => string
   submitSopEvidence: (findingId: string, note: string) => void
   acknowledgeSopFinding: (findingId: string) => void
+  toggleSopChecklist: (code: string) => Promise<void>
 }
 
 
@@ -1001,6 +1004,7 @@ export function WarehouseStaffProvider({
   const [sopFindings, setSopFindings] = useState<WarehouseSopFinding[]>(() =>
     isRealMode ? [] : loadStorage(prefix + 'sop-findings', initialSopFindings)
   )
+  const [sopChecklist, setSopChecklist] = useState<SopChecklistItemApi[]>([])
 
   const applyStaffOverview = useCallback((overview: WarehouseOverviewApi) => {
     setRealSummary(overview.summary)
@@ -1102,6 +1106,7 @@ export function WarehouseStaffProvider({
         containmentAction: f.containmentAction,
       }))
     )
+    setSopChecklist(ws.sopChecklist ?? [])
     setProfile({
       firstName: ws.profile.firstName,
       middleName: ws.profile.middleName,
@@ -1165,8 +1170,18 @@ export function WarehouseStaffProvider({
           setSyncLoading(false)
         }
       })
+    const intervalId = window.setInterval(() => {
+      if (cancelled || document.visibilityState !== 'visible') return
+      void warehouseService
+        .getFullWorkspace(authToken)
+        .then((ws) => {
+          if (!cancelled) applyStaffFullWorkspace(ws)
+        })
+        .catch(() => { /* Silent background sync retry on next tick */ })
+    }, 15000)
     return () => {
       cancelled = true
+      window.clearInterval(intervalId)
     }
   }, [authToken, applyStaffFullWorkspace])
 
@@ -1212,6 +1227,7 @@ export function WarehouseStaffProvider({
       unreadCount,
       sopScorecards,
       sopFindings,
+      sopChecklist,
       refreshStaffWarehouse,
       markNotificationsAllRead() {
         if (authToken) {
@@ -1526,6 +1542,16 @@ export function WarehouseStaffProvider({
           })
         )
       },
+      async toggleSopChecklist(code: string) {
+        if (authToken) {
+          await warehouseService.toggleSopChecklist(authToken, code)
+          await refreshStaffWarehouse()
+          return
+        }
+        setSopChecklist((prev) =>
+          prev.map((c) => (c.code === code ? { ...c, isChecked: !c.isChecked } : c))
+        )
+      },
     }),
     [
       products,
@@ -1548,6 +1574,7 @@ export function WarehouseStaffProvider({
       unreadCount,
       sopScorecards,
       sopFindings,
+      sopChecklist,
       refreshStaffWarehouse,
       authToken,
       onPasswordChanged,

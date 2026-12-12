@@ -120,6 +120,12 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         [FromBody] CreateStockAdjustmentInput input, CancellationToken ct) =>
         Ok(await service.CreateAdjustmentAsync(input, CurrentUsername(), ct));
 
+    [HttpPost("supply-adjustments")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<SupplyAdjustmentRequestDto>> CreateSupplyAdjustment(
+        [FromBody] CreateSupplyAdjustmentInput input, CancellationToken ct) =>
+        Ok(await service.CreateSupplyAdjustmentAsync(input, CurrentUsername(), ct));
+
     [HttpPost("adjustments/{adjustmentCode}/approve")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> ApproveAdjustment(string adjustmentCode, CancellationToken ct) =>
@@ -164,6 +170,24 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> SignOffSop(string findingCode, CancellationToken ct) =>
         await RunAction(() => service.SignOffSopRestorationAsync(findingCode, CurrentUsername(), ct));
+
+    [HttpPost("sop/follow-up")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> RequestSopFollowUp(CancellationToken ct) =>
+        await RunAction(() => service.RequestSopFollowUpAsync(CurrentUsername(), ct));
+
+    [HttpPost("sop/checklist/{code}/toggle")]
+    public async Task<ActionResult<SopChecklistItemDto>> ToggleSopChecklist(string code, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await service.ToggleSopChecklistAsync(code, CurrentUsername(), ct));
+        }
+        catch (WarehouseNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
 
     // --- Phase 4: Notifications, Chat & Profile ---
 

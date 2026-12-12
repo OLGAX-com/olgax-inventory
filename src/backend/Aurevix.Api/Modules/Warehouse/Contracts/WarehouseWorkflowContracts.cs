@@ -215,7 +215,28 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<ReplenishmentRequestDto>? Replenishments = null,
     IReadOnlyList<GoodsReceiptDto>? GoodsReceipts = null,
     IReadOnlyList<InboundPurchaseOrderDto>? InboundPurchaseOrders = null,
-    IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null);
+    IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null,
+    IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
+    IReadOnlyList<SopChecklistItemDto>? SopChecklist = null);
+
+public sealed record SupplyAdjustmentRequestDto(
+    string Id,
+    string Product,
+    string Current,
+    string Requested,
+    string Frequency,
+    string EffectiveDate,
+    string Reason,
+    string RequestedBy,
+    string Status);
+
+public sealed record SopChecklistItemDto(
+    string Code,
+    string Title,
+    string Description,
+    bool IsChecked,
+    string UpdatedBy,
+    string UpdatedAt);
 
 public sealed record ReplenishmentRequestDto(
     string Id,
@@ -490,6 +511,27 @@ public sealed class CreateKpiRevisionRequestInput
 
     public decimal CurrentTarget { get; set; }
     public decimal RequestedTarget { get; set; }
+
+    [Required, MaxLength(500)]
+    public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class CreateSupplyAdjustmentInput
+{
+    [Required, MaxLength(200)]
+    public string Product { get; set; } = string.Empty;
+
+    [MaxLength(64)]
+    public string CurrentQty { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string RequestedQty { get; set; } = string.Empty;
+
+    [MaxLength(40)]
+    public string DeliveryFrequency { get; set; } = "Weekly";
+
+    [MaxLength(64)]
+    public string EffectiveDate { get; set; } = string.Empty;
 
     [Required, MaxLength(500)]
     public string Reason { get; set; } = string.Empty;

@@ -11,7 +11,7 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 
 export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => void }) {
   void onNavigate
-  const { sopScorecards, sopFindings, submitSopEvidence, acknowledgeSopFinding, isRealMode } = useWarehouseStaff()
+  const { sopScorecards, sopFindings, sopChecklist, submitSopEvidence, acknowledgeSopFinding, toggleSopChecklist, isRealMode } = useWarehouseStaff()
 
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [searchQuery, setSearchQuery] = useState('')
@@ -808,48 +808,69 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
             </p>
 
             <div className="ws-sop-checklist-items">
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-01 · Bulk-bin hygiene & crate cleanliness</strong>
-                  <p>Wash and disinfect produce crates before refilling with fresh stock.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-02 · Expiry date monitoring & FIFO rotation</strong>
-                  <p>Rotate oldest goods to front. Quarantine items within 48h of expiry.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-03 · Date identification & barcode labels</strong>
-                  <p>Every stored carton must have visible thermal label and SKU barcode.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-04 · Chemical & Food Segregation</strong>
-                  <p>Store cleaning liquids on isolated lower shelves in Zone I only.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-05 · Meat & Seafood drip tray containment</strong>
-                  <p>Never store raw poultry directly above prepared foods or fish.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-06 · Chiller & Freezer temperature logging</strong>
-                  <p>Log freezer temperatures morning and evening (-18°C target).</p>
-                </div>
-              </div>
+              {isRealMode && sopChecklist.length > 0 ? (
+                sopChecklist.map((item) => (
+                  <div key={item.code} className="ws-sop-checklist-item">
+                    <input
+                      type="checkbox"
+                      checked={item.isChecked}
+                      onChange={() => { void toggleSopChecklist(item.code) }}
+                    />
+                    <div>
+                      <strong>{item.title}</strong>
+                      <p>{item.description}</p>
+                      <small style={{ color: 'var(--ws-muted)' }}>
+                        Updated by {item.updatedBy} · {item.updatedAt}
+                      </small>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-01 · Bulk-bin hygiene & crate cleanliness</strong>
+                      <p>Wash and disinfect produce crates before refilling with fresh stock.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-02 · Expiry date monitoring & FIFO rotation</strong>
+                      <p>Rotate oldest goods to front. Quarantine items within 48h of expiry.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-03 · Date identification & barcode labels</strong>
+                      <p>Every stored carton must have visible thermal label and SKU barcode.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-04 · Chemical & Food Segregation</strong>
+                      <p>Store cleaning liquids on isolated lower shelves in Zone I only.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-05 · Meat & Seafood drip tray containment</strong>
+                      <p>Never store raw poultry directly above prepared foods or fish.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-06 · Chiller & Freezer temperature logging</strong>
+                      <p>Log freezer temperatures morning and evening (-18°C target).</p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="ws-modal-btn-row">

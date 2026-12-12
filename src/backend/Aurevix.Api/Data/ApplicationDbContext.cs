@@ -61,6 +61,8 @@ public class ApplicationDbContext
     public DbSet<WarehouseGoodsReceipt> WarehouseGoodsReceipts => Set<WarehouseGoodsReceipt>();
     public DbSet<WarehouseGoodsReceiptLine> WarehouseGoodsReceiptLines => Set<WarehouseGoodsReceiptLine>();
     public DbSet<WarehouseKpiRevisionRequest> WarehouseKpiRevisionRequests => Set<WarehouseKpiRevisionRequest>();
+    public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests => Set<WarehouseSupplyAdjustmentRequest>();
+    public DbSet<WarehouseSopChecklistItem> WarehouseSopChecklistItems => Set<WarehouseSopChecklistItem>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -771,6 +773,33 @@ public class ApplicationDbContext
             entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
             entity.Property(x => x.RequestedBy).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+        });
+
+        builder.Entity<WarehouseSupplyAdjustmentRequest>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.RequestCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ProductSummary).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.CurrentQtyLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.RequestedQtyLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.DeliveryFrequency).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.EffectiveDate).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.RequestedBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.RequestCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseSopChecklistItem>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.Code }).IsUnique();
         });
     }
 
