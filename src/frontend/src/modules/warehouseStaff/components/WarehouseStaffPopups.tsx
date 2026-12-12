@@ -276,7 +276,7 @@ export function NewChatModal({
     { name: 'Sahiru Sheyan', username: '@sahiru.sheyan', role: 'Warehouse Manager · Colombo' },
     { name: 'Himath Kaveesha', username: '@himath.kaveesha', role: 'System Admin' },
     { name: 'Amaya Perera', username: '@amaya.perera', role: 'Assistant Manager · Operations' },
-    { name: 'Demo Supplier', username: '@demo.supplier', role: 'Supplier · Ceylon Beverages' },
+    { name: 'Araliya Agro Supplier', username: '@supplier.araliya', role: 'Supplier · Ceylon Beverages' },
     { name: 'Nethmi Fernando', username: '@nethmi.fernando', role: 'Admin' },
     { name: 'Sandeepa Dilmina', username: '@sandeepa.dilmina', role: 'Branch Manager · Moratuwa' },
   ]

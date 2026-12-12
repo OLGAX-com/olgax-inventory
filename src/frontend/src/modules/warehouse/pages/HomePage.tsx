@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
+import type { WarehouseReportsApi } from '../../../services/api/warehouseService'
 
 const movementDataByPeriod: Record<
   '10d' | '7d' | '30d',
@@ -37,19 +38,97 @@ const movementDataByPeriod: Record<
 }
 
 export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
-  const { products, requests, zones, isRealMode, realSummary } = useWarehouse()
+  const {
+    products,
+    requests,
+    adjustments,
+    exceptions,
+    logs,
+    replenishments,
+    inboundPurchaseOrders,
+    zones,
+    isRealMode,
+    realSummary,
+    fetchReports,
+  } = useWarehouse()
   const [period, setPeriod] = useState<'10d' | '7d' | '30d'>('10d')
   const [selectedDepartment, setSelectedDepartment] = useState<string>('All')
+  const [realReport, setRealReport] = useState<WarehouseReportsApi | null>(null)
   const [hoveredBar, setHoveredBar] = useState<{
     day: string
     received: number
     issued: number
   } | null>(null)
 
+  useEffect(() => {
+    if (!isRealMode) return
+    let active = true
+    const periodParam = period === '7d' ? 'Last 7 days' : period === '30d' ? 'Last 30 days' : 'Last 10 days'
+    void fetchReports({ period: periodParam })
+      .then((data) => {
+        if (active && data) setRealReport(data)
+      })
+      .catch(() => { /* fallback gracefully to workspace counts */ })
+    return () => {
+      active = false
+    }
+  }, [isRealMode, period, fetchReports])
+
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending').length
   const lowStockCount = products.filter((p) => p.status === 'Low Stock').length
   const outOfStockCount = products.filter((p) => p.stock === 0).length
-  const bars = movementDataByPeriod[period]
+  const bars = isRealMode && realReport
+    ? realReport.movementSeries.map((m) => ({ day: m.day.toUpperCase(), received: m.received, issued: m.dispatched }))
+    : movementDataByPeriod[period]
+  const chartScaleMax = isRealMode && realReport
+    ? Math.max(300, ...bars.flatMap((b) => [b.received, b.issued]))
+    : 3000
+
+  const realAlerts = useMemo(() => {
+    if (!isRealMode) return []
+    const items: Array<{ key: string; icon: string; title: string; meta: string; page: WarehousePage }> = []
+    if (inboundPurchaseOrders.length > 0 || replenishments.length > 0) {
+      items.push({
+        key: 'inbound',
+        icon: '/figma-assets/warehouse/alert-po.svg',
+        title: inboundPurchaseOrders.length > 0
+          ? `Inbound POs Tracked (${inboundPurchaseOrders.length})`
+          : `Replenishments Queued (${replenishments.length})`,
+        meta: replenishments[0]?.date || 'Active purchasing sync',
+        page: 'requests',
+      })
+    }
+    const openExc = exceptions.filter((e) => e.status !== 'Resolved')
+    items.push({
+      key: 'exceptions',
+      icon: '/figma-assets/warehouse/alert-fragile.svg',
+      title: openExc.length > 0 ? `${openExc.length} Open Exceptions` : 'No Open Exceptions',
+      meta: openExc[0]?.reportedDate || 'All resolved',
+      page: 'exceptions',
+    })
+    const pendingAdj = adjustments.filter((a) => a.status === 'Pending Review')
+    items.push({
+      key: 'adjustments',
+      icon: '/figma-assets/warehouse/alert-adj.svg',
+      title: pendingAdj.length > 0 ? `${pendingAdj.length} Stock Adjustments Pending` : 'Stock Counts Verified',
+      meta: pendingAdj[0]?.date || 'Balanced ledger',
+      page: 'adjustments',
+    })
+    items.push({
+      key: 'requests',
+      icon: '/figma-assets/warehouse/alert-variance.svg',
+      title: pendingRequestsCount > 0 ? `${pendingRequestsCount} Branch Requests Awaiting Review` : 'All Branch Requests Reviewed',
+      meta: requests[0]?.requestedDate || 'Up to date',
+      page: 'requests',
+    })
+    return items
+  }, [isRealMode, inboundPurchaseOrders.length, replenishments, exceptions, adjustments, pendingRequestsCount, requests])
+
+  const openVarianceCount = adjustments.filter((a) => a.status === 'Pending Review').length
+  const liveAccuracyPct = products.length > 0
+    ? Math.max(0, Math.min(100, ((products.length - openVarianceCount) / products.length) * 100)).toFixed(1)
+    : '100.0'
+  const liveBranchesCount = new Set(requests.map((r) => r.branchCode).filter(Boolean)).size
 
   const selectedZone =
     selectedDepartment === 'All' ? null : zones.find((z) => z.id === selectedDepartment)
@@ -109,7 +188,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           <div className="wm-dept-kpi-filter-title">
             <WarehouseIcon name="locations" size={16} />
             <strong>Department-wise KPI Performance</strong>
-            <span className="wm-badge-pill">10 Departments</span>
+            <span className="wm-badge-pill">{isRealMode ? `${zones.length} Departments` : '10 Departments'}</span>
           </div>
           <span className="wm-dept-kpi-hint">
             Filter key performance indicators across individual warehouse departments or Central Warehouse overall.
@@ -338,13 +417,13 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
 
             <div className="wm-y-gridlines" aria-hidden="true">
               <div className="wm-y-gridline">
-                <span>3000</span>
+                <span>{chartScaleMax}</span>
               </div>
               <div className="wm-y-gridline">
-                <span>2000</span>
+                <span>{Math.round((chartScaleMax * 2) / 3)}</span>
               </div>
               <div className="wm-y-gridline">
-                <span>1000</span>
+                <span>{Math.round(chartScaleMax / 3)}</span>
               </div>
               <div className="wm-y-gridline" />
             </div>
@@ -360,11 +439,11 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
                   <div className="wm-bar-pair">
                     <div
                       className="wm-bar-seg wm-bar-seg--received"
-                      style={{ height: `${Math.min(198, Math.round((item.received / 3000) * 198))}px` }}
+                      style={{ height: `${Math.max(item.received > 0 ? 6 : 0, Math.min(198, Math.round((item.received / chartScaleMax) * 198)))}px` }}
                     />
                     <div
                       className="wm-bar-seg wm-bar-seg--issued"
-                      style={{ height: `${Math.min(198, Math.round((item.issued / 3000) * 198))}px` }}
+                      style={{ height: `${Math.max(item.issued > 0 ? 6 : 0, Math.min(198, Math.round((item.issued / chartScaleMax) * 198)))}px` }}
                     />
                   </div>
                   <span className="wm-bar-day-label">{item.day}</span>
@@ -388,81 +467,103 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           </div>
 
           <div className="wm-alerts-stack">
-            <button
-              type="button"
-              className="wm-alert-tile"
-              onClick={() => onNavigate('requests')}
-            >
-              <img
-                src="/figma-assets/warehouse/alert-po.svg"
-                alt=""
-                className="wm-alert-tile-icon"
-              />
-              <div className="wm-alert-tile-body">
-                <strong>Purchase Order Confirmed</strong>
-                <small>
-                  <WarehouseIcon name="clock" size={11} /> 5 min ago
-                </small>
-              </div>
-              <span className="wm-alert-review-tag">Review</span>
-            </button>
+            {isRealMode ? (
+              realAlerts.map((alert) => (
+                <button
+                  key={alert.key}
+                  type="button"
+                  className="wm-alert-tile"
+                  onClick={() => onNavigate(alert.page)}
+                >
+                  <img src={alert.icon} alt="" className="wm-alert-tile-icon" />
+                  <div className="wm-alert-tile-body">
+                    <strong>{alert.title}</strong>
+                    <small>
+                      <WarehouseIcon name="clock" size={11} /> {alert.meta}
+                    </small>
+                  </div>
+                  <span className="wm-alert-review-tag">Review</span>
+                </button>
+              ))
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="wm-alert-tile"
+                  onClick={() => onNavigate('requests')}
+                >
+                  <img
+                    src="/figma-assets/warehouse/alert-po.svg"
+                    alt=""
+                    className="wm-alert-tile-icon"
+                  />
+                  <div className="wm-alert-tile-body">
+                    <strong>Purchase Order Confirmed</strong>
+                    <small>
+                      <WarehouseIcon name="clock" size={11} /> 5 min ago
+                    </small>
+                  </div>
+                  <span className="wm-alert-review-tag">Review</span>
+                </button>
 
-            <button
-              type="button"
-              className="wm-alert-tile"
-              onClick={() => onNavigate('exceptions')}
-            >
-              <img
-                src="/figma-assets/warehouse/alert-fragile.svg"
-                alt=""
-                className="wm-alert-tile-icon"
-              />
-              <div className="wm-alert-tile-body">
-                <strong>Damaged Goods Reported</strong>
-                <small>
-                  <WarehouseIcon name="clock" size={11} /> 18 min ago
-                </small>
-              </div>
-              <span className="wm-alert-review-tag">Review</span>
-            </button>
+                <button
+                  type="button"
+                  className="wm-alert-tile"
+                  onClick={() => onNavigate('exceptions')}
+                >
+                  <img
+                    src="/figma-assets/warehouse/alert-fragile.svg"
+                    alt=""
+                    className="wm-alert-tile-icon"
+                  />
+                  <div className="wm-alert-tile-body">
+                    <strong>Damaged Goods Reported</strong>
+                    <small>
+                      <WarehouseIcon name="clock" size={11} /> 18 min ago
+                    </small>
+                  </div>
+                  <span className="wm-alert-review-tag">Review</span>
+                </button>
 
-            <button
-              type="button"
-              className="wm-alert-tile"
-              onClick={() => onNavigate('adjustments')}
-            >
-              <img
-                src="/figma-assets/warehouse/alert-adj.svg"
-                alt=""
-                className="wm-alert-tile-icon"
-              />
-              <div className="wm-alert-tile-body">
-                <strong>Warehouse Adjustments</strong>
-                <small>
-                  <WarehouseIcon name="clock" size={11} /> 45 min ago
-                </small>
-              </div>
-              <span className="wm-alert-review-tag">Review</span>
-            </button>
+                <button
+                  type="button"
+                  className="wm-alert-tile"
+                  onClick={() => onNavigate('adjustments')}
+                >
+                  <img
+                    src="/figma-assets/warehouse/alert-adj.svg"
+                    alt=""
+                    className="wm-alert-tile-icon"
+                  />
+                  <div className="wm-alert-tile-body">
+                    <strong>Warehouse Adjustments</strong>
+                    <small>
+                      <WarehouseIcon name="clock" size={11} /> 45 min ago
+                    </small>
+                  </div>
+                  <span className="wm-alert-review-tag">Review</span>
+                </button>
 
-            <button
-              type="button"
-              className="wm-alert-tile"
-              onClick={() => onNavigate('adjustments')}
-            >
-              <img
-                src="/figma-assets/warehouse/alert-variance.svg"
-                alt=""
-                className="wm-alert-tile-icon"
-              />
-              <div className="wm-alert-tile-body">
-                <strong>Stock Count Variances</strong>
-                <small>
-                  <WarehouseIcon name="clock" size={11} /> 1 h ago
-                </small>
-              </div>
-              <span className="wm-alert-review-tag">Review</span>
-            </button>
+                <button
+                  type="button"
+                  className="wm-alert-tile"
+                  onClick={() => onNavigate('adjustments')}
+                >
+                  <img
+                    src="/figma-assets/warehouse/alert-variance.svg"
+                    alt=""
+                    className="wm-alert-tile-icon"
+                  />
+                  <div className="wm-alert-tile-body">
+                    <strong>Stock Count Variances</strong>
+                    <small>
+                      <WarehouseIcon name="clock" size={11} /> 1 h ago
+                    </small>
+                  </div>
+                  <span className="wm-alert-review-tag">Review</span>
+                </button>
+              </>
+            )}
           </div>
 
           <button
@@ -490,12 +591,12 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             className="wm-supporting-icon"
           />
           <div className="wm-supporting-body">
-            <h4>Today's Movements</h4>
+            <h4>Today&apos;s Movements</h4>
             <div className="wm-supporting-val-row">
-              <span className="wm-supporting-val wm-supporting-val--olive">87</span>
+              <span className="wm-supporting-val wm-supporting-val--olive">{isRealMode ? logs.length : 87}</span>
               <div className="wm-supporting-delta">
-                <strong>↑ 10%</strong>
-                <small>than yesterday</small>
+                <strong>{isRealMode ? 'Live' : '↑ 10%'}</strong>
+                <small>{isRealMode ? 'logged events' : 'than yesterday'}</small>
               </div>
             </div>
           </div>
@@ -515,10 +616,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           <div className="wm-supporting-body">
             <h4>Stock Accuracy</h4>
             <div className="wm-supporting-val-row">
-              <span className="wm-supporting-val wm-supporting-val--teal">98.4%</span>
+              <span className="wm-supporting-val wm-supporting-val--teal">{isRealMode ? `${liveAccuracyPct}%` : '98.4%'}</span>
               <div className="wm-supporting-delta">
-                <strong>↑ 22%</strong>
-                <small>within 7 days</small>
+                <strong>{isRealMode ? 'Verified' : '↑ 22%'}</strong>
+                <small>{isRealMode ? 'SKUs balanced' : 'within 7 days'}</small>
               </div>
             </div>
           </div>
@@ -538,10 +639,12 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           <div className="wm-supporting-body">
             <h4>Branches Served</h4>
             <div className="wm-supporting-val-row">
-              <span className="wm-supporting-val wm-supporting-val--teal">06</span>
+              <span className="wm-supporting-val wm-supporting-val--teal">
+                {isRealMode ? String(liveBranchesCount).padStart(2, '0') : '06'}
+              </span>
               <div className="wm-supporting-delta">
-                <strong>↑ 20%</strong>
-                <small>new branches</small>
+                <strong>{isRealMode ? 'Active' : '↑ 20%'}</strong>
+                <small>{isRealMode ? 'branch hubs' : 'new branches'}</small>
               </div>
             </div>
           </div>

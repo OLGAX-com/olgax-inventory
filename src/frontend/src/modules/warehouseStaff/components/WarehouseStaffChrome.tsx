@@ -118,7 +118,7 @@ export function WarehouseStaffHeader({
   onNavigate: (p: WarehouseStaffPage) => void
   onMenu: () => void
 }) {
-  const { profile, notifications, unreadCount, markNotificationsAllRead, dismissNotification } =
+  const { profile, products, notifications, unreadCount, markNotificationsAllRead, dismissNotification } =
     useWarehouseStaff()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -136,8 +136,14 @@ export function WarehouseStaffHeader({
     return () => window.removeEventListener('keydown', handleShortcut)
   }, [])
 
-  const suggestions = search.trim()
-    ? navigationMenu.filter((x) => x.label.toLowerCase().includes(search.toLowerCase()))
+  const q = search.trim().toLowerCase()
+  const suggestions = q
+    ? navigationMenu.filter((x) => x.label.toLowerCase().includes(q)).slice(0, 4)
+    : []
+  const skuMatches = q
+    ? products
+        .filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q))
+        .slice(0, 3)
     : []
 
   return (
@@ -163,7 +169,7 @@ export function WarehouseStaffHeader({
         />
         <kbd>Ctrl+S</kbd>
 
-        {suggestions.length > 0 && (
+        {(suggestions.length > 0 || skuMatches.length > 0) && (
           <div className="ws-search-dropdown">
             {suggestions.map((item) => (
               <button
@@ -176,6 +182,19 @@ export function WarehouseStaffHeader({
               >
                 <span>{item.label}</span>
                 <small style={{ color: 'var(--ws-muted)' }}>Warehouse Page</small>
+              </button>
+            ))}
+            {skuMatches.map((sku) => (
+              <button
+                type="button"
+                key={sku.sku}
+                onClick={() => {
+                  onNavigate('scan')
+                  setSearch('')
+                }}
+              >
+                <span>{sku.name} ({sku.sku})</span>
+                <small style={{ color: 'var(--ws-muted)' }}>{sku.stock} units · Scan</small>
               </button>
             ))}
           </div>

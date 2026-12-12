@@ -1016,7 +1016,7 @@ public sealed class WarehouseWorkflowService(
                 palette[i % palette.Length]))
             .ToList();
 
-        var days = normalizedPeriod.Contains("7", StringComparison.OrdinalIgnoreCase) ? 7 : 7;
+        var days = normalizedPeriod.Contains("10", StringComparison.OrdinalIgnoreCase) ? 10 : 7;
         var movementSeries = new List<WarehouseReportDayDto>(days);
         for (int offset = days - 1; offset >= 0; offset--)
         {
