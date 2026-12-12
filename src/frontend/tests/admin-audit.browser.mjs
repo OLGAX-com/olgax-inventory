@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { demoPassword, demoUsers } from '../src/services/mock/data/demoUsers.ts'
-import { adminAuditAssets } from '../src/modules/admin/auditAssets.ts'
+import { adminAuditAssets } from '../src/modules/admin/assets/auditAssets.ts'
 import { launchTestBrowser } from './playwright-browser.mjs'
 
 const admin = demoUsers.find(user => user.role === 'Admin')

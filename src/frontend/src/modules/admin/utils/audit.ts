@@ -1,5 +1,5 @@
-import { auditEventTypes, auditPeriods } from '../auditTypes.ts'
-import type { AuditEvent, AuditFilters } from '../auditTypes.ts'
+import { auditEventTypes, auditPeriods } from '../types/auditTypes.ts'
+import type { AuditEvent, AuditFilters } from '../types/auditTypes.ts'
 
 export const emptyAuditFilters: AuditFilters = { search: '', type: '', period: '7' }
 export const auditPageSize = 5

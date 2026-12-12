@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BranchIcon } from '../components/BranchIcon'
 import type { Entry, Stock, Workspace } from './branchApi'
-import '../branch-notifications.css'
+import '../styles/branch-notifications.css'
 
 export function ManagerNotifications({ data, issues, low, theme, read, busy, deliveryPreview }: {
   data?: Workspace; issues: Entry[]; low: Stock[]; theme:'light'|'dark'; read:()=>void; busy:boolean; deliveryPreview?:ReactNode

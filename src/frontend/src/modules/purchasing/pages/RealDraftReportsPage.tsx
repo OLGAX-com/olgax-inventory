@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../domain'
+import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
 import { downloadCsv, dateLabel } from '../utils/workspace'

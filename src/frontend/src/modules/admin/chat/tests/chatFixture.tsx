@@ -9,8 +9,8 @@ import type { AdminChatView, AdminPrivateChatService } from '../types'
 import type { Session } from '../../../../services/auth'
 import '../../../../App.css'
 import '../../../../index.css'
-import '../../admin.css'
-import '../../access.css'
+import '../../styles/admin.css'
+import '../../styles/access.css'
 
 const scenario = new URLSearchParams(location.search).get('scenario')
 const user = { id: 'demo-Admin', username: 'himath.kaveesha', roles: scenario === 'unauthorized' ? ['Supplier'] : ['Admin'] }

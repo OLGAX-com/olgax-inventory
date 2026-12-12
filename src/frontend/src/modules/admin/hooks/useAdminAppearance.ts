@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import type { AppearanceMode } from '../settingsTypes'
+import type { AppearanceMode } from '../types/settingsTypes'
 import { resolveAppearance } from '../utils/settings'
 
 export function useAdminAppearance(theme: DashboardTheme, onThemeChange: (theme: DashboardTheme) => void) {

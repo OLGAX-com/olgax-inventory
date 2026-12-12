@@ -1,4 +1,4 @@
-import type { Theme } from '../types'
+import type { Theme } from '../types/types'
 
 const assets = import.meta.glob('../assets/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 export function FigmaIcon({ name, theme, mobile = false, className = '' }: { name: string; theme: Theme; mobile?: boolean; className?: string }) {

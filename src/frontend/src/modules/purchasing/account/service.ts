@@ -1,5 +1,5 @@
-import type { DemoStorage } from '../domain.ts'
-import type { Theme } from '../types.ts'
+import type { DemoStorage } from '../types/domain.ts'
+import type { Theme } from '../types/types.ts'
 import { genders, initialAccount, provinces, type DemoAccount } from './model.ts'
 
 export const ACCOUNT_STORAGE_PREFIX = 'aurevix.purchasing.account.demo.v1.'

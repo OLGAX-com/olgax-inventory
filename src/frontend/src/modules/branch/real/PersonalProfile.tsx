@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { StaffProfileView } from '../../branchStaff/pages/Profile'
+import { StaffProfileView } from '../../branch-staff/pages/Profile'
 import { ManagerEmploymentSection } from './ManagerEmploymentSection'
 import { ProfileView } from '../pages/ProfilePage'
 import type { Profile } from '../data/portalData'

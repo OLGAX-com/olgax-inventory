@@ -114,7 +114,7 @@ Compared with the feature branch working tree including the pending employment a
 | Created | `src/frontend/src/modules/branch/real/managerRecords.ts` |
 | Created | `src/frontend/src/modules/branch/real/preview/ManagerPreview.tsx` |
 | Created | `src/frontend/src/modules/branch/real/preview/fulfilment.ts` |
-| Modified | `src/frontend/src/modules/branch/real/real.css` |
+| Modified | `src/frontend/src/modules/branch/styles/real.css` |
 | Created | `src/frontend/tests/branch-manager-layout.browser.mjs` |
 | Created | `src/frontend/tests/branch-manager-reconstruction.test.ts` |
 | Modified | `src/frontend/vite.config.ts` |

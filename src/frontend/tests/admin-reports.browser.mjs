@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
-import { adminReportAssets } from '../src/modules/admin/reportAssets.ts'
+import { adminReportAssets } from '../src/modules/admin/assets/reportAssets.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)

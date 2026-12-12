@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../domain'
+import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
 import { ActionBar, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
 import { dateLabel, supplierName, warehouseName } from '../utils/workspace'
 import { filterRealDrafts, getRealDraftMetrics } from '../utils/realDashboard'

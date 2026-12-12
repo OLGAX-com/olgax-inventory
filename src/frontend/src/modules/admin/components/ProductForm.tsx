@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import type { AdminProductService, CatalogOption, CatalogProduct, CatalogSnapshot, ProductInput, VariantInput } from '../productTypes'
-import { productStatuses } from '../productTypes'
+import type { AdminProductService, CatalogOption, CatalogProduct, CatalogSnapshot, ProductInput, VariantInput } from '../types/productTypes'
+import { productStatuses } from '../types/productTypes'
 import { emptyProductInput, ProductValidationError, validateProduct, validateVariants } from '../utils/products'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
 

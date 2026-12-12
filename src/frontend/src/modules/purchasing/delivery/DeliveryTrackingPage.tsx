@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PageProps } from '../pages/pageTypes'
-import type { Theme } from '../types'
+import type { Theme } from '../types/types'
 import { Panel } from '../components/WorkspaceUI'
 import { FeedbackDialog } from '../components/FeedbackDialog'
 import { FigmaIcon } from '../components/FigmaIcon'

@@ -48,6 +48,7 @@ public class ApplicationDbContext
     {
         base.OnModelCreating(builder);
         BranchModel.Configure(builder);
+        builder.Entity<ApplicationUser>().Property(user => user.AccountSetup).HasDefaultValue(AccountSetupState.Complete);
         builder.Entity<ApplicationUser>().Property(user => user.IsActive).HasDefaultValue(true);
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail)
             .HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique").IsUnique()
@@ -393,7 +394,7 @@ public class ApplicationDbContext
                 nameof(ApplicationUser.PasswordHash), nameof(ApplicationUser.TwoFactorEnabled),
                 nameof(ApplicationUser.UserName), nameof(ApplicationUser.LockoutEnd),
                 nameof(ApplicationUser.Email), nameof(ApplicationUser.NormalizedEmail),
-                nameof(ApplicationUser.EmailConfirmed)
+                nameof(ApplicationUser.EmailConfirmed), nameof(ApplicationUser.AccountSetup)
             }.Any(property => entry.Property(property).IsModified &&
                 !Equals(entry.Property(property).OriginalValue, entry.Property(property).CurrentValue)))
             .Select(entry => entry.Entity.Id).ToHashSet();

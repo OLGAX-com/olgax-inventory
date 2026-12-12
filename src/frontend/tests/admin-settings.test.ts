@@ -2,15 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
 import { createAdminSettingsService } from '../src/modules/admin/services/adminSettingsService.ts'
-import { demoSettings } from '../src/modules/admin/mocks/settingsData.ts'
+import { demoSettings } from '../src/modules/admin/data/mocks/settingsData.ts'
 import { passwordUnavailableMessage, resolveAppearance, settingsDirty, SettingsValidationError, validatePassword, validateProfile, validateRealProfile, validateSettings } from '../src/modules/admin/utils/settings.ts'
-import { notificationPreferences } from '../src/modules/admin/settingsTypes.ts'
-import { adminSettingsAssets } from '../src/modules/admin/settingsAssets.ts'
+import { notificationPreferences } from '../src/modules/admin/types/settingsTypes.ts'
+import { adminSettingsAssets } from '../src/modules/admin/assets/settingsAssets.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
 import { createAdminProductService } from '../src/modules/admin/services/adminProductService.ts'
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
 import type { DemoSession, RealSession } from '../src/services/auth.ts'
-import type { AccountSettingsData } from '../src/modules/admin/settingsTypes.ts'
+import type { AccountSettingsData } from '../src/modules/admin/types/settingsTypes.ts'
 import { AuthServiceError } from '../src/services/auth.ts'
 
 const session = (): DemoSession => ({ mode: 'demo', user: { id: 'demo-admin-settings', username: 'demo-fixture', roles: ['Admin'] } })
@@ -155,7 +155,7 @@ test('Settings routing preserves all existing destinations and does not create A
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.match(app, /session && session\.user\.roles\.includes\('Admin'\)/)
   assert.match(app, /sessionRef\.current !== expectedSession/)
-  const adminDashboard = await readFile(new URL('../src/modules/admin/AdminDashboard.tsx', import.meta.url), 'utf8')
+  const adminDashboard = await readFile(new URL('../src/modules/admin/pages/AdminDashboard.tsx', import.meta.url), 'utf8')
   assert.match(adminDashboard, /onSessionEnded\?\.\(session\)/)
   const auth = await readFile(new URL('../src/services/api/authService.ts', import.meta.url), 'utf8')
   assert.match(auth, /checkAdminAccess\(reply\.accessToken\)/)

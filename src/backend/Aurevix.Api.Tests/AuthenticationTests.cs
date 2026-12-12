@@ -339,7 +339,8 @@ public class AuthenticationTests
             "20261204134651_PurchasingQuotationCapture",
             "20261204150612_PurchasingUserPreferences",
             "20261208192735_AddBranchWorkspace",
-            "20261210174814_AddBranchManagerEmployment"
+            "20261210174814_AddBranchManagerEmployment",
+            "20261212063036_RequireAccountSetup"
         }, database.Database.GetMigrations());
     }
 
@@ -388,17 +389,18 @@ public class AuthenticationTests
             VALUES ({id}, 'upgrade-test', 'UPGRADE-TEST', false, false, false, true, 0)
             """);
         await database.GetService<IMigrator>().MigrateAsync("20261129091412_AuthenticationAuditEvents");
-        Assert.True((await database.Users.SingleAsync(user => user.Id == id)).IsActive);
+        Assert.True(await database.Users.Where(user => user.Id == id).Select(user => user.IsActive).SingleAsync());
         Assert.Empty(await database.AuthenticationSessions.ToListAsync());
-        Assert.Null((await database.Users.SingleAsync(user => user.Id == id)).FullName);
+        Assert.Null(await database.Users.Where(user => user.Id == id).Select(user => user.FullName).SingleAsync());
         var fullNameColumn = await database.Database.SqlQuery<string>($"""
             SELECT data_type || ':' || is_nullable || ':' || character_maximum_length
             AS "Value" FROM information_schema.columns
             WHERE table_name = 'AspNetUsers' AND column_name = 'FullName'
             """).SingleAsync();
         Assert.Equal("character varying:YES:120", fullNameColumn);
-        var preserved = await database.Users.SingleAsync(user => user.Id == id);
-        preserved.FullName = "Pre-audit account";
+        // Project only columns present at this historical migration.
+        await database.Users.Where(user => user.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(user => user.FullName, "Pre-audit account"));
         var sessionId = new string('A', 64);
         database.AuthenticationSessions.Add(new AuthenticationSession
         {
@@ -433,6 +435,7 @@ public class AuthenticationTests
         Assert.Equal("Pre-audit account", (await database.Users.SingleAsync(user => user.Id == id)).FullName);
         Assert.Equal(sessionId, (await database.AuthenticationSessions.SingleAsync()).Id);
         Assert.Equal("LoginSucceeded", (await database.AuditEvents.SingleAsync()).Code);
+        Assert.Equal(AccountSetupState.Complete, (await database.Users.SingleAsync(user => user.Id == id)).AccountSetup);
         Assert.Equal(challengeId, (await database.VerificationChallenges.SingleAsync()).Id);
         Assert.Equal(ticketId, (await database.PasswordResetTickets.SingleAsync()).Id);
         factory.Dispose();

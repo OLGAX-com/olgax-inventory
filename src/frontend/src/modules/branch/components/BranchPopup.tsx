@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import '../branch-popups.css'
+import '../styles/branch-popups.css'
 
 import { POPUP_EVENT } from './branchPopupEvents'
 import type { BranchPopup } from './branchPopupTypes'

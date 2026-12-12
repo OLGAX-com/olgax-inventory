@@ -84,6 +84,7 @@ public partial class Program
         builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email:Smtp"));
         builder.Services.Configure<RecoverySettings>(builder.Configuration.GetSection("Email:PasswordRecovery"));
         builder.Services.AddScoped<RecoveryService>();
+        builder.Services.AddScoped<VerificationCodeService>();
         builder.Services.AddScoped<EmailVerificationService>();
         if (builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddSingleton<IAurevixEmailSender, TestEmailSender>();
@@ -140,7 +141,8 @@ public partial class Program
                     OnTokenValidated = async context =>
                     {
                         var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
-                        if (!await sessions.ValidateAsync(context.Principal!, context.HttpContext.RequestAborted))
+                        var allowSetup = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<AllowSetupAttribute>() != null;
+                        if (!await sessions.ValidateAsync(context.Principal!, context.HttpContext.RequestAborted, allowSetup))
                             context.Fail("Invalid authentication session.");
                     }
                 };
@@ -166,6 +168,12 @@ public partial class Program
                     {
                         PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
                         AutoReplenishment = true
+                    }));
+            options.AddPolicy(AuthenticationPolicies.VerificationRateLimit, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30, Window = TimeSpan.FromMinutes(5), QueueLimit = 0
                     }));
             options.AddPolicy(AuthenticationPolicies.PasswordChangeRateLimit, context =>
                 RateLimitPartition.GetFixedWindowLimiter(

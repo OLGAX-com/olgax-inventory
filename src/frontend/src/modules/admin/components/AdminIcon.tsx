@@ -1,12 +1,12 @@
-import { adminAssets, type AdminIconName } from '../assets'
-import { adminAccessAssets, type AdminAccessIconName } from '../accessAssets'
-import { adminProductAssets, type AdminProductIconName } from '../productAssets'
-import { adminReferenceAssets, type AdminReferenceIconName } from '../referenceAssets'
-import { adminSettingsAssets, type AdminSettingsIconName } from '../settingsAssets'
+import { adminAssets, type AdminIconName } from '../assets/assets'
+import { adminAccessAssets, type AdminAccessIconName } from '../assets/accessAssets'
+import { adminProductAssets, type AdminProductIconName } from '../assets/productAssets'
+import { adminReferenceAssets, type AdminReferenceIconName } from '../assets/referenceAssets'
+import { adminSettingsAssets, type AdminSettingsIconName } from '../assets/settingsAssets'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import { adminLocationAssets, type AdminLocationIconName } from '../locationAssets'
-import { adminReportAssets, type AdminReportIconName } from '../reportAssets'
-import { adminAuditAssets, type AdminAuditIconName } from '../auditAssets'
+import { adminLocationAssets, type AdminLocationIconName } from '../assets/locationAssets'
+import { adminReportAssets, type AdminReportIconName } from '../assets/reportAssets'
+import { adminAuditAssets, type AdminAuditIconName } from '../assets/auditAssets'
 
 export function AdminIcon({ name, className = '', theme }: { name: AdminIconName | AdminAccessIconName | AdminProductIconName | AdminReferenceIconName | AdminSettingsIconName | AdminLocationIconName | AdminReportIconName | AdminAuditIconName; className?: string; theme?: DashboardTheme }) {
   const asset = name in adminAuditAssets ? adminAuditAssets[name as AdminAuditIconName][theme ?? 'light']

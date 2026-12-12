@@ -1,7 +1,7 @@
 import { AuthServiceError, type DemoSession, type RealSession, type Session } from '../../../services/auth.ts'
-import { auditEventTypes } from '../auditTypes.ts'
-import type { AdminAuditService, AuditEvent, DemoAuditService, RealAuditService } from '../auditTypes.ts'
-import { auditData } from '../mocks/auditData.ts'
+import { auditEventTypes } from '../types/auditTypes.ts'
+import type { AdminAuditService, AuditEvent, DemoAuditService, RealAuditService } from '../types/auditTypes.ts'
+import { auditData } from '../data/mocks/auditData.ts'
 
 function toEvent(value: unknown): AuditEvent {
   if (!value || typeof value !== 'object') throw new Error('The audit record response was invalid.')

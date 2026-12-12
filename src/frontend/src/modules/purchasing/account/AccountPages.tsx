@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Theme } from '../types'
+import type { Theme } from '../types/types'
 import { ageFromBirth, validateAccount, type DemoAccount } from './model'
 import { ProfilePage, SettingsPage } from '../../shared'
 

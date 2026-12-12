@@ -1,4 +1,4 @@
-import type { PurchasingData } from '../domain.ts'
+import type { PurchasingData } from '../types/domain.ts'
 import { deliveryFixtures } from './fixtures.ts'
 import type { DeliveryRecord, DeliveryTrackingService } from './types.ts'
 

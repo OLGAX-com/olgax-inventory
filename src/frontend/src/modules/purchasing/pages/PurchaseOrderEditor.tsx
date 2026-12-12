@@ -1,6 +1,6 @@
 import { useState, useEffect, type FormEvent, type ReactNode } from 'react'
 import type { PageProps } from './pageTypes'
-import type { DraftInput } from '../domain'
+import type { DraftInput } from '../types/domain'
 import { Panel, Information, DefinitionList, Badge } from '../components/WorkspaceUI'
 import { DraftValidationError, draftSubtotal, priceToCents, validateDraft, validateRealDraft } from '../utils/drafts'
 import { formatLkr } from '../utils/dashboard'

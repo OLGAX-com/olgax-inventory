@@ -56,14 +56,14 @@ Frontend paths below are relative to `src/frontend/`:
 
 | Files | Purpose |
 | --- | --- |
-| `src/modules/admin/AdminAuditLogs.tsx` | A09 filters, history, pagination and selection |
+| `src/modules/admin/pages/AdminAuditLogs.tsx` | A09 filters, history, pagination and selection |
 | `src/modules/admin/components/AuditRecordDetails.tsx` | Read-only details and available comparison |
-| `src/modules/admin/auditTypes.ts`, `utils/audit.ts` | Typed records, timestamp filtering and selection helpers |
-| `src/modules/admin/mocks/auditData.ts`, `services/adminAuditService.ts` | Static fictional dataset and guarded read-only service |
-| `src/modules/admin/audit.css`, `auditAssets.ts` | Scoped responsive themes and asset mapping |
+| `src/modules/admin/types/auditTypes.ts`, `utils/audit.ts` | Typed records, timestamp filtering and selection helpers |
+| `src/modules/admin/data/mocks/auditData.ts`, `services/adminAuditService.ts` | Static fictional dataset and guarded read-only service |
+| `src/modules/admin/styles/audit.css`, `auditAssets.ts` | Scoped responsive themes and asset mapping |
 | `public/figma-assets/admin/audit/*.svg` | Six exact Figma exports |
-| `src/modules/admin/AdminDashboard.tsx`, `accessTypes.ts`, `utils/access.ts` | Session view/service and exact audit route |
-| `src/modules/admin/AdminReports.tsx` | Functional A10 → A09 button |
+| `src/modules/admin/pages/AdminDashboard.tsx`, `accessTypes.ts`, `utils/access.ts` | Session view/service and exact audit route |
+| `src/modules/admin/pages/AdminReports.tsx` | Functional A10 → A09 button |
 | `src/modules/admin/components/AdminChrome.tsx`, `AdminIcon.tsx` | Reports parent highlighting and additional icon mappings |
 | `tests/admin-audit.test.ts`, `admin-audit.browser.mjs` | New A09 unit/browser coverage |
 | `tests/admin-reports.browser.mjs`, `admin-reports.test.ts`, `admin-settings.test.ts` | Update A09 navigation/route expectations while retaining regression coverage |

@@ -1,5 +1,5 @@
-import type { AccountSettingsData, AppearanceMode, PasswordInput, SettingsProfile } from '../settingsTypes.ts'
-import { appearanceModes, notificationPreferences } from '../settingsTypes.ts'
+import type { AccountSettingsData, AppearanceMode, PasswordInput, SettingsProfile } from '../types/settingsTypes.ts'
+import { appearanceModes, notificationPreferences } from '../types/settingsTypes.ts'
 
 export const passwordUnavailableMessage = 'Password changes are unavailable: no authenticated password-change endpoint is integrated. Your current password was not verified and no password was changed.'
 export class SettingsValidationError extends Error {

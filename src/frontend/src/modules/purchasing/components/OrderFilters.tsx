@@ -1,4 +1,4 @@
-import { orderStatuses, type OrderFilters as Filters, type SupplierSummary } from '../types'
+import { orderStatuses, type OrderFilters as Filters, type SupplierSummary } from '../types/types'
 
 export function OrderFilters({ filters, suppliers, months, onChange, prefix }: {
   filters: Filters; suppliers: SupplierSummary[]; months: string[]; onChange: (filters: Filters) => void; prefix: string

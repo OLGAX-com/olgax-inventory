@@ -22,7 +22,7 @@ test('staff shared profile, settings and chat render role data without manager-o
   const css = registerSsrHooks()
   t.after(() => css.deregister())
   const options = { parentURL: import.meta.url, tsconfig: './tsconfig.app.json' }
-  const { StaffProfileView } = await tsImport('../src/modules/branchStaff/pages/Profile.tsx', options)
+  const { StaffProfileView } = await tsImport('../src/modules/branch-staff/pages/Profile.tsx', options)
   const { BranchWorkflow } = await tsImport('../src/modules/branch/real/BranchWorkflow.tsx', options)
   const { BranchChat } = await tsImport('../src/modules/branch/real/BranchChat.tsx', options)
   const { PasswordSettings } = await tsImport('../src/modules/branch/real/PasswordSettings.tsx', options)

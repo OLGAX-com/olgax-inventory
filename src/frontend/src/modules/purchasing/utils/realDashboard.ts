@@ -1,4 +1,4 @@
-import type { PurchasingData, PurchaseOrder } from '../domain'
+import type { PurchasingData, PurchaseOrder } from '../types/domain'
 
 export function filterRealDrafts(data: PurchasingData, search: string, supplierId = ''): PurchaseOrder[] {
   const term = search.trim().toLocaleLowerCase()

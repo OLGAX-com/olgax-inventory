@@ -1,5 +1,5 @@
-import type { CatalogProduct, CatalogSnapshot, ProductFilters, ProductInput, VariantInput } from '../productTypes.ts'
-import { productStatuses } from '../productTypes.ts'
+import type { CatalogProduct, CatalogSnapshot, ProductFilters, ProductInput, VariantInput } from '../types/productTypes.ts'
+import { productStatuses } from '../types/productTypes.ts'
 
 export const emptyProductFilters: ProductFilters = { categoryId: '', status: '', variants: '' }
 export const emptyProductInput: ProductInput = { name: '', sku: '', categoryId: '', brandId: '', supplierId: '', baseUnitId: '', packaging: '', status: 'Active' }

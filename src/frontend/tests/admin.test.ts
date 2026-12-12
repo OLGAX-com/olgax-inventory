@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
-import { adminAssets } from '../src/modules/admin/assets.ts'
+import { adminAssets } from '../src/modules/admin/assets/assets.ts'
 import { createAdminDashboardService } from '../src/modules/admin/services/adminDashboardService.ts'
 
 test('Admin demo data is isolated, network independent, and never returned in real mode', async () => {

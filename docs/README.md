@@ -58,3 +58,7 @@ For the session-only Admin messaging demo, registered recipients, privacy bounda
 For read-only fictional audit history and reciprocal Reports navigation, see [Admin Audit & Activity Logs](admin-audit-logs.md).
 
 For reusable role-neutral portal UI, current role integration status, and safe adapter guidance, see [Shared Portal Modules](shared-portal-modules.md).
+
+For the current code organization and role-to-domain mapping, see [Project Structure](project-structure.md).
+
+For the source-archive review, duplicate-code findings, structural cleanup and verification limits, see [Code Review & Structure Cleanup](code-review-2026-12-12.md).

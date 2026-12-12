@@ -57,13 +57,13 @@ Paths below are relative to `src/frontend/`, except documentation:
 
 | Files | Purpose |
 | --- | --- |
-| `src/modules/admin/AdminLocations.tsx` | A06 hierarchy, directories, counts and dialog coordination |
+| `src/modules/admin/pages/AdminLocations.tsx` | A06 hierarchy, directories, counts and dialog coordination |
 | `src/modules/admin/components/LocationForm.tsx`, `LocationDialogs.tsx` | Add/Edit/parent forms, context menus, details and review-only workflows |
-| `src/modules/admin/locationTypes.ts`, `utils/locations.ts` | Typed contracts, validation, hierarchy and counts |
-| `src/modules/admin/mocks/locationData.ts`, `services/adminLocationService.ts` | Isolated demo fixtures/service and Real/Admin guards |
-| `src/modules/admin/locations.css`, `locationAssets.ts` | Scoped responsive themes and exact Figma asset mapping |
+| `src/modules/admin/types/locationTypes.ts`, `utils/locations.ts` | Typed contracts, validation, hierarchy and counts |
+| `src/modules/admin/data/mocks/locationData.ts`, `services/adminLocationService.ts` | Isolated demo fixtures/service and Real/Admin guards |
+| `src/modules/admin/styles/locations.css`, `locationAssets.ts` | Scoped responsive themes and exact Figma asset mapping |
 | `public/figma-assets/admin/locations/*.svg` | Ten downloaded Figma SVGs |
-| `src/modules/admin/AdminDashboard.tsx`, `accessTypes.ts`, `utils/access.ts` | Session-scoped service and local route integration |
+| `src/modules/admin/pages/AdminDashboard.tsx`, `accessTypes.ts`, `utils/access.ts` | Session-scoped service and local route integration |
 | `src/modules/admin/components/AdminChrome.tsx`, `AdminIcon.tsx`, `AdminInsights.tsx` | Branches navigation, active icon, asset support and Quick Action |
 | `tests/admin-locations.test.ts`, `admin-locations.browser.mjs` | A06 service/domain and browser checks |
 | `tests/admin.browser.mjs` | Update disabled-action expectations now that Branches is implemented |

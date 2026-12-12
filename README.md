@@ -93,42 +93,47 @@ Access to protected functionality is controlled through role-based authorization
 
 ## 4. Project Structure
 
+The frontend is organized into seven role modules plus a shared presentation library. The backend is a modular API organized by business domain; Branch Manager/Staff and Warehouse Manager/Staff share their domain modules rather than duplicating data access and authorization code.
+
 ```text
 olgax-inventory/
-│
 ├── docs/
-│   └── dotnet10-upgrade.md
-│
 ├── src/
-│   │
-│   ├── backend/
-│   │   ├── Aurevix.Api/
-│   │   │   ├── Auth/
-│   │   │   ├── Controllers/
-│   │   │   ├── Data/
-│   │   │   │   └── Migrations/
-│   │   │   ├── Modules/
-│   │   │   ├── Properties/
-│   │   │   ├── Program.cs
-│   │   │   └── Aurevix.Api.csproj
-│   │   │
-│   │   └── Aurevix.Api.Tests/
-│   │
-│   └── frontend/
-│       ├── public/
-│       ├── src/
-│       │   ├── modules/
-│       │   ├── components/
-│       │   └── ...
-│       ├── tests/
-│       ├── package.json
-│       ├── package-lock.json
-│       ├── vite.config.ts
-│       └── index.html
-│
-├── .gitignore
+│   ├── frontend/
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   ├── components/
+│   │   │   ├── layouts/
+│   │   │   ├── services/
+│   │   │   └── modules/
+│   │   │       ├── admin/
+│   │   │       ├── branch/
+│   │   │       ├── branch-staff/
+│   │   │       ├── purchasing/
+│   │   │       ├── warehouse/
+│   │   │       ├── warehouse-staff/
+│   │   │       ├── supplier/
+│   │   │       └── shared/
+│   │   └── tests/
+│   └── backend/
+│       ├── Aurevix.Api/
+│       │   ├── Auth/
+│       │   ├── Common/
+│       │   ├── Data/
+│       │   │   ├── Development/
+│       │   │   ├── Migrations/
+│       │   │   └── Seeders/
+│       │   └── Modules/
+│       │       ├── Admin/
+│       │       ├── Branch/
+│       │       ├── Purchasing/
+│       │       ├── Supplier/
+│       │       └── Warehouse/
+│       └── Aurevix.Api.Tests/
 └── README.md
 ```
+
+See [Project Structure](docs/project-structure.md) for the role-to-domain map and folder responsibilities. See [Code Review & Structure Cleanup](docs/code-review-2026-12-12.md) for the changes and verification limits in this refactor.
 
 ---
 

@@ -1,4 +1,4 @@
-import type { AuditEvent } from '../auditTypes'
+import type { AuditEvent } from '../types/auditTypes'
 import { auditTimestamp } from '../utils/audit'
 
 export function AuditRecordDetails({ event, demo, loading, error, changedFields, onRetry }: {

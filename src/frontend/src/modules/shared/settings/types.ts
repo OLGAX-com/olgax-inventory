@@ -30,3 +30,17 @@ export type SharedSettingsAdapter = {
   message?: string
   onRetry?: () => void
 }
+export type EmailVerificationStatus = {
+  maskedEmail: string | null
+  emailConfirmed: boolean
+  codePending: boolean
+  resendCooldownSeconds: number
+  emailRegistered: boolean
+}
+
+export type EmailVerificationAdapter = {
+  accountId: string
+  status: (signal: AbortSignal) => Promise<EmailVerificationStatus>
+  send: (email?: string) => Promise<{ maskedEmail: string; resendCooldownSeconds: number }>
+  verify: (code: string, email?: string) => Promise<void>
+}

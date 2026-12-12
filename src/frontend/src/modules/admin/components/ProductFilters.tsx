@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { CatalogSnapshot, ProductFilters as Filters } from '../productTypes'
+import type { CatalogSnapshot, ProductFilters as Filters } from '../types/productTypes'
 import { emptyProductFilters } from '../utils/products'
 import { AccessField, AdminDialog } from './AccessUI'
 
