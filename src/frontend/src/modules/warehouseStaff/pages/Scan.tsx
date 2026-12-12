@@ -50,7 +50,9 @@ export function Scan() {
       setFeedbackModal({
         title: 'Product identified successfully!',
         badgeText: 'PRODUCT VERIFIED',
-        description: `Verified ${match.name} in Central Warehouse sample catalog.`,
+        description: isRealMode
+          ? `Verified ${match.name} in Central Warehouse live catalog.`
+          : `Verified ${match.name} in Central Warehouse sample catalog.`,
         summaryTitle: 'PRODUCT SPECIFICATION',
         details: (
           <>
@@ -176,25 +178,31 @@ export function Scan() {
         cards={[
           {
             title: 'PRODUCTS SCANNED',
-            value: '128',
-            caption: 'Recorded this shift',
+            value: isRealMode ? String(activities.length) : '128',
+            caption: isRealMode ? 'Recorded warehouse activity logs' : 'Recorded this shift',
             accentColor: '#2563eb',
           },
           {
             title: 'STOCK RECEIVED',
-            value: '30 units',
-            caption: 'Latest shipment receipt',
+            value: isRealMode
+              ? `${activities.filter((a) => a.status === 'Received').reduce((s, a) => s + a.qty, 0)} units`
+              : '30 units',
+            caption: isRealMode ? 'Live inbound & scan receipts' : 'Latest shipment receipt',
             accentColor: '#15803d',
           },
           {
             title: 'OPEN EXCEPTIONS',
-            value: String(exceptions.length).padStart(2, '0'),
+            value: String(
+              isRealMode ? exceptions.filter((e) => e.status !== 'Resolved').length : exceptions.length
+            ).padStart(2, '0'),
             caption: 'Damage / expiry flagged',
             accentColor: '#bd4850',
           },
           {
             title: 'PENDING PUTAWAY',
-            value: '12 units',
+            value: isRealMode
+              ? `${products.filter((p) => p.status === 'Awaiting Putaway').length} SKUs`
+              : '12 units',
             caption: 'Awaiting bin assignment',
             accentColor: '#a76813',
           },
@@ -304,7 +312,10 @@ export function Scan() {
         </WarehouseStaffPanel>
 
         {/* Right: Scanned Product Details (Figma 575:2549) */}
-        <WarehouseStaffPanel title="Scanned product details" description="Central Warehouse sample catalog">
+        <WarehouseStaffPanel
+          title="Scanned product details"
+          description={isRealMode ? 'Central Warehouse live catalog' : 'Central Warehouse sample catalog'}
+        >
           <div className="ws-product-hero">
             <div className="ws-product-hero-info">
               <div className="ws-product-hero-icon">{activeProduct.zoneEmoji}</div>

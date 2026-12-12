@@ -188,7 +188,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
 
       <WarehouseStaffPanel
         title="Recent warehouse activity"
-        description="Latest sample scans, movements and exception records"
+        description={isRealMode ? 'Live scans, movements and exception records' : 'Latest sample scans, movements and exception records'}
       >
         <div className="ws-table-container">
           <table className="ws-table">

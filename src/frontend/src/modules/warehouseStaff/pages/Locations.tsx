@@ -15,6 +15,7 @@ export function Locations() {
     isRealMode,
     realSummary,
     zones,
+    activities,
     refreshStaffWarehouse,
   } = useWarehouseStaff()
 
@@ -429,36 +430,72 @@ export function Locations() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>
-                  <strong>SKU-S14 · Sugar 1kg</strong>
-                </td>
-                <td>Zone C / Bin C02 → Zone C / Bin C06</td>
-                <td>40 units</td>
-                <td>
-                  <span className="ws-pill ws-pill--green">Confirmed</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>SKU-CL04 · Bio Clean Liquid</strong>
-                </td>
-                <td>Zone I / Bin I02 → Zone I / Bin I04</td>
-                <td>2 units</td>
-                <td>
-                  <span className="ws-pill ws-pill--green">Confirmed</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>SKU-FV01 · Fresh Carrots 1kg</strong>
-                </td>
-                <td>Receiving Bay A → Zone A / Bin A01</td>
-                <td>30 units</td>
-                <td>
-                  <span className="ws-pill ws-pill--green">Confirmed</span>
-                </td>
-              </tr>
+              {isRealMode ? (
+                relocationTasks.length > 0 ? (
+                  relocationTasks.map((task) => (
+                    <tr key={task.id}>
+                      <td>
+                        <strong>{task.sku} · {task.product}</strong>
+                      </td>
+                      <td>{task.sourceLocation} → {task.destLocation}</td>
+                      <td>{task.qty} units</td>
+                      <td>
+                        <span className={`ws-pill ${task.status === 'Completed' ? 'ws-pill--green' : 'ws-pill--amber'}`}>
+                          {task.status === 'Completed' ? 'Confirmed' : task.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : activities.length > 0 ? (
+                  activities.slice(0, 5).map((act) => (
+                    <tr key={act.id}>
+                      <td><strong>{act.sku} · {act.product}</strong></td>
+                      <td>{act.action} ({act.location})</td>
+                      <td>{act.qty} units</td>
+                      <td><span className="ws-pill ws-pill--green">{act.status}</span></td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--ws-muted)', padding: '16px' }}>
+                      No recent location movements recorded yet.
+                    </td>
+                  </tr>
+                )
+              ) : (
+                <>
+                  <tr>
+                    <td>
+                      <strong>SKU-S14 · Sugar 1kg</strong>
+                    </td>
+                    <td>Zone C / Bin C02 → Zone C / Bin C06</td>
+                    <td>40 units</td>
+                    <td>
+                      <span className="ws-pill ws-pill--green">Confirmed</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>SKU-CL04 · Bio Clean Liquid</strong>
+                    </td>
+                    <td>Zone I / Bin I02 → Zone I / Bin I04</td>
+                    <td>2 units</td>
+                    <td>
+                      <span className="ws-pill ws-pill--green">Confirmed</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>SKU-FV01 · Fresh Carrots 1kg</strong>
+                    </td>
+                    <td>Receiving Bay A → Zone A / Bin A01</td>
+                    <td>30 units</td>
+                    <td>
+                      <span className="ws-pill ws-pill--green">Confirmed</span>
+                    </td>
+                  </tr>
+                </>
+              )}
             </tbody>
           </table>
         </div>

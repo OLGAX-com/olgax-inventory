@@ -218,7 +218,7 @@ export function LocationsPage() {
                 <div className="wm-zone-mini-sub">{z.storage}</div>
               </div>
               <div style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--wm-text-muted)', letterSpacing: '0.04em' }}>
-                RACKS · SAMPLE
+                {isRealMode ? 'SHELVES · LIVE' : 'RACKS · SAMPLE'}
               </div>
               <div className="wm-zone-mini-stats">
                 <div>
@@ -238,7 +238,9 @@ export function LocationsPage() {
           ))}
         </div>
         <p className="wm-td-muted" style={{ marginTop: '8px' }}>
-          Rack counts are sample data. Occupied racks contain stock; available racks are empty. Shelf totals above remain unchanged.
+          {isRealMode
+            ? 'Shelf counts above reflect live PostgreSQL storage assignments.'
+            : 'Rack counts are sample data. Occupied racks contain stock; available racks are empty. Shelf totals above remain unchanged.'}
         </p>
       </div>
 
