@@ -28,3 +28,15 @@
 .bs-shell--dark .bs-success-badge { background: #194934; color: #a7f3d0; }
 .bs-shell--dark input::placeholder,
 .bs-shell--dark textarea::placeholder { color: #99abc2; }
+
+/* Shared portal pages own their form layout and type scale. Do not inherit
+   business-page form resets or the Staff shell's default heading margins. */
+.bs-shell .bs-shared-settings { min-width: 0; }
+.bs-shell :is(.sp-profile-page,.sp-settings-page) :is(h1,h2,p) { margin: 0; }
+.bs-shell :is(.sp-profile-page,.sp-settings-page) .sp-page-heading p { margin-top: 5px; }
+.bs-shell :is(.sp-profile-page,.sp-settings-page) :is(.sp-profile-card,.sp-settings-section) header p,
+.bs-shell .sp-profile-page .sp-profile-overview p { margin-top: 4px; }
+.bs-shell .sp-chat-page .sp-chat-help { margin: 9px 0; }
+.bs-shell .sp-settings-page .sp-password-form { min-width: 0; }
+.bs-shell--dark .sp-chat-recipient > b { background: #1a493d; color: #90edbe; }
+.bs-shell--dark :is(.sp-profile-page,.sp-settings-page) .sp-profile-avatar { background: var(--bs-tint); color: var(--bs-blue); }

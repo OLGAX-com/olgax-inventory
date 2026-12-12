@@ -1,9 +1,37 @@
 import { useState } from 'react'
 import { useBranchDemo } from '../data/branchDemoStore'
-import { PageFrame, Panel } from './Shared'
+import { SettingsPage as SharedSettingsPage } from '../../shared'
+import type { SharedSettingsAdapter } from '../../shared'
 import { showBranchPopup } from '../components/branchPopupEvents'
-type Theme='light'|'dark'
-export function SettingsPage({theme,onThemeChange}:{theme:Theme;onThemeChange:(theme:Theme)=>void}){const {profile,setProfile}=useBranchDemo();const [name,setName]=useState(profile.displayName),[username,setUsername]=useState('sandeepa.dilmina'),[email,setEmail]=useState(profile.email),[old,setOld]=useState(''),[next,setNext]=useState(''),[confirm,setConfirm]=useState(''),[show,setShow]=useState(false),[feedback,setFeedback]=useState('');const save=()=>{if(!name.trim()||!username.trim()||!email.includes('@')){setFeedback('Complete all required account fields.');return}setProfile(p=>({...p,displayName:name,email}));setFeedback('Appearance and account display settings saved locally. Login credentials are not changed.')};const password=()=>{if(!old||next.length<8||!/[A-Z]/.test(next)||!/[a-z]/.test(next)||!/[0-9]/.test(next)||!/[!@#$%^&*]/.test(next)||next!==confirm){setFeedback('Please enter a current password and a matching new password with 8+ characters, upper/lower case, number and special symbol.');return}setOld('');setNext('');setConfirm('');setFeedback('');showBranchPopup({kind:'password'})};return <PageFrame title="Settings" subtitle="Manage your account details, appearance and password security." tag="Account settings"><Panel title="Account information" subtitle="Update your identity and account contact information."><div className="bp-account-header"><span className="bp-avatar bp-avatar-large">SD</span><div><b>{profile.displayName}</b><small>Branch Manager · EMP-001</small></div><span className="bp-status bp-status--approved">Active</span></div><div className="bp-profile-grid bp-profile-grid--two"><label>Full name *<input value={name} onChange={e=>setName(e.target.value)}/></label><label>Username *<input value={username} onChange={e=>setUsername(e.target.value)}/></label><label>Email address *<input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Account role<input readOnly value="Branch Manager"/></label></div></Panel>
- <Panel title="Appearance & theme" subtitle="Choose how AUREVIX looks on your device."><div className="bp-theme-options">{(['light','dark'] as const).map(t=><button key={t} className={`bp-theme-option ${theme===t?'is-selected':''}`} onClick={()=>onThemeChange(t)}><div className={`bp-theme-preview bp-theme-preview--${t}`}><div/><span/><span/></div><div><b>{t==='light'?'Light':'Dark'}</b><span className="bp-radio">{theme===t?'●':'○'}</span></div><small>{t==='light'?'Bright, clean interface':'Easy on the eyes at night'}</small></button>)}</div></Panel>
- <Panel title="Change password" subtitle="Keep your account secure by updating your password regularly."><div className="bp-profile-grid bp-profile-grid--two"><label>Current password<div className="bp-password"><input type={show?'text':'password'} value={old} placeholder="Enter current password" onChange={e=>setOld(e.target.value)}/><button onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button></div></label><label>New password<div className="bp-password"><input type={show?'text':'password'} value={next} placeholder="Create a new password" onChange={e=>setNext(e.target.value)}/><button onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button></div></label><label>Confirm new password<div className="bp-password"><input type={show?'text':'password'} value={confirm} placeholder="Re-enter new password" onChange={e=>setConfirm(e.target.value)}/><button onClick={()=>setShow(!show)}>{show?'Hide':'Show'}</button></div></label><div className="bp-password-hint"><b>Password requirements</b><small>At least 8 characters · uppercase & lowercase<br/>Include a number and a special character</small></div></div><div className="bp-actions-footer"><small>For your security, we never display your existing password.</small><button className="bp-primary" onClick={password}>Update Password</button></div></Panel>
- <div className="bp-savebar"><p><b>Preferences</b><small>Changes to your account or theme are applied after saving.</small></p><div className="bp-buttons"><button className="bp-secondary" onClick={()=>{setName(profile.displayName);setEmail(profile.email);setFeedback('Unsaved account edits cancelled.')}}>Cancel</button><button className="bp-primary" onClick={save}>Save Changes</button></div></div>{feedback&&<p className="bp-feedback" role="status">{feedback}</p>}</PageFrame>}
+
+type Theme = 'light' | 'dark'
+
+export function SettingsPage({ theme, onThemeChange }: { theme: Theme; onThemeChange: (theme: Theme) => void }) {
+  const { profile, setProfile } = useBranchDemo()
+  const [name, setName] = useState(profile.displayName)
+  const [email, setEmail] = useState(profile.email)
+  const [username] = useState('sandeepa.dilmina')
+  const adapter: SharedSettingsAdapter = {
+    account: [
+      { key: 'name', label: 'Full name', value: name, required: true },
+      { key: 'username', label: 'Username', value: username, readOnly: true },
+      { key: 'email', label: 'Email address', value: email, type: 'email', required: true },
+      { key: 'role', label: 'Account role', value: 'Branch Manager', readOnly: true },
+    ],
+    theme: { value: theme, options: ['light', 'dark'], supported: true, onChange: value => onThemeChange(value as Theme) },
+    notifications: { items: [{ key: 'branch-alerts', label: 'Branch alerts', description: 'Notification preferences are not configured for this role.', supported: false }] },
+    password: { supported: false, unavailableMessage: 'Demo mode cannot change login credentials. No password was verified or changed.' },
+    onSaveAccount: values => {
+      const nextName = values.name?.trim() ?? ''
+      const nextEmail = values.email?.trim() ?? ''
+      if (!nextName || !nextEmail.includes('@')) throw new Error('Complete the required name and valid email fields.')
+      setName(nextName)
+      setEmail(nextEmail)
+      setProfile(current => ({ ...current, displayName: nextName, email: nextEmail }))
+      showBranchPopup({ kind: 'profile', name: nextName })
+    },
+  }
+  adapter.account[0].value = name
+  adapter.account[2].value = email
+  return <div className="bm-pages"><SharedSettingsPage adapter={adapter} description="Manage your account details, appearance and password security."/></div>
+}

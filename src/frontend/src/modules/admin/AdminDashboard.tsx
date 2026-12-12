@@ -25,9 +25,8 @@ import { createAdminLocationService } from './services/adminLocationService'
 import { AdminReports } from './AdminReports'
 import { createAdminReportService } from './services/adminReportService'
 import { emptyReportFilters } from './utils/reports'
-import { AdminPrivateChat } from './chat/AdminPrivateChat'
+import { SharedAdminChat } from './chat/SharedAdminChat'
 import { createAdminPrivateChatService } from './chat/service'
-import type { AdminChatView } from './chat/types'
 import { AdminAuditLogs } from './AdminAuditLogs'
 import { createAdminAuditService } from './services/adminAuditService'
 import { emptyAuditFilters } from './utils/audit'
@@ -58,7 +57,6 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   const reportService = useMemo(() => createAdminReportService(session, locationService), [session, locationService])
   const [reportFilters, setReportFilters] = useState({ ...emptyReportFilters })
   const chatService = useMemo(() => createAdminPrivateChatService(session), [session])
-  const [chatView, setChatView] = useState<AdminChatView>({ search: '', selectedId: 'demo-BranchStaff', drafts: {} })
   const auditService = useMemo(() => createAdminAuditService(session), [session])
   const [auditView, setAuditView] = useState<AuditViewState>({ filters: { ...emptyAuditFilters }, page: 1,
     selectedId: session.mode === 'demo' ? 'LOG-002' : null })
@@ -88,7 +86,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
     sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
     header={<AdminHeader user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
-    {page === 'chat' ? <AdminPrivateChat service={chatService} view={chatView} onViewChange={setChatView} />
+    {page === 'chat' ? <SharedAdminChat service={chatService} />
       : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView}
         onReports={() => navigate('reports')} onSessionRejected={endCurrentSession} />
       : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} />

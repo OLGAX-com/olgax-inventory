@@ -338,8 +338,9 @@ public class AuthenticationTests
             "20261204122613_PurchasingDraftRevisionHistory",
             "20261204134651_PurchasingQuotationCapture",
             "20261204150612_PurchasingUserPreferences",
-            "20261205162734_WarehouseCoreInventoryAndLocations",
-            "20261205171359_WarehouseWorkflowsFullIntegration"
+            "20261208192735_AddBranchWorkspace",
+            "20261210174814_AddBranchManagerEmployment",
+            "20261212065520_WarehouseRealModeIntegration"
         }, database.Database.GetMigrations());
     }
 
@@ -452,15 +453,7 @@ public class AuthenticationTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
         using var database = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.False(database.Database.HasPendingModelChanges());
-        Assert.Equal(new[]
-        {
-            "20261022070211_InitialIdentity",
-            "20261127043020_AuthenticationSessions",
-            "20261128070000_AddAdminAccountFullName",
-            "20261129091412_AuthenticationAuditEvents",
-            "20261130202858_AdminProvisioningAndRecovery",
-            "20261203044912_AdminMasterData"
-        }, await database.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(database.Database.GetMigrations(), await database.Database.GetAppliedMigrationsAsync());
         var schemaColumns = await database.Database.SqlQuery<string>($"""
             SELECT table_name || '.' || column_name || ':' || character_maximum_length AS "Value"
             FROM information_schema.columns

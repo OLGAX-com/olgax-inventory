@@ -42,10 +42,37 @@ function App() {
   const [session, setSession] = useState<Session | null>(null)
   const sessionRef = useRef<Session | null>(null)
   const logoutStarted = useRef(false)
+  const loginStarted = useRef(false)
+
+  // A tab stores only the username. The short-lived credential stays in an HttpOnly cookie.
+  useEffect(() => {
+    if (isDemo) return
+    let expected: string | null
+    try { expected = sessionStorage.getItem('aurevix-branch-user') } catch { return }
+    if (!expected) return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const response = await fetch('/api/auth/branch-session', {method:'POST', headers:{'X-Aurevix-Restore':'1'},signal:controller.signal})
+        if (controller.signal.aborted || loginStarted.current || sessionRef.current) return
+        if (!response.ok) {
+          if (response.status===401) sessionStorage.removeItem('aurevix-branch-user')
+          return
+        }
+        const reply = await response.json()
+        if (controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== expected || !reply.accessToken) return
+        const restored:Session={mode:'real',accessToken:reply.accessToken,expiresAtUtc:reply.expiresAtUtc,user:reply.user}
+        sessionRef.current=restored
+        setSession(restored)
+      } catch { /* Sign-in remains available when restoration cannot reach the API. */ }
+    })()
+    return () => controller.abort()
+  }, [])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
+    loginStarted.current = true
     setLoading(true)
     setError('')
     setNotice('')
@@ -54,6 +81,11 @@ function App() {
         ? { mode: 'demo', username, password }
         : { mode: 'real', username, password })
       logoutStarted.current = false
+      try {
+        if(nextSession.mode==='real' && nextSession.user.roles.length===1 && ['BranchStaff','BranchManager'].includes(nextSession.user.roles[0]))
+          sessionStorage.setItem('aurevix-branch-user',nextSession.user.username)
+        else sessionStorage.removeItem('aurevix-branch-user')
+      } catch { /* Storage is optional. */ }
       setPassword('')
       sessionRef.current = nextSession
       setSession(nextSession)
@@ -92,6 +124,7 @@ function App() {
 
   async function signOut() {
     if (!session || sessionRef.current !== session || logoutStarted.current) return
+    try { sessionStorage.removeItem('aurevix-branch-user') } catch { /* Storage is optional. */ }
     logoutStarted.current = true
     const currentSession = session
     sessionRef.current = null
@@ -156,14 +189,12 @@ function App() {
     return <RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }
 
-if (session?.mode === 'demo' && session.user.roles.includes('BranchManager')) {
-  return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
-}
-
-// Branch Staff is a separate frontend-only role, leaving other portals intact.
-if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
-  return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
-}
+  if (session && session.user.roles.includes('BranchManager')) {
+    return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>
+  }
+  if (session && session.user.roles.includes('BranchStaff')) {
+    return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>
+  }
 
 // Warehouse Staff operates in both demo and real PostgreSQL modes.
 if (session && session.user.roles.includes('WarehouseStaff')) {

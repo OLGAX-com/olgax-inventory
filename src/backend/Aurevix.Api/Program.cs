@@ -27,11 +27,9 @@ public partial class Program
         // 1. PostgreSQL Database Connection
         // ========================================
 
-        var connectionString = builder.Configuration
-            .GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException(
-                "Database connection string not found."
-            );
+        var branchSampleCommand = args.Contains("--seed-branch-sample-data") || args.Contains("--reset-branch-sample-data");
+        var connectionPurpose = branchSampleCommand ? DatabaseConnectionPurpose.Direct : DatabaseConnectionPurpose.Runtime;
+        var connectionString = DatabaseConnectionSelector.Select(builder.Configuration, connectionPurpose);
 
         builder.Services.AddDbContext<ApplicationDbContext>(
             options => options.UseNpgsql(connectionString)
@@ -131,6 +129,15 @@ public partial class Program
                     };
                 options.Events = new JwtBearerEvents
                 {
+                    OnMessageReceived = context =>
+                    {
+                        if (context.Request.Path == "/api/auth/branch-session" && HttpMethods.IsPost(context.Request.Method)
+                            && context.Request.Headers["X-Aurevix-Restore"] == "1"
+                            && !context.Request.Headers.ContainsKey("Authorization")
+                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.BranchCookie, out var token))
+                            context.Token = token;
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = async context =>
                     {
                         var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
@@ -215,6 +222,29 @@ public partial class Program
 
         var app = builder.Build();
         app.UseExceptionHandler();
+
+        if (args.Contains("--branch-locations") || args.Contains("--provision-branch-tests"))
+        {
+            await Aurevix.Api.Modules.Branch.BranchDevAccounts.Run(app, args.Contains("--branch-locations"));
+            return;
+        }
+        if (args.Contains("--seed-branch-sample-data") || args.Contains("--reset-branch-sample-data"))
+        {
+            if (args.Contains("--seed-branch-sample-data") && args.Contains("--reset-branch-sample-data"))
+                throw new InvalidOperationException("Choose either seed or reset, not both.");
+            var selectors = args.Select((value, index) => (value, index)).Where(x => x.value == "--branch-code").ToArray();
+            if (selectors.Length != 1 || selectors[0].index + 1 >= args.Length ||
+                args[selectors[0].index + 1].StartsWith("--", StringComparison.Ordinal))
+                throw new InvalidOperationException("Provide exactly one --branch-code BR-TEST-01|BR-TEST-02 selector.");
+            var branchCode = args[selectors[0].index + 1];
+            var dryRun = args.Contains("--dry-run");
+            var reset = args.Contains("--reset-branch-sample-data");
+            if (!reset && dryRun) throw new InvalidOperationException("--dry-run is supported only with --reset-branch-sample-data.");
+            if (reset && dryRun == args.Contains("--confirm-reset"))
+                throw new InvalidOperationException("Run reset with exactly one of --dry-run or --confirm-reset.");
+            await Aurevix.Api.Modules.Branch.BranchSampleData.Run(app, reset, branchCode, dryRun, connectionString);
+            return;
+        }
 
         // Seed the seven system roles
         await RoleSeeder.SeedAsync(app.Services);

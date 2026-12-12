@@ -20,15 +20,15 @@ const newLine = (): QuotationLineDraft => ({
   quotedQuantity: '1', unitPrice: '', availableQuantity: '',
 })
 
-export function RealSupplierComparisonPage({ data, service, navigate, notify, search: workspaceSearch }: PageProps) {
+export function RealSupplierComparisonPage({ data, service, navigate, notify, search: workspaceSearch, route }: PageProps) {
   const [quotations, setQuotations] = useState<PurchasingQuotation[]>([])
   const [loadState, setLoadState] = useState<LoadState>('loading')
-  const [search, setSearch] = useState(workspaceSearch)
-  const [supplierId, setSupplierId] = useState('')
+  const [search, setSearch] = useState(route.quotationId ? '' : workspaceSearch)
+  const [supplierId, setSupplierId] = useState(route.supplierId ?? '')
   const [productId, setProductId] = useState('')
   const [currency, setCurrency] = useState('')
   const [compared, setCompared] = useState<string[]>([])
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(route.quotationId ?? '')
   const [history, setHistory] = useState<PurchasingQuotationHistory[] | null>(null)
   const [historyError, setHistoryError] = useState('')
   const [historyLoading, setHistoryLoading] = useState(false)

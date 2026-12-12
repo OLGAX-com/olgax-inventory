@@ -1,10 +1,36 @@
-import { useState } from 'react'
+import { ChatPage as SharedChatPage } from '../../shared'
 import { useStaff } from '../staffStore'
-import { StaffTitle } from '../components/StaffChrome'
-const directory=[{name:'Sandeepa Dilmina',username:'@sandeepa.dilmina',role:'Branch Manager · Moratuwa'},{name:'Himath Kaveesha',username:'@himath.kaveesha',role:'Admin'},{name:'Amaya Perera',username:'@amaya.perera',role:'Assistant Manager'},{name:'Demo Supplier',username:'@demo.supplier',role:'Supplier'}]
-export function Chat(){const {chats,addChatMessage,addChat}=useStaff();const [selected,setSelected]=useState('sandeepa');const [search,setSearch]=useState('');const [message,setMessage]=useState('');const [newChat,setNewChat]=useState(false);const [lookup,setLookup]=useState('');const active=chats.find(x=>x.id===selected)??chats[0];const found=directory.filter(x=>x.username.toLowerCase().includes(lookup.toLowerCase())||x.name.toLowerCase().includes(lookup.toLowerCase()));function send(){if(!message.trim())return;addChatMessage(active.id,message.trim());setMessage('')}
- return <><StaffTitle eyebrow="chat" title="Private Chat" description="Search any registered AUREVIX username and privately chat with users across system roles."><button className="bs-primary" onClick={()=>setNewChat(true)}>+ &nbsp; New Private Chat</button></StaffTitle><div className="bs-info">◇ &nbsp; Private 1-to-1 conversations · Only participants can view their messages when access is enforced by the app.</div>
- <section className="bs-chat-shell"><aside className="bs-chat-directory"><div className="bs-chat-directory-head"><strong>Messages</strong><span className="bs-small-tag">{chats.length} chats</span></div><input className="bs-chat-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="⌕  Search @username..."/><small>Find registered users across all branches and roles</small><div className="bs-chat-contacts">{chats.filter(c=>!search||c.name.toLowerCase().includes(search.toLowerCase())||c.username.toLowerCase().includes(search.toLowerCase())).map(c=><button key={c.id} type="button" className={c.id===active.id?'active':''} onClick={()=>setSelected(c.id)}><span className="bs-contact-avatar">{c.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</span><span><strong>{c.name}</strong><small>{c.username}</small><p>{c.snippet}</p></span></button>)}</div><div className="bs-info"><strong>USERNAME SEARCH</strong><p>Choose a registered account to open a private chat. Results and conversations shown here are demonstration data.</p></div></aside>
- <div className="bs-chat-conversation"><div className="bs-chat-conversation-head"><span className="bs-contact-avatar">{active.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</span><div><strong>{active.name}</strong><small>{active.username} · {active.role}</small></div><span className="bs-pill bs-pill--green">● Private</span></div><div className="bs-messages"><small>SAMPLE CONVERSATION</small>{active.messages.map(m=><div className={`bs-message ${m.from==='me'?'me':'other'}`} key={m.id}><p>{m.body}</p><time>{m.time}</time></div>)}<div className="bs-chat-disclaimer">End-to-end encryption is not implied by this UI prototype.</div></div><form className="bs-composer" onSubmit={e=>{e.preventDefault();send()}}><input value={message} onChange={e=>setMessage(e.target.value)} placeholder="Type your private message..." aria-label="Message"/><button className="bs-primary" type="submit">Send ➤</button></form></div></section>
- {newChat&&<div className="bs-modal-scrim" onMouseDown={e=>{if(e.target===e.currentTarget)setNewChat(false)}}><section className="bs-chat-dialog" role="dialog" aria-modal="true" aria-label="Start a Private Chat"><div className="bs-dialog-heading"><h2>Start a Private Chat</h2><button type="button" aria-label="Close" onClick={()=>setNewChat(false)}>×</button></div><p>Enter a registered AUREVIX username to find a user.</p><label>USERNAME<input value={lookup} onChange={e=>setLookup(e.target.value)} placeholder="@nimal.kariyawasam"/></label><div className="bs-info">{found.length} matching user{found.length===1?'':'s'}</div><div className="bs-chat-search-results">{found.map(user=><button key={user.username} type="button" onClick={()=>{addChat(user.name,user.username,user.role);setSelected(chats.find(c=>c.username===user.username)?.id ?? user.username.replace('@',''));setNewChat(false);setLookup('')}}><span className="bs-contact-avatar">{user.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</span><span><strong>{user.name}</strong><small>{user.username}</small><small>{user.role} · 1-to-1 only</small></span><b>Start →</b></button>)}</div><small>Only users you are authorized to contact should appear in a production search result.</small></section></div>}
- </>}
+
+const directory = [
+  { name: 'Sandeepa Dilmina', username: '@sandeepa.dilmina', role: 'Branch Manager · Moratuwa' },
+  { name: 'Himath Kaveesha', username: '@himath.kaveesha', role: 'Admin' },
+  { name: 'Amaya Perera', username: '@amaya.perera', role: 'Assistant Manager' },
+  { name: 'Demo Supplier', username: '@demo.supplier', role: 'Supplier' },
+]
+
+const initials = (name: string) => name.split(' ').map((word) => word[0]).slice(0, 2).join('')
+
+export function Chat() {
+  const { chats, addChatMessage, addChat } = useStaff()
+  return <SharedChatPage
+    conversations={chats.map((chat) => ({
+      ...chat,
+      initials: initials(chat.name),
+      messages: chat.messages.map((message) => ({
+        id: message.id,
+        from: message.from === 'me' ? 'me' as const : 'them' as const,
+        text: message.body,
+        time: message.time,
+      })),
+    }))}
+    contacts={directory.map((contact) => ({
+      ...contact,
+      id: chats.find(chat => chat.username === contact.username)?.id ?? contact.username.replace('@', ''),
+      initials: initials(contact.name),
+    }))}
+    service={{
+      sendMessage: async (id, text) => { addChatMessage(id, text); return true },
+      addContact: (contact) => addChat(contact.name, contact.username, contact.role),
+    }}
+  />
+}
