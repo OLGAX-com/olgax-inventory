@@ -5,7 +5,7 @@ import { useWarehouse } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function HistoryPage() {
-  const { logs, adjustments, exceptions } = useWarehouse()
+  const { logs, adjustments, exceptions, isRealMode } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [typeTab, setTypeTab] = useState<'All' | 'Stock Movements' | 'Adjustments' | 'Storage Locations' | 'Exceptions'>('All')
@@ -67,7 +67,7 @@ export function HistoryPage() {
               <WarehouseIcon name="history" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">1,248</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? logs.length : '1,248'}</span></div>
           <span className="wm-metric-foot">Overall logged warehouse events</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
@@ -77,7 +77,7 @@ export function HistoryPage() {
               <WarehouseIcon name="truck" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">486</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? logs.filter((l) => l.type === 'Receipt').length : 486}</span></div>
           <span className="wm-metric-foot">Supplier inbound receipts</span>
         </div>
         <div className="wm-metric-card wm-metric-card--blue">
@@ -87,7 +87,7 @@ export function HistoryPage() {
               <WarehouseIcon name="arrowUpRight" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">592</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? logs.filter((l) => l.type === 'Dispatch').length : 592}</span></div>
           <span className="wm-metric-foot">Branch replenishment dispatches</span>
         </div>
         <div className="wm-metric-card wm-metric-card--amber">
@@ -97,7 +97,7 @@ export function HistoryPage() {
               <WarehouseIcon name="adjustments" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">170</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? adjustments.filter((a) => a.status === 'Approved').length : 170}</span></div>
           <span className="wm-metric-foot">Cycle count & variance adjustments</span>
         </div>
       </div>

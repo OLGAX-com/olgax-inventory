@@ -8,7 +8,15 @@ import { WarehouseConfirmModal, ZoneFilterModal } from '../components/WarehouseS
 import { useWarehouseStaff, type RelocationTask } from '../warehouseStaffStore'
 
 export function Locations() {
-  const { products, relocationTasks, confirmRelocation } = useWarehouseStaff()
+  const {
+    products,
+    relocationTasks,
+    confirmRelocation,
+    isRealMode,
+    realSummary,
+    zones,
+    refreshStaffWarehouse,
+  } = useWarehouseStaff()
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterZone, setFilterZone] = useState('All')
@@ -86,18 +94,31 @@ export function Locations() {
         description="Search products to locate their assigned zone, aisle and bin, and complete manager relocation tasks."
       />
 
+      {isRealMode && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+          <button
+            type="button"
+            className="ws-btn-secondary"
+            style={{ fontSize: '12px', padding: '6px 12px' }}
+            onClick={() => void refreshStaffWarehouse()}
+          >
+            ↻ Sync Live Locations
+          </button>
+        </div>
+      )}
+
       <WarehouseStaffMetrics
         cards={[
           {
             title: 'PRODUCTS TRACKED',
-            value: '248',
+            value: isRealMode ? String(realSummary?.totalUnits ?? products.reduce((s, p) => s + p.stock, 0)) : '248',
             caption: 'Units currently in warehouse',
             accentColor: '#2563eb',
           },
           {
             title: 'STORAGE ZONES',
-            value: '04',
-            caption: 'A, B, C, Q Active',
+            value: isRealMode ? String(realSummary?.activeZones ?? zones.length).padStart(2, '0') : '04',
+            caption: isRealMode ? 'Active PostgreSQL zones' : 'A, B, C, Q Active',
             accentColor: '#15803d',
           },
           {
@@ -108,8 +129,12 @@ export function Locations() {
           },
           {
             title: 'OCCUPIED BINS',
-            value: '18 / 24',
-            caption: '75% warehouse capacity',
+            value: isRealMode
+              ? `${realSummary?.occupiedShelves ?? 0} / ${realSummary?.totalShelves ?? 0}`
+              : '18 / 24',
+            caption: isRealMode && (realSummary?.totalShelves ?? 0) > 0
+              ? `${Math.round(((realSummary?.occupiedShelves ?? 0) / (realSummary?.totalShelves ?? 1)) * 100)}% warehouse capacity`
+              : '75% warehouse capacity',
             accentColor: '#2563eb',
           },
         ]}

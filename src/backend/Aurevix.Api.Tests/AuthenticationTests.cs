@@ -337,7 +337,9 @@ public class AuthenticationTests
             "20261204080609_PurchasingDraftOrders",
             "20261204122613_PurchasingDraftRevisionHistory",
             "20261204134651_PurchasingQuotationCapture",
-            "20261204150612_PurchasingUserPreferences"
+            "20261204150612_PurchasingUserPreferences",
+            "20261205162734_WarehouseCoreInventoryAndLocations",
+            "20261205171359_WarehouseWorkflowsFullIntegration"
         }, database.Database.GetMigrations());
     }
 

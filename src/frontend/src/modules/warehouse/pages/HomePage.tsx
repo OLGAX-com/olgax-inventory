@@ -37,7 +37,7 @@ const movementDataByPeriod: Record<
 }
 
 export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
-  const { products, requests, zones } = useWarehouse()
+  const { products, requests, zones, isRealMode, realSummary } = useWarehouse()
   const [period, setPeriod] = useState<'10d' | '7d' | '30d'>('10d')
   const [selectedDepartment, setSelectedDepartment] = useState<string>('All')
   const [hoveredBar, setHoveredBar] = useState<{
@@ -47,8 +47,8 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
   } | null>(null)
 
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending').length
-  const lowStockCount = products.filter((p) => p.status === 'Low Stock').length || 26
-  const outOfStockCount = products.filter((p) => p.stock === 0).length || 5
+  const lowStockCount = products.filter((p) => p.status === 'Low Stock').length
+  const outOfStockCount = products.filter((p) => p.stock === 0).length
   const bars = movementDataByPeriod[period]
 
   const selectedZone =
@@ -65,19 +65,23 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
   }, [products, selectedZone])
 
   const totalSkusDisplay = selectedZone
-    ? deptFilteredProducts.length || Math.round(selectedZone.totalCapacity * 0.8)
+    ? deptFilteredProducts.length
+    : isRealMode
+    ? (realSummary?.totalSkus ?? products.length)
     : 442
 
   const lowStockDisplay = selectedZone
-    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.status === 'Low Stock').length ||
-      Math.max(1, Math.round(deptFilteredProducts.length * 0.12))
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.status === 'Low Stock').length
+    : isRealMode
+    ? (realSummary?.lowStockCount ?? lowStockCount)
     : lowStockCount > 5
     ? lowStockCount
     : 26
 
   const outOfStockDisplay = selectedZone
-    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.stock === 0).length ||
-      (selectedZone.status === 'Critical' ? 2 : 0)
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.stock === 0).length
+    : isRealMode
+    ? (realSummary?.outOfStockCount ?? outOfStockCount)
     : outOfStockCount > 1
     ? outOfStockCount
     : 5
@@ -87,7 +91,9 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         (r) =>
           r.status === 'Pending' &&
           r.items.some((item) => deptFilteredProducts.some((p: WarehouseProduct) => p.sku === item.sku))
-      ).length || 1
+      ).length
+    : isRealMode
+    ? pendingRequestsCount
     : pendingRequestsCount > 0
     ? pendingRequestsCount
     : 8

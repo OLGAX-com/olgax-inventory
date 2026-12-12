@@ -1,5 +1,6 @@
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Warehouse;
 using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
@@ -193,6 +194,9 @@ public partial class Program
         // ========================================
 
         builder.Services.AddSingleton<WarehouseKpiCalculationService>();
+        builder.Services.AddScoped<WarehouseWorkspaceService>();
+        builder.Services.AddScoped<WarehouseWorkflowService>();
+        builder.Services.AddScoped<WarehouseLiveKpiService>();
         builder.Services.AddScoped<PurchaseOrderService>();
         builder.Services.AddScoped<PurchasingQuotationService>();
         builder.Services.AddScoped<PurchasingPreferenceService>();

@@ -301,7 +301,7 @@ export function WarehouseStaffHeader({
               {profile.photo ? (
                 <img src={profile.photo} alt={profile.displayName} />
               ) : (
-                profile.firstName[0] + profile.lastName[0]
+                `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || 'WS'
               )}
             </span>
             <span className="ws-user-info">

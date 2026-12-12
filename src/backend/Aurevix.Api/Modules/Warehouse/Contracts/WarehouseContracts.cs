@@ -1,0 +1,156 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Aurevix.Api.Modules.Warehouse.Contracts;
+
+public sealed record WarehouseZoneDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string Category,
+    string Emoji,
+    int TotalCapacity,
+    int OccupiedPallets,
+    int CapacityPercent,
+    string Temperature,
+    string Aisles,
+    string AssignedStaff,
+    string Status,
+    string Description,
+    int TotalShelves,
+    int OccupiedShelves,
+    int AvailableShelves,
+    int Version);
+
+public sealed record WarehouseShelfLocationDto(
+    Guid Id,
+    string LocationCode,
+    Guid ZoneId,
+    string ZoneCode,
+    string ZoneName,
+    string ZoneCategory,
+    string Rack,
+    string Shelf,
+    string Bin,
+    string Status,
+    string AssignedStaff,
+    string AssignedProductSummary,
+    string AssignedSkuSummary,
+    int Version);
+
+public sealed record WarehouseStockItemDto(
+    Guid Id,
+    string Sku,
+    string Barcode,
+    string Name,
+    string Category,
+    string Supplier,
+    Guid ZoneId,
+    string ZoneCode,
+    string ZoneName,
+    string ZoneEmoji,
+    Guid? ShelfLocationId,
+    string Rack,
+    string Bin,
+    int StockQty,
+    int ReorderLevel,
+    string BatchNumber,
+    string ExpiryDate,
+    decimal UnitPriceLkr,
+    string UnitPriceFormatted,
+    string ManagerStatus,
+    string StaffStorageStatus,
+    DateTimeOffset UpdatedAtUtc,
+    int Version);
+
+public sealed record WarehouseAuditLogDto(
+    Guid Id,
+    string Type,
+    string Reference,
+    string Detail,
+    string Actor,
+    string Location,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record WarehouseSummaryDto(
+    int TotalSkus,
+    int InStockCount,
+    int LowStockCount,
+    int OutOfStockCount,
+    int TotalUnits,
+    int TotalShelves,
+    int OccupiedShelves,
+    int AvailableShelves,
+    int ActiveZones);
+
+public sealed record WarehouseOverviewDto(
+    WarehouseSummaryDto Summary,
+    IReadOnlyList<WarehouseZoneDto> Zones,
+    IReadOnlyList<WarehouseShelfLocationDto> ShelfLocations,
+    IReadOnlyList<WarehouseStockItemDto> Inventory,
+    IReadOnlyList<WarehouseAuditLogDto> RecentLogs);
+
+public sealed class CreateShelfLocationRequest
+{
+    [Required]
+    [MaxLength(40)]
+    public string LocationCode { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(32)]
+    public string ZoneCode { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(32)]
+    public string Rack { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(32)]
+    public string Shelf { get; set; } = string.Empty;
+
+    [MaxLength(32)]
+    public string? Bin { get; set; }
+
+    [Required]
+    [MaxLength(120)]
+    public string AssignedStaff { get; set; } = string.Empty;
+}
+
+public sealed class UpdateShelfLocationRequest
+{
+    [Required]
+    [MaxLength(40)]
+    public string Status { get; set; } = "Available";
+
+    [Required]
+    [MaxLength(120)]
+    public string AssignedStaff { get; set; } = string.Empty;
+
+    [Range(1, int.MaxValue)]
+    public int Version { get; set; }
+}
+
+public sealed class UpdateWarehouseStockRequest
+{
+    [Range(0, 1_000_000)]
+    public int StockQty { get; set; }
+
+    [MaxLength(32)]
+    public string? Bin { get; set; }
+
+    [MaxLength(32)]
+    public string? Rack { get; set; }
+
+    [MaxLength(32)]
+    public string? ZoneCode { get; set; }
+
+    [MaxLength(32)]
+    public string? StaffStorageStatus { get; set; }
+
+    public bool? IsQuarantined { get; set; }
+
+    [MaxLength(200)]
+    public string? Reason { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int? Version { get; set; }
+}

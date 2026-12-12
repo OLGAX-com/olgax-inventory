@@ -8,7 +8,7 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff, type WarehouseStaffPage, type WarehouseTask } from '../warehouseStaffStore'
 
 export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }) {
-  const { profile, tasks, activities, toggleTask } = useWarehouseStaff()
+  const { profile, tasks, activities, toggleTask, isRealMode, realSummary, products, exceptions } = useWarehouseStaff()
   const [selectedTask, setSelectedTask] = useState<WarehouseTask | null>(null)
 
   const completedCount = tasks.filter((t) => t.status === 'Completed').length
@@ -35,26 +35,30 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
         cards={[
           {
             title: 'PRODUCTS SCANNED',
-            value: '128',
-            caption: 'Recorded during this shift',
+            value: isRealMode ? String(activities.length) : '128',
+            caption: isRealMode ? 'Recorded warehouse activity logs' : 'Recorded during this shift',
             accentColor: '#2563eb',
           },
           {
             title: 'PENDING PUTAWAY',
-            value: '12',
+            value: isRealMode
+              ? String(products.filter((p) => p.status === 'Awaiting Putaway').length).padStart(2, '0')
+              : '12',
             caption: 'Units awaiting bin placement',
             accentColor: '#a76813',
           },
           {
             title: 'OPEN EXCEPTIONS',
-            value: '04',
+            value: isRealMode ? String(exceptions.filter((e) => e.status !== 'Resolved').length).padStart(2, '0') : '04',
             caption: 'Damage or expiry checks',
             accentColor: '#bd4850',
           },
           {
             title: 'TASKS COMPLETED',
-            value: String(completedCount + 8).padStart(2, '0'),
-            caption: 'Warehouse duties finished',
+            value: isRealMode
+              ? String(realSummary?.totalSkus ?? products.length).padStart(2, '0')
+              : String(completedCount + 8).padStart(2, '0'),
+            caption: isRealMode ? 'Tracked warehouse SKUs' : 'Warehouse duties finished',
             accentColor: '#15803d',
           },
         ]}

@@ -5,7 +5,13 @@ import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function SopPage() {
-  const { sopScorecards, sopDeductions, submitSopRestorationSignoff } = useWarehouse()
+  const { sopScorecards, sopDeductions, submitSopRestorationSignoff, isRealMode } = useWarehouse()
+
+  const totalScore = sopScorecards.reduce((sum, c) => sum + Number(c.score || 0), 0)
+  const totalMaxScore = sopScorecards.reduce((sum, c) => sum + Number(c.maxScore || 25), 0) || 100
+  const totalDeducted = sopScorecards.reduce((sum, c) => sum + c.deductions, 0)
+  const totalRestored = sopScorecards.reduce((sum, c) => sum + c.restored, 0)
+  const openWarningsCount = sopDeductions.filter((d) => d.status !== 'Verified & Restored').length
 
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [selectedDeduction, setSelectedDeduction] = useState<ManagerSopDeduction | null>(null)
@@ -74,7 +80,7 @@ export function SopPage() {
               <WarehouseIcon name="sop" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">80 / 100</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `${totalScore} / ${totalMaxScore}` : '80 / 100'}</span></div>
           <span className="wm-metric-foot">Admin-published · Example target 85</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
@@ -84,7 +90,7 @@ export function SopPage() {
               <WarehouseIcon name="alert" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">-25</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `-${totalDeducted}` : '-25'}</span></div>
           <span className="wm-metric-foot">{sopDeductions.length} recorded audit findings</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
@@ -94,8 +100,8 @@ export function SopPage() {
               <WarehouseIcon name="check" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">+5</span></div>
-          <span className="wm-metric-foot">2 admin-verified improvements</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `+${totalRestored}` : '+5'}</span></div>
+          <span className="wm-metric-foot">Verified improvements</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
@@ -104,7 +110,7 @@ export function SopPage() {
               <WarehouseIcon name="bell" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">03</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(openWarningsCount).padStart(2, '0') : '03'}</span></div>
           <span className="wm-metric-foot">2 critical · 1 warning</span>
         </div>
       </div>

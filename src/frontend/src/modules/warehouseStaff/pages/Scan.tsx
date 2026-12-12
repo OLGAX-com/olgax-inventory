@@ -8,7 +8,7 @@ import { ManualSkuModal, WarehouseConfirmModal } from '../components/WarehouseSt
 import { useWarehouseStaff } from '../warehouseStaffStore'
 
 export function Scan() {
-  const { products, activities, exceptions, updateStock, addException } = useWarehouseStaff()
+  const { products, activities, exceptions, updateStock, addException, shelfLocations, isRealMode } = useWarehouseStaff()
 
   const [selectedSku, setSelectedSku] = useState('SKU-R25')
   const [barcodeInput, setBarcodeInput] = useState('')
@@ -392,16 +392,26 @@ export function Scan() {
             <label className="ws-col-full">
               DESTINATION BIN
               <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
-                <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)</option>
-                <option value="Bin B01">Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)</option>
-                <option value="Bin C01">Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)</option>
-                <option value="Bin D02">Zone D / Rack 02 / Bin D02 (Dairy & Chilled – Chilled Storage)</option>
-                <option value="Bin E01">Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)</option>
-                <option value="Bin F01">Zone F / Rack 01 / Bin F01 (Bakery – Bakery Storage)</option>
-                <option value="Bin G01">Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)</option>
-                <option value="Bin H01">Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)</option>
-                <option value="Bin I01">Zone I / Rack 01 / Bin I01 (Household – General Storage)</option>
-                <option value="Bin J01">Zone J / Rack 01 / Bin J01 (Other Products – General Storage)</option>
+                {isRealMode && shelfLocations.length > 0 ? (
+                  shelfLocations.map((s) => (
+                    <option key={s.id} value={s.bin}>
+                      {s.zoneName} / Rack {s.rack} / {s.bin} ({s.locationCode} · {s.status})
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)</option>
+                    <option value="Bin B01">Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)</option>
+                    <option value="Bin C01">Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)</option>
+                    <option value="Bin D02">Zone D / Rack 02 / Bin D02 (Dairy & Chilled – Chilled Storage)</option>
+                    <option value="Bin E01">Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)</option>
+                    <option value="Bin F01">Zone F / Rack 01 / Bin F01 (Bakery – Bakery Storage)</option>
+                    <option value="Bin G01">Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)</option>
+                    <option value="Bin H01">Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)</option>
+                    <option value="Bin I01">Zone I / Rack 01 / Bin I01 (Household – General Storage)</option>
+                    <option value="Bin J01">Zone J / Rack 01 / Bin J01 (Other Products – General Storage)</option>
+                  </>
+                )}
               </select>
             </label>
           </div>

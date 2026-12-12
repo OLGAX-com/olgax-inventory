@@ -11,7 +11,7 @@ export function StaffPage({
   onNavigateToChat?: (chatId: string) => void
   onNavigate?: (p: WarehousePage) => void
 }) {
-  const { staff, startNewChat } = useWarehouse()
+  const { staff, startNewChat, isRealMode } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('All')
@@ -79,7 +79,7 @@ export function StaffPage({
             <span className="wm-metric-title">Total Staff</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="staff" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">30</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? staff.length : 30}</span></div>
           <span className="wm-metric-foot">Total warehouse personnel</span>
         </div>
 
@@ -106,8 +106,8 @@ export function StaffPage({
             <span className="wm-metric-title">Operational Staff</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--amber"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">23</span></div>
-          <span className="wm-metric-foot">Warehouse operational employees</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(staff.filter((s) => s.status === 'On Duty').length).padStart(2, '0') : '23'}</span></div>
+          <span className="wm-metric-foot">{isRealMode ? 'On-duty warehouse staff' : 'Warehouse operational employees'}</span>
         </div>
       </div>
 

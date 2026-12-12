@@ -48,9 +48,10 @@ export function WarehouseStaffModule({
 
   const [currentPage, setCurrentPage] = useState<WarehouseStaffPage>('home')
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const authToken = session.mode === 'real' ? session.accessToken : undefined
 
   return (
-    <WarehouseStaffProvider username={session.user.username}>
+    <WarehouseStaffProvider username={session.user.username} authToken={authToken}>
       <div className={`ws-shell ws-shell--${staffTheme}`}>
         <WarehouseStaffSidebar
           page={currentPage}

@@ -165,8 +165,8 @@ if (session?.mode === 'demo' && session.user.roles.includes('BranchStaff')) {
   return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
 }
 
-// Warehouse Staff is a dedicated frontend role adhering to Figma design.
-if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
+// Warehouse Staff operates in both demo and real PostgreSQL modes.
+if (session && session.user.roles.includes('WarehouseStaff')) {
   return <WarehouseStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
 }
 
@@ -174,10 +174,9 @@ if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
     return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }
 
-  // Warehouse Manager Demo Portal — other roles continue using their existing routes.
+  // Warehouse Manager Portal operates in both demo and real PostgreSQL modes.
   if (
     session !== null &&
-    session.mode === 'demo' &&
     session.user.roles.includes('WarehouseManager')
   ) {
     return (

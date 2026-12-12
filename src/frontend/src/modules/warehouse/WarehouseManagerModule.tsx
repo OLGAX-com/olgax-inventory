@@ -69,6 +69,7 @@ export function WarehouseManagerModule({
   const [chatTargetId, setChatTargetId] = useState<string | undefined>(undefined)
 
   const username = session?.user?.username || 'Sahiru Sheyan'
+  const authToken = session?.mode === 'real' ? session.accessToken : undefined
 
   const handleNavigateToChat = (chatId: string) => {
     setChatTargetId(chatId)
@@ -82,7 +83,7 @@ export function WarehouseManagerModule({
   }
 
   return (
-    <WarehouseProvider username={username}>
+    <WarehouseProvider username={username} authToken={authToken}>
       <div className={`wm-shell wm-shell--${currentTheme}`}>
         {/* Left Navigation Sidebar */}
         <WarehouseSidebar

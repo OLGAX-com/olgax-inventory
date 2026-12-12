@@ -1,32 +1,8 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse } from '../data/warehouseStore'
+import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
-
-type LocationRow = {
-  id: string
-  zoneCode: string
-  zoneName: string
-  zoneCategory: string
-  rack: string
-  shelf: string
-  product: string
-  sku: string
-  status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'
-  staff: string
-}
-
-const initialLocationRows: LocationRow[] = [
-  { id: 'A-R01-S03', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R02-S01', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R03-S02', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
-  { id: 'B-R01-S02', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', product: 'Chicken Breast · 40 kg', sku: 'SKU-MF-004', status: 'Occupied', staff: 'Kasun Silva' },
-  { id: 'B-R02-S04', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
-  { id: 'C-R04-S05', zoneCode: 'Zone C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', product: 'Rice 5kg · 90 bags', sku: 'SKU-GR-012', status: 'Occupied', staff: 'Amali Fernando' },
-  { id: 'H-R01-S04', zoneCode: 'Zone H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
-  { id: 'I-R02-S03', zoneCode: 'Zone I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
-]
 
 const top5Zones = [
   { code: 'Zone A', icon: '🍎', title: 'Fruits & Vegetables', storage: 'Fresh Produce', total: 8, occupied: 6, available: 2 },
@@ -37,9 +13,8 @@ const top5Zones = [
 ]
 
 export function LocationsPage() {
-  const { zones } = useWarehouse()
+  const { zones, shelfLocations: rows, addShelfLocation, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
 
-  const [rows, setRows] = useState<LocationRow[]>(initialLocationRows)
   const [searchId, setSearchId] = useState('')
   const [zoneFilter, setZoneFilter] = useState('All')
   const [rackFilter, setRackFilter] = useState('All')
@@ -47,14 +22,16 @@ export function LocationsPage() {
   const [staffFilter, setStaffFilter] = useState('All')
 
   const [allZonesOpen, setAllZonesOpen] = useState(false)
-  const [selectedRow, setSelectedRow] = useState<LocationRow | null>(rows[0])
-  const [detailDrawerRow, setDetailDrawerRow] = useState<LocationRow | null>(null)
+  const [selectedRow, setSelectedRow] = useState<WarehouseShelfRow | null>(rows[0] ?? null)
+  const [detailDrawerRow, setDetailDrawerRow] = useState<WarehouseShelfRow | null>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [newLocId, setNewLocId] = useState('C-R05-S02')
-  const [newLocZone, setNewLocZone] = useState('Zone C')
+  const [newLocZone, setNewLocZone] = useState('ZONE-C')
   const [newLocRack, setNewLocRack] = useState('05')
   const [newLocShelf, setNewLocShelf] = useState('02')
   const [newLocStaff, setNewLocStaff] = useState('Amali Fernando')
+  const [savingLocation, setSavingLocation] = useState(false)
+  const [locationError, setLocationError] = useState('')
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
   const filteredRows = useMemo(() => {
@@ -62,8 +39,12 @@ export function LocationsPage() {
       const mSearch =
         searchId === '' ||
         r.id.toLowerCase().includes(searchId.toLowerCase()) ||
-        r.product.toLowerCase().includes(searchId.toLowerCase())
-      const mZone = zoneFilter === 'All' || r.zoneCode === zoneFilter
+        r.product.toLowerCase().includes(searchId.toLowerCase()) ||
+        r.sku.toLowerCase().includes(searchId.toLowerCase())
+      const mZone =
+        zoneFilter === 'All' ||
+        r.zoneCode === zoneFilter ||
+        r.zoneName.toLowerCase().startsWith(zoneFilter.toLowerCase())
       const mRack = rackFilter === 'All' || r.rack === rackFilter
       const mOcc = occupancyFilter === 'All' || r.status === occupancyFilter
       const mStaff = staffFilter === 'All' || r.staff === staffFilter
@@ -79,27 +60,53 @@ export function LocationsPage() {
     setStaffFilter('All')
   }
 
-  const handleAddLocation = (e: React.FormEvent) => {
+  const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault()
-    const newRow: LocationRow = {
-      id: newLocId.trim() || 'C-R05-S02',
-      zoneCode: newLocZone,
-      zoneName: newLocZone,
-      zoneCategory: zones.find((z) => z.code === newLocZone)?.category || 'General Storage',
-      rack: newLocRack,
-      shelf: newLocShelf,
-      product: 'No stock assigned',
-      sku: '0 stock · usable shelf',
-      status: 'Available',
-      staff: newLocStaff,
+    setLocationError('')
+    setSavingLocation(true)
+    const code = newLocId.trim() || 'C-R05-S02'
+    try {
+      await addShelfLocation({
+        locationCode: code,
+        zoneCode: newLocZone,
+        rack: newLocRack.trim(),
+        shelf: newLocShelf.trim(),
+        assignedStaff: newLocStaff.trim(),
+      })
+      setAddModalOpen(false)
+      setNotice({
+        title: 'Storage Location Added',
+        desc: `Created shelf location ${code} in ${newLocZone} assigned to ${newLocStaff}.`,
+      })
+    } catch (err) {
+      setLocationError(err instanceof Error ? err.message : 'Unable to save storage location.')
+    } finally {
+      setSavingLocation(false)
     }
-    setRows((prev) => [newRow, ...prev])
-    setAddModalOpen(false)
-    setNotice({
-      title: 'Storage Location Added',
-      desc: `Created shelf location ${newRow.id} in ${newRow.zoneName} assigned to ${newRow.staff}.`,
-    })
   }
+
+  const totalShelvesDisplay = isRealMode ? (realSummary?.totalShelves ?? rows.length) : 120
+  const occupiedShelvesDisplay = isRealMode
+    ? (realSummary?.occupiedShelves ?? rows.filter((r) => r.status === 'Occupied').length)
+    : 84
+  const availableShelvesDisplay = isRealMode
+    ? (realSummary?.availableShelves ?? rows.filter((r) => r.status === 'Available').length)
+    : 36
+  const activeZonesDisplay = isRealMode ? (realSummary?.activeZones ?? zones.length) : 10
+  const occupancyPct = totalShelvesDisplay > 0
+    ? Math.round((occupiedShelvesDisplay / totalShelvesDisplay) * 100)
+    : 0
+  const zoneOverviewCards = isRealMode
+    ? zones.slice(0, 5).map((z) => ({
+        code: z.code,
+        icon: z.emoji || '📦',
+        title: z.name.split('·')[1]?.trim() || z.name,
+        storage: z.category,
+        total: z.totalShelves ?? 0,
+        occupied: z.occupiedShelves ?? 0,
+        available: z.availableShelves ?? 0,
+      }))
+    : top5Zones
 
   return (
     <div className="wm-page wm-fade-in">
@@ -119,10 +126,22 @@ export function LocationsPage() {
           <p>Manage warehouse zones, racks, shelves and product storage assignments.</p>
         </div>
         <div className="wm-page-header-actions">
+          {isRealMode && (
+            <button
+              type="button"
+              className="wm-btn wm-btn--outline"
+              onClick={() => void refreshWarehouse()}
+            >
+              ↻ Refresh
+            </button>
+          )}
           <button
             type="button"
             className="wm-btn wm-btn--primary"
-            onClick={() => setAddModalOpen(true)}
+            onClick={() => {
+              setLocationError('')
+              setAddModalOpen(true)
+            }}
           >
             <WarehouseIcon name="arrowUpRight" size={16} />
             <span>Add New Location</span>
@@ -137,8 +156,8 @@ export function LocationsPage() {
             <span className="wm-metric-title">Total Shelves</span>
             <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">120</span></div>
-          <span className="wm-metric-foot">Across all 10 storage zones</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{totalShelvesDisplay}</span></div>
+          <span className="wm-metric-foot">Across all {activeZonesDisplay} storage zones</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
@@ -146,8 +165,8 @@ export function LocationsPage() {
             <span className="wm-metric-title">Occupied Shelves</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">84</span></div>
-          <span className="wm-metric-foot">Stock physically present · 70% occupancy</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{occupiedShelvesDisplay}</span></div>
+          <span className="wm-metric-foot">Stock physically present · {occupancyPct}% occupancy</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
@@ -155,7 +174,7 @@ export function LocationsPage() {
             <span className="wm-metric-title">Available Shelves</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">36</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{availableShelvesDisplay}</span></div>
           <span className="wm-metric-foot">Usable shelves with zero stock</span>
         </div>
 
@@ -164,8 +183,8 @@ export function LocationsPage() {
             <span className="wm-metric-title">Active Storage Zones</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="locations" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">10</span></div>
-          <span className="wm-metric-foot">Zones A–J · 10 product categories</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{activeZonesDisplay}</span></div>
+          <span className="wm-metric-foot">Zones A–J · {activeZonesDisplay} product categories</span>
         </div>
       </div>
 
@@ -174,7 +193,7 @@ export function LocationsPage() {
         <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span className="wm-td-muted">5 of 10 zones · Sample rack counts</span>
+            <span className="wm-td-muted">5 of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Sample rack counts'}</span>
             <button
               type="button"
               className="wm-btn wm-btn--outline wm-btn--sm"
@@ -186,7 +205,7 @@ export function LocationsPage() {
         </div>
 
         <div className="wm-zone-overview-grid">
-          {top5Zones.map((z) => (
+          {zoneOverviewCards.map((z) => (
             <button
               key={z.code}
               type="button"
@@ -381,7 +400,11 @@ export function LocationsPage() {
 
         <div className="wm-info-footnote">
           <WarehouseIcon name="alert" size={14} />
-          <span>Representative sample data · {filteredRows.length} of 120 shelf locations shown; totals cover the entire warehouse.</span>
+          <span>
+            {isRealMode
+              ? `Live PostgreSQL storage locations · ${filteredRows.length} of ${totalShelvesDisplay} shelf locations shown.`
+              : `Representative sample data · ${filteredRows.length} of 120 shelf locations shown; totals cover the entire warehouse.`}
+          </span>
         </div>
       </section>
 
@@ -469,9 +492,16 @@ export function LocationsPage() {
                 <label>Assigned Staff</label>
                 <input className="wm-input" value={newLocStaff} onChange={(e) => setNewLocStaff(e.target.value)} required />
               </div>
+              {locationError && (
+                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                  {locationError}
+                </p>
+              )}
               <div className="wm-modal-btn-row">
                 <button type="button" className="wm-btn wm-btn--outline" onClick={() => setAddModalOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary">Create Location</button>
+                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation}>
+                  {savingLocation ? 'Saving...' : 'Create Location'}
+                </button>
               </div>
             </form>
           </div>

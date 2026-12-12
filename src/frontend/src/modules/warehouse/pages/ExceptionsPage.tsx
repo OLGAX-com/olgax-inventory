@@ -5,7 +5,7 @@ import { useWarehouse, type WarehouseException } from '../data/warehouseStore'
 import { ResolveExceptionModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function ExceptionsPage() {
-  const { exceptions, addExceptionNote } = useWarehouse()
+  const { exceptions, addExceptionNote, isRealMode } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
@@ -92,7 +92,7 @@ export function ExceptionsPage() {
               <WarehouseIcon name="exceptions" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{exceptions.length + 34}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? exceptions.length : exceptions.length + 34}</span></div>
           <span className="wm-metric-foot">Recorded discrepancy & damage cases</span>
         </div>
         <div className="wm-metric-card wm-metric-card--amber">
