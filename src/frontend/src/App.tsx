@@ -198,7 +198,19 @@ function App() {
 
 // Warehouse Staff operates in both demo and real PostgreSQL modes.
 if (session && session.user.roles.includes('WarehouseStaff')) {
-  return <WarehouseStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
+  return (
+    <WarehouseStaffModule
+      session={session}
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={() => { void signOut() }}
+      onExpired={() => endSessionLocally(session)}
+      onPasswordChanged={() => {
+        endSessionLocally(session)
+        setNotice('Password changed. Sign in with your new password.')
+      }}
+    />
+  )
 }
 
   if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
@@ -216,6 +228,11 @@ if (session && session.user.roles.includes('WarehouseStaff')) {
         theme={theme}
         onThemeChange={setTheme}
         onLogout={() => { void signOut() }}
+        onExpired={() => endSessionLocally(session)}
+        onPasswordChanged={() => {
+          endSessionLocally(session)
+          setNotice('Password changed. Sign in with your new password.')
+        }}
       />
     )
   }

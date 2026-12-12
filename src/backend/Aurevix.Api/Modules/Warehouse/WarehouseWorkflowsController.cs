@@ -164,11 +164,36 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         await RunAction(() => service.SendChatMessageAsync(slug, CurrentUsername(), input.Body, ct));
 
     [HttpPut("profile")]
+    [RequestSizeLimit(7_500_000)]
     public async Task<ActionResult<UserProfileDto>> UpdateProfile(
         [FromBody] UpdateUserProfileInput input, CancellationToken ct)
     {
-        var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
-        return Ok(await service.UpdateProfileAsync(CurrentUsername(), role, input, ct));
+        try
+        {
+            var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+            return Ok(await service.UpdateProfileAsync(CurrentUsername(), role, input, ct));
+        }
+        catch (WarehouseValidationException ex)
+        {
+            ModelState.AddModelError(ex.Field, ex.Message);
+            return BadRequest(new ValidationProblemDetails(ModelState));
+        }
+    }
+
+    [HttpPut("preferences")]
+    public async Task<ActionResult<UserProfileDto>> UpdatePreferences(
+        [FromBody] UpdateWarehousePreferencesInput input, CancellationToken ct)
+    {
+        try
+        {
+            var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+            return Ok(await service.UpdatePreferencesAsync(CurrentUsername(), role, input, ct));
+        }
+        catch (WarehouseValidationException ex)
+        {
+            ModelState.AddModelError(ex.Field, ex.Message);
+            return BadRequest(new ValidationProblemDetails(ModelState));
+        }
     }
 
     private async Task<IActionResult> RunAction(Func<Task> action)

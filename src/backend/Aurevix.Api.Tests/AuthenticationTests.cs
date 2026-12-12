@@ -340,7 +340,8 @@ public class AuthenticationTests
             "20261204150612_PurchasingUserPreferences",
             "20261208192735_AddBranchWorkspace",
             "20261210174814_AddBranchManagerEmployment",
-            "20261212065520_WarehouseRealModeIntegration"
+            "20261212065520_WarehouseRealModeIntegration",
+            "20261212070306_AddWarehouseProfilePreferences"
         }, database.Database.GetMigrations());
     }
 

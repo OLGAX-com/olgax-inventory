@@ -103,6 +103,47 @@ public sealed class WarehouseWorkflowsTests
         Assert.Equal("Verified correction", staffWs.SopFindings.Single(f => f.Id == "SOP-F-02").StaffStatus);
         Assert.Contains(staffWs.Conversations.Single(c => c.Id == "sahiru-kapila").Messages,
             m => m.Body == "Please prioritize Bin G01 check.");
+
+        // 6. Profile, Preferences & Password Change persistence
+        var profileResp = await staffClient.PutAsJsonAsync("/api/warehouse/profile", new UpdateUserProfileInput
+        {
+            FirstName = "Kapila",
+            LastName = "Gamage",
+            DisplayName = "Kapila G.",
+            Email = "kapila.updated@aurevix.com",
+            Phone = "0771234567",
+            Address = "No 10, Warehouse Rd",
+            City = "Colombo",
+            Province = "Western province",
+        });
+        Assert.Equal(HttpStatusCode.OK, profileResp.StatusCode);
+
+        var prefResp = await staffClient.PutAsJsonAsync("/api/warehouse/preferences", new UpdateWarehousePreferencesInput
+        {
+            ThemePreference = "dark",
+            NotificationsEnabled = false,
+        });
+        Assert.Equal(HttpStatusCode.OK, prefResp.StatusCode);
+        var updatedProfile = await prefResp.Content.ReadFromJsonAsync<UserProfileDto>();
+        Assert.NotNull(updatedProfile);
+        Assert.Equal("Kapila G.", updatedProfile.DisplayName);
+        Assert.Equal("dark", updatedProfile.ThemePreference);
+        Assert.False(updatedProfile.NotificationsEnabled);
+
+        var nextPassword = factory.Password + "9!";
+        var pwResp = await staffClient.PostAsJsonAsync("/api/auth/change-password", new
+        {
+            currentPassword = factory.Password,
+            newPassword = nextPassword,
+        });
+        Assert.Equal(HttpStatusCode.NoContent, pwResp.StatusCode);
+
+        var relogin = await staffClient.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = staffUser.UserName,
+            password = nextPassword,
+        });
+        Assert.Equal(HttpStatusCode.OK, relogin.StatusCode);
     }
 
     private static async Task AuthenticateAsync(

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { Session } from '../../services/auth'
+import { warehouseService } from '../../services/api/warehouseService'
 import { WarehouseStaffProvider } from './warehouseStaffDemo'
 import type { WarehouseStaffPage } from './warehouseStaffStore'
 import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
@@ -19,11 +20,15 @@ export function WarehouseStaffModule({
   theme,
   onThemeChange,
   onLogout,
+  onExpired,
+  onPasswordChanged,
 }: {
   session: Session
   theme: 'light' | 'dark'
   onThemeChange: (v: 'light' | 'dark') => void
   onLogout: () => void
+  onExpired?: () => void
+  onPasswordChanged?: () => void
 }) {
   const storageKey = `aurevix-warehouse-staff-v1-${session.user.username}-theme`
 
@@ -36,7 +41,7 @@ export function WarehouseStaffModule({
     }
   })
 
-  const changeTheme = (newTheme: 'light' | 'dark') => {
+  const applyStaffThemeLocal = useCallback((newTheme: 'light' | 'dark') => {
     setStaffTheme(newTheme)
     try {
       window.localStorage.setItem(storageKey, newTheme)
@@ -44,6 +49,13 @@ export function WarehouseStaffModule({
       /* optional storage */
     }
     onThemeChange(newTheme)
+  }, [onThemeChange, storageKey])
+
+  const changeTheme = (newTheme: 'light' | 'dark') => {
+    applyStaffThemeLocal(newTheme)
+    if (session.mode === 'real' && session.accessToken) {
+      void warehouseService.updatePreferences(session.accessToken, { themePreference: newTheme })
+    }
   }
 
   const [currentPage, setCurrentPage] = useState<WarehouseStaffPage>('home')
@@ -51,7 +63,13 @@ export function WarehouseStaffModule({
   const authToken = session.mode === 'real' ? session.accessToken : undefined
 
   return (
-    <WarehouseStaffProvider username={session.user.username} authToken={authToken}>
+    <WarehouseStaffProvider
+      username={session.user.username}
+      authToken={authToken}
+      onThemeSync={applyStaffThemeLocal}
+      onExpired={onExpired}
+      onPasswordChanged={onPasswordChanged}
+    >
       <div className={`ws-shell ws-shell--${staffTheme}`}>
         <WarehouseStaffSidebar
           page={currentPage}

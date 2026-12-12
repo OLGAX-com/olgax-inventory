@@ -277,5 +277,7 @@ public sealed class WarehouseUserProfile
     public string AssignedZones { get; set; } = "Zones A–J";
     public string JoinedDate { get; set; } = string.Empty;
     public string PhotoDataUrl { get; set; } = string.Empty;
+    public string ThemePreference { get; set; } = "light";
+    public bool NotificationsEnabled { get; set; } = true;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }

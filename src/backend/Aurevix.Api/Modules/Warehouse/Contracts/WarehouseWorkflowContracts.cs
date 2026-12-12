@@ -193,7 +193,9 @@ public sealed record UserProfileDto(
     string ShiftHours,
     string AssignedZones,
     string JoinedDate,
-    string Photo);
+    string Photo,
+    string ThemePreference,
+    bool NotificationsEnabled);
 
 public sealed record WarehouseFullWorkspaceDto(
     WarehouseOverviewDto Overview,
@@ -348,4 +350,10 @@ public sealed class UpdateUserProfileInput
     [MaxLength(80)] public string HomeTown { get; set; } = string.Empty;
     [MaxLength(16)] public string Age { get; set; } = string.Empty;
     public string Photo { get; set; } = string.Empty;
+}
+
+public sealed class UpdateWarehousePreferencesInput
+{
+    [MaxLength(16)] public string? ThemePreference { get; set; }
+    public bool? NotificationsEnabled { get; set; }
 }

@@ -726,22 +726,24 @@ public sealed class WarehouseWorkflowService(
                 ShiftHours = role == "WarehouseManager" ? "8:00 AM – 8:00 PM" : "07:00 AM – 04:00 PM",
                 AssignedZones = role == "WarehouseManager" ? "All Zones (A–J)" : "Zone A & Zone D",
                 JoinedDate = "15 August 2021",
+                ThemePreference = "light",
+                NotificationsEnabled = true,
                 UpdatedAtUtc = DateTimeOffset.UtcNow,
             };
             db.WarehouseUserProfiles.Add(entity);
             await db.SaveChangesAsync(ct);
         }
 
-        return new UserProfileDto(
-            entity.Username, entity.Role, entity.FirstName, entity.MiddleName, entity.LastName,
-            entity.DisplayName, entity.EmployeeId, entity.Facility, entity.FacilityCode,
-            entity.Email, entity.Phone, entity.Address, entity.City, entity.Province,
-            entity.BirthDate, entity.Nic, entity.Gender, entity.HomeTown, entity.Age,
-            entity.ShiftHours, entity.AssignedZones, entity.JoinedDate, entity.PhotoDataUrl);
+        return ToProfileDto(entity);
     }
 
     public async Task<UserProfileDto> UpdateProfileAsync(string username, string role, UpdateUserProfileInput input, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(input.Email) || !input.Email.Contains('@'))
+            throw new WarehouseValidationException(nameof(input.Email), "A valid email address is required.");
+        if (!ValidPhoto(input.Photo))
+            throw new WarehouseValidationException(nameof(input.Photo), "Profile photo must be a PNG or JPEG image up to 5 MB.");
+
         await GetOrCreateProfileAsync(username, role, ct);
         var entity = await db.WarehouseUserProfiles.SingleAsync(p => p.Username == username, ct);
         entity.FirstName = input.FirstName.Trim();
@@ -762,9 +764,64 @@ public sealed class WarehouseWorkflowService(
         entity.Age = input.Age.Trim();
         entity.PhotoDataUrl = input.Photo;
         entity.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+        var identityUser = await db.Users.SingleOrDefaultAsync(u => u.UserName == username, ct);
+        if (identityUser is not null)
+        {
+            identityUser.FullName = entity.DisplayName;
+        }
+
         await db.SaveChangesAsync(ct);
 
-        return await GetOrCreateProfileAsync(username, role, ct);
+        return ToProfileDto(entity);
+    }
+
+    public async Task<UserProfileDto> UpdatePreferencesAsync(
+        string username, string role, UpdateWarehousePreferencesInput input, CancellationToken ct)
+    {
+        await GetOrCreateProfileAsync(username, role, ct);
+        var entity = await db.WarehouseUserProfiles.SingleAsync(p => p.Username == username, ct);
+        if (!string.IsNullOrWhiteSpace(input.ThemePreference))
+        {
+            var theme = input.ThemePreference.Trim().ToLowerInvariant();
+            if (theme is not ("light" or "dark"))
+                throw new WarehouseValidationException(nameof(input.ThemePreference), "Theme must be light or dark.");
+            entity.ThemePreference = theme;
+        }
+        if (input.NotificationsEnabled.HasValue)
+        {
+            entity.NotificationsEnabled = input.NotificationsEnabled.Value;
+        }
+        entity.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return ToProfileDto(entity);
+    }
+
+    private static UserProfileDto ToProfileDto(WarehouseUserProfile entity) =>
+        new(
+            entity.Username, entity.Role, entity.FirstName, entity.MiddleName, entity.LastName,
+            entity.DisplayName, entity.EmployeeId, entity.Facility, entity.FacilityCode,
+            entity.Email, entity.Phone, entity.Address, entity.City, entity.Province,
+            entity.BirthDate, entity.Nic, entity.Gender, entity.HomeTown, entity.Age,
+            entity.ShiftHours, entity.AssignedZones, entity.JoinedDate, entity.PhotoDataUrl,
+            entity.ThemePreference, entity.NotificationsEnabled);
+
+    private static bool ValidPhoto(string photo)
+    {
+        if (string.IsNullOrEmpty(photo)) return true;
+        var png = photo.StartsWith("data:image/png;base64,", StringComparison.Ordinal);
+        if (!png && !photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal)) return false;
+        try
+        {
+            var bytes = Convert.FromBase64String(photo[(photo.IndexOf(',') + 1)..]);
+            return bytes.Length <= 5 * 1024 * 1024 && (png
+                ? bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
+                : bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }));
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private void AddAudit(string type, string reference, string detail, string actor, string location)

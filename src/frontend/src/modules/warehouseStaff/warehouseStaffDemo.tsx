@@ -857,6 +857,8 @@ export type WarehouseStaffStore = {
   shelfLocations: WarehouseShelfLocationApi[]
   realSummary: WarehouseSummaryApi | null
   isRealMode: boolean
+  username: string
+  notificationsEnabled: boolean
   syncLoading: boolean
   syncError: string
   tasks: WarehouseTask[]
@@ -878,7 +880,9 @@ export type WarehouseStaffStore = {
   acknowledgeInstruction: (id: string) => void
   confirmRelocation: (id: string) => void
   addException: (ex: Omit<WarehouseException, 'id' | 'date' | 'status'>) => string
-  updateProfile: (draft: WarehouseStaffProfile) => void
+  updateProfile: (draft: WarehouseStaffProfile) => Promise<void> | void
+  updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   sendChatMessage: (chatId: string, body: string) => void
   startNewChat: (name: string, username: string, role: string) => string
   submitSopEvidence: (findingId: string, note: string) => void
@@ -927,14 +931,22 @@ function mapStaffActivities(overview: WarehouseOverviewApi): WarehouseActivity[]
 export function WarehouseStaffProvider({
   username,
   authToken,
+  onThemeSync,
+  onPasswordChanged,
+  onExpired,
   children,
 }: {
   username: string
   authToken?: string
+  onThemeSync?: (theme: 'light' | 'dark') => void
+  onPasswordChanged?: () => void
+  onExpired?: () => void
   children: ReactNode
 }) {
   const isRealMode = Boolean(authToken)
   const prefix = `aurevix-warehouse-staff-v1-${username}-`
+
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
 
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
     isRealMode ? [] : loadStorage(prefix + 'products', initialProducts)
@@ -1112,7 +1124,11 @@ export function WarehouseStaffProvider({
       assignedZones: ws.profile.assignedZones,
       joinedDate: ws.profile.joinedDate,
     })
-  }, [applyStaffOverview])
+    setNotificationsEnabled(ws.profile.notificationsEnabled ?? true)
+    if (onThemeSync && (ws.profile.themePreference === 'light' || ws.profile.themePreference === 'dark')) {
+      onThemeSync(ws.profile.themePreference)
+    }
+  }, [applyStaffOverview, onThemeSync])
 
   const refreshStaffWarehouse = useCallback(async () => {
     if (!authToken) return
@@ -1190,6 +1206,8 @@ export function WarehouseStaffProvider({
       exceptions,
       chats,
       profile,
+      username,
+      notificationsEnabled,
       notifications,
       unreadCount,
       sopScorecards,
@@ -1348,29 +1366,51 @@ export function WarehouseStaffProvider({
         ])
         return id
       },
-      updateProfile(draft) {
-        setProfile(draft)
+      async updateProfile(draft) {
         if (authToken) {
-          void warehouseService
-            .updateProfile(authToken, {
-              firstName: draft.firstName,
-              middleName: draft.middleName,
-              lastName: draft.lastName,
-              displayName: draft.displayName,
-              email: draft.email,
-              phone: draft.mobile,
-              address: draft.address,
-              city: draft.city,
-              province: draft.province,
-              birth: draft.birth,
-              nic: draft.nic,
-              gender: draft.gender,
-              homeTown: draft.homeTown,
-              age: draft.age,
-              photo: draft.photo,
-            })
-            .then(() => refreshStaffWarehouse())
+          await warehouseService.updateProfile(authToken, {
+            firstName: draft.firstName,
+            middleName: draft.middleName,
+            lastName: draft.lastName,
+            displayName: draft.displayName || `${draft.firstName} ${draft.lastName}`.trim(),
+            email: draft.email,
+            phone: draft.mobile,
+            address: draft.address,
+            city: draft.city,
+            province: draft.province,
+            birth: draft.birth,
+            nic: draft.nic,
+            gender: draft.gender,
+            homeTown: draft.homeTown,
+            age: draft.age,
+            photo: draft.photo,
+          })
+          setProfile(draft)
+          await refreshStaffWarehouse()
+          return
         }
+        setProfile(draft)
+      },
+      async updatePreferences(prefs) {
+        if (typeof prefs.notificationsEnabled === 'boolean') {
+          setNotificationsEnabled(prefs.notificationsEnabled)
+        }
+        if (authToken) {
+          const updated = await warehouseService.updatePreferences(authToken, prefs)
+          setNotificationsEnabled(updated.notificationsEnabled ?? true)
+        }
+      },
+      async changePassword(currentPassword, newPassword) {
+        if (!authToken) {
+          throw new Error('Demo mode cannot change login credentials. No password was verified or changed.')
+        }
+        const status = await warehouseService.changePassword(authToken, currentPassword, newPassword)
+        if (status === 'unauthorized') {
+          onExpired?.()
+          throw new Error('Your session expired. Sign in again.')
+        }
+        if (onPasswordChanged) onPasswordChanged()
+        else onExpired?.()
       },
       sendChatMessage(chatId: string, body: string) {
         if (authToken) {
@@ -1489,6 +1529,8 @@ export function WarehouseStaffProvider({
       shelfLocations,
       realSummary,
       isRealMode,
+      username,
+      notificationsEnabled,
       syncLoading,
       syncError,
       tasks,
@@ -1504,6 +1546,8 @@ export function WarehouseStaffProvider({
       sopFindings,
       refreshStaffWarehouse,
       authToken,
+      onPasswordChanged,
+      onExpired,
     ]
   )
 

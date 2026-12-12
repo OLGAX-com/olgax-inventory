@@ -292,6 +292,8 @@ export type UserProfileApi = {
   assignedZones: string
   joinedDate: string
   photo: string
+  themePreference?: 'light' | 'dark'
+  notificationsEnabled?: boolean
 }
 
 export type WarehouseFullWorkspaceApi = {
@@ -541,5 +543,44 @@ export const warehouseService = {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
+  },
+
+  updatePreferences(
+    accessToken: string,
+    payload: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }
+  ): Promise<UserProfileApi> {
+    return apiRequest('/api/warehouse/preferences', accessToken, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  async changePassword(
+    accessToken: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<'ok' | 'unauthorized'> {
+    let response: Response
+    try {
+      response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+        cache: 'no-store',
+      })
+    } catch {
+      throw new Error('Could not reach the authentication service. Try again.')
+    }
+    if (response.status === 401) {
+      return 'unauthorized'
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { message?: string }
+      throw new Error(body.message || 'Password change failed. Check your current password and try again.')
+    }
+    return 'ok'
   },
 }

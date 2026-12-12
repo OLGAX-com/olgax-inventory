@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { Session } from '../../services/auth'
+import { warehouseService } from '../../services/api/warehouseService'
 import { WarehouseProvider } from './data/warehouseDemo'
 import type { WarehousePage } from './data/warehouseStore'
 import { WarehouseSidebar } from './components/WarehouseSidebar'
@@ -27,6 +28,8 @@ export interface WarehouseManagerModuleProps {
   theme?: Theme
   onThemeChange?: (theme: Theme) => void
   onLogout?: () => void
+  onExpired?: () => void
+  onPasswordChanged?: () => void
 }
 
 export function WarehouseManagerModule({
@@ -34,6 +37,8 @@ export function WarehouseManagerModule({
   theme: controlledTheme,
   onThemeChange,
   onLogout,
+  onExpired,
+  onPasswordChanged,
 }: WarehouseManagerModuleProps) {
   const [internalTheme, setInternalTheme] = useState<Theme>(() => {
     try {
@@ -46,7 +51,7 @@ export function WarehouseManagerModule({
 
   const currentTheme: Theme = controlledTheme ?? internalTheme
 
-  const handleThemeChange = (newTheme: Theme) => {
+  const applyThemeLocal = useCallback((newTheme: Theme) => {
     if (onThemeChange) {
       onThemeChange(newTheme)
     } else {
@@ -56,6 +61,13 @@ export function WarehouseManagerModule({
       } catch {
         // no-op
       }
+    }
+  }, [onThemeChange])
+
+  const handleThemeChange = (newTheme: Theme) => {
+    applyThemeLocal(newTheme)
+    if (session?.mode === 'real' && session.accessToken) {
+      void warehouseService.updatePreferences(session.accessToken, { themePreference: newTheme })
     }
   }
 
@@ -83,7 +95,13 @@ export function WarehouseManagerModule({
   }
 
   return (
-    <WarehouseProvider username={username} authToken={authToken}>
+    <WarehouseProvider
+      username={username}
+      authToken={authToken}
+      onThemeSync={applyThemeLocal}
+      onExpired={onExpired}
+      onPasswordChanged={onPasswordChanged}
+    >
       <div className={`wm-shell wm-shell--${currentTheme}`}>
         {/* Left Navigation Sidebar */}
         <WarehouseSidebar

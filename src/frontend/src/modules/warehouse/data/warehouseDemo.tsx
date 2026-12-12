@@ -1253,11 +1253,15 @@ export type WarehouseStore = {
   shelfLocations: WarehouseShelfRow[]
   syncLoading: boolean
   syncError: string
+  username: string
+  notificationsEnabled: boolean
 
   // Actions
   refreshWarehouse: () => Promise<void>
   addShelfLocation: (input: CreateShelfLocationInput) => Promise<void>
-  updateProfile: (draft: WarehouseManagerProfile) => void
+  updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
+  updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   approveBranchRequest: (requestId: string) => void
   rejectBranchRequest: (requestId: string, reason: string) => void
   createStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'date' | 'status'>) => void
@@ -1376,15 +1380,22 @@ function mapOverviewToLogs(overview: WarehouseOverviewApi): WarehouseAuditLog[] 
 export function WarehouseProvider({
   username = 'demo.pasindu',
   authToken,
+  onThemeSync,
+  onPasswordChanged,
+  onExpired,
   children,
 }: {
   username?: string
   authToken?: string
+  onThemeSync?: (theme: 'light' | 'dark') => void
+  onPasswordChanged?: () => void
+  onExpired?: () => void
   children: ReactNode
 }) {
   const isRealMode = Boolean(authToken)
   const prefix = `aurevix-wm-v2-${username}-`
 
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
   const [profile, setProfile] = useState<WarehouseManagerProfile>(() =>
     isRealMode
       ? {
@@ -1547,7 +1558,11 @@ export function WarehouseProvider({
       shiftHours: ws.profile.shiftHours,
       photo: ws.profile.photo,
     })
-  }, [applyOverview, username])
+    setNotificationsEnabled(ws.profile.notificationsEnabled ?? true)
+    if (onThemeSync && (ws.profile.themePreference === 'light' || ws.profile.themePreference === 'dark')) {
+      onThemeSync(ws.profile.themePreference)
+    }
+  }, [applyOverview, onThemeSync, username])
 
   const refreshWarehouse = useCallback(async () => {
     if (!authToken) return
@@ -1634,6 +1649,8 @@ export function WarehouseProvider({
       shelfLocations,
       syncLoading,
       syncError,
+      username,
+      notificationsEnabled,
 
       refreshWarehouse,
 
@@ -1661,30 +1678,54 @@ export function WarehouseProvider({
         setShelfLocations((prev) => [newRow, ...prev])
       },
 
-      updateProfile(draft) {
-        setProfile(draft)
+      async updateProfile(draft) {
         if (authToken) {
           const parts = (draft.displayName || draft.name || username).trim().split(/\s+/)
-          void warehouseService
-            .updateProfile(authToken, {
-              firstName: parts[0] || username,
-              middleName: '',
-              lastName: parts.slice(1).join(' '),
-              displayName: draft.displayName || draft.name || username,
-              email: draft.email,
-              phone: draft.phone,
-              address: draft.address,
-              city: 'Colombo',
-              province: 'Western province',
-              birth: '',
-              nic: '',
-              gender: '',
-              homeTown: '',
-              age: '',
-              photo: draft.photo,
-            })
-            .then(() => refreshWarehouse())
+          await warehouseService.updateProfile(authToken, {
+            firstName: parts[0] || username,
+            middleName: '',
+            lastName: parts.slice(1).join(' '),
+            displayName: draft.displayName || draft.name || username,
+            email: draft.email,
+            phone: draft.phone,
+            address: draft.address,
+            city: 'Colombo',
+            province: 'Western province',
+            birth: '',
+            nic: '',
+            gender: '',
+            homeTown: '',
+            age: '',
+            photo: draft.photo,
+          })
+          setProfile(draft)
+          await refreshWarehouse()
+          return
         }
+        setProfile(draft)
+      },
+
+      async updatePreferences(prefs) {
+        if (typeof prefs.notificationsEnabled === 'boolean') {
+          setNotificationsEnabled(prefs.notificationsEnabled)
+        }
+        if (authToken) {
+          const updated = await warehouseService.updatePreferences(authToken, prefs)
+          setNotificationsEnabled(updated.notificationsEnabled ?? true)
+        }
+      },
+
+      async changePassword(currentPassword, newPassword) {
+        if (!authToken) {
+          throw new Error('This Demo portal has no authenticated password service. No password was changed.')
+        }
+        const status = await warehouseService.changePassword(authToken, currentPassword, newPassword)
+        if (status === 'unauthorized') {
+          onExpired?.()
+          throw new Error('Your session expired. Sign in again.')
+        }
+        if (onPasswordChanged) onPasswordChanged()
+        else onExpired?.()
       },
 
       approveBranchRequest(requestId) {
@@ -2096,7 +2137,7 @@ export function WarehouseProvider({
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
     }),
-    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, refreshWarehouse, authToken]
+    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

@@ -713,6 +713,7 @@ public class ApplicationDbContext
             entity.Property(x => x.ShiftHours).HasMaxLength(64).IsRequired();
             entity.Property(x => x.AssignedZones).HasMaxLength(200).IsRequired();
             entity.Property(x => x.JoinedDate).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ThemePreference).HasMaxLength(16).IsRequired();
             entity.HasIndex(x => x.Username).IsUnique();
         });
     }
