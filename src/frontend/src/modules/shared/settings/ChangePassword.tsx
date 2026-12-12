@@ -1,3 +1,4 @@
+import { PasswordStrengthIndicator } from '../../../shared/auth/PasswordStrengthIndicator'
 import { useState, type FormEvent } from 'react'
 import type { SharedPasswordAdapter, SharedPasswordRule } from './types'
 
@@ -50,7 +51,7 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
 
   return <section className="sp-settings-section"><header><h2>Change password</h2><p>Verify your current password before choosing a replacement.</p></header><form className="sp-password-form" onSubmit={event => void submit(event)}>
     <div className="sp-password-fields">{[['current','Current password','current-password'],['new','New password','new-password'],['confirm','Confirm new password','new-password']].map(([key,label,autocomplete]) => <label key={key}>{label}<span className="sp-password-input"><input name={key} type={visible[key] ? 'text' : 'password'} autoComplete={autocomplete} maxLength={1024} required disabled={busy} aria-invalid={invalidField === key} onChange={event => { if (key === 'new') setNewPassword(event.currentTarget.value); if (invalidField === key) { setInvalidField(''); setError('') }; setSuccess('') }}/><button type="button" disabled={busy} aria-label={`${visible[key] ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={Boolean(visible[key])} onClick={() => setVisible(value => ({ ...value, [key]: !value[key] }))}>{visible[key] ? 'Hide' : 'Show'}</button></span></label>)}</div>
-    <aside className="sp-password-guidance"><div className="sp-password-strength"><strong>Password strength</strong><span>{strength.label}</span></div><div className="sp-password-meter" role="meter" aria-label="Password strength" aria-valuemin={0} aria-valuemax={rules.length} aria-valuenow={strength.score}>{rules.map((rule,index) => <i key={rule.id} className={index < strength.score ? 'is-met' : ''}/>)}</div><strong>Password requirements</strong><ul>{rules.map(rule => <li key={rule.id} aria-label={`${rule.label}: ${rule.test(newPassword) ? 'met' : 'not met'}`} className={rule.test(newPassword) ? 'is-met' : ''}><span aria-hidden="true">{rule.test(newPassword) ? '✓' : '○'}</span>{rule.label}</li>)}</ul></aside>
+    <PasswordStrengthIndicator value={newPassword} rules={rules} strength={strength} />
     {error && <p className="sp-profile-error" role="alert">{error}</p>}{success && <p className="sp-profile-feedback" role="status">{success}</p>}
     <footer><small>{adapter.signsOut ? 'Changing your password signs out active sessions.' : 'Your current password is never displayed.'}</small><button className="sp-button-primary" type="submit" disabled={busy}>{busy ? 'Updating password…' : 'Update password'}</button></footer>
   </form></section>

@@ -19,7 +19,7 @@ export type DirectoryRole = {
 }
 export type DirectoryAccount = {
   id: string; name: string; email: string; roleId: string; locationId: string
-  department: string; status: AccountStatus
+  department: string; status: AccountStatus; emailVerified?: boolean
 }
 export type DirectoryLocation = { id: string; name: string; internal: boolean; active: boolean }
 export type AccessSnapshot = { accounts: DirectoryAccount[]; roles: DirectoryRole[]; locations: DirectoryLocation[] }

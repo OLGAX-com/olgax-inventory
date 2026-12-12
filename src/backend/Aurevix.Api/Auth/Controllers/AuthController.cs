@@ -57,9 +57,16 @@ public class AuthController(
         var reset = await users.ResetAccessFailedCountAsync(user);
         if (!reset.Succeeded) return StatusCode(503, new { message = "Unable to complete login." });
         var login = await sessions.CreateAsync(user, roles, cancellationToken);
-        if (login != null && roles.Count == 1 && roles[0] is "BranchManager" or "BranchStaff")
-            Response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
-        return login is null ? StatusCode(503, new { message = "Unable to complete login." }) : Ok(login);
+        return SessionResponse(Response, login);
+    }
+
+    internal static IActionResult SessionResponse(HttpResponse response, LoginResponse? login)
+    {
+        if (login is null) return new ObjectResult(new { message = "Please sign in again." }) { StatusCode = 503 };
+        if (login.SetupStep is null && login.User.Roles is ["BranchManager" or "BranchStaff"])
+            response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
+        else response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+        return new OkObjectResult(login);
     }
 
     internal const string BranchCookie = "aurevix-branch-session";
@@ -82,7 +89,7 @@ public class AuthController(
     [Authorize]
     public IActionResult GetCurrentUser() => sessions.CurrentUser is { } user ? Ok(user) : Unauthorized();
 
-    [HttpPost("logout")]
+    [HttpPost("logout"), AllowSetup]
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {

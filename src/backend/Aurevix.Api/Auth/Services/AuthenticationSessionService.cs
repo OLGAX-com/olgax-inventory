@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,12 @@ using Microsoft.IdentityModel.Tokens;
 namespace Aurevix.Api.Auth;
 
 public sealed record AuthenticatedUser(string Id, string Username, IReadOnlyList<string> Roles);
-public sealed record LoginResponse(string Message, string AccessToken, DateTime ExpiresAtUtc, AuthenticatedUser User);
+public sealed record LoginResponse(string Message, string AccessToken, DateTime ExpiresAtUtc, AuthenticatedUser User,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SetupStep = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MaskedEmail = null);
+
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
+public sealed class AllowSetupAttribute : Attribute;
 
 public sealed class AuthenticationSessionService(
     ApplicationDbContext database, UserManager<ApplicationUser> users, JwtSettings settings, TimeProvider clock,
@@ -23,12 +29,21 @@ public sealed class AuthenticationSessionService(
     public static string HashRoles(IEnumerable<string> roles) =>
         Hash(JsonSerializer.Serialize(roles.OrderBy(role => role, StringComparer.Ordinal).ToArray()));
 
+    private static string? Step(ApplicationUser user) => user.AccountSetup switch
+    {
+        AccountSetupState.Complete => null,
+        AccountSetupState.PasswordRequired => "password",
+        AccountSetupState.EmailRequired => "email",
+        _ => throw new InvalidOperationException("Unknown account setup state.")
+    };
+
     public async Task<LoginResponse?> CreateAsync(ApplicationUser user, IList<string> roles, CancellationToken cancellationToken)
     {
+        var step = Step(user);
         var now = clock.GetUtcNow();
         var expires = now.AddMinutes(30); // Preserve the existing lifetime.
         var sid = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
-        var actor = new AuthenticatedUser(user.Id, user.UserName!, roles.ToArray());
+        var actor = new AuthenticatedUser(user.Id, user.UserName!, step is null ? roles.ToArray() : []);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         database.AuthenticationSessions.Add(new AuthenticationSession
         {
@@ -43,16 +58,19 @@ public sealed class AuthenticationSessionService(
             new(ClaimTypes.NameIdentifier, user.Id), new(ClaimTypes.Name, user.UserName!),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()), new("sid", sid)
         };
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+        if (step is not null) claims.Add(new Claim("setup", step));
+        else claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
         var token = new JwtSecurityToken(settings.Issuer, settings.Audience, claims,
             notBefore: now.UtcDateTime, expires: expires.UtcDateTime,
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Key)), SecurityAlgorithms.HmacSha256));
         return new LoginResponse("Login successful", new JwtSecurityTokenHandler().WriteToken(token),
-            expires.UtcDateTime, actor);
+            expires.UtcDateTime, actor, step,
+            step == "email" && user.Email is { } email && new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email)
+                ? email[..1] + "***" + email[email.IndexOf('@')..] : null);
     }
 
-    public async Task<bool> ValidateAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+    public async Task<bool> ValidateAsync(ClaimsPrincipal principal, CancellationToken cancellationToken, bool allowSetup = false)
     {
         var sid = principal.FindFirstValue("sid");
         var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -73,6 +91,10 @@ public sealed class AuthenticationSessionService(
             await database.SaveChangesAsync(cancellationToken);
             return false;
         }
+        // The token cannot promote itself when the database state changes.
+        var step = Step(user!);
+        if (principal.FindFirstValue("setup") != step || (step is not null && !allowSetup)) return false;
+        if (step is not null) roles = [];
         var identity = (ClaimsIdentity)principal.Identity!;
         foreach (var claim in identity.FindAll(ClaimTypes.Role).Concat(identity.FindAll(ClaimTypes.Name)).ToArray())
             identity.RemoveClaim(claim);

@@ -1,6 +1,6 @@
-import { AuthServiceError, type AuthService, type User } from '../auth.ts'
+import { AuthServiceError, type AuthService, type RealSession, type User } from '../auth.ts'
 
-type LoginReply = { accessToken?: string; expiresAtUtc?: string; message?: string }
+type LoginReply = { accessToken?: string; expiresAtUtc?: string; message?: string; setupStep?: unknown; maskedEmail?: unknown; user?: unknown }
 
 function isUser(value: unknown): value is User {
   if (!value || typeof value !== 'object') return false
@@ -39,6 +39,24 @@ async function readCurrentUser(accessToken: string): Promise<User> {
   return user
 }
 
+export async function readLoginSession(reply: LoginReply): Promise<RealSession> {
+  if (!reply.accessToken) throw new AuthServiceError('The login response did not contain an access token.', 'service')
+  if (!reply.expiresAtUtc || !Number.isFinite(Date.parse(reply.expiresAtUtc))) {
+    throw new AuthServiceError('The login response did not contain a valid session expiration.', 'service')
+  }
+
+  if (reply.setupStep != null) {
+    if ((reply.setupStep !== 'password' && reply.setupStep !== 'email') || !isUser(reply.user) || reply.user.roles.length) {
+      throw new AuthServiceError('Invalid setup session. Please sign in again.', 'service')
+    }
+    return { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user: reply.user,
+      setupStep: reply.setupStep, maskedEmail: typeof reply.maskedEmail === 'string' ? reply.maskedEmail : undefined }
+  }
+  const user = await readCurrentUser(reply.accessToken)
+  if (user.roles.includes('Admin')) await checkAdminAccess(reply.accessToken)
+  return { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user }
+}
+
 export const realAuthService: AuthService = {
   async signIn(request) {
     if (request.mode !== 'real') throw new Error('Real login requires credentials.')
@@ -54,17 +72,11 @@ export const realAuthService: AuthService = {
     }
     const reply: LoginReply = await response.json().catch(() => ({}))
     if (!response.ok) {
-      const message = response.status === 401 ? 'Invalid username or password.' : reply.message || 'Unable to complete sign in. Please try again.'
+      const message = response.status === 401 ? 'Invalid username or password.'
+        : response.status === 429 ? 'Too many login attempts. Please wait and try again.' : 'Unable to complete sign in. Please try again.'
       throw new AuthServiceError(message, response.status === 401 ? 'authentication' : 'service')
     }
-    if (!reply.accessToken) throw new AuthServiceError('The login response did not contain an access token.', 'service')
-    if (!reply.expiresAtUtc || !Number.isFinite(Date.parse(reply.expiresAtUtc))) {
-      throw new AuthServiceError('The login response did not contain a valid session expiration.', 'service')
-    }
-
-    const user = await readCurrentUser(reply.accessToken)
-    if (user.roles.includes('Admin')) await checkAdminAccess(reply.accessToken)
-    return { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user }
+    return readLoginSession(reply)
   },
   async verify(session) {
     if (session.mode !== 'real') throw new Error('A real session is required.')

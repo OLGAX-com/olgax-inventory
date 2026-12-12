@@ -1,0 +1,117 @@
+.sp-settings-page .sp-email-security { font-size: 15px; line-height: 1.55; }
+.sp-settings-page .sp-email-security h2 { font-size: 20px; }
+.sp-settings-page .sp-email-security header p,
+.sp-settings-page .sp-email-security .sp-profile-error,
+.sp-settings-page .sp-email-security button { font-size: 15px; line-height: 1.5; }
+.sp-email-security > header,
+.sp-email-actions,
+.sp-email-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sp-email-security > header > div { min-width: 0; }
+.sp-email-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.sp-email-badge.is-verified { color: #065f46; background: #d1fae5; }
+:is(.bm-shell--dark,.bs-shell--dark,.p01--dark,.av-dashboard-layout--dark) .sp-email-badge {
+  color: #fde68a;
+  background: #49341c;
+}
+:is(.bm-shell--dark,.bs-shell--dark,.p01--dark,.av-dashboard-layout--dark) .sp-email-badge.is-verified {
+  color: #a7f3d0;
+  background: #13473b;
+}
+.sp-email-address {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  background: var(--bm-panel, #f4f7fb);
+  border: 1px solid var(--bm-border, #dce5ef);
+  border-radius: 7px;
+  padding: 11px 13px;
+}
+.sp-email-address strong {
+  min-width: 0;
+  font-size: 17px;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.sp-email-address > span, .sp-email-note, .sp-email-actions label, .sp-email-entry > span {
+  color: var(--bm-muted, #64748b);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.sp-email-security .sp-email-note, .sp-email-security .sp-capability-note,
+.sp-email-actions, .sp-email-error { margin: 14px 0 0; }
+.sp-email-actions { justify-content: flex-start; align-items: flex-end; }
+.sp-email-actions fieldset { border: 0; padding: 0; margin: 0; min-width: 0; max-width: 100%; }
+.sp-email-actions label { display: block; margin-bottom: 6px; font-weight: 600; }
+.sp-email-actions .av-code {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 42px;
+  padding: 8px;
+  border: 1px solid var(--bm-border, #dce5ef);
+  border-radius: 7px;
+  background: var(--bm-surface, #fff);
+  color: var(--bm-ink, #17243a);
+  font: inherit;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  letter-spacing: .32em;
+}
+
+.sp-email-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(100%, 480px);
+  margin: 14px 0 0;
+}
+.sp-email-entry > span { font-weight: 600; }
+.sp-email-entry input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--bm-border, #dce5ef);
+  border-radius: 7px;
+  background: var(--bm-surface, #fff);
+  color: var(--bm-ink, #17243a);
+  font: inherit;
+}
+/* Override role-level input typography for this email field only. */
+.sp-settings-page .sp-email-security .sp-email-entry input[type="email"] {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.sp-email-entry input:disabled { cursor: not-allowed; opacity: .7; }
+.sp-email-security :is(button,input):focus-visible { outline: 3px solid var(--bm-blue, #2563eb); outline-offset: 2px; }
+.sp-email-security button:disabled { cursor: not-allowed; opacity: .65; }
+.sp-email-error p { flex: 1 1 240px; margin: 0; }
+@media (max-width: 600px) {
+  .sp-email-actions > *, .sp-email-error > button, .sp-email-address > *,
+  .sp-email-entry { width: 100%; }
+  .sp-email-actions { align-items: stretch; }
+  .sp-email-actions button { white-space: normal; min-height: 44px; }
+}
