@@ -53,8 +53,8 @@ Paths below are relative to the repository root. All are unstaged.
 
 | File | Purpose |
 | --- | --- |
-| `src/frontend/src/modules/admin/AdminDashboard.tsx` | Session-owned A11 adapter/view and rendering |
-| `src/frontend/src/modules/admin/accessTypes.ts` | Chat route type |
+| `src/frontend/src/modules/admin/pages/AdminDashboard.tsx` | Session-owned A11 adapter/view and rendering |
+| `src/frontend/src/modules/admin/types/accessTypes.ts` | Chat route type |
 | `src/frontend/src/modules/admin/utils/access.ts` | Exact Chat hash parsing |
 | `src/frontend/src/modules/admin/components/AdminChrome.tsx` | Chat navigation/active state and inactive Users icon |
 | `src/frontend/src/modules/admin/chat/AdminPrivateChat.tsx` | Directory, history, composer and UI states |

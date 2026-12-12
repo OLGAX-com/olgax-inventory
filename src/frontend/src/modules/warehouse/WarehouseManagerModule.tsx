@@ -18,7 +18,7 @@ import { ReportsPage } from './pages/ReportsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ChatPage } from './pages/ChatPage'
-import './warehouse-manager.css'
+import './styles/warehouse-manager.css'
 
 export type Theme = 'light' | 'dark'
 

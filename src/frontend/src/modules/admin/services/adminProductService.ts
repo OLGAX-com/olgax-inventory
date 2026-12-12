@@ -1,10 +1,10 @@
 import type { AppMode } from '../../../app/config.ts'
 import type { Session } from '../../../services/auth.ts'
 import { AuthServiceError } from '../../../services/auth.ts'
-import type { AdminProductService, CatalogProduct, CatalogSnapshot, ProductInput, ProductStatus, VariantInput } from '../productTypes.ts'
-import { productData } from '../mocks/productData.ts'
+import type { AdminProductService, CatalogProduct, CatalogSnapshot, ProductInput, ProductStatus, VariantInput } from '../types/productTypes.ts'
+import { productData } from '../data/mocks/productData.ts'
 import { ProductValidationError, validateProduct, validateVariants } from '../utils/products.ts'
-import type { CatalogReference, MeasurementType, ReferenceInput, ReferenceKind } from '../referenceTypes.ts'
+import type { CatalogReference, MeasurementType, ReferenceInput, ReferenceKind } from '../types/referenceTypes.ts'
 import { ReferenceValidationError, referenceInput, validateReference } from '../utils/references.ts'
 
 export function createAdminProductService(modeOrSession: AppMode | Session, onSessionRejected?: (session: Session) => void): AdminProductService {

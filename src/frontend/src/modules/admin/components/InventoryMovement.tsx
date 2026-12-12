@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AdminIcon } from './AdminIcon'
-import type { AdminDashboardData } from '../types'
+import type { AdminDashboardData } from '../types/types'
 
 export function InventoryMovement({ data }: { data: AdminDashboardData }) {
   const viewport = useRef<HTMLDivElement>(null)

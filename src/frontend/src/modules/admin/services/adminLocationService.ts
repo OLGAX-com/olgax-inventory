@@ -1,7 +1,7 @@
 import type { Session } from '../../../services/auth.ts'
 import { AuthServiceError } from '../../../services/auth.ts'
-import type { AdminLocation, AdminLocationService, LocationInput, LocationReview, LocationStatus, LocationType } from '../locationTypes.ts'
-import { locationData } from '../mocks/locationData.ts'
+import type { AdminLocation, AdminLocationService, LocationInput, LocationReview, LocationStatus, LocationType } from '../types/locationTypes.ts'
+import { locationData } from '../data/mocks/locationData.ts'
 import { LocationValidationError, nextLocationCode, validateLocation } from '../utils/locations.ts'
 
 // One instance per authorized Admin workspace. No storage, fetch, or shared mutable fixtures.

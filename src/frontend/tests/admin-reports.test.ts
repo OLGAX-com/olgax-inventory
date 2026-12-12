@@ -4,13 +4,13 @@ import { readFile, stat } from 'node:fs/promises'
 import type { DemoSession, RealSession } from '../src/services/auth.ts'
 import { createAdminLocationService } from '../src/modules/admin/services/adminLocationService.ts'
 import { createAdminReportService } from '../src/modules/admin/services/adminReportService.ts'
-import { reportData, reportDemoDate } from '../src/modules/admin/mocks/reportData.ts'
-import { locationData } from '../src/modules/admin/mocks/locationData.ts'
-import { adminReportAssets } from '../src/modules/admin/reportAssets.ts'
+import { reportData, reportDemoDate } from '../src/modules/admin/data/mocks/reportData.ts'
+import { locationData } from '../src/modules/admin/data/mocks/locationData.ts'
+import { adminReportAssets } from '../src/modules/admin/assets/reportAssets.ts'
 import { buildAdminReport, emptyReportFilters, eligibleReportLocations, ReportValidationError, resolveReportRange, shiftReportDate, validReportDate, validateReportFilters, validateReportRange } from '../src/modules/admin/utils/reports.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
 import { emptyLocationInput, locationInput } from '../src/modules/admin/utils/locations.ts'
-import type { ReportFilters, ReportFormat } from '../src/modules/admin/reportTypes.ts'
+import type { ReportFilters, ReportFormat } from '../src/modules/admin/types/reportTypes.ts'
 
 const session: DemoSession = { mode: 'demo', user: { id: 'demo-report-admin', username: 'fictional-test', roles: ['Admin'] } }
 const service = () => createAdminReportService(session, createAdminLocationService(session))

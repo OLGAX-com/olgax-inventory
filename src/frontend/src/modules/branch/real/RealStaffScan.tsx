@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { StaffActivity, StaffException, StaffProduct } from '../../branchStaff/staffTypes'
-import { StaffTitle, StaffMetrics, StaffPanel, StaffPill } from '../../branchStaff/components/StaffChrome'
+import type { StaffActivity, StaffException, StaffProduct } from '../../branch-staff/types/staffTypes'
+import { StaffTitle, StaffMetrics, StaffPanel, StaffPill } from '../../branch-staff/components/StaffChrome'
 import { CameraScan } from './CameraScan'
 
 export function RealStaffScan({

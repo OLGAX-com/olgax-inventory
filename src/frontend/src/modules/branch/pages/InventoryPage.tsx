@@ -3,7 +3,7 @@ import { BranchIcon } from '../components/BranchIcon'
 import { ManagerDialog } from '../real/ManagerDialog'
 import { BranchOverview } from '../components/BranchOverview'
 import type { CatalogItem, Stock, Workspace } from '../real/branchApi'
-import '../inventory.css'
+import '../styles/inventory.css'
 
 /** Figma node 41:1300 — illustrative inventory, not a backend inventory API. */
 type StockStatus = 'Available' | 'Low stock' | 'Out of stock'

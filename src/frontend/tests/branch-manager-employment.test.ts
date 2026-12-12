@@ -69,7 +69,7 @@ test('manager profile places the read-only panel below contact details and prese
   const options = { parentURL: import.meta.url, tsconfig: './tsconfig.app.json' }
   const { EmploymentPanel } = await tsImport('../src/modules/branch/real/ManagerEmploymentSection.tsx', options)
   const { ProfileView } = await tsImport('../src/modules/branch/pages/ProfilePage.tsx', options)
-  const { StaffProfileView } = await tsImport('../src/modules/branchStaff/pages/Profile.tsx', options)
+  const { StaffProfileView } = await tsImport('../src/modules/branch-staff/pages/Profile.tsx', options)
   const render = renderToStaticMarkup
   const panel = (state: object) => createElement(EmploymentPanel, { state, onRetry: () => {} })
   const profile = {

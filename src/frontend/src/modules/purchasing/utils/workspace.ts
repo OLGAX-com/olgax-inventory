@@ -1,5 +1,5 @@
-import type { PurchaseOrderSummary } from '../types.ts'
-import type { PurchasingData, PurchasingRoute, ScreenId, StockAlert, QueueFilter } from '../domain.ts'
+import type { PurchaseOrderSummary } from '../types/types.ts'
+import type { PurchasingData, PurchasingRoute, ScreenId, StockAlert, QueueFilter } from '../types/domain.ts'
 
 export const screenNames: Record<ScreenId, string> = {
   P01: 'Purchase Order Dashboard', P02: 'Low-Stock Notification Center', P03: 'Purchasing Reports',

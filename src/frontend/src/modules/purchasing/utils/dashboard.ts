@@ -1,4 +1,4 @@
-import type { DashboardData, OrderFilters, PurchaseOrderSummary } from '../types.ts'
+import type { DashboardData, OrderFilters, PurchaseOrderSummary } from '../types/types.ts'
 
 export const emptyFilters: OrderFilters = { search: '', status: '', supplierId: '', month: '' }
 export const formatLkr = (amount: number) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', minimumFractionDigits: 2 }).format(amount)

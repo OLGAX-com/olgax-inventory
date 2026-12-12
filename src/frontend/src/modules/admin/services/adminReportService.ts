@@ -1,7 +1,7 @@
 import type { Session } from '../../../services/auth.ts'
-import type { AdminLocationService } from '../locationTypes.ts'
-import type { AdminReportService } from '../reportTypes.ts'
-import { reportData, reportDemoDate } from '../mocks/reportData.ts'
+import type { AdminLocationService } from '../types/locationTypes.ts'
+import type { AdminReportService } from '../types/reportTypes.ts'
+import { reportData, reportDemoDate } from '../data/mocks/reportData.ts'
 import { buildAdminReport, eligibleReportLocations } from '../utils/reports.ts'
 
 export function createAdminReportService(session: Session, locations: AdminLocationService): AdminReportService {

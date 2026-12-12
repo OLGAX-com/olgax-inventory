@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
-import { locationData } from '../src/modules/admin/mocks/locationData.ts'
-import { adminLocationAssets } from '../src/modules/admin/locationAssets.ts'
+import { locationData } from '../src/modules/admin/data/mocks/locationData.ts'
+import { adminLocationAssets } from '../src/modules/admin/assets/locationAssets.ts'
 import { createAdminLocationService } from '../src/modules/admin/services/adminLocationService.ts'
 import { availableParents, emptyLocationInput, isDescendant, locationCounts, locationInput, LocationValidationError, nextLocationCode, validateLocation } from '../src/modules/admin/utils/locations.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
-import type { LocationInput } from '../src/modules/admin/locationTypes.ts'
+import type { LocationInput } from '../src/modules/admin/types/locationTypes.ts'
 import type { DemoSession, RealSession } from '../src/services/auth.ts'
-import { productData } from '../src/modules/admin/mocks/productData.ts'
-import { accessData } from '../src/modules/admin/mocks/accessData.ts'
+import { productData } from '../src/modules/admin/data/mocks/productData.ts'
+import { accessData } from '../src/modules/admin/data/mocks/accessData.ts'
 
 const session: DemoSession = { mode: 'demo', user: { id: 'test-admin', username: 'fixture', roles: ['Admin'] } }
 const input = (name = ' Demo New Branch '): LocationInput => ({ ...emptyLocationInput, name, type: 'Branch' })

@@ -1,4 +1,4 @@
-import type { ScreenId } from '../domain'
+import type { ScreenId } from '../types/domain'
 import { Panel } from '../components/WorkspaceUI'
 import { screenNames } from '../utils/workspace'
 

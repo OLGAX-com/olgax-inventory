@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PageProps } from './pageTypes'
 import type { FormEvent, InputHTMLAttributes } from 'react'
-import type { PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory } from '../domain'
+import type { PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory } from '../types/domain'
 import { PurchasingApiError } from '../services/realPurchasingService'
 import { ActionBar, DefinitionList, Information, Metrics, Panel, SearchField, SelectField } from '../components/WorkspaceUI'
 import { dateLabel } from '../utils/workspace'

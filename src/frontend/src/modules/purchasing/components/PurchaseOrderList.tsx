@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DashboardData, PurchaseOrderSummary, Theme } from '../types'
+import type { DashboardData, PurchaseOrderSummary, Theme } from '../types/types'
 import { formatLkr } from '../utils/dashboard'
 import { FigmaIcon } from './FigmaIcon'
 import { useCompactLayout } from '../utils/useCompactLayout'

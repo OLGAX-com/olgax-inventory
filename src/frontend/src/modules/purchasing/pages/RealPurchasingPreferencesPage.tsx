@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../domain'
+import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../types/domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
 import { SettingsPage } from '../../shared'
 import { PurchasingApiError } from '../services/realPurchasingService'

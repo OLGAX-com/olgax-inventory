@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BranchIcon } from './BranchIcon'
-import '../branch-notifications.css'
+import '../styles/branch-notifications.css'
 
 type NotificationCategory = 'stock' | 'request' | 'expiry'
 type NotificationItem = {

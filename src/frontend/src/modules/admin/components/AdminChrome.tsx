@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { User } from '../../../services/auth'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { AdminIcon } from './AdminIcon'
-import type { AdminIconName } from '../assets'
-import type { AdminPage } from '../accessTypes'
+import type { AdminIconName } from '../assets/assets'
+import type { AdminPage } from '../types/accessTypes'
 
 const navigation: { label: string; icon: AdminIconName }[] = [
   { label: 'Dashboard', icon: 'dashboard' },

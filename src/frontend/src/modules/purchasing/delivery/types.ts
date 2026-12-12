@@ -1,4 +1,4 @@
-import type { PurchasingData } from '../domain.ts'
+import type { PurchasingData } from '../types/domain.ts'
 
 export type DeliveryStatus = 'In Transit' | 'Received · Damaged' | 'Received · Accepted' | 'Received · Expired'
 export type WarehouseReceipt = { received: number; accepted: number; damaged: number; expired: number; reference: string; returnReference: string | null }

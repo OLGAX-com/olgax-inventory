@@ -1,5 +1,5 @@
 import { DashboardPanel, SummaryMeter } from '../../../components/dashboard/DashboardUI'
-import type { AdminReport } from '../reportTypes'
+import type { AdminReport } from '../types/reportTypes'
 
 export function ReportCharts({ report }: { report: AdminReport }) {
   const max = Math.max(100, Math.ceil(Math.max(0, ...report.trend.flatMap(row => [row.stockIn, row.stockOut])) / 25) * 25)

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import type { AdminLocation } from '../locationTypes'
-import type { AdminReportService, ReportFilters, ReportFormat, ReportPreview } from '../reportTypes'
+import type { AdminLocation } from '../types/locationTypes'
+import type { AdminReportService, ReportFilters, ReportFormat, ReportPreview } from '../types/reportTypes'
 import { reportLocationLabel, validateReportRange } from '../utils/reports'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
 

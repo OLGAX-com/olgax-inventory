@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode, type CSSProperties } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { AdminIcon } from './AdminIcon'
-import type { AccountStatus, AccessLevel } from '../accessTypes'
+import type { AccountStatus, AccessLevel } from '../types/accessTypes'
 
 export function AccessPageHeading({ page, theme, onSwitch, onCreate }: { page: 'users' | 'roles'; theme: DashboardTheme; onSwitch: () => void; onCreate: () => void }) {
   const users = page === 'users'

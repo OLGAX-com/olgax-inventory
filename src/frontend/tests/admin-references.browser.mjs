@@ -4,9 +4,9 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
-import { adminProductAssets } from '../src/modules/admin/productAssets.ts'
-import { adminReferenceAssets } from '../src/modules/admin/referenceAssets.ts'
-import { adminAccessAssets } from '../src/modules/admin/accessAssets.ts'
+import { adminProductAssets } from '../src/modules/admin/assets/productAssets.ts'
+import { adminReferenceAssets } from '../src/modules/admin/assets/referenceAssets.ts'
+import { adminAccessAssets } from '../src/modules/admin/assets/accessAssets.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)

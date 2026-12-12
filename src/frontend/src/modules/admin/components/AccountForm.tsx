@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { AccessSnapshot, AccountInput, AdminAccessService, DirectoryAccount } from '../accessTypes'
+import type { AccessSnapshot, AccountInput, AdminAccessService, DirectoryAccount } from '../types/accessTypes'
 import { AccessValidationError, validateAccount } from '../utils/access'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
 

@@ -1,0 +1,1 @@
+export { SupplierModule } from './SupplierModule'

@@ -5,7 +5,7 @@ import { pendingRequests } from '../real/managerRecords'
 import { demoBranch } from '../data/demoBranch'
 import { BranchHomeIcon, type BranchHomeIconName } from './BranchHomeIcon'
 import type { Workspace } from '../real/branchApi'
-import '../home.css'
+import '../styles/home.css'
 
 const fields: { label: string; value: string; icon: BranchHomeIconName }[] = [
   { label: 'Location', value: demoBranch.address, icon: 'location' },

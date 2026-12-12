@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { workspaceData } from '../src/modules/purchasing/mocks/workspaceData.ts'
+import { workspaceData } from '../src/modules/purchasing/data/mocks/workspaceData.ts'
 import { createDemoWorkspaceService, createWorkspaceService, PURCHASING_STORAGE_KEY } from '../src/modules/purchasing/services/workspaceService.ts'
 import { validateDraft, validateRealDraft, draftSubtotal, priceToCents } from '../src/modules/purchasing/utils/drafts.ts'
 import { createRealPurchasingService, PurchasingApiError } from '../src/modules/purchasing/services/realPurchasingService.ts'
@@ -10,7 +10,7 @@ import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing
 import { draftReportCsvRows, filterDraftsByDatePeriod, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
 import { draftHistoryCsvRows, getDraftHistory } from '../src/modules/purchasing/utils/draftHistory.ts'
 import { compareDecimalStrings, filterQuotationActivity, getCompatibleQuotationGroups, getQuotationActivityReport, purchasingActivityCsvRows, sumDecimalStrings } from '../src/modules/purchasing/utils/quotationActivity.ts'
-import type { DraftInput } from '../src/modules/purchasing/domain.ts'
+import type { DraftInput } from '../src/modules/purchasing/types/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
 function memory() {

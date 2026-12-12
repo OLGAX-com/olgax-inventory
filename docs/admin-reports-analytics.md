@@ -55,13 +55,13 @@ Frontend paths are relative to `src/frontend/`:
 
 | Files | Purpose |
 | --- | --- |
-| `src/modules/admin/AdminReports.tsx` | A10 page, load states, filters and dialogs |
+| `src/modules/admin/pages/AdminReports.tsx` | A10 page, load states, filters and dialogs |
 | `src/modules/admin/components/ReportCharts.tsx`, `ReportDialogs.tsx` | Chart and preview components |
-| `src/modules/admin/reportTypes.ts`, `utils/reports.ts` | Contracts, validation and aggregation |
-| `src/modules/admin/mocks/reportData.ts`, `services/adminReportService.ts` | Fictional aggregates and guarded service |
-| `src/modules/admin/reports.css`, `reportAssets.ts` | Scoped themes/responsiveness and asset mapping |
+| `src/modules/admin/types/reportTypes.ts`, `utils/reports.ts` | Contracts, validation and aggregation |
+| `src/modules/admin/data/mocks/reportData.ts`, `services/adminReportService.ts` | Fictional aggregates and guarded service |
+| `src/modules/admin/styles/reports.css`, `reportAssets.ts` | Scoped themes/responsiveness and asset mapping |
 | `public/figma-assets/admin/reports/*.svg` | Six exact Figma exports at native dimensions; existing shared shield/header assets reused |
-| `src/modules/admin/AdminDashboard.tsx`, `accessTypes.ts`, `utils/access.ts` | Session service, retained filters and exact route |
+| `src/modules/admin/pages/AdminDashboard.tsx`, `accessTypes.ts`, `utils/access.ts` | Session service, retained filters and exact route |
 | `src/modules/admin/components/AdminChrome.tsx`, `AdminIcon.tsx`, `AdminInsights.tsx` | Sidebar, icon and Quick Action integration |
 | `tests/admin-reports.test.ts`, `admin-reports.browser.mjs` | A10 automated coverage |
 | `tests/admin.browser.mjs` | Enabled navigation expectations; no assertions removed |

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
-import type { AdminProductService, CatalogSnapshot } from '../productTypes'
-import type { CatalogReference, ReferenceKind } from '../referenceTypes'
-import { referenceLabels } from '../referenceTypes'
+import type { AdminProductService, CatalogSnapshot } from '../types/productTypes'
+import type { CatalogReference, ReferenceKind } from '../types/referenceTypes'
+import { referenceLabels } from '../types/referenceTypes'
 import { linkedProducts, ReferenceValidationError } from '../utils/references'
 import { AccessBadge, AccessErrors, AdminDialog } from './AccessUI'
 

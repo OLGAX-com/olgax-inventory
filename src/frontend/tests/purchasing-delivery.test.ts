@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { workspaceData } from '../src/modules/purchasing/mocks/workspaceData.ts'
+import { workspaceData } from '../src/modules/purchasing/data/mocks/workspaceData.ts'
 import { createDeliveryService, deliveryMetrics, demoDeliveries, discrepancySummary } from '../src/modules/purchasing/delivery/service.ts'
 import { parsePurchasingRoute, routeHash } from '../src/modules/purchasing/utils/workspace.ts'
 

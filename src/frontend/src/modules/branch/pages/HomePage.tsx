@@ -6,7 +6,7 @@ import { BranchOverview } from '../components/BranchOverview'
 import { Panel, Status } from './Shared'
 import { InventoryTrendChart } from '../components/InventoryTrendChart'
 import type { BranchPage } from '../components/branchNavigation'
-import '../home.css'
+import '../styles/home.css'
 
 const quickActions: {id: BranchPage;title:string;description:string;icon:BranchHomeIconName;tone:string}[]=[
   {id:'inventory',title:'Replenish low stock',description:'Milk · only 2 units left',icon:'replenish',tone:'amber'},

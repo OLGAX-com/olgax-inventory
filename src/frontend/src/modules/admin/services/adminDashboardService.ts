@@ -1,6 +1,6 @@
 import type { AppMode } from '../../../app/config.ts'
-import { adminDashboardData } from '../mocks/dashboardData.ts'
-import type { AdminDashboardService } from '../types.ts'
+import { adminDashboardData } from '../data/mocks/dashboardData.ts'
+import type { AdminDashboardService } from '../types/types.ts'
 
 export function createAdminDashboardService(mode: AppMode): AdminDashboardService {
   return {

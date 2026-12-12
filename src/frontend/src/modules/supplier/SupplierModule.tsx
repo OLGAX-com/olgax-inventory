@@ -2,10 +2,10 @@
 /* AUREVIX_SUPPLIER_PURCHASE_ORDERS_FIGMA_V1: added Purchase Orders page only */
 import { useState, type ReactNode } from 'react'
 import type { Session } from '../../services/auth'
-import './supplier.css'
-import { SupplierProposals, SupplierHistory, SupplierTracking } from './SupplierRemainingPages'
-import { SupplierSharedChat, SupplierSharedProfile, SupplierSharedSettings } from './SupplierSharedPages'
-import SupplierPurchaseOrders from './SupplierPurchaseOrders'
+import './styles/supplier.css'
+import { SupplierProposals, SupplierHistory, SupplierTracking } from './pages/SupplierRemainingPages'
+import { SupplierSharedChat, SupplierSharedProfile, SupplierSharedSettings } from './pages/SupplierSharedPages'
+import SupplierPurchaseOrders from './pages/SupplierPurchaseOrders'
 
 type Theme = 'light' | 'dark'
 type Screen = 'home' | 'orders' | 'proposal' | 'history' | 'tracking' | 'chat' | 'profile' | 'settings'

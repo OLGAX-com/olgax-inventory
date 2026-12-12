@@ -1,7 +1,7 @@
 import type { AppMode } from '../../../app/config.ts'
 import type { Session } from '../../../services/auth.ts'
-import type { AdminAccessService, AccessScope, AccountInput, AccessSnapshot, DirectoryAccount } from '../accessTypes.ts'
-import { accessData, newRolePermissionKeys } from '../mocks/accessData.ts'
+import type { AdminAccessService, AccessScope, AccountInput, AccessSnapshot, DirectoryAccount } from '../types/accessTypes.ts'
+import { accessData, newRolePermissionKeys } from '../data/mocks/accessData.ts'
 import { AccessValidationError, validateAccount, validateNewRole, validatePermissions } from '../utils/access.ts'
 
 export function createAdminAccessService(sessionOrMode: Session | AppMode): AdminAccessService {

@@ -4,9 +4,9 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { demoPassword, demoUsers } from '../src/services/mock/data/demoUsers.ts'
-import { adminProductAssets } from '../src/modules/admin/productAssets.ts'
-import { adminSettingsAssets } from '../src/modules/admin/settingsAssets.ts'
-import { adminAccessAssets } from '../src/modules/admin/accessAssets.ts'
+import { adminProductAssets } from '../src/modules/admin/assets/productAssets.ts'
+import { adminSettingsAssets } from '../src/modules/admin/assets/settingsAssets.ts'
+import { adminAccessAssets } from '../src/modules/admin/assets/accessAssets.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const demoAdmin = demoUsers.find(user => user.role === 'Admin')

@@ -1,7 +1,7 @@
-import type { PurchasingRoute, QueueFilter } from '../domain'
+import type { PurchasingRoute, QueueFilter } from '../types/domain'
 import { useState } from 'react'
 import { useCompactLayout } from '../utils/useCompactLayout'
-import type { DashboardData } from '../types'
+import type { DashboardData } from '../types/types'
 import { getDashboardCounts } from '../utils/dashboard'
 
 export function PurchasingWorkQueue({ data, navigate }: { data: DashboardData; navigate?: (route: PurchasingRoute) => void }) {

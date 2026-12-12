@@ -1,5 +1,5 @@
 import type { DialogContent } from '../components/FeedbackDialog'
-import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../domain'
+import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
 export type PageProps = {
   data: PurchasingData; route: PurchasingRoute; navigate: (route: PurchasingRoute) => void
   search: string; onSearch: (value: string) => void; notify: (content: DialogContent) => void

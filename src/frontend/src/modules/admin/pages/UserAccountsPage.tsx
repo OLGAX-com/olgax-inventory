@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { SummaryCard } from '../../../components/dashboard/DashboardUI'
-import type { AccessSnapshot, AdminAccessService, DirectoryAccount, DirectoryFilters } from '../accessTypes'
+import type { AccessSnapshot, AdminAccessService, DirectoryAccount, DirectoryFilters } from '../types/accessTypes'
 import { emptyDirectoryFilters, filterDirectory } from '../utils/access'
 import { AccessBadge, AccessPageHeading, AdminDialog } from '../components/AccessUI'
 import { AdminIcon } from '../components/AdminIcon'
