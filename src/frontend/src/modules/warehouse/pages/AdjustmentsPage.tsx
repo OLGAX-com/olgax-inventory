@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type StockAdjustment } from '../data/warehouseStore'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function AdjustmentsPage() {
   const { products, adjustments, approveStockAdjustment, rejectStockAdjustment } = useWarehouse()
@@ -170,9 +171,14 @@ export function AdjustmentsPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-adjustments-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['ID', 'SKU', 'Product', 'Location', 'Recorded Qty', 'Counted Qty', 'Variance', 'Reason', 'Reported By', 'Date', 'Status'],
+                filtered.map((a) => [a.id, a.sku, a.product, a.location, a.recordedQty, a.countedQty, a.variance, a.reason, a.reportedBy, a.date, a.status])
+              )
               setConfirmNotice({ title: 'Corrections Exported', desc: 'Stock correction ledger exported to CSV.' })
-            }
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export CSV</span>
@@ -366,9 +372,14 @@ export function AdjustmentsPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-supply-adjustments-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['ID', 'Product', 'Current Qty', 'Requested Qty', 'Status'],
+                supplyRequests.map((s) => [s.id, s.product, s.current, s.requested, s.status])
+              )
               setConfirmNotice({ title: 'Supply Requests Exported', desc: 'Recurring supply adjustments exported.' })
-            }
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export CSV</span>

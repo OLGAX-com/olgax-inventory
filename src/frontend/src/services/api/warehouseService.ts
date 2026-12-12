@@ -296,6 +296,74 @@ export type UserProfileApi = {
   notificationsEnabled?: boolean
 }
 
+export type ReplenishmentRequestApi = {
+  id: string
+  items: string
+  qty: string
+  date: string
+  to: string
+  status: string
+  notes: string
+}
+
+export type GoodsReceiptApi = {
+  ref: string
+  linked: string
+  supplier: string
+  items: string
+  qty: string
+  date: string
+  receivedBy: string
+  status: string
+}
+
+export type InboundPurchaseOrderApi = {
+  id: string
+  reference: string
+  status: string
+  supplierName: string
+  warehouseName: string
+  expectedDeliveryDate?: string
+  notes?: string
+  lines: {
+    productCode: string
+    productName: string
+    unit: string
+    orderedQty: number
+    receivedQty: number
+  }[]
+}
+
+export type KpiRevisionRequestApi = {
+  id: string
+  kpiCode: string
+  kpiName: string
+  currentTarget: number
+  requestedTarget: number
+  reason: string
+  requestedBy: string
+  status: string
+  createdAt: string
+}
+
+export type WarehouseReportsApi = {
+  period: string
+  reportType: string
+  category: string
+  totalStockUnits: number
+  inventoryValueLkr: number
+  lowStockCount: number
+  urgentLowStockCount: number
+  expiredUnits: number
+  affectedExpiredBatches: number
+  branchFulfillmentPct: number
+  stockMovementDeltaPct: number
+  exceptionExposureLkr: number
+  movementSeries: { day: string; received: number; dispatched: number }[]
+  categoryBreakdown: { label: string; units: number; pct: number; color: string }[]
+  snapshots: { name: string; period: string; type: string; updated: string; status: string }[]
+}
+
 export type WarehouseFullWorkspaceApi = {
   overview: WarehouseOverviewApi
   requests: BranchRequestApi[]
@@ -311,6 +379,10 @@ export type WarehouseFullWorkspaceApi = {
   notifications: NotificationApi[]
   conversations: ChatConversationApi[]
   profile: UserProfileApi
+  replenishments?: ReplenishmentRequestApi[]
+  goodsReceipts?: GoodsReceiptApi[]
+  inboundPurchaseOrders?: InboundPurchaseOrderApi[]
+  kpiRevisionRequests?: KpiRevisionRequestApi[]
 }
 
 export type CreateShelfLocationInput = {
@@ -514,6 +586,56 @@ export const warehouseService = {
 
   signOffSop(accessToken: string, findingCode: string): Promise<void> {
     return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/sign-off`, accessToken, { method: 'POST' })
+  },
+
+  acknowledgeSopFinding(accessToken: string, findingCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/acknowledge`, accessToken, { method: 'POST' })
+  },
+
+  getReports(
+    accessToken: string,
+    params: { period?: string; reportType?: string; category?: string }
+  ): Promise<WarehouseReportsApi> {
+    const query = new URLSearchParams()
+    if (params.period) query.set('period', params.period)
+    if (params.reportType) query.set('reportType', params.reportType)
+    if (params.category) query.set('category', params.category)
+    return apiRequest(`/api/warehouse/reports?${query.toString()}`, accessToken)
+  },
+
+  createReplenishmentRequest(
+    accessToken: string,
+    payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }
+  ): Promise<ReplenishmentRequestApi> {
+    return apiRequest('/api/warehouse/replenishment-requests', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  receiveInboundGoods(
+    accessToken: string,
+    payload: {
+      linkedReference: string
+      supplierName: string
+      notes?: string
+      lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[]
+    }
+  ): Promise<GoodsReceiptApi> {
+    return apiRequest('/api/warehouse/inbound-orders/receive', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  createKpiRevisionRequest(
+    accessToken: string,
+    payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }
+  ): Promise<KpiRevisionRequestApi> {
+    return apiRequest('/api/warehouse/kpi/revision-requests', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
 
   readAllNotifications(accessToken: string): Promise<void> {

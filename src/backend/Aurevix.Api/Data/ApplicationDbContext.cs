@@ -57,6 +57,10 @@ public class ApplicationDbContext
     public DbSet<WarehouseChatConversation> WarehouseChatConversations => Set<WarehouseChatConversation>();
     public DbSet<WarehouseChatMessage> WarehouseChatMessages => Set<WarehouseChatMessage>();
     public DbSet<WarehouseUserProfile> WarehouseUserProfiles => Set<WarehouseUserProfile>();
+    public DbSet<WarehouseReplenishmentRequest> WarehouseReplenishmentRequests => Set<WarehouseReplenishmentRequest>();
+    public DbSet<WarehouseGoodsReceipt> WarehouseGoodsReceipts => Set<WarehouseGoodsReceipt>();
+    public DbSet<WarehouseGoodsReceiptLine> WarehouseGoodsReceiptLines => Set<WarehouseGoodsReceiptLine>();
+    public DbSet<WarehouseKpiRevisionRequest> WarehouseKpiRevisionRequests => Set<WarehouseKpiRevisionRequest>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -477,6 +481,7 @@ public class ApplicationDbContext
             entity.Property(x => x.Remarks).HasMaxLength(500);
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.WarehouseCode, x.RequestCode }).IsUnique();
+            entity.HasIndex(x => x.BranchEntryGroupId);
         });
 
         builder.Entity<WarehouseBranchRequestItem>(entity =>
@@ -715,6 +720,57 @@ public class ApplicationDbContext
             entity.Property(x => x.JoinedDate).HasMaxLength(64).IsRequired();
             entity.Property(x => x.ThemePreference).HasMaxLength(16).IsRequired();
             entity.HasIndex(x => x.Username).IsUnique();
+        });
+
+        builder.Entity<WarehouseReplenishmentRequest>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ReplenishmentCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ItemsSummary).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.QuantitiesSummary).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.DateLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PurchasingOfficer).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.ReplenishmentCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseGoodsReceipt>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ReceiptCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.LinkedReference).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.SupplierName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.ItemsSummary).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.QuantitiesSummary).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ReceivedDateLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ReceivedBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.ReceiptCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseGoodsReceiptLine>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.HasOne(x => x.GoodsReceipt).WithMany(r => r.Lines)
+                .HasForeignKey(x => x.GoodsReceiptId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<WarehouseKpiRevisionRequest>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.KpiCode).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.KpiName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.CurrentTarget).HasPrecision(18, 2);
+            entity.Property(x => x.RequestedTarget).HasPrecision(18, 2);
+            entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.RequestedBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
         });
     }
 

@@ -211,7 +211,81 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<StaffMemberDto> Staff,
     IReadOnlyList<NotificationDto> Notifications,
     IReadOnlyList<ChatConversationDto> Conversations,
-    UserProfileDto Profile);
+    UserProfileDto Profile,
+    IReadOnlyList<ReplenishmentRequestDto>? Replenishments = null,
+    IReadOnlyList<GoodsReceiptDto>? GoodsReceipts = null,
+    IReadOnlyList<InboundPurchaseOrderDto>? InboundPurchaseOrders = null,
+    IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null);
+
+public sealed record ReplenishmentRequestDto(
+    string Id,
+    string Items,
+    string Qty,
+    string Date,
+    string To,
+    string Status,
+    string Notes);
+
+public sealed record GoodsReceiptDto(
+    string Ref,
+    string Linked,
+    string Supplier,
+    string Items,
+    string Qty,
+    string Date,
+    string ReceivedBy,
+    string Status);
+
+public sealed record InboundPurchaseOrderLineDto(
+    string ProductCode,
+    string ProductName,
+    string Unit,
+    int OrderedQty,
+    int ReceivedQty);
+
+public sealed record InboundPurchaseOrderDto(
+    Guid Id,
+    string Reference,
+    string Status,
+    string SupplierName,
+    string WarehouseName,
+    string? ExpectedDeliveryDate,
+    string? Notes,
+    IReadOnlyList<InboundPurchaseOrderLineDto> Lines);
+
+public sealed record KpiRevisionRequestDto(
+    Guid Id,
+    string KpiCode,
+    string KpiName,
+    decimal CurrentTarget,
+    decimal RequestedTarget,
+    string Reason,
+    string RequestedBy,
+    string Status,
+    string CreatedAt);
+
+public sealed record WarehouseReportDayDto(string Day, int Received, int Dispatched);
+
+public sealed record WarehouseReportCategoryDto(string Label, int Units, int Pct, string Color);
+
+public sealed record WarehouseReportSnapshotDto(string Name, string Period, string Type, string Updated, string Status);
+
+public sealed record WarehouseReportsDto(
+    string Period,
+    string ReportType,
+    string Category,
+    int TotalStockUnits,
+    decimal InventoryValueLkr,
+    int LowStockCount,
+    int UrgentLowStockCount,
+    int ExpiredUnits,
+    int AffectedExpiredBatches,
+    decimal BranchFulfillmentPct,
+    decimal StockMovementDeltaPct,
+    decimal ExceptionExposureLkr,
+    IReadOnlyList<WarehouseReportDayDto> MovementSeries,
+    IReadOnlyList<WarehouseReportCategoryDto> CategoryBreakdown,
+    IReadOnlyList<WarehouseReportSnapshotDto> Snapshots);
 
 public sealed class RejectBranchRequestInput
 {
@@ -356,4 +430,67 @@ public sealed class UpdateWarehousePreferencesInput
 {
     [MaxLength(16)] public string? ThemePreference { get; set; }
     public bool? NotificationsEnabled { get; set; }
+}
+
+public sealed class CreateReplenishmentRequestInput
+{
+    [Required, MaxLength(300)]
+    public string Items { get; set; } = string.Empty;
+
+    [Required, MaxLength(120)]
+    public string Quantities { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string PurchasingOfficer { get; set; } = "Sakith Wijesinghe";
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+public sealed class ReceiveInboundLineInput
+{
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string ProductName { get; set; } = string.Empty;
+
+    [Range(0, 1_000_000)]
+    public int OrderedQty { get; set; }
+
+    [Range(1, 1_000_000)]
+    public int ReceivedQty { get; set; }
+
+    [MaxLength(64)]
+    public string? BatchNumber { get; set; }
+}
+
+public sealed class ReceiveInboundGoodsInput
+{
+    [Required, MaxLength(120)]
+    public string LinkedReference { get; set; } = string.Empty;
+
+    [Required, MaxLength(160)]
+    public string SupplierName { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    [Required, MinLength(1)]
+    public List<ReceiveInboundLineInput> Lines { get; set; } = new();
+}
+
+public sealed class CreateKpiRevisionRequestInput
+{
+    [Required, MaxLength(64)]
+    public string KpiCode { get; set; } = string.Empty;
+
+    [Required, MaxLength(160)]
+    public string KpiName { get; set; } = string.Empty;
+
+    public decimal CurrentTarget { get; set; }
+    public decimal RequestedTarget { get; set; }
+
+    [Required, MaxLength(500)]
+    public string Reason { get; set; } = string.Empty;
 }

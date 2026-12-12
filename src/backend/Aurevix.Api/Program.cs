@@ -136,6 +136,11 @@ public partial class Program
                             && !context.Request.Headers.ContainsKey("Authorization")
                             && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.BranchCookie, out var token))
                             context.Token = token;
+                        else if (context.Request.Path == "/api/auth/warehouse-session" && HttpMethods.IsPost(context.Request.Method)
+                            && context.Request.Headers["X-Aurevix-Restore"] == "1"
+                            && !context.Request.Headers.ContainsKey("Authorization")
+                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.WarehouseCookie, out var whToken))
+                            context.Token = whToken;
                         return Task.CompletedTask;
                     },
                     OnTokenValidated = async context =>

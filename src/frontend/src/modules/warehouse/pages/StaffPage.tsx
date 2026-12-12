@@ -11,7 +11,7 @@ export function StaffPage({
   onNavigateToChat?: (chatId: string) => void
   onNavigate?: (p: WarehousePage) => void
 }) {
-  const { staff, startNewChat, isRealMode } = useWarehouse()
+  const { staff, startNewChat, isRealMode, zones: warehouseZones, profile } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('All')
@@ -298,8 +298,12 @@ export function StaffPage({
       {hierarchyModalOpen && (
         <WarehouseConfirmModal
           title="Central Warehouse Staff Hierarchy"
-          description="1 Warehouse Manager (Sahiru Sheyan) → 1 Assistant Manager → 5 Zone Supervisors → 23 Operational Staff across 10 zones."
-          badgeText="30 Active Personnel"
+          description={
+            isRealMode
+              ? `1 Warehouse Manager (${profile.displayName || 'Warehouse Manager'}) → ${staff.filter((s) => s.status === 'On Duty').length} On-Duty Staff (${staff.length} total assigned personnel across ${warehouseZones.length} active warehouse zones).`
+              : '1 Warehouse Manager (Sahiru Sheyan) → 1 Assistant Manager → 5 Zone Supervisors → 23 Operational Staff across 10 zones.'
+          }
+          badgeText={isRealMode ? `${staff.length} Active Personnel` : '30 Active Personnel'}
           backLabel="Close"
           onClose={() => setHierarchyModalOpen(false)}
         />

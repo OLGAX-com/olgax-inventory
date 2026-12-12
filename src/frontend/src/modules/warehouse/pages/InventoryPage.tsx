@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
   const { products, isRealMode, realSummary, refreshWarehouse, syncLoading, syncError } = useWarehouse()
@@ -156,7 +157,14 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() => setExportNotice(true)}
+            onClick={() => {
+              downloadWarehouseCsv(
+                `central-warehouse-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Status'],
+                filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, p.status])
+              )
+              setExportNotice(true)
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export CSV</span>

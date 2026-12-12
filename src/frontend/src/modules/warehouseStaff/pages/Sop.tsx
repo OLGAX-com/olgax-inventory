@@ -11,7 +11,7 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 
 export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => void }) {
   void onNavigate
-  const { sopScorecards, sopFindings, submitSopEvidence } = useWarehouseStaff()
+  const { sopScorecards, sopFindings, submitSopEvidence, acknowledgeSopFinding, isRealMode } = useWarehouseStaff()
 
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [searchQuery, setSearchQuery] = useState('')
@@ -121,7 +121,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       <div className="ws-sop-context-card">
         <div className="ws-sop-context-head">
           <strong>SOP-WH-019 · Admin audit · 18 Nov 2026</strong>
-          <span className="ws-sop-context-tag">EXAMPLE AUDIT DATA</span>
+          <span className="ws-sop-context-tag">{isRealMode ? 'LIVE POSTGRESQL AUDIT' : 'EXAMPLE AUDIT DATA'}</span>
         </div>
         <p>
           Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
@@ -289,7 +289,15 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                       </span>
                     </div>
                     <div className="ws-sop-col-action">
-                      {finding.status === 'Awaiting admin review' ? (
+                      {finding.status === 'Verified correction' ? (
+                        <button
+                          type="button"
+                          className="ws-sop-action-link ws-sop-action-link--blue"
+                          onClick={() => setSelectedFindingForReview(finding)}
+                        >
+                          View verification →
+                        </button>
+                      ) : finding.status === 'Awaiting admin review' ? (
                         <button
                           type="button"
                           className="ws-sop-action-link ws-sop-action-link--blue"
@@ -298,13 +306,24 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           View submission →
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className="ws-sop-action-link"
-                          onClick={() => handleOpenEvidence(finding)}
-                        >
-                          {finding.actionLabel || 'Fix & submit →'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          {(finding.status === 'Critical' || finding.status === 'Warning') && (
+                            <button
+                              type="button"
+                              className="ws-sop-action-link ws-sop-action-link--blue"
+                              onClick={() => acknowledgeSopFinding(finding.id)}
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="ws-sop-action-link"
+                            onClick={() => handleOpenEvidence(finding)}
+                          >
+                            {finding.actionLabel || 'Fix & submit →'}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -458,13 +477,24 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           View submission →
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className="ws-sop-action-link"
-                          onClick={() => handleOpenEvidence(finding)}
-                        >
-                          {finding.actionLabel || 'Fix & submit →'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          {(finding.status === 'Critical' || finding.status === 'Warning') && (
+                            <button
+                              type="button"
+                              className="ws-sop-action-link ws-sop-action-link--blue"
+                              onClick={() => acknowledgeSopFinding(finding.id)}
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="ws-sop-action-link"
+                            onClick={() => handleOpenEvidence(finding)}
+                          >
+                            {finding.actionLabel || 'Fix & submit →'}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>

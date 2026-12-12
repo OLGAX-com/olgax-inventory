@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function HistoryPage() {
   const { logs, adjustments, exceptions, isRealMode } = useWarehouse()
@@ -50,7 +51,14 @@ export function HistoryPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() => setDownloadModal(true)}
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-audit-history-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['Timestamp', 'Type', 'Reference', 'Detail', 'Actor', 'Location'],
+                filteredLogs.map((l) => [l.timestamp, l.type, l.reference, l.detail, l.actor, l.location])
+              )
+              setDownloadModal(true)
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export History</span>

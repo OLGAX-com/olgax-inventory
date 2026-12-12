@@ -162,6 +162,85 @@ public static class WarehouseWorkflowSeeder
             db.WarehouseChatConversations.AddRange(c1, c2);
         }
 
+        if (!await db.WarehouseReplenishmentRequests.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
+        {
+            db.WarehouseReplenishmentRequests.AddRange(
+                new WarehouseReplenishmentRequest
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    ReplenishmentCode = "RPL-2042",
+                    ItemsSummary = "Keeri Samba Rice 5kg, Rich Life Fresh Milk 1L",
+                    QuantitiesSummary = "150 units",
+                    DateLabel = "18 Oct 2026",
+                    PurchasingOfficer = "Sakith Wijesinghe",
+                    Status = "Approved",
+                    Notes = "Primary weekly dairy and grain replenishment.",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-2),
+                },
+                new WarehouseReplenishmentRequest
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    ReplenishmentCode = "RPL-2041",
+                    ItemsSummary = "White Sugar 1kg, Zesta Premium Tea 200g",
+                    QuantitiesSummary = "120 units · 160 units",
+                    DateLabel = "17 Oct 2026",
+                    PurchasingOfficer = "Sakith Wijesinghe",
+                    Status = "In Progress",
+                    Notes = "Queued for supplier transit confirmation.",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-3),
+                },
+                new WarehouseReplenishmentRequest
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    ReplenishmentCode = "RPL-2040",
+                    ItemsSummary = "Prima Superior Wheat Flour 1kg, Farm Brown Eggs 10pk",
+                    QuantitiesSummary = "180 units",
+                    DateLabel = "15 Oct 2026",
+                    PurchasingOfficer = "Sakith Wijesinghe",
+                    Status = "Received",
+                    Notes = "Verified at Receiving Bay 01.",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-5),
+                });
+        }
+
+        if (!await db.WarehouseGoodsReceipts.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
+        {
+            db.WarehouseGoodsReceipts.AddRange(
+                new WarehouseGoodsReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    ReceiptCode = "RCV-2042",
+                    LinkedReference = "RPL-2042",
+                    SupplierName = "Lanka Dairy Co.",
+                    ItemsSummary = "Keeri Samba Rice 5kg, Rich Life Fresh Milk 1L",
+                    QuantitiesSummary = "150 units",
+                    TotalReceivedQty = 150,
+                    ReceivedDateLabel = "19 Oct 2026",
+                    ReceivedBy = "Sahiru Sheyan",
+                    Status = "Received",
+                    ReceivedAtUtc = DateTimeOffset.UtcNow.AddDays(-1),
+                },
+                new WarehouseGoodsReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    ReceiptCode = "RCV-2041",
+                    LinkedReference = "RPL-2041",
+                    SupplierName = "Watawala Estates",
+                    ItemsSummary = "White Sugar 1kg, Zesta Premium Tea 200g",
+                    QuantitiesSummary = "120 units · 160 units",
+                    TotalReceivedQty = 280,
+                    ReceivedDateLabel = "19 Oct 2026",
+                    ReceivedBy = "Sunil Fernando",
+                    Status = "Partially Received",
+                    ReceivedAtUtc = DateTimeOffset.UtcNow.AddDays(-1),
+                });
+        }
+
         await db.SaveChangesAsync(ct);
     }
 

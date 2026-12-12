@@ -17,6 +17,32 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         return Ok(await service.GetFullWorkspaceAsync(CurrentUsername(), role, ct));
     }
 
+    [HttpGet("reports")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<WarehouseReportsDto>> GetReports(
+        [FromQuery] string? period,
+        [FromQuery] string? reportType,
+        [FromQuery] string? category,
+        CancellationToken ct) =>
+        Ok(await service.GetReportsAsync(period, reportType, category, ct));
+
+    [HttpPost("replenishment-requests")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<ReplenishmentRequestDto>> CreateReplenishmentRequest(
+        [FromBody] CreateReplenishmentRequestInput input, CancellationToken ct) =>
+        Ok(await service.CreateReplenishmentRequestAsync(input, CurrentUsername(), ct));
+
+    [HttpPost("inbound-orders/receive")]
+    public async Task<ActionResult<GoodsReceiptDto>> ReceiveInboundGoods(
+        [FromBody] ReceiveInboundGoodsInput input, CancellationToken ct) =>
+        Ok(await service.ReceiveInboundGoodsAsync(input, CurrentUsername(), ct));
+
+    [HttpPost("kpi/revision-requests")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<KpiRevisionRequestDto>> CreateKpiRevisionRequest(
+        [FromBody] CreateKpiRevisionRequestInput input, CancellationToken ct) =>
+        Ok(await service.CreateKpiRevisionRequestAsync(input, CurrentUsername(), ct));
+
     // --- Phase 2: Branch Requests, Picking/Packing, Relocations & Staff Tasks ---
 
     [HttpPost("requests/{requestCode}/approve")]
@@ -129,6 +155,10 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     public async Task<IActionResult> SubmitSopEvidence(
         string findingCode, [FromBody] SubmitSopEvidenceInput input, CancellationToken ct) =>
         await RunAction(() => service.SubmitSopEvidenceAsync(findingCode, input.EvidenceNote, CurrentUsername(), ct));
+
+    [HttpPost("sop/findings/{findingCode}/acknowledge")]
+    public async Task<IActionResult> AcknowledgeSopFinding(string findingCode, CancellationToken ct) =>
+        await RunAction(() => service.AcknowledgeSopFindingAsync(findingCode, CurrentUsername(), ct));
 
     [HttpPost("sop/findings/{findingCode}/sign-off")]
     [Authorize(Roles = "WarehouseManager")]

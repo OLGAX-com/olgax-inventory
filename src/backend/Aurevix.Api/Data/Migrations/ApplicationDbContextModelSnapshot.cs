@@ -1466,6 +1466,12 @@ namespace Aurevix.Api.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<Guid?>("BranchEntryGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchLocationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("BranchName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -1516,6 +1522,8 @@ namespace Aurevix.Api.Data.Migrations
                         .HasColumnType("character varying(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchEntryGroupId");
 
                     b.HasIndex("WarehouseCode", "RequestCode")
                         .IsUnique();
@@ -1743,6 +1751,158 @@ namespace Aurevix.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("WarehouseExceptionRecords");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseGoodsReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ItemsSummary")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("LinkedReference")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("QuantitiesSummary")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ReceiptCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReceivedBy")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ReceivedDateLabel")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SupplierName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("TotalReceivedQty")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WarehouseCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseCode", "ReceiptCode")
+                        .IsUnique();
+
+                    b.ToTable("WarehouseGoodsReceipts");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseGoodsReceiptLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GoodsReceiptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("OrderedQty")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("ReceivedQty")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoodsReceiptId");
+
+                    b.ToTable("WarehouseGoodsReceiptLines");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseKpiRevisionRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CurrentTarget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("KpiCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("KpiName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<decimal>("RequestedTarget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("WarehouseCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WarehouseKpiRevisionRequests");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseManagerInstruction", b =>
@@ -2072,6 +2232,63 @@ namespace Aurevix.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("WarehouseRelocationTasks");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseReplenishmentRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DateLabel")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ItemsSummary")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PurchasingOfficer")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("QuantitiesSummary")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ReplenishmentCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("WarehouseCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseCode", "ReplenishmentCode")
+                        .IsUnique();
+
+                    b.ToTable("WarehouseReplenishmentRequests");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseShelfLocation", b =>
@@ -3274,6 +3491,17 @@ namespace Aurevix.Api.Data.Migrations
                     b.Navigation("Conversation");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseGoodsReceiptLine", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Warehouse.Domain.WarehouseGoodsReceipt", "GoodsReceipt")
+                        .WithMany("Lines")
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GoodsReceipt");
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseShelfLocation", b =>
                 {
                     b.HasOne("Aurevix.Api.Modules.Warehouse.Domain.WarehouseZone", "Zone")
@@ -3394,6 +3622,11 @@ namespace Aurevix.Api.Data.Migrations
             modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseChatConversation", b =>
                 {
                     b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseGoodsReceipt", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseShelfLocation", b =>

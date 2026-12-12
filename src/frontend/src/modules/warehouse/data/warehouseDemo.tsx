@@ -2,8 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import {
   warehouseService,
   type CreateShelfLocationInput,
+  type GoodsReceiptApi,
+  type InboundPurchaseOrderApi,
+  type KpiRevisionRequestApi,
+  type ReplenishmentRequestApi,
   type WarehouseFullWorkspaceApi,
   type WarehouseOverviewApi,
+  type WarehouseReportsApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
 
@@ -1248,6 +1253,10 @@ export type WarehouseStore = {
   conversations: WarehouseConversation[]
   unreadNotificationsCount: number
   pickingTasks: PickingTask[]
+  replenishments: ReplenishmentRequestApi[]
+  goodsReceipts: GoodsReceiptApi[]
+  inboundPurchaseOrders: InboundPurchaseOrderApi[]
+  kpiRevisionRequests: KpiRevisionRequestApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -1284,6 +1293,10 @@ export type WarehouseStore = {
   completePackingTask: (taskId: string) => void
   markReadyForDispatch: (taskId: string) => void
   completeFulfillmentTask: (taskId: string) => void
+  fetchReports: (params: { period?: string; reportType?: string; category?: string }) => Promise<WarehouseReportsApi | null>
+  createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
+  receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
+  createKpiRevisionRequest: (payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }) => Promise<void>
 }
 
 
@@ -1448,6 +1461,10 @@ export function WarehouseProvider({
   const [pickingTasks, setPickingTasks] = useState<PickingTask[]>(() =>
     isRealMode ? [] : loadStorage(prefix + 'picking-tasks', initialPickingTasks)
   )
+  const [replenishments, setReplenishments] = useState<ReplenishmentRequestApi[]>([])
+  const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceiptApi[]>([])
+  const [inboundPurchaseOrders, setInboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
+  const [kpiRevisionRequests, setKpiRevisionRequests] = useState<KpiRevisionRequestApi[]>([])
 
   const applyOverview = useCallback((overview: WarehouseOverviewApi) => {
     setRealSummary(overview.summary)
@@ -1461,6 +1478,10 @@ export function WarehouseProvider({
     applyOverview(ws.overview)
     setRequests(ws.requests)
     setPickingTasks(ws.pickingTasks)
+    setReplenishments(ws.replenishments ?? [])
+    setGoodsReceipts(ws.goodsReceipts ?? [])
+    setInboundPurchaseOrders(ws.inboundPurchaseOrders ?? [])
+    setKpiRevisionRequests(ws.kpiRevisionRequests ?? [])
     setAdjustments(ws.adjustments)
     setExceptions(
       ws.exceptions.map((e) => ({
@@ -1644,6 +1665,10 @@ export function WarehouseProvider({
       conversations,
       unreadNotificationsCount,
       pickingTasks,
+      replenishments,
+      goodsReceipts,
+      inboundPurchaseOrders,
+      kpiRevisionRequests,
       isRealMode,
       realSummary,
       shelfLocations,
@@ -2136,8 +2161,77 @@ export function WarehouseProvider({
         }
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
+
+      async fetchReports(params) {
+        if (!authToken) return null
+        return await warehouseService.getReports(authToken, params)
+      },
+
+      async createReplenishmentRequest(payload) {
+        if (authToken) {
+          await warehouseService.createReplenishmentRequest(authToken, payload)
+          await refreshWarehouse()
+          return
+        }
+        setReplenishments((prev) => [
+          {
+            id: `RPL-${2043 + prev.length}`,
+            items: payload.items,
+            qty: payload.quantities,
+            date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+            to: payload.purchasingOfficer || 'Sakith Wijesinghe',
+            status: 'Pending',
+            notes: payload.notes || '',
+          },
+          ...prev,
+        ])
+      },
+
+      async receiveInboundGoods(payload) {
+        if (authToken) {
+          await warehouseService.receiveInboundGoods(authToken, payload)
+          await refreshWarehouse()
+          return
+        }
+        const total = payload.lines.reduce((s, l) => s + l.receivedQty, 0)
+        setGoodsReceipts((prev) => [
+          {
+            ref: `RCV-${2043 + prev.length}`,
+            linked: payload.linkedReference,
+            supplier: payload.supplierName,
+            items: payload.lines.map((l) => l.productName).join(', '),
+            qty: `${total} units`,
+            date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+            receivedBy: profile.displayName,
+            status: payload.lines.some((l) => l.orderedQty > 0 && l.receivedQty < l.orderedQty) ? 'Partially Received' : 'Received',
+          },
+          ...prev,
+        ])
+      },
+
+      async createKpiRevisionRequest(payload) {
+        if (authToken) {
+          await warehouseService.createKpiRevisionRequest(authToken, payload)
+          await refreshWarehouse()
+          return
+        }
+        setKpiRevisionRequests((prev) => [
+          {
+            id: `KPI-REQ-${Date.now()}`,
+            kpiCode: payload.kpiCode,
+            kpiName: payload.kpiName,
+            currentTarget: payload.currentTarget,
+            requestedTarget: payload.requestedTarget,
+            reason: payload.reason,
+            requestedBy: profile.displayName,
+            status: 'Pending Audit',
+            createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+          ...prev,
+        ])
+      },
     }),
-    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
+    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

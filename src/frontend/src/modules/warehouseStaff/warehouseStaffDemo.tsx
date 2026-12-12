@@ -1510,9 +1510,13 @@ export function WarehouseStaffProvider({
         }
       },
       acknowledgeSopFinding(findingId: string) {
+        if (authToken) {
+          void warehouseService.acknowledgeSopFinding(authToken, findingId).then(() => refreshStaffWarehouse())
+          return
+        }
         setSopFindings((prev) =>
           prev.map((f) => {
-            if (f.id === findingId && f.status === 'Critical') {
+            if (f.id === findingId && (f.status === 'Critical' || f.status === 'Warning')) {
               return {
                 ...f,
                 status: 'Assigned',

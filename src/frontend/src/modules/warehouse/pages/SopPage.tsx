@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function SopPage() {
   const { sopScorecards, sopDeductions, submitSopRestorationSignoff, isRealMode } = useWarehouse()
@@ -40,9 +41,14 @@ export function SopPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
-              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'SOP-WH-019 compliance summary exported.' })
-            }
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-sop-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['Finding ID', 'Criterion', 'Department', 'Zone', 'Points', 'Assigned Staff', 'Status', 'Evidence Note'],
+                sopDeductions.map((d) => [d.id, d.criterion, d.department, d.zone, d.marksDeducted, d.assignedStaff, d.status, d.evidenceNote || ''])
+              )
+              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'SOP-WH-019 compliance summary exported to CSV.' })
+            }}
           >
             Export audit
           </button>
@@ -68,7 +74,9 @@ export function SopPage() {
             Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
           </small>
         </div>
-        <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>EXAMPLE AUDIT DATA</span>
+        <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>
+          {isRealMode ? 'LIVE POSTGRESQL AUDIT' : 'EXAMPLE AUDIT DATA'}
+        </span>
       </div>
 
       {/* 4 KPI Cards (Figma 1923:4070) */}

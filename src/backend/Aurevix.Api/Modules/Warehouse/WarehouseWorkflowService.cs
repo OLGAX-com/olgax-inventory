@@ -21,6 +21,8 @@ public sealed class WarehouseWorkflowService(
             await WarehouseWorkflowSeeder.EnsureSeededAsync(db, ct);
         }
 
+        await SyncBranchEntriesAsync(ct);
+
         var overview = await workspaceService.GetOverviewAsync(ct);
 
         var requests = (await db.WarehouseBranchRequests
@@ -192,10 +194,73 @@ public sealed class WarehouseWorkflowService(
 
         var profile = await GetOrCreateProfileAsync(currentUsername, currentRole, ct);
 
+        var replenishments = (await db.WarehouseReplenishmentRequests
+            .AsNoTracking()
+            .Where(r => r.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct))
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .Select(r => new ReplenishmentRequestDto(
+                r.ReplenishmentCode, r.ItemsSummary, r.QuantitiesSummary, r.DateLabel,
+                r.PurchasingOfficer, r.Status, r.Notes))
+            .ToList();
+
+        var rawReceipts = (await db.WarehouseGoodsReceipts
+            .AsNoTracking()
+            .Include(g => g.Lines)
+            .Where(g => g.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct))
+            .OrderByDescending(g => g.ReceivedAtUtc)
+            .ToList();
+
+        var goodsReceipts = rawReceipts
+            .Select(g => new GoodsReceiptDto(
+                g.ReceiptCode, g.LinkedReference, g.SupplierName, g.ItemsSummary,
+                g.QuantitiesSummary, g.ReceivedDateLabel, g.ReceivedBy, g.Status))
+            .ToList();
+
+        var receivedByOrderAndSku = rawReceipts
+            .Where(g => g.PurchaseOrderId.HasValue)
+            .SelectMany(g => g.Lines.Select(l => new { OrderId = g.PurchaseOrderId!.Value, l.Sku, l.ReceivedQty }))
+            .GroupBy(x => (x.OrderId, x.Sku.ToUpperInvariant()))
+            .ToDictionary(grp => grp.Key, grp => grp.Sum(x => x.ReceivedQty));
+
+        var inboundPurchaseOrders = (await db.PurchaseOrders
+            .AsNoTracking()
+            .Include(p => p.Lines)
+            .ToListAsync(ct))
+            .OrderByDescending(p => p.UpdatedAtUtc)
+            .Select(p => new InboundPurchaseOrderDto(
+                p.Id,
+                p.Reference,
+                p.Status,
+                p.SupplierNameSnapshot,
+                p.WarehouseNameSnapshot,
+                p.ExpectedDeliveryDate?.ToString("yyyy-MM-dd"),
+                p.Notes,
+                p.Lines.Select(l => new InboundPurchaseOrderLineDto(
+                    l.ProductCodeSnapshot,
+                    l.ProductNameSnapshot,
+                    l.UnitSnapshot,
+                    l.Quantity,
+                    receivedByOrderAndSku.GetValueOrDefault((p.Id, l.ProductCodeSnapshot.ToUpperInvariant()), 0)
+                )).ToList()))
+            .ToList();
+
+        var kpiRevisionRequests = (await db.WarehouseKpiRevisionRequests
+            .AsNoTracking()
+            .Where(k => k.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct))
+            .OrderByDescending(k => k.CreatedAtUtc)
+            .Select(k => new KpiRevisionRequestDto(
+                k.Id, k.KpiCode, k.KpiName, k.CurrentTarget, k.RequestedTarget,
+                k.Reason, k.RequestedBy, k.Status, k.CreatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm")))
+            .ToList();
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
-            notifications, conversations, profile);
+            notifications, conversations, profile,
+            replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests);
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct)
@@ -266,6 +331,7 @@ public sealed class WarehouseWorkflowService(
             }
         }
 
+        await SyncLinkedBranchEntriesAsync(req, "Approved", creditBranchStock: false, ct);
         AddAudit("Dispatch", requestCode, $"Approved dispatch of {req.TotalUnits} units to {req.BranchName}.", actor, req.DestinationBay);
         AddNotification("All", $"Branch Request {requestCode} Approved", $"{req.TotalUnits} units queued for picking to {req.BranchName}.", "blue", "◈", "#2563eb", "requests");
         await db.SaveChangesAsync(ct);
@@ -280,6 +346,7 @@ public sealed class WarehouseWorkflowService(
         req.Status = "Rejected";
         req.Remarks = reason.Trim();
         req.Version++;
+        await SyncLinkedBranchEntriesAsync(req, "Rejected", creditBranchStock: false, ct);
         AddAudit("Dispatch", requestCode, $"Rejected request {requestCode}: {req.Remarks}", actor, req.DestinationBay);
         await db.SaveChangesAsync(ct);
     }
@@ -377,6 +444,7 @@ public sealed class WarehouseWorkflowService(
                 {
                     req.Status = "Dispatched";
                     req.Version++;
+                    await SyncLinkedBranchEntriesAsync(req, "Dispatched", creditBranchStock: true, ct);
                 }
                 break;
             default:
@@ -617,6 +685,410 @@ public sealed class WarehouseWorkflowService(
         AddAudit("Receipt", findingCode, $"Manager signed off SOP restoration for {finding.Criterion}.", actor, finding.Zone);
         AddNotification("All", $"SOP Verified ({findingCode})", $"{actor} verified SOP compliance restoration.", "green", "✓", "#16a34a", "sop");
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task AcknowledgeSopFindingAsync(string findingCode, string actor, CancellationToken ct)
+    {
+        var finding = await db.WarehouseSopFindings
+            .SingleOrDefaultAsync(f => f.WarehouseCode == DefaultWarehouseCode && f.FindingCode == findingCode, ct)
+            ?? throw new WarehouseNotFoundException($"SOP finding '{findingCode}' was not found.");
+
+        if (finding.StaffStatus is "Critical" or "Warning")
+        {
+            finding.StaffStatus = "Assigned";
+            finding.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            finding.Version++;
+        }
+
+        AddAudit("Exception", findingCode, $"Acknowledged SOP corrective finding {finding.Criterion}.", actor, finding.Zone);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<ReplenishmentRequestDto> CreateReplenishmentRequestAsync(
+        CreateReplenishmentRequestInput input, string actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Items))
+            throw new WarehouseValidationException(nameof(input.Items), "Specify items to replenish.");
+
+        var count = await db.WarehouseReplenishmentRequests.CountAsync(r => r.WarehouseCode == DefaultWarehouseCode, ct);
+        var code = $"RPL-{2043 + count}";
+        var entity = new WarehouseReplenishmentRequest
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            ReplenishmentCode = code,
+            ItemsSummary = input.Items.Trim(),
+            QuantitiesSummary = string.IsNullOrWhiteSpace(input.Quantities) ? "Scheduled batch" : input.Quantities.Trim(),
+            DateLabel = DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM yyyy"),
+            PurchasingOfficer = string.IsNullOrWhiteSpace(input.PurchasingOfficer) ? "Sakith Wijesinghe" : input.PurchasingOfficer.Trim(),
+            Status = "Pending",
+            Notes = input.Notes?.Trim() ?? string.Empty,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
+        db.WarehouseReplenishmentRequests.Add(entity);
+        AddAudit("Receipt", code, $"Sent replenishment request {code} to {entity.PurchasingOfficer}: {entity.ItemsSummary}.", actor, "Central Warehouse");
+        AddNotification("All", $"Replenishment Sent ({code})", $"Requested {entity.ItemsSummary} from Purchasing.", "blue", "◈", "#2563eb", "requests");
+        await db.SaveChangesAsync(ct);
+
+        return new ReplenishmentRequestDto(
+            entity.ReplenishmentCode, entity.ItemsSummary, entity.QuantitiesSummary, entity.DateLabel,
+            entity.PurchasingOfficer, entity.Status, entity.Notes);
+    }
+
+    public async Task<GoodsReceiptDto> ReceiveInboundGoodsAsync(
+        ReceiveInboundGoodsInput input, string actor, CancellationToken ct)
+    {
+        if (input.Lines.Count == 0)
+            throw new WarehouseValidationException(nameof(input.Lines), "Include at least one received item line.");
+
+        var linkedRef = input.LinkedReference.Trim();
+        var po = await db.PurchaseOrders
+            .Include(p => p.Lines)
+            .FirstOrDefaultAsync(p => p.Reference == linkedRef, ct);
+        var rpl = await db.WarehouseReplenishmentRequests
+            .FirstOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.ReplenishmentCode == linkedRef, ct);
+
+        var stockItems = await db.WarehouseStockItems
+            .Include(s => s.ShelfLocation)
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+
+        var totalReceived = 0;
+        var totalOrdered = 0;
+        var summaryNames = new List<string>();
+        var receiptLines = new List<WarehouseGoodsReceiptLine>();
+
+        foreach (var line in input.Lines)
+        {
+            totalReceived += line.ReceivedQty;
+            totalOrdered += Math.Max(line.OrderedQty, line.ReceivedQty);
+            summaryNames.Add(line.ProductName.Trim());
+
+            var stock = stockItems.FirstOrDefault(s => string.Equals(s.Sku, line.Sku.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (stock is not null)
+            {
+                stock.StockQty += line.ReceivedQty;
+                if (!string.IsNullOrWhiteSpace(line.BatchNumber))
+                    stock.BatchNumber = line.BatchNumber.Trim();
+                stock.UpdatedAtUtc = DateTimeOffset.UtcNow;
+                stock.Version++;
+                if (stock.ShelfLocation is not null)
+                {
+                    stock.ShelfLocation.Status = "Occupied";
+                    stock.ShelfLocation.Version++;
+                }
+            }
+
+            receiptLines.Add(new WarehouseGoodsReceiptLine
+            {
+                Id = Guid.NewGuid(),
+                Sku = line.Sku.Trim().ToUpperInvariant(),
+                ProductName = line.ProductName.Trim(),
+                OrderedQty = line.OrderedQty > 0 ? line.OrderedQty : line.ReceivedQty,
+                ReceivedQty = line.ReceivedQty,
+            });
+        }
+
+        var partial = input.Lines.Any(l => l.OrderedQty > 0 && l.ReceivedQty < l.OrderedQty);
+        var status = partial ? "Partially Received" : "Received";
+        var count = await db.WarehouseGoodsReceipts.CountAsync(g => g.WarehouseCode == DefaultWarehouseCode, ct);
+        var receiptCode = $"RCV-{2043 + count}";
+        var dateLabel = DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM yyyy");
+
+        var receipt = new WarehouseGoodsReceipt
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            ReceiptCode = receiptCode,
+            PurchaseOrderId = po?.Id,
+            LinkedReference = linkedRef,
+            SupplierName = input.SupplierName.Trim(),
+            ItemsSummary = string.Join(", ", summaryNames.Take(2)) + (summaryNames.Count > 2 ? $" (+{summaryNames.Count - 2})" : string.Empty),
+            QuantitiesSummary = $"{totalReceived} units",
+            TotalReceivedQty = totalReceived,
+            ReceivedDateLabel = dateLabel,
+            ReceivedBy = actor,
+            Status = status,
+            ReceivedAtUtc = DateTimeOffset.UtcNow,
+            Lines = receiptLines,
+        };
+        db.WarehouseGoodsReceipts.Add(receipt);
+
+        if (po is not null && po.Status != Purchasing.Orders.PurchaseOrder.DraftStatus)
+        {
+            po.Status = status;
+            po.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        }
+        if (rpl is not null)
+        {
+            rpl.Status = status == "Received" ? "Received" : "In Progress";
+        }
+
+        AddAudit("Receipt", receiptCode, $"Received {totalReceived} units ({linkedRef}) from {receipt.SupplierName}.", actor, "Zone J · Receiving Dock");
+        AddNotification("All", $"Goods Received ({receiptCode})", $"Checked in {totalReceived} units against {linkedRef}.", "green", "✓", "#16a34a", "requests");
+        await db.SaveChangesAsync(ct);
+
+        return new GoodsReceiptDto(
+            receipt.ReceiptCode, receipt.LinkedReference, receipt.SupplierName, receipt.ItemsSummary,
+            receipt.QuantitiesSummary, receipt.ReceivedDateLabel, receipt.ReceivedBy, receipt.Status);
+    }
+
+    public async Task<KpiRevisionRequestDto> CreateKpiRevisionRequestAsync(
+        CreateKpiRevisionRequestInput input, string actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.Reason))
+            throw new WarehouseValidationException(nameof(input.Reason), "Provide a justification for the target revision.");
+
+        var entity = new WarehouseKpiRevisionRequest
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            KpiCode = input.KpiCode.Trim(),
+            KpiName = input.KpiName.Trim(),
+            CurrentTarget = input.CurrentTarget,
+            RequestedTarget = input.RequestedTarget,
+            Reason = input.Reason.Trim(),
+            RequestedBy = actor,
+            Status = "Pending Audit",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
+        db.WarehouseKpiRevisionRequests.Add(entity);
+        AddAudit("Adjustment", input.KpiCode.Trim(), $"Requested KPI target revision for {entity.KpiName} ({entity.CurrentTarget} -> {entity.RequestedTarget}): {entity.Reason}", actor, "Central Warehouse");
+        AddNotification("All", $"KPI Target Revision Requested ({entity.KpiName})", $"{actor} requested audit review for {entity.KpiName}.", "amber", "◈", "#d97706", "kpi");
+        await db.SaveChangesAsync(ct);
+
+        return new KpiRevisionRequestDto(
+            entity.Id, entity.KpiCode, entity.KpiName, entity.CurrentTarget, entity.RequestedTarget,
+            entity.Reason, entity.RequestedBy, entity.Status, entity.CreatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm"));
+    }
+
+    public async Task<WarehouseReportsDto> GetReportsAsync(
+        string? period, string? reportType, string? category, CancellationToken ct)
+    {
+        if (environment.IsDevelopment())
+        {
+            await workspaceService.EnsureBaselineSeededAsync(ct);
+            await WarehouseWorkflowSeeder.EnsureSeededAsync(db, ct);
+        }
+
+        var normalizedPeriod = string.IsNullOrWhiteSpace(period) ? "Last 30 days" : period.Trim();
+        var normalizedType = string.IsNullOrWhiteSpace(reportType) ? "All report types" : reportType.Trim();
+        var normalizedCategory = string.IsNullOrWhiteSpace(category) ? "All categories" : category.Trim();
+
+        var itemsQuery = db.WarehouseStockItems
+            .AsNoTracking()
+            .Include(i => i.Zone)
+            .Where(i => i.WarehouseCode == DefaultWarehouseCode);
+
+        var allItems = await itemsQuery.ToListAsync(ct);
+        var filteredItems = normalizedCategory == "All categories"
+            ? allItems
+            : allItems.Where(i =>
+                string.Equals(i.Category, normalizedCategory, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(i.Zone.Category, normalizedCategory, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var totalUnits = filteredItems.Sum(i => i.StockQty);
+        var inventoryValueLkr = Math.Round(filteredItems.Sum(i => i.StockQty * i.UnitPriceLkr), 2);
+        var lowStockItems = filteredItems.Where(i => i.StockQty <= i.ReorderLevel).ToList();
+        var urgentLowStockCount = lowStockItems.Count(i => i.StockQty == 0 || i.StockQty <= Math.Max(1, i.ReorderLevel / 2));
+        var expiredItems = filteredItems.Where(i => i.ExpiryDate.HasValue && i.ExpiryDate.Value <= today).ToList();
+        var expiredUnits = expiredItems.Sum(i => i.StockQty);
+
+        var openExceptions = (await db.WarehouseExceptionRecords
+            .AsNoTracking()
+            .Where(e => e.WarehouseCode == DefaultWarehouseCode && e.ManagerStatus != "Resolved")
+            .ToListAsync(ct));
+        var exceptionExposureLkr = Math.Round(openExceptions.Sum(e =>
+        {
+            var matched = allItems.FirstOrDefault(i => string.Equals(i.Sku, e.Sku, StringComparison.OrdinalIgnoreCase));
+            return e.Quantity * (matched?.UnitPriceLkr ?? 450m);
+        }), 2);
+
+        var requests = await db.WarehouseBranchRequests
+            .AsNoTracking()
+            .Where(r => r.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var eligibleReqs = requests.Count(r => r.Status != "Rejected");
+        var fulfilledReqs = requests.Count(r => r.Status is "Approved" or "Dispatched");
+        var branchFulfillmentPct = eligibleReqs > 0 ? Math.Round(fulfilledReqs * 100m / eligibleReqs, 1) : 100m;
+
+        var receipts = (await db.WarehouseGoodsReceipts
+            .AsNoTracking()
+            .Where(g => g.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct));
+        var totalReceived = receipts.Sum(r => r.TotalReceivedQty);
+        var totalDispatched = requests.Where(r => r.Status is "Dispatched" or "Approved").Sum(r => r.TotalUnits);
+        var stockMovementDeltaPct = totalUnits > 0 ? Math.Round((totalReceived - totalDispatched) * 100m / Math.Max(1, totalUnits), 1) : 0m;
+
+        var categoryGroups = filteredItems
+            .GroupBy(i => string.IsNullOrWhiteSpace(i.Zone.Category) ? "General" : i.Zone.Category)
+            .Select(g => new { Label = g.Key, Units = g.Sum(x => x.StockQty) })
+            .OrderByDescending(g => g.Units)
+            .ToList();
+        var catSum = Math.Max(1, categoryGroups.Sum(c => c.Units));
+        string[] palette = ["#2563eb", "#0d9488", "#d97706", "#94a3b8", "#7c3aed"];
+        var categoryBreakdown = categoryGroups
+            .Take(5)
+            .Select((g, i) => new WarehouseReportCategoryDto(
+                g.Label,
+                g.Units,
+                (int)Math.Round(g.Units * 100.0 / catSum),
+                palette[i % palette.Length]))
+            .ToList();
+
+        var days = normalizedPeriod.Contains("7", StringComparison.OrdinalIgnoreCase) ? 7 : 7;
+        var movementSeries = new List<WarehouseReportDayDto>(days);
+        for (int offset = days - 1; offset >= 0; offset--)
+        {
+            var day = DateTimeOffset.UtcNow.Date.AddDays(-offset);
+            var recForDay = receipts
+                .Where(r => r.ReceivedAtUtc.UtcDateTime.Date == day)
+                .Sum(r => r.TotalReceivedQty);
+            var dispForDay = requests
+                .Where(r => r.CreatedAtUtc.UtcDateTime.Date == day && r.Status is "Approved" or "Dispatched")
+                .Sum(r => r.TotalUnits);
+            movementSeries.Add(new WarehouseReportDayDto(day.ToString("dd MMM"), recForDay, dispForDay));
+        }
+
+        var nowLabel = DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM, HH:mm");
+        var snapshots = new List<WarehouseReportSnapshotDto>
+        {
+            new("Central warehouse inventory summary", normalizedPeriod, "Stock level", nowLabel, "Ready"),
+            new("Inbound & branch dispatch analysis", normalizedPeriod, "Movement", nowLabel, "Ready"),
+            new("Exceptions & expiry report", normalizedPeriod, "Exceptions", nowLabel, "Ready"),
+            new("Low-stock replenishment alerts", normalizedPeriod, "Alerts", nowLabel, "Ready"),
+        };
+
+        return new WarehouseReportsDto(
+            normalizedPeriod,
+            normalizedType,
+            normalizedCategory,
+            totalUnits,
+            inventoryValueLkr,
+            lowStockItems.Count,
+            urgentLowStockCount,
+            expiredUnits,
+            expiredItems.Count,
+            branchFulfillmentPct,
+            stockMovementDeltaPct,
+            exceptionExposureLkr,
+            movementSeries,
+            categoryBreakdown,
+            snapshots);
+    }
+
+    private async Task SyncBranchEntriesAsync(CancellationToken ct)
+    {
+        var pendingBranchRequests = await db.BranchEntries
+            .AsNoTracking()
+            .Where(e => e.Kind == "Warehouse request" && e.ProductSkuId != null)
+            .ToListAsync(ct);
+        if (pendingBranchRequests.Count == 0) return;
+
+        var existingGroupIds = (await db.WarehouseBranchRequests
+            .AsNoTracking()
+            .Where(r => r.BranchEntryGroupId != null)
+            .Select(r => r.BranchEntryGroupId!.Value)
+            .ToListAsync(ct))
+            .ToHashSet();
+
+        var groups = pendingBranchRequests
+            .GroupBy(e => e.RequestGroupId ?? e.Id)
+            .Where(g => !existingGroupIds.Contains(g.Key))
+            .ToList();
+        if (groups.Count == 0) return;
+
+        var locations = await db.Locations.AsNoTracking().ToDictionaryAsync(l => l.Id, ct);
+        var skus = await db.ProductSkus.AsNoTracking().ToDictionaryAsync(s => s.Id, ct);
+        var products = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+
+        foreach (var group in groups)
+        {
+            var first = group.First();
+            if (!locations.TryGetValue(first.LocationId, out var branchLoc)) continue;
+            var shortCode = group.Key.ToString("N")[..6].ToUpperInvariant();
+            var items = new List<WarehouseBranchRequestItem>();
+            foreach (var line in group)
+            {
+                if (!line.ProductSkuId.HasValue || !skus.TryGetValue(line.ProductSkuId.Value, out var sku)) continue;
+                var productName = products.TryGetValue(sku.ProductId, out var prod) ? prod.Name : sku.Sku;
+                items.Add(new WarehouseBranchRequestItem
+                {
+                    Id = Guid.NewGuid(),
+                    Sku = sku.Sku,
+                    ProductName = productName,
+                    Quantity = line.Quantity,
+                });
+            }
+            if (items.Count == 0) continue;
+
+            var status = first.Status switch
+            {
+                "Approved" => "Approved",
+                "Rejected" => "Rejected",
+                "Dispatched" => "Dispatched",
+                _ => "Pending",
+            };
+            db.WarehouseBranchRequests.Add(new WarehouseBranchRequest
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                RequestCode = $"BREQ-{shortCode}",
+                BranchName = branchLoc.Name,
+                BranchCode = branchLoc.Code,
+                RequestedDateLabel = first.CreatedUtc.ToLocalTime().ToString("dd MMM · HH:mm"),
+                TotalUnits = items.Sum(i => i.Quantity),
+                Priority = string.IsNullOrWhiteSpace(first.Priority) ? "Standard" : first.Priority!,
+                Status = status,
+                DestinationBay = "Dispatch Bay 01",
+                Remarks = string.IsNullOrWhiteSpace(first.Note) ? "Live request submitted by branch manager." : first.Note,
+                BranchEntryGroupId = group.Key,
+                BranchLocationId = branchLoc.Id,
+                CreatedAtUtc = new DateTimeOffset(DateTime.SpecifyKind(first.CreatedUtc, DateTimeKind.Utc)),
+                Items = items,
+            });
+            AddNotification("All", $"Branch Request BREQ-{shortCode}", $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests");
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task SyncLinkedBranchEntriesAsync(
+        WarehouseBranchRequest req, string branchEntryStatus, bool creditBranchStock, CancellationToken ct)
+    {
+        if (!req.BranchEntryGroupId.HasValue) return;
+        var groupId = req.BranchEntryGroupId.Value;
+        var entries = await db.BranchEntries
+            .Where(e => e.Kind == "Warehouse request" && (e.RequestGroupId == groupId || e.Id == groupId))
+            .ToListAsync(ct);
+        if (entries.Count == 0) return;
+
+        foreach (var entry in entries)
+        {
+            entry.Status = branchEntryStatus;
+            entry.ReviewedUtc = DateTime.UtcNow;
+            if (creditBranchStock && entry.ProductSkuId.HasValue && entry.Quantity > 0)
+            {
+                var stock = await db.BranchStocks.FindAsync([entry.LocationId, entry.ProductSkuId.Value], ct);
+                if (stock is null)
+                {
+                    db.BranchStocks.Add(new Modules.Branch.BranchStock
+                    {
+                        LocationId = entry.LocationId,
+                        ProductSkuId = entry.ProductSkuId.Value,
+                        Quantity = entry.Quantity,
+                        Threshold = 10,
+                        Version = Guid.NewGuid(),
+                    });
+                }
+                else
+                {
+                    stock.Quantity += entry.Quantity;
+                    stock.Version = Guid.NewGuid();
+                }
+            }
+        }
     }
 
     public async Task MarkAllNotificationsReadAsync(CancellationToken ct)

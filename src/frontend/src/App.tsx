@@ -47,22 +47,37 @@ function App() {
   // A tab stores only the username. The short-lived credential stays in an HttpOnly cookie.
   useEffect(() => {
     if (isDemo) return
-    let expected: string | null
-    try { expected = sessionStorage.getItem('aurevix-branch-user') } catch { return }
-    if (!expected) return
+    let expectedBranch: string | null
+    let expectedWarehouse: string | null
+    try {
+      expectedBranch = sessionStorage.getItem('aurevix-branch-user')
+      expectedWarehouse = sessionStorage.getItem('aurevix-warehouse-user')
+    } catch {
+      return
+    }
+    const target = expectedBranch
+      ? { expected: expectedBranch, url: '/api/auth/branch-session', key: 'aurevix-branch-user' }
+      : expectedWarehouse
+        ? { expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
+        : null
+    if (!target) return
     const controller = new AbortController()
     void (async () => {
       try {
-        const response = await fetch('/api/auth/branch-session', {method:'POST', headers:{'X-Aurevix-Restore':'1'},signal:controller.signal})
+        const response = await fetch(target.url, {
+          method: 'POST',
+          headers: { 'X-Aurevix-Restore': '1' },
+          signal: controller.signal,
+        })
         if (controller.signal.aborted || loginStarted.current || sessionRef.current) return
         if (!response.ok) {
-          if (response.status===401) sessionStorage.removeItem('aurevix-branch-user')
+          if (response.status === 401) sessionStorage.removeItem(target.key)
           return
         }
         const reply = await response.json()
-        if (controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== expected || !reply.accessToken) return
-        const restored:Session={mode:'real',accessToken:reply.accessToken,expiresAtUtc:reply.expiresAtUtc,user:reply.user}
-        sessionRef.current=restored
+        if (controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== target.expected || !reply.accessToken) return
+        const restored: Session = { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user: reply.user }
+        sessionRef.current = restored
         setSession(restored)
       } catch { /* Sign-in remains available when restoration cannot reach the API. */ }
     })()
@@ -82,9 +97,16 @@ function App() {
         : { mode: 'real', username, password })
       logoutStarted.current = false
       try {
-        if(nextSession.mode==='real' && nextSession.user.roles.length===1 && ['BranchStaff','BranchManager'].includes(nextSession.user.roles[0]))
-          sessionStorage.setItem('aurevix-branch-user',nextSession.user.username)
-        else sessionStorage.removeItem('aurevix-branch-user')
+        if (nextSession.mode === 'real' && nextSession.user.roles.length === 1 && ['BranchStaff', 'BranchManager'].includes(nextSession.user.roles[0])) {
+          sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
+          sessionStorage.removeItem('aurevix-warehouse-user')
+        } else if (nextSession.mode === 'real' && nextSession.user.roles.length === 1 && ['WarehouseStaff', 'WarehouseManager'].includes(nextSession.user.roles[0])) {
+          sessionStorage.setItem('aurevix-warehouse-user', nextSession.user.username)
+          sessionStorage.removeItem('aurevix-branch-user')
+        } else {
+          sessionStorage.removeItem('aurevix-branch-user')
+          sessionStorage.removeItem('aurevix-warehouse-user')
+        }
       } catch { /* Storage is optional. */ }
       setPassword('')
       sessionRef.current = nextSession
@@ -124,7 +146,10 @@ function App() {
 
   async function signOut() {
     if (!session || sessionRef.current !== session || logoutStarted.current) return
-    try { sessionStorage.removeItem('aurevix-branch-user') } catch { /* Storage is optional. */ }
+    try {
+      sessionStorage.removeItem('aurevix-branch-user')
+      sessionStorage.removeItem('aurevix-warehouse-user')
+    } catch { /* Storage is optional. */ }
     logoutStarted.current = true
     const currentSession = session
     sessionRef.current = null
@@ -143,6 +168,10 @@ function App() {
 
   const endSessionLocally = useCallback((expectedSession: Session) => {
     if (sessionRef.current !== expectedSession) return
+    try {
+      sessionStorage.removeItem('aurevix-branch-user')
+      sessionStorage.removeItem('aurevix-warehouse-user')
+    } catch { /* Storage is optional. */ }
     sessionRef.current = null
     setSession(null)
     if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)

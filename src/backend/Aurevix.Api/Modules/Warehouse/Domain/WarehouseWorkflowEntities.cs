@@ -13,6 +13,8 @@ public sealed class WarehouseBranchRequest
     public string Status { get; set; } = "Pending";
     public string DestinationBay { get; set; } = string.Empty;
     public string? Remarks { get; set; }
+    public Guid? BranchEntryGroupId { get; set; }
+    public Guid? BranchLocationId { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public int Version { get; set; } = 1;
 
@@ -280,4 +282,63 @@ public sealed class WarehouseUserProfile
     public string ThemePreference { get; set; } = "light";
     public bool NotificationsEnabled { get; set; } = true;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WarehouseReplenishmentRequest
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string ReplenishmentCode { get; set; } = string.Empty;
+    public string ItemsSummary { get; set; } = string.Empty;
+    public string QuantitiesSummary { get; set; } = string.Empty;
+    public string DateLabel { get; set; } = string.Empty;
+    public string PurchasingOfficer { get; set; } = "Sakith Wijesinghe";
+    public string Status { get; set; } = "Pending";
+    public string Notes { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WarehouseGoodsReceipt
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string ReceiptCode { get; set; } = string.Empty;
+    public Guid? PurchaseOrderId { get; set; }
+    public string LinkedReference { get; set; } = string.Empty;
+    public string SupplierName { get; set; } = string.Empty;
+    public string ItemsSummary { get; set; } = string.Empty;
+    public string QuantitiesSummary { get; set; } = string.Empty;
+    public int TotalReceivedQty { get; set; }
+    public string ReceivedDateLabel { get; set; } = string.Empty;
+    public string ReceivedBy { get; set; } = string.Empty;
+    public string Status { get; set; } = "Received";
+    public DateTimeOffset ReceivedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    public ICollection<WarehouseGoodsReceiptLine> Lines { get; set; } = new List<WarehouseGoodsReceiptLine>();
+}
+
+public sealed class WarehouseGoodsReceiptLine
+{
+    public Guid Id { get; set; }
+    public Guid GoodsReceiptId { get; set; }
+    public string Sku { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public int OrderedQty { get; set; }
+    public int ReceivedQty { get; set; }
+
+    public WarehouseGoodsReceipt GoodsReceipt { get; set; } = null!;
+}
+
+public sealed class WarehouseKpiRevisionRequest
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string KpiCode { get; set; } = string.Empty;
+    public string KpiName { get; set; } = string.Empty;
+    public decimal CurrentTarget { get; set; }
+    public decimal RequestedTarget { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string RequestedBy { get; set; } = string.Empty;
+    public string Status { get; set; } = "Pending Audit";
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
