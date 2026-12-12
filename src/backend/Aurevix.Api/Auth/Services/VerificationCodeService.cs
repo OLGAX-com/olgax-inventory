@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aurevix.Api.Data;
+using Aurevix.Api.Shared.Email;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -104,9 +105,10 @@ public sealed class VerificationCodeService(ApplicationDbContext database, UserM
         var sent = false;
         try
         {
-            await sender.SendAsync(targetEmail, user.FullName ?? user.UserName!, $"AUREVIX {label} code",
-                $"Your AUREVIX {label} code is {code}. It expires in 10 minutes. Never share this code. " +
-                "If you did not request it, ignore this email.", ct);
+            var content = AuthenticationEmailTemplateBuilder.GenerateVerificationEmailContent(
+                code, 10, user.FullName ?? user.UserName, label);
+            await sender.SendMimeAsync(targetEmail, user.FullName ?? user.UserName!, $"AUREVIX {label} code",
+                content.HtmlBody, content.TextBody, ct);
             sent = true;
         }
         catch (Exception error) when (!ct.IsCancellationRequested)

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Mail;
 using System.Net.Sockets;
+using System.Net.Mime;
 using System.Security.Authentication;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 
@@ -11,7 +13,16 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
 {
     private readonly EmailSettings settings = settings.Value;
 
-    public async Task SendAsync(string recipientEmail, string recipientName, string subject, string textBody, CancellationToken cancellationToken)
+    public Task SendAsync(string recipientEmail, string recipientName, string subject, string textBody,
+        CancellationToken cancellationToken) =>
+        SendCoreAsync(recipientEmail, recipientName, subject, null, textBody, cancellationToken);
+
+    public Task SendMimeAsync(string recipientEmail, string recipientName, string subject, string htmlBody,
+        string textBody, CancellationToken cancellationToken) =>
+        SendCoreAsync(recipientEmail, recipientName, subject, htmlBody, textBody, cancellationToken);
+
+    private async Task SendCoreAsync(string recipientEmail, string recipientName, string subject, string? htmlBody,
+        string textBody, CancellationToken cancellationToken)
     {
         var host = settings.Host.Trim();
         var gmail = host.Equals("smtp.gmail.com", StringComparison.OrdinalIgnoreCase);
@@ -48,9 +59,39 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
             {
                 From = new MailAddress(from, settings.FromName),
                 Subject = subject,
+                SubjectEncoding = Encoding.UTF8,
                 Body = textBody,
+                BodyEncoding = Encoding.UTF8,
                 IsBodyHtml = false
             };
+
+            if (!string.IsNullOrWhiteSpace(htmlBody))
+            {
+                var plainView = AlternateView.CreateAlternateViewFromString(
+                    textBody, Encoding.UTF8, MediaTypeNames.Text.Plain);
+                var htmlView = AlternateView.CreateAlternateViewFromString(
+                    htmlBody, Encoding.UTF8, MediaTypeNames.Text.Html);
+                var logoStream = typeof(SmtpEmailSender).Assembly.GetManifestResourceStream(
+                    "Aurevix.Api.Resources.aurevix-logo.png");
+
+                if (logoStream is not null)
+                {
+                    var logo = new LinkedResource(logoStream, new ContentType("image/png"))
+                    {
+                        ContentId = "aurevix-logo",
+                        TransferEncoding = TransferEncoding.Base64
+                    };
+                    htmlView.LinkedResources.Add(logo);
+                }
+                else
+                {
+                    logger.LogWarning("AUREVIX email logo resource is missing; sending the email without the logo.");
+                }
+
+                message.AlternateViews.Add(plainView);
+                message.AlternateViews.Add(htmlView);
+            }
+
             stage = "recipient address";
             message.To.Add(new MailAddress(recipientEmail, recipientName));
             stage = "SMTP connection and delivery";

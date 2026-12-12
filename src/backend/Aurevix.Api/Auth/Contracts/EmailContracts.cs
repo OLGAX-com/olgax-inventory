@@ -6,6 +6,12 @@ namespace Aurevix.Api.Auth;
 public interface IAurevixEmailSender
 {
     Task SendAsync(string recipientEmail, string recipientName, string subject, string textBody, CancellationToken cancellationToken);
+
+    // Existing test and development senders remain compatible; production SMTP overrides this
+    // to send a multipart/alternative message with the branded HTML view.
+    Task SendMimeAsync(string recipientEmail, string recipientName, string subject, string htmlBody,
+        string textBody, CancellationToken cancellationToken) =>
+        SendAsync(recipientEmail, recipientName, subject, textBody, cancellationToken);
 }
 
 public sealed class EmailSettings
