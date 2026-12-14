@@ -110,7 +110,7 @@ test('Admin provisioning uses the authenticated API and live branch IDs', async 
     if (!init.body) return Response.json([])
     assert.equal(path, '/api/admin/users')
     const body = JSON.parse(String(init.body))
-    assert.deepEqual(body, { fullName: 'User', username: 'test', workEmail: email, role: 'BranchStaff', locationId: 'live',
+    assert.deepEqual(body, { fullName: 'User', username: 'test', workEmail: email, phoneNumber: null, role: 'BranchStaff', locationId: 'live',
       temporaryPassword: password, confirmTemporaryPassword: password, accountStatus: 'Active' })
     return Response.json({ ...body, id: 'new', emailVerified: false })
   })

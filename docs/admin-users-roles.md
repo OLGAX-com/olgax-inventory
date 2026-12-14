@@ -1,6 +1,6 @@
 # Admin User Accounts and Roles & Permissions
 
-This is a frontend **demo** in the existing React/Vite/TypeScript application, on `feature/admin-users-roles`. It does not implement Identity user provisioning, invitation email, account deactivation, or server authorization. App's existing Admin/Purchasing role priority, real-session destinations, authentication services, Login, Branch, Branch Staff, and Supplier source are preserved.
+This document records the Users & Roles screen design and its fictional Demo behavior. The current integrated Real Mode implementation is documented in [A03 Users & Roles Real Mode](admin-users-permissions-real-mode.md). Real Mode uses the existing ASP.NET Core Identity/JWT session and server-side `AdminAccess` policy; it does not create a separate login system.
 
 ## Inspected design sources
 
@@ -66,11 +66,17 @@ All data and changes are isolated in a replaceable typed service. Changes surviv
 
 Role search, selection, and Edit Permissions work. New Role follows the inspected two-step flow: name/description/scope, then six initially unconfigured access controls. Back retains the unsaved first step. Saving adds a local role, selects it, and makes it available in directory forms and filters.
 
-The display catalog follows Figma's six roles; it does **not** replace the seven authentication roles. Only Branch Staff has illustrated initial permissions. Other role settings remain unconfigured rather than inventing a final RBAC matrix. The four selectable example levels are No Access, View Only, Create & View, and Request Only. Unconfigured permissions confer no real access.
+The Demo display catalog follows Figma's six roles; it does **not** replace the seven authentication roles. Only Branch Staff has illustrated initial permissions. Other Demo role settings remain unconfigured rather than inventing a final RBAC matrix. The four selectable example levels are No Access, View Only, Create & View, and Request Only. Unconfigured permissions confer no real access.
 
 The inspected new-role prototype lists User Accounts, Product Catalog, Purchase Orders, Branch Inventory, Warehouse Transfers, and Reports & Audit. The existing Branch Staff prototype instead includes Stock Requests and Stock Adjustments. Both per-role shapes are preserved in the demo; their production normalization needs an approved contract. Scope labels and changes are illustrative, not server authorization. The full permissions matrix remains TBD-03.
 
-Input limits are local demo safeguards, not settled business rules: names up to 120 characters, role names 80, email 254, description 300. The real-mode adapter rejects every operation without a mock fallback. Real API routes/DTOs, backend authorization, invitation acceptance/email, account lifecycle policy, audit events, and persistence still require implementation and coordination.
+Input limits in the Demo are local safeguards, not settled business rules: names up to 120 characters, role names 80, email 254, description 300. Real Mode uses backend API contracts and persisted Identity accounts. It does not use Demo fixtures as a fallback. The saved A05 values remain descriptive configuration and do not enforce endpoint permissions until TBD-03 and an endpoint mapping are approved.
+
+## Current Real Mode status
+
+- Real user listing, account creation/update/deactivation, Branch and Warehouse location assignment, and persistent role-setting operations are integrated with the existing API. New accounts follow the backend's required first-login setup; this operation does not send email.
+- The seven Identity roles are fixed. Real Mode does not create new roles or grant API access from saved permission settings.
+- Demo fixtures, edits, and theme/navigation behavior remain isolated from Real Mode. See the linked A03 integration document for the API shapes, migration, security boundaries, test status, and deployment notes.
 
 ## Files
 

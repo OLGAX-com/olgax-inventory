@@ -129,6 +129,27 @@ test('Real audit uses authorized read endpoints, forwards filters and abort sign
     await assert.rejects(real.list(view, signal), /Audit records could not be loaded/)
   } finally { globalThis.fetch = original }
 })
+test('Real audit lists and details A05 access events with field names only', async () => {
+  const original = globalThis.fetch
+  const signal = new AbortController().signal
+  const real = createAdminAuditService({ ...session, mode: 'real', accessToken: 'test-only-token' })
+  const timestamp = '2026-12-13T09:00:00Z'
+  const event = { id: 'role-event', title: 'Role permission settings changed', code: 'AdminRolePermissionsChanged', category: 'access',
+    outcome: 'succeeded', actorDisplay: 'Account', actorRoles: 'Admin', occurredAtUtc: timestamp, targetType: 'IdentityRole', targetId: 'BranchStaff' }
+  globalThis.fetch = async (input, init) => {
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer test-only-token')
+    const url = new URL(String(input), 'http://test.invalid')
+    if (url.pathname.endsWith('/role-event')) return Response.json({ event, changedFields: ['permissions'] })
+    return Response.json({ items: [event], total: 1, page: 1, pageSize: 5, asOfUtc: timestamp })
+  }
+  try {
+    const view = { filters: { ...emptyAuditFilters, type: 'access' as const }, page: 1, selectedId: null }
+    const page = await real.list(view, signal)
+    assert.equal(page.items[0].type, 'access')
+    assert.equal(page.items[0].action, 'AdminRolePermissionsChanged')
+    assert.deepEqual((await real.get('role-event', signal)).changedFields, ['permissions'])
+  } finally { globalThis.fetch = original }
+})
 test('audit reads and searches do not capture or alter Settings, Locations or Reports operations', async () => {
   const locations = createAdminLocationService(session), reports = createAdminReportService(session, locations), settings = createAdminSettingsService(session, 'light')
   const before = await createAdminAuditService(session).getEvents(), initialLocations = await locations.getLocations()

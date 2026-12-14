@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
@@ -205,12 +206,14 @@ public sealed class BranchWorkspaceTests
         const string root = "/api/branch/";
         Assert.Equal(HttpStatusCode.Unauthorized, (await staff.GetAsync(root + "workspace")).StatusCode);
         var users = new List<string>();
+        var identities = new List<ApplicationUser>();
         foreach (var (client, role) in new[] { (manager, "BranchManager"), (staff, "BranchStaff"), (other, "BranchManager") })
         {
             var user = await factory.CreateUserAsync(role);
             var login = await factory.LoginAsync(client, user);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
             users.Add(user.Id);
+            identities.Add(user);
         }
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync(root + "workspace")).StatusCode);
         var sku = Guid.NewGuid();
@@ -226,6 +229,12 @@ public sealed class BranchWorkspaceTests
                 db.BranchMembers.Add(new BranchMember { UserId = users[i], Location = i == 2 ? second : first });
             await db.SaveChangesAsync();
         });
+        // Adding BranchMembers is an authorization-scope change and revokes existing sessions.
+        foreach (var (client, user) in new[] { (manager, identities[0]), (staff, identities[1]), (other, identities[2]) })
+        {
+            var login = await factory.LoginAsync(client, user);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+        }
         async Task<JsonElement> Read(HttpClient c) => await c.GetFromJsonAsync<JsonElement>(root + "workspace");
         async Task<HttpStatusCode> Count(HttpClient c,int qty,Guid? version,int? threshold) =>
             (await c.PutAsJsonAsync(root+"stock", new StockCount(sku,qty,version,"Physical count",threshold))).StatusCode;

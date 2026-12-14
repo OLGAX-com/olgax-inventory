@@ -6,12 +6,12 @@ import type { AccountStatus, AccessLevel } from '../types/accessTypes'
 export function AccessPageHeading({ page, theme, onSwitch, onCreate, real }: { real?: boolean; page: 'users' | 'roles'; theme: DashboardTheme; onSwitch: () => void; onCreate: () => void }) {
   const users = page === 'users'
   return <>
-    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / {users ? 'A05' : '#3'}</p><span className="av-access-demo-label">{real ? 'REAL MODE · Account changes take effect immediately' : 'DEMO · Fictional data · Changes stay in memory'}</span></div>
+    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / {users ? 'A05' : '#3'}</p><span className="av-access-demo-label">{real ? users ? 'REAL MODE · Account changes take effect immediately' : 'REAL MODE · Stored settings do not grant API access' : 'DEMO · Fictional data · Changes stay in memory'}</span></div>
     <div className="av-access-title-row">
       <div><h1>{users ? 'User Accounts' : 'Roles & Permissions'}</h1><p>{users ? 'Manage personnel across branches and business roles' : 'Review role access and permission assignments'}</p></div>
       <div className="av-access-heading-actions">
-        {!real && <button type="button" className="av-access-secondary av-access-switch" onClick={onSwitch}>{users ? 'Roles & Permissions' : 'User Accounts'} <span aria-hidden="true">→</span></button>}
-        <button type="button" className="av-access-primary" onClick={onCreate}>{real ? 'Create user' : users ? 'Invite User' : 'New role'}<AdminIcon name="forwardArrow" theme={theme} /></button>
+        <button type="button" className="av-access-secondary av-access-switch" onClick={onSwitch}>{users ? 'Roles & Permissions' : 'User Accounts'} <span aria-hidden="true">→</span></button>
+        {(users || !real) && <button type="button" className="av-access-primary" onClick={onCreate}>{real ? 'Create user' : users ? 'Invite User' : 'New role'}<AdminIcon name="forwardArrow" theme={theme} /></button>}
       </div>
     </div>
   </>

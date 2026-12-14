@@ -26,9 +26,12 @@ public sealed class BranchManagerEmploymentTests
         using var colleague = factory.NewClient();
         using var staff = factory.NewClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await manager.GetAsync(Endpoint)).StatusCode);
-        var owner = await SignIn(factory, manager, "BranchManager");
-        var other = await SignIn(factory, colleague, "BranchManager");
-        var staffUser = await SignIn(factory, staff, "BranchStaff");
+        var owner = await factory.CreateUserAsync("BranchManager");
+        var other = await factory.CreateUserAsync("BranchManager");
+        var staffUser = await factory.CreateUserAsync("BranchStaff");
+        await Authenticate(factory, manager, owner);
+        await Authenticate(factory, colleague, other);
+        await Authenticate(factory, staff, staffUser);
         Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync(Endpoint)).StatusCode);
 
         var branch = Site("BR-A", "Branch");
@@ -38,8 +41,18 @@ public sealed class BranchManagerEmploymentTests
             db.Locations.AddRange(branch, warehouse);
             foreach (var user in new[] { owner, other, staffUser })
                 db.BranchMembers.Add(new BranchMember { UserId = user.Id, Location = branch });
+            await db.SaveChangesAsync();
+        });
+
+        // Adding BranchMembers is an authorization-scope change and revokes existing sessions.
+        await Authenticate(factory, manager, owner);
+        await Authenticate(factory, colleague, other);
+        await Authenticate(factory, staff, staffUser);
+        Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync(Endpoint)).StatusCode);
+        await factory.MutateAsync(async (db, _) =>
+        {
             db.Set<BranchManagerEmployment>().Add(new() {
-                UserId = owner.Id, Warehouse = warehouse, JoinedDate = new(2021, 4, 2),
+                UserId = owner.Id, WarehouseId = warehouse.Id, JoinedDate = new(2021, 4, 2),
                 ExperienceMonths = 63, EmployeeId = "PRIVATE-EMP-7", EmploymentType = "Permanent",
                 MonthlySalary = 123456.78m, SalaryCurrency = "LKR"
             });
@@ -106,11 +119,9 @@ public sealed class BranchManagerEmploymentTests
         Code = code, NormalizedCode = code, Name = code, NormalizedName = code, Type = type, Status = "Active"
     };
 
-    private static async Task<ApplicationUser> SignIn(AuthenticationFactory factory, HttpClient client, string role)
+    private static async Task Authenticate(AuthenticationFactory factory, HttpClient client, ApplicationUser user)
     {
-        var user = await factory.CreateUserAsync(role);
         var login = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
-        return user;
     }
 }

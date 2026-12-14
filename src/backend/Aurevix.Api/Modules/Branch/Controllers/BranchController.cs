@@ -39,7 +39,9 @@ public sealed class BranchController(ApplicationDbContext db) : ControllerBase
             orderby product.Name, sku.Sku
             select new { sku.Id, sku.Sku, product.Name, product.Status, category = product.Category.Name,
                 barcode = variant == null ? null : variant.Barcode }).ToListAsync(ct);
-        var members = await db.BranchMembers.Where(x => x.LocationId == location && x.User.IsActive)
+        var members = await db.BranchMembers.Where(x => x.LocationId == location && x.User.IsActive &&
+                db.UserRoles.Any(r => r.UserId == x.UserId && db.Roles.Any(role => role.Id == r.RoleId &&
+                    (role.Name == "BranchManager" || role.Name == "BranchStaff"))))
             .Select(x => new { id = x.UserId, name = x.User.FullName ?? x.User.UserName, username = x.User.UserName,
                 roles = db.UserRoles.Where(r => r.UserId == x.UserId).Join(db.Roles, r => r.RoleId, r => r.Id, (r, role) => role.Name).ToArray() }).ToListAsync(ct);
         var entries = await db.BranchEntries.AsNoTracking().Where(x => x.LocationId == location &&
@@ -88,6 +90,8 @@ public sealed class BranchController(ApplicationDbContext db) : ControllerBase
             if (input.RecipientId == Actor || string.IsNullOrWhiteSpace(input.Note) || input.SkuId != null || input.Quantity != 0)
                 return BadRequest("Choose another member and enter a message.");
             var recipient = db.BranchMembers.Where(x => x.LocationId == branch && x.UserId == input.RecipientId && x.User.IsActive);
+            recipient = recipient.Where(x => db.UserRoles.Any(r => r.UserId == x.UserId &&
+                db.Roles.Any(role => role.Id == r.RoleId && (role.Name == "BranchManager" || role.Name == "BranchStaff"))));
             if (kind == "Task")
                 recipient = recipient.Where(x => db.UserRoles.Any(r => r.UserId == x.UserId && db.Roles.Any(role => role.Id == r.RoleId && role.Name == "BranchStaff")));
             if (!await recipient.AnyAsync(ct)) return BadRequest("Invalid recipient.");
