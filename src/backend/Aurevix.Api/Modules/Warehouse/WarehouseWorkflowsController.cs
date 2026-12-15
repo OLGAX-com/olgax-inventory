@@ -34,8 +34,20 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
 
     [HttpPost("inbound-orders/receive")]
     public async Task<ActionResult<GoodsReceiptDto>> ReceiveInboundGoods(
-        [FromBody] ReceiveInboundGoodsInput input, CancellationToken ct) =>
-        Ok(await service.ReceiveInboundGoodsAsync(input, CurrentUsername(), ct));
+        [FromBody] ReceiveInboundGoodsInput input, [FromServices] Supplier.SupplierPortalService suppliers, CancellationToken ct)
+    {
+        try
+        {
+            var site = await suppliers.ReceivingSiteAsync(input, User.FindFirstValue(ClaimTypes.NameIdentifier)!, ct);
+            return Ok(await service.ReceiveInboundGoodsAsync(input, CurrentUsername(), ct, site));
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (WarehouseValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "The receipt or order changed. Please refresh." });
+        }
+    }
 
     [HttpPost("kpi/revision-requests")]
     [Authorize(Roles = "WarehouseManager")]

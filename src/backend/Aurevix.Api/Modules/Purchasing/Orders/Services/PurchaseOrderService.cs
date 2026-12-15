@@ -24,7 +24,8 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
     public async Task<IReadOnlyList<PurchaseOrderResponse>> GetDraftsAsync(string userId, CancellationToken cancellationToken)
     {
         var orders = await database.PurchaseOrders.AsNoTracking().Include(order => order.Lines)
-            .Where(order => order.CreatedByUserId == userId && order.Status == PurchaseOrder.DraftStatus)
+            .Where(order => order.CreatedByUserId == userId && order.Status == PurchaseOrder.DraftStatus &&
+                !database.SupplierOrders.Any(s => s.PurchaseOrderId == order.Id))
             .ToListAsync(cancellationToken);
         return orders.Select(ToResponse).ToArray();
     }
@@ -32,7 +33,9 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
     public async Task<PurchaseOrderResponse> GetDraftAsync(Guid id, string userId, CancellationToken cancellationToken)
     {
         var order = await FindOwnedAsync(id, userId, cancellationToken);
-        if (order.Status != PurchaseOrder.DraftStatus) throw new PurchaseOrderNotDraftException();
+        if (order.Status != PurchaseOrder.DraftStatus ||
+            await database.SupplierOrders.AnyAsync(s => s.PurchaseOrderId == id, cancellationToken))
+            throw new PurchaseOrderNotDraftException();
         return ToResponse(order);
     }
 
@@ -98,7 +101,9 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
     {
         var resolved = ValidateAndResolve(request);
         var order = await FindOwnedAsync(id, userId, cancellationToken);
-        if (order.Status != PurchaseOrder.DraftStatus) throw new PurchaseOrderNotDraftException();
+        if (order.Status != PurchaseOrder.DraftStatus ||
+            await database.SupplierOrders.AnyAsync(s => s.PurchaseOrderId == id, cancellationToken))
+            throw new PurchaseOrderNotDraftException();
         if (order.Revision != revision) throw new DbUpdateConcurrencyException("Draft has changed since it was loaded.");
 
         var now = clock.GetUtcNow().ToUniversalTime();
@@ -127,6 +132,9 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
         database.PurchaseOrderRevisions.Add(CreateRevision(order, userId, username, now));
         try { await database.SaveChangesAsync(cancellationToken); }
         catch (DbUpdateConcurrencyException) { throw; }
+        // The row update now holds the same lock as publication. Roll back if issuance won the race.
+        if (await database.SupplierOrders.AnyAsync(s => s.PurchaseOrderId == id, cancellationToken))
+            throw new PurchaseOrderNotDraftException();
         await transaction.CommitAsync(cancellationToken);
         return ToResponse(order);
     }

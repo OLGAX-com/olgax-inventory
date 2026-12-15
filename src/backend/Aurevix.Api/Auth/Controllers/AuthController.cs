@@ -63,6 +63,11 @@ public class AuthController(
     internal static IActionResult SessionResponse(HttpResponse response, LoginResponse? login)
     {
         if (login is null) return new ObjectResult(new { message = "Please sign in again." }) { StatusCode = 503 };
+        if (login.SetupStep is null && login.User.Roles is ["Supplier"])
+            response.Cookies.Append(SupplierCookie, login.AccessToken, SupplierCookieOptions());
+        else
+            response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
+
         if (login.SetupStep is null && login.User.Roles is ["BranchManager" or "BranchStaff"])
         {
             response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
@@ -82,29 +87,31 @@ public class AuthController(
     }
 
     internal const string BranchCookie = "aurevix-branch-session";
+    internal const string SupplierCookie = "aurevix-supplier-session";
     internal const string WarehouseCookie = "aurevix-warehouse-session";
     private static CookieOptions BranchCookieOptions() => new() {
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/branch-session"
     };
+    private static CookieOptions SupplierCookieOptions() => new() {
+        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/supplier-session"
+    };
+
     private static CookieOptions WarehouseCookieOptions() => new() {
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/warehouse-session"
     };
 
     [HttpPost("branch-session"), Authorize(Roles = "BranchManager,BranchStaff")]
-    public IActionResult RestoreBranchSession()
-    {
-        if (Request.Headers["X-Aurevix-Restore"] != "1" || !Request.Cookies.TryGetValue(BranchCookie, out var token)
-            || Request.Headers.ContainsKey("Authorization") || sessions.CurrentUser is not { } user)
-            return Unauthorized();
-        var expires = User.FindFirstValue("exp");
-        if (!long.TryParse(expires, out var timestamp)) return Unauthorized();
-        return Ok(new LoginResponse("Session restored.", token, DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime, user));
-    }
+    public IActionResult RestoreBranchSession() => RestoreSession(BranchCookie);
 
     [HttpPost("warehouse-session"), Authorize(Roles = "WarehouseManager,WarehouseStaff")]
-    public IActionResult RestoreWarehouseSession()
+    public IActionResult RestoreWarehouseSession() => RestoreSession(WarehouseCookie);
+
+    [HttpPost("supplier-session"), Authorize(Roles = "Supplier")]
+    public IActionResult RestoreSupplierSession() => RestoreSession(SupplierCookie);
+
+    private IActionResult RestoreSession(string cookie)
     {
-        if (Request.Headers["X-Aurevix-Restore"] != "1" || !Request.Cookies.TryGetValue(WarehouseCookie, out var token)
+        if (Request.Headers["X-Aurevix-Restore"] != "1" || !Request.Cookies.TryGetValue(cookie, out var token)
             || Request.Headers.ContainsKey("Authorization") || sessions.CurrentUser is not { } user)
             return Unauthorized();
         var expires = User.FindFirstValue("exp");
@@ -122,6 +129,7 @@ public class AuthController(
     {
         Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
         Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+        Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }
@@ -159,6 +167,7 @@ public class AuthController(
                 Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
             }
             Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+            Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
             return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
                 ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
         }

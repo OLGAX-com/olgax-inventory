@@ -204,10 +204,18 @@ public sealed class WarehouseWorkflowService(
                 r.PurchasingOfficer, r.Status, r.Notes))
             .ToList();
 
+        var supplierSite = await (from assignment in db.UserLocationAssignments
+            join user in db.Users on assignment.UserId equals user.Id
+            join location in db.Locations on assignment.LocationId equals location.Id
+            where user.UserName == currentUsername && location.Status == "Active" && location.Type == "Warehouse"
+            select location.Code).SingleOrDefaultAsync(ct);
+        var issuedHere = db.SupplierOrders.Where(s => s.WarehouseCode == supplierSite);
         var rawReceipts = (await db.WarehouseGoodsReceipts
             .AsNoTracking()
             .Include(g => g.Lines)
-            .Where(g => g.WarehouseCode == DefaultWarehouseCode)
+            .Where(g => db.SupplierOrders.Any(s => s.PurchaseOrderId == g.PurchaseOrderId)
+                ? g.WarehouseCode == supplierSite && issuedHere.Any(s => s.PurchaseOrderId == g.PurchaseOrderId)
+                : g.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct))
             .OrderByDescending(g => g.ReceivedAtUtc)
             .ToList();
@@ -225,6 +233,8 @@ public sealed class WarehouseWorkflowService(
             .ToDictionary(grp => grp.Key, grp => grp.Sum(x => x.ReceivedQty));
 
         var inboundPurchaseOrders = (await db.PurchaseOrders
+            .Where(p => !db.SupplierOrders.Any(s => s.PurchaseOrderId == p.Id)
+                || issuedHere.Any(s => s.PurchaseOrderId == p.Id && s.Response == "Accepted"))
             .AsNoTracking()
             .Include(p => p.Lines)
             .ToListAsync(ct))
@@ -815,8 +825,9 @@ public sealed class WarehouseWorkflowService(
     }
 
     public async Task<GoodsReceiptDto> ReceiveInboundGoodsAsync(
-        ReceiveInboundGoodsInput input, string actor, CancellationToken ct)
+        ReceiveInboundGoodsInput input, string actor, CancellationToken ct, string? supplierSite = null)
     {
+        var receivingCode = supplierSite ?? DefaultWarehouseCode;
         if (input.Lines.Count == 0)
             throw new WarehouseValidationException(nameof(input.Lines), "Include at least one received item line.");
 
@@ -825,11 +836,11 @@ public sealed class WarehouseWorkflowService(
             .Include(p => p.Lines)
             .FirstOrDefaultAsync(p => p.Reference == linkedRef, ct);
         var rpl = await db.WarehouseReplenishmentRequests
-            .FirstOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.ReplenishmentCode == linkedRef, ct);
+            .FirstOrDefaultAsync(r => r.WarehouseCode == receivingCode && r.ReplenishmentCode == linkedRef, ct);
 
         var stockItems = await db.WarehouseStockItems
             .Include(s => s.ShelfLocation)
-            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .Where(s => s.WarehouseCode == receivingCode)
             .ToListAsync(ct);
 
         var totalReceived = 0;
@@ -870,14 +881,14 @@ public sealed class WarehouseWorkflowService(
 
         var partial = input.Lines.Any(l => l.OrderedQty > 0 && l.ReceivedQty < l.OrderedQty);
         var status = partial ? "Partially Received" : "Received";
-        var count = await db.WarehouseGoodsReceipts.CountAsync(g => g.WarehouseCode == DefaultWarehouseCode, ct);
+        var count = await db.WarehouseGoodsReceipts.CountAsync(g => g.WarehouseCode == receivingCode, ct);
         var receiptCode = $"RCV-{2043 + count}";
         var dateLabel = DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM yyyy");
 
         var receipt = new WarehouseGoodsReceipt
         {
             Id = Guid.NewGuid(),
-            WarehouseCode = DefaultWarehouseCode,
+            WarehouseCode = receivingCode,
             ReceiptCode = receiptCode,
             PurchaseOrderId = po?.Id,
             LinkedReference = linkedRef,
