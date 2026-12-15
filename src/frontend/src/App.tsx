@@ -62,22 +62,37 @@ function App() {
   // A tab stores only the username. The short-lived credential stays in an HttpOnly cookie.
   useEffect(() => {
     if (isDemo) return
-    let expected: string | null
-    try { expected = sessionStorage.getItem('aurevix-branch-user') } catch { return }
-    if (!expected) return
+    let expectedBranch: string | null
+    let expectedWarehouse: string | null
+    try {
+      expectedBranch = sessionStorage.getItem('aurevix-branch-user')
+      expectedWarehouse = sessionStorage.getItem('aurevix-warehouse-user')
+    } catch {
+      return
+    }
+    const target = expectedBranch
+      ? { expected: expectedBranch, url: '/api/auth/branch-session', key: 'aurevix-branch-user' }
+      : expectedWarehouse
+        ? { expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
+        : null
+    if (!target) return
     const controller = new AbortController()
     void (async () => {
       try {
-        const response = await fetch('/api/auth/branch-session', {method:'POST', headers:{'X-Aurevix-Restore':'1'},signal:controller.signal})
+        const response = await fetch(target.url, {
+          method: 'POST',
+          headers: { 'X-Aurevix-Restore': '1' },
+          signal: controller.signal,
+        })
         if (controller.signal.aborted || loginStarted.current || sessionRef.current) return
         if (!response.ok) {
-          if (response.status===401) sessionStorage.removeItem('aurevix-branch-user')
+          if (response.status === 401) sessionStorage.removeItem(target.key)
           return
         }
         const reply = await response.json()
-        if (controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== expected || !reply.accessToken) return
-        const restored:Session={mode:'real',accessToken:reply.accessToken,expiresAtUtc:reply.expiresAtUtc,user:reply.user}
-        sessionRef.current=restored
+        if (controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== target.expected || !reply.accessToken) return
+        const restored: Session = { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user: reply.user }
+        sessionRef.current = restored
         setSession(restored)
       } catch { /* Sign-in remains available when restoration cannot reach the API. */ }
     })()
@@ -89,10 +104,19 @@ function App() {
     if (expectedSession && sessionRef.current !== expectedSession) return
     logoutStarted.current = false
     try {
-      if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1 &&
-          ['BranchStaff', 'BranchManager'].includes(nextSession.user.roles[0])) {
+      const role = nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1
+        ? nextSession.user.roles[0]
+        : undefined
+      if (role && ['BranchStaff', 'BranchManager'].includes(role)) {
         sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
-      } else sessionStorage.removeItem('aurevix-branch-user')
+        sessionStorage.removeItem('aurevix-warehouse-user')
+      } else if (role && ['WarehouseStaff', 'WarehouseManager'].includes(role)) {
+        sessionStorage.setItem('aurevix-warehouse-user', nextSession.user.username)
+        sessionStorage.removeItem('aurevix-branch-user')
+      } else {
+        sessionStorage.removeItem('aurevix-branch-user')
+        sessionStorage.removeItem('aurevix-warehouse-user')
+      }
     } catch { /* Storage is optional. */ }
     setPassword('')
     setShowPassword(false)
@@ -148,7 +172,10 @@ function App() {
 
   async function signOut() {
     if (!session || sessionRef.current !== session || logoutStarted.current) return
-    try { sessionStorage.removeItem('aurevix-branch-user') } catch { /* Storage is optional. */ }
+    try {
+      sessionStorage.removeItem('aurevix-branch-user')
+      sessionStorage.removeItem('aurevix-warehouse-user')
+    } catch { /* Storage is optional. */ }
     logoutStarted.current = true
     const currentSession = session
     sessionRef.current = null
@@ -167,6 +194,10 @@ function App() {
 
   const endSessionLocally = useCallback((expectedSession: Session, reason = '') => {
     if (sessionRef.current !== expectedSession) return
+    try {
+      sessionStorage.removeItem('aurevix-branch-user')
+      sessionStorage.removeItem('aurevix-warehouse-user')
+    } catch { /* Storage is optional. */ }
     sessionRef.current = null
     setSession(null)
     if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)
@@ -230,19 +261,30 @@ function App() {
     return withSettings(<BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>)
   }
 
-// Warehouse Staff is a dedicated frontend role adhering to Figma design.
-if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
-  return <WarehouseStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
+// Warehouse Staff operates in both demo and real PostgreSQL modes.
+if (session && session.user.roles.includes('WarehouseStaff')) {
+  return (
+    <WarehouseStaffModule
+      session={session}
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={() => { void signOut() }}
+      onExpired={() => endSessionLocally(session)}
+      onPasswordChanged={() => {
+        endSessionLocally(session)
+        setNotice('Password changed. Sign in with your new password.')
+      }}
+    />
+  )
 }
 
   if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
     return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }
 
-  // Warehouse Manager Demo Portal — other roles continue using their existing routes.
+  // Warehouse Manager Portal operates in both demo and real PostgreSQL modes.
   if (
     session !== null &&
-    session.mode === 'demo' &&
     session.user.roles.includes('WarehouseManager')
   ) {
     return (
@@ -251,6 +293,11 @@ if (session?.mode === 'demo' && session.user.roles.includes('WarehouseStaff')) {
         theme={theme}
         onThemeChange={setTheme}
         onLogout={() => { void signOut() }}
+        onExpired={() => endSessionLocally(session)}
+        onPasswordChanged={() => {
+          endSessionLocally(session)
+          setNotice('Password changed. Sign in with your new password.')
+        }}
       />
     )
   }

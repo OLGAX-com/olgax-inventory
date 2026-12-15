@@ -3,9 +3,10 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehouseException } from '../data/warehouseStore'
 import { ResolveExceptionModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function ExceptionsPage() {
-  const { exceptions, addExceptionNote } = useWarehouse()
+  const { exceptions, addExceptionNote, isRealMode } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
@@ -73,9 +74,14 @@ export function ExceptionsPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-exceptions-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['ID', 'SKU', 'Product', 'Zone', 'Type', 'Severity', 'Qty', 'Reported By', 'Date', 'Status', 'Notes'],
+                filtered.map((e) => [e.id, e.sku, e.product, e.zone, e.type, e.severity, e.qty, e.reportedBy, e.reportedDate, e.status, e.notes])
+              )
               setNotice({ title: 'Exception Records Exported', desc: 'Exception register exported to CSV.' })
-            }
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export Records</span>
@@ -92,7 +98,7 @@ export function ExceptionsPage() {
               <WarehouseIcon name="exceptions" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{exceptions.length + 34}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? exceptions.length : exceptions.length + 34}</span></div>
           <span className="wm-metric-foot">Recorded discrepancy & damage cases</span>
         </div>
         <div className="wm-metric-card wm-metric-card--amber">

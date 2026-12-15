@@ -9,8 +9,13 @@ namespace Aurevix.Api.Modules.Purchasing.Orders;
 [ApiController]
 [Route("api/purchasing/purchase-orders")]
 [Authorize(Roles = "PurchasingManager")]
-public sealed class PurchaseOrdersController(PurchaseOrderService service, ILogger<PurchaseOrdersController> logger) : ControllerBase
+public sealed class PurchaseOrdersController(PurchaseOrderService service, PurchasingWarehouseReceiptService receiptService, ILogger<PurchaseOrdersController> logger) : ControllerBase
 {
+    [HttpGet("receipts")]
+    public async Task<ActionResult<IReadOnlyList<PurchasingWarehouseReceiptResponse>>> GetWarehouseReceipts(
+        CancellationToken cancellationToken) =>
+        Ok(await receiptService.GetOwnedReceiptsAsync(CurrentUserId(), cancellationToken));
+
     [HttpGet("references")]
     public ActionResult<PurchasingReferenceChoices> GetReferences()
     {

@@ -8,7 +8,16 @@ import { WarehouseConfirmModal, ZoneFilterModal } from '../components/WarehouseS
 import { useWarehouseStaff, type RelocationTask } from '../data/warehouseStaffStore'
 
 export function Locations() {
-  const { products, relocationTasks, confirmRelocation } = useWarehouseStaff()
+  const {
+    products,
+    relocationTasks,
+    confirmRelocation,
+    isRealMode,
+    realSummary,
+    zones,
+    activities,
+    refreshStaffWarehouse,
+  } = useWarehouseStaff()
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterZone, setFilterZone] = useState('All')
@@ -86,18 +95,31 @@ export function Locations() {
         description="Search products to locate their assigned zone, aisle and bin, and complete manager relocation tasks."
       />
 
+      {isRealMode && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
+          <button
+            type="button"
+            className="ws-btn-secondary"
+            style={{ fontSize: '12px', padding: '6px 12px' }}
+            onClick={() => void refreshStaffWarehouse()}
+          >
+            ↻ Sync Live Locations
+          </button>
+        </div>
+      )}
+
       <WarehouseStaffMetrics
         cards={[
           {
             title: 'PRODUCTS TRACKED',
-            value: '248',
+            value: isRealMode ? String(realSummary?.totalUnits ?? products.reduce((s, p) => s + p.stock, 0)) : '248',
             caption: 'Units currently in warehouse',
             accentColor: '#2563eb',
           },
           {
             title: 'STORAGE ZONES',
-            value: '04',
-            caption: 'A, B, C, Q Active',
+            value: isRealMode ? String(realSummary?.activeZones ?? zones.length).padStart(2, '0') : '04',
+            caption: isRealMode ? 'Active PostgreSQL zones' : 'A, B, C, Q Active',
             accentColor: '#15803d',
           },
           {
@@ -108,8 +130,12 @@ export function Locations() {
           },
           {
             title: 'OCCUPIED BINS',
-            value: '18 / 24',
-            caption: '75% warehouse capacity',
+            value: isRealMode
+              ? `${realSummary?.occupiedShelves ?? 0} / ${realSummary?.totalShelves ?? 0}`
+              : '18 / 24',
+            caption: isRealMode && (realSummary?.totalShelves ?? 0) > 0
+              ? `${Math.round(((realSummary?.occupiedShelves ?? 0) / (realSummary?.totalShelves ?? 1)) * 100)}% warehouse capacity`
+              : '75% warehouse capacity',
             accentColor: '#2563eb',
           },
         ]}
@@ -404,36 +430,72 @@ export function Locations() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>
-                  <strong>SKU-S14 · Sugar 1kg</strong>
-                </td>
-                <td>Zone C / Bin C02 → Zone C / Bin C06</td>
-                <td>40 units</td>
-                <td>
-                  <span className="ws-pill ws-pill--green">Confirmed</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>SKU-CL04 · Bio Clean Liquid</strong>
-                </td>
-                <td>Zone I / Bin I02 → Zone I / Bin I04</td>
-                <td>2 units</td>
-                <td>
-                  <span className="ws-pill ws-pill--green">Confirmed</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>SKU-FV01 · Fresh Carrots 1kg</strong>
-                </td>
-                <td>Receiving Bay A → Zone A / Bin A01</td>
-                <td>30 units</td>
-                <td>
-                  <span className="ws-pill ws-pill--green">Confirmed</span>
-                </td>
-              </tr>
+              {isRealMode ? (
+                relocationTasks.length > 0 ? (
+                  relocationTasks.map((task) => (
+                    <tr key={task.id}>
+                      <td>
+                        <strong>{task.sku} · {task.product}</strong>
+                      </td>
+                      <td>{task.sourceLocation} → {task.destLocation}</td>
+                      <td>{task.qty} units</td>
+                      <td>
+                        <span className={`ws-pill ${task.status === 'Completed' ? 'ws-pill--green' : 'ws-pill--amber'}`}>
+                          {task.status === 'Completed' ? 'Confirmed' : task.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : activities.length > 0 ? (
+                  activities.slice(0, 5).map((act) => (
+                    <tr key={act.id}>
+                      <td><strong>{act.sku} · {act.product}</strong></td>
+                      <td>{act.action} ({act.location})</td>
+                      <td>{act.qty} units</td>
+                      <td><span className="ws-pill ws-pill--green">{act.status}</span></td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--ws-muted)', padding: '16px' }}>
+                      No recent location movements recorded yet.
+                    </td>
+                  </tr>
+                )
+              ) : (
+                <>
+                  <tr>
+                    <td>
+                      <strong>SKU-S14 · Sugar 1kg</strong>
+                    </td>
+                    <td>Zone C / Bin C02 → Zone C / Bin C06</td>
+                    <td>40 units</td>
+                    <td>
+                      <span className="ws-pill ws-pill--green">Confirmed</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>SKU-CL04 · Bio Clean Liquid</strong>
+                    </td>
+                    <td>Zone I / Bin I02 → Zone I / Bin I04</td>
+                    <td>2 units</td>
+                    <td>
+                      <span className="ws-pill ws-pill--green">Confirmed</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>SKU-FV01 · Fresh Carrots 1kg</strong>
+                    </td>
+                    <td>Receiving Bay A → Zone A / Bin A01</td>
+                    <td>30 units</td>
+                    <td>
+                      <span className="ws-pill ws-pill--green">Confirmed</span>
+                    </td>
+                  </tr>
+                </>
+              )}
             </tbody>
           </table>
         </div>

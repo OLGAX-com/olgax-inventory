@@ -1,6 +1,8 @@
 import { WarehouseIcon } from './WarehouseIcons'
+import { useWarehouse } from '../data/warehouseStore'
 
 export function WarehouseBanner() {
+  const { isRealMode, profile, staff } = useWarehouse()
   return (
     <section className="wm-facility-banner" aria-label="Central Warehouse information">
       <div className="wm-facility-shield" aria-hidden="true">
@@ -51,7 +53,7 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Warehouse Manager</span>
-              <span className="wm-stat-value">Sahiru Sheyan</span>
+              <span className="wm-stat-value">{isRealMode ? (profile.displayName || 'Warehouse Manager') : 'Sahiru Sheyan'}</span>
             </div>
           </div>
 
@@ -61,7 +63,7 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Total Staff</span>
-              <span className="wm-stat-value">30 members</span>
+              <span className="wm-stat-value">{isRealMode ? `${staff.length} members` : '30 members'}</span>
             </div>
           </div>
 

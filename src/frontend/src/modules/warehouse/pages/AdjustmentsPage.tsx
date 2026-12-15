@@ -3,9 +3,10 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type StockAdjustment } from '../data/warehouseStore'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function AdjustmentsPage() {
-  const { products, adjustments, approveStockAdjustment, rejectStockAdjustment } = useWarehouse()
+  const { products, adjustments, approveStockAdjustment, rejectStockAdjustment, supplyAdjustments, createSupplyAdjustment, isRealMode } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('All')
@@ -20,11 +21,12 @@ export function AdjustmentsPage() {
   const [deliveryFreq, setDeliveryFreq] = useState('Weekly')
   const [effectiveDate, setEffectiveDate] = useState('01 Jul 2026')
   const [supplyReason, setSupplyReason] = useState('Higher demand in summer replenishment cycle')
-  const [supplyRequests, setSupplyRequests] = useState([
+  const [demoSupplyRequests, setDemoSupplyRequests] = useState([
     { id: 'SUP-2026-014', product: 'White Sugar 1kg · SKU-SUG', current: '200 units', requested: '250 units', status: 'Pending Review' },
     { id: 'SUP-2026-012', product: 'Zesta Tea 200g · SKU-TEA', current: '150 units', requested: '120 units', status: 'Approved / Scheduled' },
     { id: 'SUP-2026-009', product: 'Wheat Flour 1kg · SKU-FLR', current: '120 units', requested: '150 units', status: 'Rejected' },
   ])
+  const visibleSupplyRequests = isRealMode ? supplyAdjustments : demoSupplyRequests
 
   const filtered = useMemo(() => {
     return adjustments.filter((a) => {
@@ -65,11 +67,28 @@ export function AdjustmentsPage() {
   const handleCreateSupplyRequest = (e: React.FormEvent) => {
     e.preventDefault()
     const prod = products.find((p) => p.sku === supplySku) || products[0]
-    const nextId = `SUP-2026-0${15 + supplyRequests.length}`
-    setSupplyRequests((prev) => [
+    const productSummary = `${prod?.name || supplySku} · ${prod?.sku || supplySku}`
+    if (isRealMode) {
+      void createSupplyAdjustment({
+        product: productSummary,
+        currentQty: prod ? `${prod.stock} units` : '200 units',
+        requestedQty: `${proposedQty} units`,
+        deliveryFrequency: deliveryFreq,
+        effectiveDate,
+        reason: supplyReason,
+      }).then(() => {
+        setConfirmNotice({
+          title: 'Supply Adjustment Routed',
+          desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request for ${productSummary} to Purchasing Manager.`,
+        })
+      })
+      return
+    }
+    const nextId = `SUP-2026-0${15 + demoSupplyRequests.length}`
+    setDemoSupplyRequests((prev) => [
       {
         id: nextId,
-        product: `${prod?.name || supplySku} · ${supplySku}`,
+        product: productSummary,
         current: '200 units',
         requested: `${proposedQty} units`,
         status: 'Pending Review',
@@ -170,9 +189,14 @@ export function AdjustmentsPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-adjustments-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['ID', 'SKU', 'Product', 'Location', 'Recorded Qty', 'Counted Qty', 'Variance', 'Reason', 'Reported By', 'Date', 'Status'],
+                filtered.map((a) => [a.id, a.sku, a.product, a.location, a.recordedQty, a.countedQty, a.variance, a.reason, a.reportedBy, a.date, a.status])
+              )
               setConfirmNotice({ title: 'Corrections Exported', desc: 'Stock correction ledger exported to CSV.' })
-            }
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export CSV</span>
@@ -366,9 +390,14 @@ export function AdjustmentsPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-supply-adjustments-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['ID', 'Product', 'Current Qty', 'Requested Qty', 'Status'],
+                visibleSupplyRequests.map((s) => [s.id, s.product, s.current, s.requested, s.status])
+              )
               setConfirmNotice({ title: 'Supply Requests Exported', desc: 'Recurring supply adjustments exported.' })
-            }
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export CSV</span>
@@ -446,7 +475,7 @@ export function AdjustmentsPage() {
               </tr>
             </thead>
             <tbody>
-              {supplyRequests.map((sr) => (
+              {visibleSupplyRequests.map((sr) => (
                 <tr key={sr.id}>
                   <td><strong>{sr.id}</strong></td>
                   <td><strong>{sr.product}</strong></td>

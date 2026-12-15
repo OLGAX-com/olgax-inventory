@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { useWarehouse } from '../data/warehouseStore'
+import type { WarehouseReportsApi } from '../../../services/api/warehouseService'
+import { downloadWarehouseCsv, openPrintableWarehouseReport } from '../utils/warehouseExport'
 
 const movementChartDays = [
   { day: '14 Oct', received: 145, dispatched: 108 },
@@ -28,10 +31,83 @@ const reportDownloads = [
 ]
 
 export function ReportsPage() {
-  const [period, setPeriod] = useState('01 Oct – 20 Oct 2026')
+  const { isRealMode, fetchReports, products, zones } = useWarehouse()
+  const [period, setPeriod] = useState(isRealMode ? 'Last 30 days' : '01 Oct – 20 Oct 2026')
   const [reportType, setReportType] = useState('All report types')
   const [category, setCategory] = useState('All categories')
+  const [realReport, setRealReport] = useState<WarehouseReportsApi | null>(null)
+  const reportKey = `${period}|${reportType}|${category}`
+  const [resolvedKey, setResolvedKey] = useState('')
+  const loadingReport = isRealMode && resolvedKey !== reportKey
   const [downloadModal, setDownloadModal] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isRealMode) return
+    let active = true
+    void fetchReports({ period, reportType, category })
+      .then((data) => {
+        if (!active) return
+        if (data) setRealReport(data)
+        setResolvedKey(reportKey)
+      })
+      .catch(() => {
+        if (active) setResolvedKey(reportKey)
+      })
+    return () => {
+      active = false
+    }
+  }, [isRealMode, period, reportType, category, reportKey, fetchReports])
+
+  const categoryOptions = isRealMode
+    ? ['All categories', ...Array.from(new Set(zones.map((z) => z.category).filter(Boolean)))]
+    : ['All categories', 'Dry products', 'Dairy & Chilled']
+
+  const displayMovement = isRealMode && realReport ? realReport.movementSeries : movementChartDays
+  const displayCategories = isRealMode && realReport ? realReport.categoryBreakdown : categoryBreakdown
+  const displaySnapshots = isRealMode && realReport ? realReport.snapshots : reportDownloads
+
+  const totalUnitsText = isRealMode && realReport ? realReport.totalStockUnits.toLocaleString() : '42,860'
+  const inventoryValText = isRealMode && realReport
+    ? realReport.inventoryValueLkr >= 1_000_000
+      ? `LKR ${(realReport.inventoryValueLkr / 1_000_000).toFixed(2)}M`
+      : `LKR ${realReport.inventoryValueLkr.toLocaleString()}`
+    : 'LKR 18.65M'
+  const lowStockText = isRealMode && realReport ? `${realReport.lowStockCount} SKUs` : '26 SKUs'
+  const urgentLowText = isRealMode && realReport ? `${realReport.urgentLowStockCount} need urgent review` : '8 need urgent review'
+  const expiredUnitsText = isRealMode && realReport ? `${realReport.expiredUnits} units` : '32 units'
+  const expiredBatchText = isRealMode && realReport ? `${realReport.affectedExpiredBatches} affected batches` : '4 affected batches'
+  const fulfillmentText = isRealMode && realReport ? `${realReport.branchFulfillmentPct.toFixed(1)}%` : '96.8%'
+  const movementDeltaText = isRealMode && realReport
+    ? `${realReport.stockMovementDeltaPct >= 0 ? '+' : ''}${realReport.stockMovementDeltaPct.toFixed(1)}%`
+    : '+12.6%'
+  const exposureText = isRealMode && realReport ? `LKR ${realReport.exceptionExposureLkr.toLocaleString()}` : 'LKR 48,600'
+
+  const maxBarValue = Math.max(230, ...displayMovement.flatMap((d) => [d.received, d.dispatched]))
+
+  const handleExportCsv = (filename: string) => {
+    downloadWarehouseCsv(
+      filename,
+      ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Unit Price', 'Status'],
+      products.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.unitPrice, p.status])
+    )
+    setDownloadModal(filename)
+  }
+
+  const handleExportPdf = (titleLabel: string) => {
+    openPrintableWarehouseReport({
+      title: `Central Warehouse Report — ${titleLabel}`,
+      subtitle: `Period: ${period} · Filter: ${reportType} · Category: ${category}`,
+      metrics: [
+        { label: 'Total Stock Units', value: totalUnitsText },
+        { label: 'Inventory Value', value: inventoryValText },
+        { label: 'Low-Stock SKUs', value: lowStockText },
+        { label: 'Expired Units', value: expiredUnitsText },
+      ],
+      headers: ['SKU', 'Product', 'Category', 'Zone', 'Stock Qty', 'Reorder Level', 'Status'],
+      rows: products.map((p) => [p.sku, p.name, p.category, p.zone, p.stock, p.reorder, p.status]),
+    })
+    setDownloadModal(titleLabel)
+  }
 
   return (
     <div className="wm-page wm-fade-in">
@@ -52,8 +128,17 @@ export function ReportsPage() {
             <div className="wm-filter-field">
               <label>REPORTING PERIOD</label>
               <select className="wm-select" value={period} onChange={(e) => setPeriod(e.target.value)}>
-                <option value="01 Oct – 20 Oct 2026">01 Oct – 20 Oct 2026</option>
-                <option value="01 Sep – 30 Sep 2026">01 Sep – 30 Sep 2026</option>
+                {isRealMode ? (
+                  <>
+                    <option value="Last 30 days">Last 30 days</option>
+                    <option value="Last 7 days">Last 7 days</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="01 Oct – 20 Oct 2026">01 Oct – 20 Oct 2026</option>
+                    <option value="01 Sep – 30 Sep 2026">01 Sep – 30 Sep 2026</option>
+                  </>
+                )}
               </select>
             </div>
             <div className="wm-filter-field">
@@ -67,9 +152,9 @@ export function ReportsPage() {
             <div className="wm-filter-field">
               <label>Category</label>
               <select className="wm-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="All categories">All categories</option>
-                <option value="Dry products">Dry products</option>
-                <option value="Dairy & Chilled">Dairy & Chilled</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -78,14 +163,14 @@ export function ReportsPage() {
             <button
               type="button"
               className="wm-btn wm-btn--outline"
-              onClick={() => setDownloadModal('Central-Warehouse-Report.csv')}
+              onClick={() => handleExportCsv('Central-Warehouse-Report.csv')}
             >
               Export CSV
             </button>
             <button
               type="button"
               className="wm-btn wm-btn--primary"
-              onClick={() => setDownloadModal('Central-Warehouse-Executive.pdf')}
+              onClick={() => handleExportPdf('Central-Warehouse-Executive.pdf')}
             >
               Export PDF
             </button>
@@ -102,8 +187,10 @@ export function ReportsPage() {
               <WarehouseIcon name="box" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">42,860</span></div>
-          <span className="wm-status-pill wm-status-pill--blue" style={{ width: 'fit-content' }}>+6.2% vs last month</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{totalUnitsText}</span></div>
+          <span className="wm-status-pill wm-status-pill--blue" style={{ width: 'fit-content' }}>
+            {isRealMode ? (loadingReport ? 'Syncing PostgreSQL…' : 'Live warehouse total') : '+6.2% vs last month'}
+          </span>
         </div>
 
         <div className="wm-metric-card">
@@ -113,8 +200,10 @@ export function ReportsPage() {
               <WarehouseIcon name="kpi" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">LKR 18.65M</span></div>
-          <span className="wm-status-pill wm-status-pill--approved" style={{ width: 'fit-content' }}>+5.4% vs last month</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{inventoryValText}</span></div>
+          <span className="wm-status-pill wm-status-pill--approved" style={{ width: 'fit-content' }}>
+            {isRealMode ? 'Valued from unit stock price' : '+5.4% vs last month'}
+          </span>
         </div>
 
         <div className="wm-metric-card">
@@ -124,8 +213,8 @@ export function ReportsPage() {
               <WarehouseIcon name="exceptions" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">26 SKUs</span></div>
-          <span className="wm-status-pill wm-status-pill--pending" style={{ width: 'fit-content' }}>8 need urgent review</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{lowStockText}</span></div>
+          <span className="wm-status-pill wm-status-pill--pending" style={{ width: 'fit-content' }}>{urgentLowText}</span>
         </div>
 
         <div className="wm-metric-card">
@@ -135,8 +224,8 @@ export function ReportsPage() {
               <WarehouseIcon name="alert" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">32 units</span></div>
-          <span className="wm-status-pill wm-status-pill--error" style={{ width: 'fit-content' }}>4 affected batches</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{expiredUnitsText}</span></div>
+          <span className="wm-status-pill wm-status-pill--error" style={{ width: 'fit-content' }}>{expiredBatchText}</span>
         </div>
       </div>
 
@@ -155,13 +244,13 @@ export function ReportsPage() {
           </div>
 
           <div className="wm-bars-row" style={{ height: '210px', paddingTop: '12px' }}>
-            {movementChartDays.map((d) => (
+            {displayMovement.map((d) => (
               <div key={d.day} className="wm-bar-col">
                 <div className="wm-bar-pair" style={{ height: '170px', gap: '4px' }}>
                   <div
                     className="wm-bar-seg"
                     style={{
-                      height: `${Math.round((d.received / 230) * 165)}px`,
+                      height: `${Math.max(d.received > 0 ? 8 : 0, Math.round((d.received / maxBarValue) * 165))}px`,
                       backgroundColor: '#0d9488',
                     }}
                     title={`Received: ${d.received}`}
@@ -169,7 +258,7 @@ export function ReportsPage() {
                   <div
                     className="wm-bar-seg"
                     style={{
-                      height: `${Math.round((d.dispatched / 230) * 165)}px`,
+                      height: `${Math.max(d.dispatched > 0 ? 8 : 0, Math.round((d.dispatched / maxBarValue) * 165))}px`,
                       backgroundColor: '#2563eb',
                     }}
                     title={`Dispatched: ${d.dispatched}`}
@@ -187,7 +276,7 @@ export function ReportsPage() {
             <p>Distribution of inventory value</p>
           </div>
           <div className="wm-category-bar-list">
-            {categoryBreakdown.map((cat) => (
+            {displayCategories.map((cat) => (
               <div key={cat.label} className="wm-category-bar-item">
                 <div className="wm-category-bar-head">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
@@ -214,17 +303,17 @@ export function ReportsPage() {
         <div className="wm-metrics-grid--3 wm-metrics-grid">
           <div className="wm-inline-review-card">
             <span className="wm-td-muted">Branch fulfillment</span>
-            <strong className="wm-text-primary" style={{ fontSize: '22px' }}>96.8%</strong>
+            <strong className="wm-text-primary" style={{ fontSize: '22px' }}>{fulfillmentText}</strong>
             <small className="wm-td-muted">Approved branch requests dispatched on time</small>
           </div>
           <div className="wm-inline-review-card">
             <span className="wm-td-muted">Stock movement</span>
-            <strong className="wm-text-green" style={{ fontSize: '22px' }}>+12.6%</strong>
+            <strong className="wm-text-green" style={{ fontSize: '22px' }}>{movementDeltaText}</strong>
             <small className="wm-td-muted">Warehouse stock throughput versus prior period</small>
           </div>
           <div className="wm-inline-review-card">
             <span className="wm-td-muted">Exception exposure</span>
-            <strong className="wm-text-amber" style={{ fontSize: '22px' }}>LKR 48,600</strong>
+            <strong className="wm-text-amber" style={{ fontSize: '22px' }}>{exposureText}</strong>
             <small className="wm-td-muted">Estimated value of flagged damaged or near-expiry stock</small>
           </div>
         </div>
@@ -240,7 +329,7 @@ export function ReportsPage() {
           <button
             type="button"
             className="wm-btn wm-btn--primary wm-btn--sm"
-            onClick={() => setDownloadModal('Generated-Warehouse-Snapshot.pdf')}
+            onClick={() => handleExportPdf('Generated-Warehouse-Snapshot.pdf')}
           >
             Generate report
           </button>
@@ -259,7 +348,7 @@ export function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {reportDownloads.map((rep) => (
+              {displaySnapshots.map((rep) => (
                 <tr key={rep.name}>
                   <td><strong>{rep.name}</strong></td>
                   <td className="wm-td-muted">{rep.period}</td>
@@ -270,7 +359,7 @@ export function ReportsPage() {
                     <button
                       type="button"
                       className="wm-btn wm-btn--outline wm-btn--xs"
-                      onClick={() => setDownloadModal(rep.name)}
+                      onClick={() => handleExportCsv(`${rep.name.toLowerCase().replace(/\s+/g, '-')}.csv`)}
                     >
                       Download
                     </button>
@@ -282,10 +371,12 @@ export function ReportsPage() {
         </div>
       </section>
 
-      <div className="wm-notice-strip">
-        <WarehouseIcon name="alert" size={14} />
-        <span>Warehouse report preview with illustrative data. Exports, filters and downloads require backend integration.</span>
-      </div>
+      {!isRealMode && (
+        <div className="wm-notice-strip">
+          <WarehouseIcon name="alert" size={14} />
+          <span>Warehouse report preview with illustrative data. Sign in with Real Mode to load live PostgreSQL analytics.</span>
+        </div>
+      )}
 
       {downloadModal && (
         <WarehouseConfirmModal

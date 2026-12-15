@@ -53,7 +53,7 @@ export function KpiPage({
   onNavigate: (p: WarehousePage) => void
   authToken?: string
 }) {
-  const { products, requests, adjustments, zones, exceptions } = useWarehouse()
+  const { products, requests, adjustments, zones, exceptions, kpiRevisionRequests, createKpiRevisionRequest, isRealMode } = useWarehouse()
 
   const [activeTab, setActiveTab] = useState<'scorecard' | 'analytics' | 'targets' | 'alerts'>('scorecard')
   const [selectedDepartment, setSelectedDepartment] = useState<'All' | string>('All')
@@ -71,6 +71,9 @@ export function KpiPage({
   const [definitions] = useState<KpiDefinition[]>(loadSavedKpiDefinitions)
   const [acknowledgedIds, setAcknowledgedIds] = useState<string[]>([])
   const [editingKpi, setEditingKpi] = useState<KpiDefinition | null>(null)
+  const [revisionTargetInput, setRevisionTargetInput] = useState('')
+  const [revisionReason, setRevisionReason] = useState('Operational adjustment after recent warehouse audit cycle.')
+  const [submittingRevision, setSubmittingRevision] = useState(false)
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
   // Real-mode state (keyed by filter so loading is derived without synchronous setState in useEffect)
@@ -1101,26 +1104,77 @@ export function KpiPage({
               </div>
             </div>
 
-            <div className="wm-field" style={{ marginBottom: '20px' }}>
+            <div className="wm-field" style={{ marginBottom: '16px' }}>
               <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>ASSIGNED FACILITY</label>
               <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontSize: '13px' }}>
                 Central Warehouse (WH_001) · Single Warehouse Scope
               </div>
             </div>
 
+            <div className="wm-form-grid-2" style={{ gap: '12px', marginBottom: '16px' }}>
+              <div className="wm-field">
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>PROPOSED NEW TARGET ({editingKpi.unit})</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="wm-input"
+                  value={revisionTargetInput || String(editingKpi.targetValue)}
+                  onChange={(e) => setRevisionTargetInput(e.target.value)}
+                />
+              </div>
+              <div className="wm-field">
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>AUDIT JUSTIFICATION</label>
+                <input
+                  type="text"
+                  className="wm-input"
+                  value={revisionReason}
+                  onChange={(e) => setRevisionReason(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {isRealMode && kpiRevisionRequests.some((r) => r.kpiCode === editingKpi.code) && (
+              <div className="wm-notice-strip" style={{ marginBottom: '16px' }}>
+                <WarehouseIcon name="shield" size={14} />
+                <span style={{ fontSize: '12.5px' }}>
+                  Latest submitted audit request: target {kpiRevisionRequests.find((r) => r.kpiCode === editingKpi.code)?.requestedTarget} ({kpiRevisionRequests.find((r) => r.kpiCode === editingKpi.code)?.status}).
+                </span>
+              </div>
+            )}
+
             <div className="wm-modal-btn-row">
               <button
                 type="button"
                 className="wm-btn wm-btn--outline"
+                disabled={submittingRevision}
                 onClick={() => {
-                  setNotice({
-                    title: 'Audit Revision Request Logged',
-                    desc: `Formal request to adjust ${editingKpi.name} target has been logged for Operations Audit review.`,
+                  const requested = Number(revisionTargetInput || editingKpi.targetValue)
+                  setSubmittingRevision(true)
+                  void createKpiRevisionRequest({
+                    kpiCode: editingKpi.code,
+                    kpiName: editingKpi.name,
+                    currentTarget: editingKpi.targetValue,
+                    requestedTarget: Number.isFinite(requested) ? requested : editingKpi.targetValue,
+                    reason: revisionReason.trim() || 'Operational target review.',
                   })
-                  setEditingKpi(null)
+                    .then(() => {
+                      setNotice({
+                        title: 'Audit Revision Request Logged',
+                        desc: `Formal request to adjust ${editingKpi.name} target (${editingKpi.targetValue} → ${requested}) has been saved for Operations Audit review.`,
+                      })
+                      setEditingKpi(null)
+                      setRevisionTargetInput('')
+                    })
+                    .catch((err: unknown) => {
+                      setNotice({
+                        title: 'Revision Request Failed',
+                        desc: err instanceof Error ? err.message : 'Unable to submit target revision request.',
+                      })
+                    })
+                    .finally(() => setSubmittingRevision(false))
                 }}
               >
-                Request Target Revision
+                {submittingRevision ? 'Submitting…' : 'Request Target Revision'}
               </button>
               <button
                 type="button"
