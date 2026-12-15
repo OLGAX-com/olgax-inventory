@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Aurevix.Api.Modules.Warehouse;
 
 [ApiController]
+[WarehouseWorkflowErrors]
 [Route("api/warehouse")]
 [Authorize(Roles = "WarehouseManager,WarehouseStaff")]
 public sealed class WarehouseWorkflowsController(WarehouseWorkflowService service) : ControllerBase
@@ -13,7 +14,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [HttpGet("workspace")]
     public async Task<ActionResult<WarehouseFullWorkspaceDto>> GetFullWorkspace(CancellationToken ct)
     {
-        var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+        var role = CurrentRole;
         return Ok(await service.GetFullWorkspaceAsync(CurrentUsername(), role, ct));
     }
 
@@ -206,14 +207,14 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [HttpPost("notifications/read-all")]
     public async Task<IActionResult> ReadAllNotifications(CancellationToken ct)
     {
-        await service.MarkAllNotificationsReadAsync(ct);
+        await service.MarkAllNotificationsReadAsync(CurrentRole, ct);
         return NoContent();
     }
 
     [HttpDelete("notifications/{id:guid}")]
     public async Task<IActionResult> DismissNotification(Guid id, CancellationToken ct)
     {
-        await service.DismissNotificationAsync(id, ct);
+        await service.DismissNotificationAsync(id, CurrentRole, ct);
         return NoContent();
     }
 
@@ -236,7 +237,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     {
         try
         {
-            var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+            var role = CurrentRole;
             return Ok(await service.UpdateProfileAsync(CurrentUsername(), role, input, ct));
         }
         catch (WarehouseValidationException ex)
@@ -252,7 +253,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     {
         try
         {
-            var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+            var role = CurrentRole;
             return Ok(await service.UpdatePreferencesAsync(CurrentUsername(), role, input, ct));
         }
         catch (WarehouseValidationException ex)
@@ -280,8 +281,28 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         }
     }
 
+    private string CurrentRole => User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+
     private string CurrentUsername() =>
         User.FindFirstValue(ClaimTypes.Name)
-        ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? "warehouse-user";
+        ?? throw new WarehouseNotFoundException("Account unavailable.");
+}
+
+
+// Use the same safe response shape for commands that return a DTO and those returning 204.
+internal sealed class WarehouseWorkflowErrorsAttribute : Microsoft.AspNetCore.Mvc.Filters.ExceptionFilterAttribute
+{
+    public override void OnException(Microsoft.AspNetCore.Mvc.Filters.ExceptionContext context)
+    {
+        context.Result = context.Exception switch
+        {
+            WarehouseNotFoundException e => new NotFoundObjectResult(new { message = e.Message }),
+            WarehouseValidationException e => new BadRequestObjectResult(new { message = e.Message }),
+            Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
+                new ConflictObjectResult(new { message = "The record changed. Refresh and review it before retrying." }),
+            Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } =>
+                new ConflictObjectResult(new { message = "This record already exists. Refresh before retrying." }),
+            _ => context.Result,
+        };
+    }
 }

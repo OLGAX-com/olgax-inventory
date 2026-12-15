@@ -300,13 +300,14 @@ if (session && session.user.roles.includes('WarehouseStaff')) {
     session !== null &&
     session.user.roles.includes('WarehouseManager')
   ) {
-    return (
+    return withSettings(
       <WarehouseManagerPortal
+        key={session.user.id}
         session={session}
         theme={theme}
         onThemeChange={setTheme}
         onLogout={() => { void signOut() }}
-        onExpired={() => endSessionLocally(session)}
+        onExpired={() => endSessionLocally(session, 'Session expired. Please sign in again.')}
         onPasswordChanged={() => {
           endSessionLocally(session)
           setNotice('Password changed. Sign in with your new password.')

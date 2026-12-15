@@ -53,6 +53,9 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
   } = useWarehouse()
   const [period, setPeriod] = useState<'10d' | '7d' | '30d'>('10d')
   const [selectedDepartment, setSelectedDepartment] = useState<string>('All')
+  const [reportError, setReportError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [loadedPeriod, setLoadedPeriod] = useState('')
   const [realReport, setRealReport] = useState<WarehouseReportsApi | null>(null)
   const [hoveredBar, setHoveredBar] = useState<{
     day: string
@@ -66,20 +69,22 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
     const periodParam = period === '7d' ? 'Last 7 days' : period === '30d' ? 'Last 30 days' : 'Last 10 days'
     void fetchReports({ period: periodParam })
       .then((data) => {
-        if (active && data) setRealReport(data)
+        if (active && data) { setRealReport(data); setLoadedPeriod(period); setReportError('') }
       })
-      .catch(() => { /* fallback gracefully to workspace counts */ })
+      .catch(reason => {
+        if (active) setReportError(reason instanceof Error ? reason.message : 'Could not load stock movement.')
+      })
     return () => {
       active = false
     }
-  }, [isRealMode, period, fetchReports])
+  }, [isRealMode, period, fetchReports, retry])
 
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending').length
   const lowStockCount = products.filter((p) => p.status === 'Low Stock').length
   const outOfStockCount = products.filter((p) => p.stock === 0).length
-  const bars = isRealMode && realReport
+  const bars = isRealMode && realReport && loadedPeriod === period && !reportError
     ? realReport.movementSeries.map((m) => ({ day: m.day.toUpperCase(), received: m.received, issued: m.dispatched }))
-    : movementDataByPeriod[period]
+    : isRealMode ? [] : movementDataByPeriod[period]
   const chartScaleMax = isRealMode && realReport
     ? Math.max(300, ...bars.flatMap((b) => [b.received, b.issued]))
     : 3000
@@ -94,7 +99,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         title: inboundPurchaseOrders.length > 0
           ? `Inbound POs Tracked (${inboundPurchaseOrders.length})`
           : `Replenishments Queued (${replenishments.length})`,
-        meta: replenishments[0]?.date || 'Active purchasing sync',
+        meta: replenishments[0]?.date || 'Accepted purchase orders',
         page: 'requests',
       })
     }
@@ -110,8 +115,8 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
     items.push({
       key: 'adjustments',
       icon: '/figma-assets/warehouse/alert-adj.svg',
-      title: pendingAdj.length > 0 ? `${pendingAdj.length} Stock Adjustments Pending` : 'Stock Counts Verified',
-      meta: pendingAdj[0]?.date || 'Balanced ledger',
+      title: pendingAdj.length > 0 ? `${pendingAdj.length} Stock Adjustments Pending` : 'No pending counts',
+      meta: pendingAdj[0]?.date || 'No pending adjustments',
       page: 'adjustments',
     })
     items.push({
@@ -124,10 +129,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
     return items
   }, [isRealMode, inboundPurchaseOrders.length, replenishments, exceptions, adjustments, pendingRequestsCount, requests])
 
-  const openVarianceCount = adjustments.filter((a) => a.status === 'Pending Review').length
-  const liveAccuracyPct = products.length > 0
-    ? Math.max(0, Math.min(100, ((products.length - openVarianceCount) / products.length) * 100)).toFixed(1)
-    : '100.0'
+  const reviewedCounts = adjustments.filter(a => a.status === 'Approved')
+  const liveAccuracyPct = reviewedCounts.length
+    ? `${(reviewedCounts.filter(a => a.variance === 0).length * 100 / reviewedCounts.length).toFixed(1)}%`
+    : '—'
   const liveBranchesCount = new Set(requests.map((r) => r.branchCode).filter(Boolean)).size
 
   const selectedZone =
@@ -278,10 +283,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">{totalSkusDisplay}</span>
-            <div className="wm-metric-trend-block">
+            {!isRealMode && <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↑ 11%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
-            </div>
+            </div>}
           </div>
           <span className="wm-metric-foot">
             {selectedZone ? `Active items in ${selectedZone.category}` : 'Product variants in stock'}
@@ -305,10 +310,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">{String(lowStockDisplay)}</span>
-            <div className="wm-metric-trend-block">
+            {!isRealMode && <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--bad">↑ 8%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
-            </div>
+            </div>}
           </div>
           <span className="wm-metric-foot">
             {selectedZone ? `Below reorder threshold in ${selectedZone.name.split('·')[0].trim()}` : 'Below reorder level'}
@@ -334,10 +339,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             <span className="wm-metric-val">
               {String(outOfStockDisplay).padStart(2, '0')}
             </span>
-            <div className="wm-metric-trend-block">
+            {!isRealMode && <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 7%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
-            </div>
+            </div>}
           </div>
           <span className="wm-metric-foot">
             {selectedZone ? `Zero inventory in ${selectedZone.category}` : 'Product variants in stock'}
@@ -363,10 +368,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             <span className="wm-metric-val">
               {String(pendingRequestsDisplay).padStart(2, '0')}
             </span>
-            <div className="wm-metric-trend-block">
+            {!isRealMode && <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 12%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
-            </div>
+            </div>}
           </div>
           <span className="wm-metric-foot">
             {selectedZone ? `Orders awaiting ${selectedZone.name.split('·')[0].trim()} picking` : 'Awaiting warehouse dispatch'}
@@ -374,6 +379,11 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         </button>
       </div>
 
+      {isRealMode && !bars.length && (reportError
+        ? <div role="alert" className="wm-notice-strip">{reportError}
+            <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button>
+          </div>
+        : <p role="status">{loadedPeriod === period ? 'No movements recorded.' : 'Loading stock movements…'}</p>)}
       {/* 3. Warehouse Stock Movement & Alerts (Figma 572:2528 + 572:2509) */}
       <div className="wm-home-main-grid">
         <section className="wm-card" aria-label="Warehouse Stock Movement">
@@ -616,10 +626,10 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           <div className="wm-supporting-body">
             <h4>Stock Accuracy</h4>
             <div className="wm-supporting-val-row">
-              <span className="wm-supporting-val wm-supporting-val--teal">{isRealMode ? `${liveAccuracyPct}%` : '98.4%'}</span>
+              <span className="wm-supporting-val wm-supporting-val--teal">{isRealMode ? liveAccuracyPct : '98.4%'}</span>
               <div className="wm-supporting-delta">
-                <strong>{isRealMode ? 'Verified' : '↑ 22%'}</strong>
-                <small>{isRealMode ? 'SKUs balanced' : 'within 7 days'}</small>
+                <strong>{isRealMode ? 'Approved counts' : '↑ 22%'}</strong>
+                <small>{isRealMode ? 'without variance' : 'within 7 days'}</small>
               </div>
             </div>
           </div>

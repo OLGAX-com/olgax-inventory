@@ -111,6 +111,7 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> BootstrapBaseline(CancellationToken ct)
     {
+        if (!service.CanBootstrapLocally()) return Forbid();
         await service.EnsureBaselineSeededAsync(ct);
         return NoContent();
     }

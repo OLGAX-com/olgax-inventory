@@ -1,0 +1,334 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Aurevix.Api.Auth;
+using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Admin.Access;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Purchasing.Orders.Contracts;
+using Aurevix.Api.Modules.Supplier;
+using Aurevix.Api.Modules.Warehouse;
+using Aurevix.Api.Modules.Warehouse.Contracts;
+using Aurevix.Api.Modules.Warehouse.Domain;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Aurevix.Api.Tests;
+
+public sealed class WarehouseManagerRealModeTests
+{
+    private const string Root = "/api/warehouse/";
+
+    private static async Task<HttpClient> Login(AuthenticationFactory factory, ApplicationUser user)
+    {
+        var client = factory.NewClient();
+        var session = await factory.LoginAsync(client, user);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        return client;
+    }
+
+    private static async Task<WarehouseFullWorkspaceDto> Load(HttpClient client) =>
+        (await client.GetFromJsonAsync<WarehouseFullWorkspaceDto>(Root + "workspace"))!;
+
+    [Fact]
+    public async Task EmptyWorkspaceIsReadOnlyAndAccountsOwnTheirProfilesAndPreferences()
+    {
+        using var factory = new AuthenticationFactory();
+        var user = await factory.CreateUserAsync("WarehouseManager");
+        var other = await factory.CreateUserAsync("WarehouseManager");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var account = db.Users.Single(u => u.Id == user.Id);
+            account.Email = "warehouse@example.test";
+            account.NormalizedEmail = account.Email.ToUpperInvariant();
+            account.EmailConfirmed = true;
+            account.FullName = "Warehouse owner";
+            await db.SaveChangesAsync();
+        });
+        using var anonymous = factory.NewClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Root + "workspace")).StatusCode);
+        using var wrong = await Login(factory, await factory.CreateUserAsync("BranchManager"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await wrong.GetAsync(Root + "workspace")).StatusCode);
+        using var manager = await Login(factory, user);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsync(Root + "bootstrap-baseline", null)).StatusCode);
+        var empty = await Load(manager);
+        Assert.Empty(empty.Overview.Inventory);
+        Assert.Empty(empty.Notifications);
+        Assert.Empty(empty.Requests);
+        Assert.Empty(empty.Staff);
+        Assert.Empty(empty.Conversations);
+        Assert.Equal("Warehouse owner", empty.Profile.DisplayName);
+        Assert.Equal("warehouse@example.test", empty.Profile.Email);
+        Assert.True(empty.Profile.IsActive);
+        Assert.All(new[] { empty.Profile.JoinedDate, empty.Profile.EmployeeId, empty.Profile.ShiftHours,
+            empty.Profile.FacilityCode, empty.Profile.Address, empty.Profile.Phone }, value => Assert.Empty(value));
+
+        var report = await manager.GetFromJsonAsync<WarehouseReportsDto>(Root + "reports?period=Last%2030%20days");
+        Assert.Equal(30, report!.MovementSeries.Count);
+        Assert.Equal(0, report.TotalStockUnits);
+        (await manager.GetAsync(Root + "kpi/dashboard")).EnsureSuccessStatusCode();
+        await factory.MutateAsync((db, _) =>
+        {
+            Assert.Empty(db.WarehouseUserProfiles);
+            Assert.Empty(db.WarehouseZones);
+            Assert.Empty(db.WarehouseBranchRequests);
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(Root + "profile",
+            new { displayName = "Invalid", email = "other@example.test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(Root + "preferences",
+            new { themePreference = "invalid" })).StatusCode);
+        (await manager.PutAsJsonAsync(Root + "profile", new
+        {
+            username = other.UserName, displayName = "Updated owner", employeeId = "invalid",
+            phone = "01234", address = "Office", role = "Admin",
+        })).EnsureSuccessStatusCode();
+        (await manager.PutAsJsonAsync(Root + "preferences", new { themePreference = "dark" })).EnsureSuccessStatusCode();
+        (await manager.PutAsJsonAsync(Root + "preferences", new { notificationsEnabled = false })).EnsureSuccessStatusCode();
+        using var again = await Login(factory, user);
+        var saved = (await Load(again)).Profile;
+        Assert.Equal("Updated owner", saved.DisplayName);
+        Assert.Equal("WarehouseManager", saved.Role);
+        Assert.Equal("warehouse@example.test", saved.Email);
+        Assert.Empty(saved.EmployeeId);
+        Assert.Equal("01234", saved.Phone);
+        Assert.Equal("Office", saved.Address);
+        Assert.Equal("dark", saved.ThemePreference);
+        Assert.False(saved.NotificationsEnabled);
+        using var colleague = await Login(factory, other);
+        var independent = (await Load(colleague)).Profile;
+        Assert.Empty(independent.Email);
+        Assert.Empty(independent.Phone);
+        Assert.Equal("light", independent.ThemePreference);
+        Assert.True(independent.NotificationsEnabled);
+        await factory.MutateAsync((db, _) =>
+        {
+            var owner = db.Users.Single(u => u.Id == user.Id);
+            Assert.True(owner.EmailConfirmed);
+            Assert.Equal(saved.Email, owner.Email);
+            Assert.Equal(saved.DisplayName, owner.FullName);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task LegacyHistoryAndRoleTargetedAlertsStayWithinTheirAudience()
+    {
+        using var factory = new AuthenticationFactory();
+        var manager = await factory.CreateUserAsync("WarehouseManager");
+        var staff = await factory.CreateUserAsync("WarehouseStaff");
+        using var sender = await Login(factory, manager);
+        using var recipient = await Login(factory, staff);
+        using var outsider = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
+        var alertId = Guid.NewGuid();
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.WarehouseNotifications.Add(new WarehouseNotificationRecord { Id = alertId, TargetRole = "WarehouseManager" });
+            await db.SaveChangesAsync();
+        });
+        Assert.Empty((await Load(recipient)).Notifications);
+        Assert.Equal(HttpStatusCode.NotFound, (await recipient.DeleteAsync(Root + $"notifications/{alertId}")).StatusCode);
+        (await recipient.PostAsync(Root + "notifications/read-all", null)).EnsureSuccessStatusCode();
+        Assert.False(Assert.Single((await Load(sender)).Notifications).Read);
+        var started = await sender.PostAsJsonAsync(Root + "chat/start", new { username = staff.UserName, name = "Spoof", role = "Admin" });
+        started.EnsureSuccessStatusCode();
+        var thread = Assert.Single((await Load(sender)).Conversations);
+        Assert.Empty(thread.Messages);
+        Assert.Equal(staff.UserName, thread.Name);
+        Assert.Equal("Warehouse Staff", thread.Role);
+        var path = Root + $"chat/{thread.Id}/messages";
+        Assert.Equal(HttpStatusCode.NotFound, (await outsider.PostAsJsonAsync(path, new { body = "blocked" })).StatusCode);
+        (await sender.PostAsJsonAsync(path, new { body = "Warehouse handover" })).EnsureSuccessStatusCode();
+        Assert.Empty((await Load(outsider)).Conversations);
+        Assert.Equal("Warehouse handover", Assert.Single(Assert.Single((await Load(recipient)).Conversations).Messages).Body);
+    }
+
+    [Fact]
+    public async Task AdjustmentsValidateBalancesActorAndRoleAndCommitOnlyOnce()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        var owner = await factory.CreateUserAsync("WarehouseManager");
+        using var manager = await Login(factory, owner);
+        using var staff = await Login(factory, await factory.CreateUserAsync("WarehouseStaff"));
+        var stock = (await Load(manager)).Overview.Inventory.Single(p => p.Sku == "SKU-R25");
+        var request = new { stock.Sku, product = "forged", location = stock.ZoneName,
+            recordedQty = stock.StockQty, countedQty = 30, reason = "Cycle count discrepancy", reportedBy = "fake" };
+        var response = await manager.PostAsJsonAsync(Root + "adjustments", request);
+        response.EnsureSuccessStatusCode();
+        var adjustment = Assert.Single((await Load(manager)).Adjustments);
+        Assert.Equal(owner.UserName, adjustment.ReportedBy);
+        Assert.Equal(stock.Name, adjustment.Product);
+        var path = Root + $"adjustments/{adjustment.Id}/approve";
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync(path, null)).StatusCode);
+        (await manager.PostAsync(path, null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsync(path, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsJsonAsync(Root + "adjustments", request)).StatusCode);
+        Assert.Equal(30, (await Load(manager)).Overview.Inventory.Single(p => p.Sku == stock.Sku).StockQty);
+    }
+
+    [Fact]
+    public async Task RequestDoesNotDispatchUntilEveryLineIsPackedAndCompleted()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await WarehouseWorkflowSeeder.EnsureSeededAsync(db, default);
+            foreach (var item in db.WarehouseStockItems) item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
+            await db.SaveChangesAsync();
+        }
+        using var client = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
+        const string approval = Root + "requests/BREQ-1048/approve";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(approval, null)).StatusCode);
+        Assert.Equal("Pending", (await Load(client)).Requests.Single(r => r.Id == "BREQ-1048").Status);
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.WarehouseStockItems.Single(i => i.Sku == "SKU-M01").StockQty = 60;
+            await db.SaveChangesAsync();
+        });
+        (await client.PostAsync(approval, null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(approval, null)).StatusCode);
+        var tasks = (await Load(client)).PickingTasks.Where(item => item.RequestId == "BREQ-1048").ToList();
+        Assert.Equal(3, tasks.Count);
+        foreach (var task in tasks)
+        {
+            var path = Root + $"picking-tasks/{task.Id}/";
+            (await client.PostAsync(path + "start", null)).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path + "confirm-qty",
+                new { pickedQty = task.ApprovedQty + 1 })).StatusCode);
+            (await client.PostAsJsonAsync(path + "confirm-qty", new { pickedQty = task.ApprovedQty })).EnsureSuccessStatusCode();
+            foreach (var stage in new[] { "verify", "start-packing", "complete-packing", "ready-dispatch", "complete" })
+                (await client.PostAsync(path + stage, null)).EnsureSuccessStatusCode();
+            var state = (await Load(client)).Requests.Single(r => r.Id == "BREQ-1048").Status;
+            Assert.Equal(task == tasks.Last() ? "Dispatched" : "Approved", state);
+        }
+    }
+
+    [Fact]
+    public async Task TargetRevisionsUseServerDefinitionsAndStayPending()
+    {
+        using var factory = new AuthenticationFactory();
+        using var manager = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
+        Task<HttpResponseMessage> Submit(string code, decimal target, decimal proposed) =>
+            manager.PostAsJsonAsync(Root + "kpi/revision-requests", new
+            {
+                kpiCode = code, kpiName = "Untrusted name", currentTarget = target, requestedTarget = proposed,
+                reason = "Annual review",
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, (await Submit("unknown", 99, 100)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Submit("inventory_accuracy", 1, 99)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Submit("inventory_accuracy", 99, 101)).StatusCode);
+        (await Submit("inventory_accuracy", 99, 99.25m)).EnsureSuccessStatusCode();
+        var saved = Assert.Single((await Load(manager)).KpiRevisionRequests!);
+        Assert.Equal("Inventory Accuracy", saved.KpiName);
+        Assert.Equal("Pending Audit", saved.Status);
+    }
+
+    [Fact]
+    public async Task UnreleasedDraftCannotBeViewedOrReceived()
+    {
+        using var factory = new AuthenticationFactory();
+        var owner = await factory.CreateUserAsync("WarehouseManager");
+        var buyer = await factory.CreateUserAsync("PurchasingManager");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.PurchaseOrders.Add(new Aurevix.Api.Modules.Purchasing.Orders.PurchaseOrder
+            {
+                Id = Guid.NewGuid(), Reference = "PRIVATE-DRAFT", CreatedByUserId = buyer.Id,
+                SupplierId = "vendor", SupplierNameSnapshot = "Supplier", WarehouseId = "WH_001",
+                WarehouseNameSnapshot = "Central", Notes = "Private", CreatedAtUtc = DateTimeOffset.UtcNow,
+                UpdatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        });
+        using var manager = await Login(factory, owner);
+        Assert.Empty((await Load(manager)).InboundPurchaseOrders!);
+        var result = await manager.PostAsJsonAsync(Root + "inbound-orders/receive", new
+        {
+            linkedReference = "PRIVATE-DRAFT", supplierName = "Supplier",
+            lines = new[] { new { sku = "SKU-R25", productName = "Rice", orderedQty = 4, receivedQty = 4 } },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Empty((await Load(manager)).GoodsReceipts!);
+    }
+
+    [PostgresFact]
+    public async Task PostgreSQLPartialReceiptsUseIssuedLinesRejectOverReceiptAndPersist()
+    {
+        using var factory = new AuthenticationFactory(postgres: true);
+        var owner = await factory.CreateUserAsync("WarehouseManager");
+        var supplier = await factory.CreateUserAsync("Supplier");
+        using var buyer = await Login(factory, await factory.CreateUserAsync("PurchasingManager"));
+        using var seller = await Login(factory, supplier);
+        var site = new Location { Id = Guid.NewGuid(), Code = "WH_001", Name = "Central", Type = "Warehouse", Status = "Active" };
+        var product = new Product { Id = Guid.NewGuid(), Name = "Rice", Category = new Category { Name = "Food" }, BaseUnit = new Unit { Name = "Pack" } };
+        var sku = new ProductSku { Id = Guid.NewGuid(), ProductId = product.Id, Sku = "SKU-R25", NormalizedSku = "SKU-R25" };
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.AddRange(site, product, sku, new UserLocationAssignment
+            {
+                UserId = owner.Id, LocationId = site.Id, AssignedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        });
+        using var manager = await Login(factory, owner);
+        (await manager.PutAsJsonAsync(Root + "profile", new { displayName = "Receiving lead" })).EnsureSuccessStatusCode();
+        var draft = await buyer.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", new
+        {
+            supplierId = supplier.Id, warehouseId = site.Id, notes = "Buyer only",
+            lines = new[] { new { productId = sku.Id, quantity = 8 } },
+        });
+        draft.EnsureSuccessStatusCode();
+        var order = (await draft.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
+        Assert.Empty((await Load(manager)).InboundPurchaseOrders!);
+        (await buyer.PostAsJsonAsync($"/api/purchasing/supplier-portal/orders/{order.Id}/release",
+            new ReleaseInput(order.Revision, [12.50m]))).EnsureSuccessStatusCode();
+        Assert.Empty((await Load(manager)).InboundPurchaseOrders!);
+        (await seller.PostAsJsonAsync($"/api/supplier/orders/{order.Id}/response",
+            new DecisionInput(1, "Accepted", ""))).EnsureSuccessStatusCode();
+        var initial = await Load(manager);
+        Assert.Null(initial.InboundPurchaseOrders!.Single().Notes);
+        var balance = initial.Overview.Inventory.Single(item => item.Sku == "SKU-R25").StockQty;
+        Task<HttpResponseMessage> Receive(int qty, string? reference = null) =>
+            manager.PostAsJsonAsync(Root + "inbound-orders/receive", new
+            {
+                linkedReference = reference ?? order.Reference, supplierName = "ignored",
+                lines = new[] { new { sku = "SKU-R25", productName = "ignored", orderedQty = 99, receivedQty = qty } },
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, (await Receive(4, "unknown")).StatusCode);
+        (await Receive(3)).EnsureSuccessStatusCode();
+        var partial = await Load(manager);
+        Assert.Contains(partial.InboundPurchaseOrders!, po => po.Reference == order.Reference && po.Status == "Partially Received");
+        Assert.Equal(HttpStatusCode.BadRequest, (await Receive(6)).StatusCode);
+        (await Receive(5)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Receive(1)).StatusCode);
+        using var again = await Login(factory, owner);
+        var complete = await Load(again);
+        Assert.Equal("Receiving lead", complete.Profile.DisplayName);
+        Assert.Equal(balance + 8, complete.Overview.Inventory.Single(item => item.Sku == "SKU-R25").StockQty);
+        Assert.Contains(complete.InboundPurchaseOrders!, po => po.Status == "Received" && po.Lines.Single().ReceivedQty == 8);
+        Assert.Equal(2, complete.GoodsReceipts!.Count);
+    }
+
+    [Fact]
+    public async Task ManagerPasswordChangeRevokesSessionAndRequiresFreshLogin()
+    {
+        using var factory = new AuthenticationFactory();
+        var owner = await factory.CreateUserAsync("WarehouseManager");
+        using var manager = await Login(factory, owner);
+        var next = factory.Password + "9!";
+        var path = "/api/auth/change-password";
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsJsonAsync(path,
+            new { currentPassword = next, newPassword = factory.Password })).StatusCode);
+        (await manager.PostAsJsonAsync(path, new { currentPassword = factory.Password, newPassword = next })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await manager.GetAsync(Root + "workspace")).StatusCode);
+        using var fresh = factory.NewClient();
+        (await fresh.PostAsJsonAsync("/api/auth/login", new { username = owner.UserName, password = next })).EnsureSuccessStatusCode();
+    }
+}

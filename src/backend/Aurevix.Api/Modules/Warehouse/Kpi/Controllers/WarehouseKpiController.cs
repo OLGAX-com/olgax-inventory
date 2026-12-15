@@ -17,6 +17,7 @@ public sealed class WarehouseKpiController(
     public async Task<ActionResult<KpiDashboardResponseDto>> GetDashboard(
         [FromQuery] string warehouseId = "WH_001", CancellationToken ct = default)
     {
+        if (warehouseId != "WH_001") return BadRequest(new { message = "Unknown warehouse." });
         var response = await liveKpiService.BuildLiveDashboardAsync(warehouseId, ct);
         return Ok(response);
     }

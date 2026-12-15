@@ -269,6 +269,7 @@ export type ChatConversationApi = {
 }
 
 export type UserProfileApi = {
+  isActive?: boolean
   username: string
   role: string
   firstName: string
@@ -439,13 +440,24 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
   return body?.title || body?.message || fallback
 }
 
+export class WarehouseApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function apiRequest<T>(
   url: string,
   accessToken: string,
   init: RequestInit = {},
   fallbackError = 'Warehouse request failed.'
 ): Promise<T> {
+  if (!accessToken.trim()) throw new WarehouseApiError(401, 'Sign in to use the warehouse.')
   const response = await fetch(url, {
+    cache: 'no-store',
     ...init,
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -454,7 +466,10 @@ async function apiRequest<T>(
     },
   })
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, fallbackError))
+    const message = response.status === 401 ? 'Session expired. Sign in again.'
+      : response.status === 403 ? 'Your account cannot perform this warehouse operation.'
+      : response.status >= 500 ? fallbackError : await readErrorMessage(response, fallbackError)
+    throw new WarehouseApiError(response.status, message)
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
@@ -465,8 +480,8 @@ export const warehouseService = {
     return apiRequest('/api/warehouse/overview', accessToken, {}, 'Failed to load warehouse overview.')
   },
 
-  getFullWorkspace(accessToken: string): Promise<WarehouseFullWorkspaceApi> {
-    return apiRequest('/api/warehouse/workspace', accessToken, {}, 'Failed to load warehouse workspace.')
+  getFullWorkspace(accessToken: string, signal?: AbortSignal): Promise<WarehouseFullWorkspaceApi> {
+    return apiRequest('/api/warehouse/workspace', accessToken, { signal }, 'Failed to load warehouse workspace.')
   },
 
   createShelfLocation(accessToken: string, payload: CreateShelfLocationInput): Promise<WarehouseShelfLocationApi> {

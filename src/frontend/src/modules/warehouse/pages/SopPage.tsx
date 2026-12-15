@@ -9,21 +9,22 @@ export function SopPage() {
   const { sopScorecards, sopDeductions, submitSopRestorationSignoff, requestSopFollowUp, isRealMode } = useWarehouse()
 
   const totalScore = sopScorecards.reduce((sum, c) => sum + Number(c.score || 0), 0)
-  const totalMaxScore = sopScorecards.reduce((sum, c) => sum + Number(c.maxScore || 25), 0) || 100
+  const totalMaxScore = sopScorecards.reduce((sum, c) => sum + Number(c.maxScore), 0) || (isRealMode ? 0 : 100)
   const totalDeducted = sopScorecards.reduce((sum, c) => sum + c.deductions, 0)
   const totalRestored = sopScorecards.reduce((sum, c) => sum + c.restored, 0)
   const openWarningsCount = sopDeductions.filter((d) => d.status !== 'Verified & Restored').length
 
+  const restored = sopDeductions.filter(item => item.status === 'Verified & Restored')
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [selectedDeduction, setSelectedDeduction] = useState<ManagerSopDeduction | null>(null)
   const [confirmNotice, setConfirmNotice] = useState<{ title: string; desc: string } | null>(null)
 
-  const handleApproveRestoration = (ded: ManagerSopDeduction) => {
-    submitSopRestorationSignoff(ded.id)
+  const handleApproveRestoration = async (ded: ManagerSopDeduction) => {
+    if (await submitSopRestorationSignoff(ded.id) === false) return
     setSelectedDeduction(null)
     setConfirmNotice({
       title: 'Restoration Signed Off',
-      desc: `Manager sign-off completed for ${ded.criterion}. Sent to Operations Admin for mark recovery.`,
+      desc: `Manager sign-off completed for ${ded.criterion}.`,
     })
   }
 
@@ -47,7 +48,7 @@ export function SopPage() {
                 ['Finding ID', 'Criterion', 'Department', 'Zone', 'Points', 'Assigned Staff', 'Status', 'Evidence Note'],
                 sopDeductions.map((d) => [d.id, d.criterion, d.department, d.zone, d.marksDeducted, d.assignedStaff, d.status, d.evidenceNote || ''])
               )
-              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'SOP-WH-019 compliance summary exported to CSV.' })
+              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'Compliance findings exported to CSV.' })
             }}
           >
             Export audit
@@ -58,8 +59,8 @@ export function SopPage() {
             onClick={() => {
               if (isRealMode) {
                 void requestSopFollowUp().then(() =>
-                  setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin and logged in audit trail.' })
-                )
+                  setConfirmNotice({ title: 'Follow-up Requested', desc: 'Recorded the follow-up in the audit trail.' })
+                ).catch(() => { /* Provider shows the error. */ })
                 return
               }
               setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin.' })
@@ -74,10 +75,10 @@ export function SopPage() {
       <div className="wm-notice-strip wm-notice-strip--blue" style={{ justifyContent: 'space-between' }}>
         <div>
           <strong className="wm-d-block" style={{ color: 'var(--wm-text)' }}>
-            SOP-WH-019 · Admin audit · 18 Nov 2026
+            {isRealMode ? 'SOP compliance' : 'SOP-WH-019 · Admin audit · 18 Nov 2026'}
           </strong>
           <small className="wm-td-muted">
-            Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
+            {isRealMode ? `${sopScorecards.length} department scorecards` : 'Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department'}
           </small>
         </div>
         <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>
@@ -85,6 +86,7 @@ export function SopPage() {
         </span>
       </div>
 
+      {isRealMode && !sopScorecards.length && <p className="wm-notice-strip">No department scorecards are available.</p>}
       {/* 4 KPI Cards (Figma 1923:4070) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
@@ -95,7 +97,7 @@ export function SopPage() {
             </span>
           </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `${totalScore} / ${totalMaxScore}` : '80 / 100'}</span></div>
-          <span className="wm-metric-foot">Admin-published · Example target 85</span>
+          <span className="wm-metric-foot">{isRealMode ? 'Recorded scorecards' : 'Admin-published · Example target 85'}</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
@@ -125,7 +127,7 @@ export function SopPage() {
             </span>
           </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(openWarningsCount).padStart(2, '0') : '03'}</span></div>
-          <span className="wm-metric-foot">2 critical · 1 warning</span>
+          <span className="wm-metric-foot">{isRealMode ? 'Unresolved findings' : '2 critical · 1 warning'}</span>
         </div>
       </div>
 
@@ -150,14 +152,14 @@ export function SopPage() {
           className={`wm-sop-tab-btn ${activeTab === 'improvements' ? 'active' : ''}`}
           onClick={() => setActiveTab('improvements')}
         >
-          Verified improvements (2)
+          Verified improvements ({isRealMode ? restored.length : 2})
         </button>
         <button
           type="button"
           className={`wm-sop-tab-btn ${activeTab === 'warnings' ? 'active' : ''}`}
           onClick={() => setActiveTab('warnings')}
         >
-          Warnings (3)
+          Warnings ({isRealMode ? openWarningsCount : 3})
         </button>
       </div>
 
@@ -166,7 +168,7 @@ export function SopPage() {
           <div>
             <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
               <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Department SOP scores</h3>
-              <span className="wm-td-muted">4 departments · 10 zones</span>
+              <span className="wm-td-muted">{sopScorecards.length} departments</span>
             </div>
 
             <div className="wm-sop-scorecards-grid">
@@ -184,7 +186,7 @@ export function SopPage() {
                   </div>
                   <p className="wm-td-muted">{card.zones}</p>
                   <p className="wm-td-muted">
-                    25 base − {card.deductions} deductions + {card.restored} restored
+                    {card.maxScore} base − {card.deductions} deductions + {card.restored} restored
                   </p>
                   <p style={{ fontSize: '11.5px', color: 'var(--wm-text-secondary)' }}>
                     Focus: {card.keyFocus}
@@ -270,7 +272,19 @@ export function SopPage() {
         </section>
       )}
 
-      {activeTab === 'improvements' && (
+      {isRealMode && (activeTab === 'improvements' || activeTab === 'warnings') && (
+        <section className="wm-card">
+          <h3>{activeTab === 'improvements' ? 'Verified improvements' : 'Open findings'}</h3>
+          {sopDeductions.filter(item => (item.status === 'Verified & Restored') === (activeTab === 'improvements')).map(item =>
+            <div className="wm-callout-row" key={item.id}>
+              <span>{item.zone} · {item.criterion}</span>
+              <button type="button" className="wm-btn wm-btn--outline" onClick={() => setSelectedDeduction(item)}>{item.status}</button>
+            </div>
+          )}
+          {(activeTab === 'improvements' ? restored.length : openWarningsCount) === 0 && <p>No matching findings.</p>}
+        </section>
+      )}
+      {!isRealMode && activeTab === 'improvements' && (
         <section className="wm-card">
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Verified Improvements (+5 pts)</h3>
           <p>Improvements verified by Operations Admin after containment evidence was reviewed.</p>
@@ -281,9 +295,9 @@ export function SopPage() {
         </section>
       )}
 
-      {activeTab === 'warnings' && (
+      {!isRealMode && activeTab === 'warnings' && (
         <section className="wm-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Open Compliance Warnings (3)</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Open Compliance Warnings ({isRealMode ? openWarningsCount : 3})</h3>
           <div className="wm-callout-box">
             <div className="wm-callout-row"><span>Expired produce in bulk bin (Zone A)</span><strong className="wm-text-red">Critical</strong></div>
             <div className="wm-callout-row"><span>Raw seafood leakage risk (Zone B)</span><strong className="wm-text-red">Critical</strong></div>
@@ -292,7 +306,7 @@ export function SopPage() {
         </section>
       )}
 
-      <div className="wm-two-col">
+      {!isRealMode && <div className="wm-two-col">
         <div className="wm-card">
           <h4 style={{ fontSize: '14px', fontWeight: 700 }}>How the score is calculated</h4>
           <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
@@ -311,7 +325,7 @@ export function SopPage() {
             Score authority: Admin only
           </p>
         </div>
-      </div>
+      </div>}
 
       {selectedDeduction && (
         <div
@@ -330,7 +344,8 @@ export function SopPage() {
             </div>
             <div className="wm-modal-btn-row">
               <button type="button" className="wm-btn wm-btn--outline" onClick={() => setSelectedDeduction(null)}>Close</button>
-              {selectedDeduction.status !== 'Verified & Restored' && (
+              {selectedDeduction.status !== 'Verified & Restored' && (!isRealMode ||
+                (selectedDeduction.status === 'Restoration Requested' && selectedDeduction.evidenceNote)) && (
                 <button type="button" className="wm-btn wm-btn--primary" onClick={() => handleApproveRestoration(selectedDeduction)}>
                   Sign Off Containment
                 </button>

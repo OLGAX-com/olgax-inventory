@@ -3410,3 +3410,42 @@
   color: #475569;
 }
 
+
+.wm-save-feedback {
+  position: fixed;
+  inset: 1rem 1rem auto auto;
+  z-index: 20000;
+  max-width: min(30rem, calc(100vw - 2rem));
+  background: #172841;
+  color: white;
+  padding: 1rem;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px #0003;
+}
+.wm-save-feedback button { margin-inline-start: .75rem; padding: .35rem .6rem; cursor: pointer; }
+.wm-demo-label { padding-bottom: .5rem; font-size: .85rem; font-weight: 600; }
+
+@media print {
+  body:has(.wm-packing-slip-paper) :is(.wm-sidebar, .wm-header, .wm-modal-close, .wm-modal-btn-row, .wm-demo-label) {
+    display: none !important;
+  }
+  body:has(.wm-packing-slip-paper) * { visibility: hidden; }
+  .wm-packing-slip-paper, .wm-packing-slip-paper * { visibility: visible !important; }
+  body:has(.wm-packing-slip-paper) *:has(.wm-packing-slip-paper) {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    transform: none !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .wm-packing-slip-paper {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    color: #111;
+    background: white;
+  }
+}

@@ -6,8 +6,8 @@ import { createPrivateChatService } from './service'
 import type { ChatSnapshot, PrivateChatService } from './types'
 import { startChatPolling } from './polling'
 
-export function SharedPrivateChatPage({ session, search, service: suppliedService, onReauthenticate }: {
-  session: Session; search: string; service?: PrivateChatService; onReauthenticate?: () => void
+export function SharedPrivateChatPage({ session, search, contactSearch, service: suppliedService, onReauthenticate }: {
+  session: Session; search: string; contactSearch?: string; service?: PrivateChatService; onReauthenticate?: () => void
 }) {
   const [expiredSession, setExpiredSession] = useState<Session | null>(null)
   const sessionExpired = expiredSession === session
@@ -42,10 +42,14 @@ export function SharedPrivateChatPage({ session, search, service: suppliedServic
   }, [service, attempt])
 
   useEffect(() => {
-    if (session.mode !== 'real' || sessionExpired || !service.refresh || !activeContactId) return
+    if (session.mode !== 'real' || sessionExpired || !service.refresh || loading || error) return
     return startChatPolling(async signal => {
       const next = await service.refresh!(activeContactId, signal)
-      if (!signal.aborted) { setSnapshot(next); setPollingWarning('') }
+      if (!signal.aborted) {
+        setSnapshot(next)
+        if (!activeContactId && next.conversations.length) setActiveContactId(next.conversations[0].contactId)
+        setPollingWarning('')
+      }
     }, {
       isVisible: () => !document.hidden,
       subscribeVisibility: listener => {
@@ -57,7 +61,7 @@ export function SharedPrivateChatPage({ session, search, service: suppliedServic
           setPollingWarning('Messages could not refresh. Retrying automatically.')
       },
     })
-  }, [activeContactId, service, session.mode, sessionExpired, attempt])
+  }, [activeContactId, service, session.mode, sessionExpired, attempt, loading, error])
 
   const searchContacts = useCallback(async (query: string, page: number, signal?: AbortSignal) => {
     if (!service.searchContactPage) throw new Error('Contact search is unavailable.')
@@ -105,7 +109,7 @@ export function SharedPrivateChatPage({ session, search, service: suppliedServic
     {pollingWarning && <p className="sp-chat-feedback" role="status">{pollingWarning}</p>}
     <ChatPage
       conversations={conversations} contacts={contacts} loading={loading} error={error || undefined}
-      onRetry={() => setAttempt(value => value + 1)} initialSearch={search} actions={actions}
+      onRetry={() => setAttempt(value => value + 1)} initialSearch={search} initialContactSearch={contactSearch} actions={actions}
       deliveryMode={session.mode === 'real' ? 'live' : 'local'}
       service={{
         selectConversation: select,
