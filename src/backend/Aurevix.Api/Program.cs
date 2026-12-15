@@ -5,6 +5,8 @@ using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
+using Aurevix.Api.Shared.Chat.Contracts;
+using Aurevix.Api.Shared.Chat.Services;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -192,6 +194,8 @@ public partial class Program
             options.AddPolicy(AuthenticationPolicies.AuditReadRateLimit, context => AccountLimit(context, 120));
             options.AddPolicy(AuthenticationPolicies.ProfileUpdateRateLimit, context => AccountLimit(context, 30));
             options.AddPolicy(AuthenticationPolicies.AdminMasterDataWriteRateLimit, context => AccountLimit(context, 60));
+            options.AddPolicy(ChatRateLimitPolicy.Api, context => AccountLimit(context, 120));
+            options.AddPolicy(ChatRateLimitPolicy.ContactSearch, context => AccountLimit(context, 30));
             static RateLimitPartition<string> AccountLimit(HttpContext context, int permits) =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
@@ -221,6 +225,7 @@ public partial class Program
         builder.Services.AddScoped<PurchasingWarehouseReceiptService>();
         builder.Services.AddScoped<PurchasingQuotationService>();
         builder.Services.AddScoped<PurchasingPreferenceService>();
+        builder.Services.AddScoped<ChatService>();
         if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddSingleton<IPurchasingReferenceCatalog, DevelopmentPurchasingReferenceCatalog>();
         else

@@ -118,7 +118,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
   const props = ready ? { data: ready.data, route, navigate, search, onSearch: setSearch, notify: setDialog, service: adapter, onChanged: refresh, onDirty: (value: boolean) => { dirty.current = value } } : null
   return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={() => guard(() => { history.replaceState(null, '', location.pathname); onLogout() })}
     screen={route.screen} searchEnabled={!['P03', 'P04', 'P05', 'P10Settings'].includes(route.screen)} onNavigate={navigate} onNotifications={pilotOnly ? undefined : notifications} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
-    allowedScreens={pilotOnly ? ['P01', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P10Settings', 'P11'] : undefined} realPilot={pilotOnly}
+    allowedScreens={pilotOnly ? ['P01', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10Settings', 'P11'] : undefined} realPilot={pilotOnly}
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}${session.mode === 'real' && displayDensity === 'compact' ? ' p-purchasing-density-compact' : ''}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
       <p className="p01-eyebrow">{route.screen === 'P09' ? 'PURCHASING WORKSPACE / PRIVATE CHAT' : `PURCHASING / ${route.screen}`}</p><h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
@@ -142,12 +142,12 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P07' && session.mode === 'demo' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && session.mode === 'real' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P10Settings' && session.mode === 'real' && <RealPurchasingPreferencesPage key={routeHash(route)} service={adapter} onPreferencesChange={onPreferencesChange} />}
-      {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} />}
+      {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onReauthenticate={onLogout} />}
       {ready && route.screen === 'P08' && session.mode === 'demo' && <HistoryPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P11' && session.mode === 'demo' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
       {session.mode === 'real' && route.screen === 'P11' && <RealDeliveryReceiptsPage key={routeHash(route)} getReceipts={adapter.getWarehouseReceipts} search={search} />}
       {route.screen === 'P10Settings' && session.mode === 'demo' && <AccountWorkspace key={route.screen} session={session} section={route.section} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}
-      {session.mode === 'real' && !['P01', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P10Settings', 'P11'].includes(route.screen) && <RealFeatureUnavailable screen={route.screen} onBack={() => navigate({ screen: 'P01' })} />}
+      {session.mode === 'real' && !['P01', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10Settings', 'P11'].includes(route.screen) && <RealFeatureUnavailable screen={route.screen} onBack={() => navigate({ screen: 'P01' })} />}
 
     </main>
     {dialog && <FeedbackDialog content={dialog} onClose={() => setDialog(null)} />}

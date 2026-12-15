@@ -1,0 +1,45 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Aurevix.Api.Shared.Chat.Contracts;
+
+public sealed record SharedChatContactDto(string Id, string Username, string DisplayName, string Role);
+
+public sealed record SharedChatContactPageDto(IReadOnlyList<SharedChatContactDto> Items, int Page,
+    int PageSize, int TotalCount, bool HasMore);
+
+public sealed record SharedChatMessageDto(Guid Id, long Sequence, bool IsMine,
+    string Body, DateTimeOffset CreatedAtUtc, Guid ClientMessageId);
+
+public sealed record SharedChatConversationDto(Guid Id, string ContactId, string Username, string DisplayName,
+    string Role, int UnreadCount, long LastMessageSequence, string? LastMessagePreview,
+    DateTimeOffset? LastMessageAtUtc);
+
+public sealed record SharedChatMessagePageDto(IReadOnlyList<SharedChatMessageDto> Messages, bool HasMore,
+    long? NextBeforeSequence);
+
+public sealed class SharedChatStartDirectConversationInput
+{
+    [Required, StringLength(450)]
+    public string ContactId { get; init; } = string.Empty;
+}
+
+public sealed class SharedChatSendMessageInput
+{
+    [Required]
+    public Guid ClientMessageId { get; init; }
+
+    [Required, StringLength(2000, MinimumLength = 1)]
+    public string Body { get; init; } = string.Empty;
+}
+
+public sealed class SharedChatMarkReadInput
+{
+    [Range(0, long.MaxValue)]
+    public long ThroughSequence { get; init; }
+}
+
+public static class ChatRateLimitPolicy
+{
+    public const string Api = "chat-api";
+    public const string ContactSearch = "chat-contact-search";
+}

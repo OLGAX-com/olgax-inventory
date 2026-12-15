@@ -57,6 +57,8 @@ For the integrated reporting preview and data definitions, see [Admin Reports & 
 
 For the session-only Admin messaging demo, registered recipients, privacy boundaries and verification, see [Admin Private Chat](admin-private-chat.md).
 
+For the shared REAL private-chat API, approved cross-role contact policy, persistence, polling and migration instructions, see [Shared REAL Private Chat (Purchasing P09 integration)](purchasing-chat-real-mode.md).
+
 For read-only fictional audit history and reciprocal Reports navigation, see [Admin Audit & Activity Logs](admin-audit-logs.md).
 
 For reusable role-neutral portal UI, current role integration status, and safe adapter guidance, see [Shared Portal Modules](shared-portal-modules.md).

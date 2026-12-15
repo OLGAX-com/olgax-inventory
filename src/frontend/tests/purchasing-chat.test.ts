@@ -89,7 +89,12 @@ test('DEMO has zero network requests; every REAL operation rejects without fake 
     const demo = createPrivateChatService({ session, storage: () => memory() })
     await demo.load(); await demo.searchContacts('amaya'); await demo.open('p09-amaya'); await demo.send('p09-amaya', 'Not delivered')
     const real = createPrivateChatService({ session: { ...session, mode: 'real', accessToken: 'synthetic-test-only' } })
-    for (const action of [() => real.load(), () => real.searchContacts('a'), () => real.open('a'), () => real.send('a', 'text'), () => real.markRead('a'), () => real.reset()]) await assert.rejects(action(), /backend is unavailable/)
+    await assert.rejects(real.load(), /backend is unavailable/)
+    await assert.rejects(real.searchContacts('a'), /backend is unavailable/)
+    await assert.rejects(real.open('a'), /authorized contact/)
+    await assert.rejects(real.send('a', 'text'), /Open the conversation/)
+    await assert.rejects(real.markRead('a'), /Open the conversation/)
+    await assert.rejects(real.reset(), /available only for fictional demo/)
   } finally { globalThis.fetch = original }
 })
 test('conversation limits reject extra messages without making the saved data unrestorable', async () => {

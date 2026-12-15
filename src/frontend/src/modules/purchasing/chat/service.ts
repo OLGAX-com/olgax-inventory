@@ -1,8 +1,10 @@
 import { chatContacts, chatConversations } from './fixtures.ts'
 import type { ChatConversation, ChatMessage, ChatServiceOptions, ChatSnapshot, PrivateChatService } from './types.ts'
+import { MAX_CHAT_MESSAGE_LENGTH } from './limits.ts'
+import { createRealPrivateChatService } from './realService.ts'
 
 export const CHAT_STORAGE_PREFIX = 'aurevix.purchasing.private-chat.v1:'
-export const MAX_CHAT_MESSAGE_LENGTH = 2000
+export { MAX_CHAT_MESSAGE_LENGTH } from './limits.ts'
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const validMessage = (value: unknown): value is ChatMessage => record(value)
   && typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 100
@@ -13,10 +15,10 @@ const validMessage = (value: unknown): value is ChatMessage => record(value)
   && (value.origin === 'sample' || value.origin === 'local-only')
   && (value.origin !== 'local-only' || value.sender === 'self')
 
-export function createPrivateChatService({ session, storage = () => window.localStorage }: ChatServiceOptions): PrivateChatService {
+export function createPrivateChatService(options: ChatServiceOptions): PrivateChatService {
+  const { session, storage = () => window.localStorage } = options
   if (session.mode === 'real') {
-    const unavailable = async (): Promise<never> => { throw new Error('Private Chat backend is unavailable. No message was sent. REAL mode never uses demo contacts or messages.') }
-    return { load: unavailable, searchContacts: unavailable, open: unavailable, send: unavailable, markRead: unavailable, reset: unavailable }
+    return createRealPrivateChatService(options)
   }
   const contacts = chatContacts.filter(contact => contact.username !== session.user.username.trim().toLowerCase())
   const key = CHAT_STORAGE_PREFIX + encodeURIComponent(session.user.id) + ':' + encodeURIComponent(session.user.username)
@@ -61,7 +63,21 @@ export function createPrivateChatService({ session, storage = () => window.local
   }
   return {
     async load() { return snapshot() },
-    async searchContacts(username) { initialize(); const query = username.trim().replace(/^@/, '').toLowerCase(); return structuredClone(contacts.filter(contact => contact.username.includes(query))) },
+    async searchContacts(username) {
+      initialize()
+      const query = username.trim().replace(/^@/, '').toLowerCase()
+      return structuredClone(contacts.filter(contact => contact.username.includes(query)))
+    },
+    async searchContactPage(username, page) {
+      initialize()
+      const query = username.trim().replace(/^@/, '').toLowerCase()
+      const matches = contacts.filter(contact => !query || `${contact.username} ${contact.name}`.toLowerCase().includes(query))
+      const pageSize = 20
+      return {
+        items: structuredClone(matches.slice((page - 1) * pageSize, page * pageSize)),
+        page, pageSize, totalCount: matches.length, hasMore: page * pageSize < matches.length,
+      }
+    },
     async open(contactId) { initialize(); authorized(contactId); if (!conversations.some(item => item.contactId === contactId)) conversations.push({ contactId, unread: 0, messages: [] }); else conversations = conversations.map(item => item.contactId === contactId ? { ...item, unread: 0 } : item); persist(); return snapshot() },
     async markRead(contactId) { initialize(); authorized(contactId); conversations = conversations.map(item => item.contactId === contactId ? { ...item, unread: 0 } : item); persist(); return snapshot() },
     async send(contactId, body) {
