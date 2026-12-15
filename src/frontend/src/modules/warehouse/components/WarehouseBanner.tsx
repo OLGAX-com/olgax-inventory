@@ -20,10 +20,10 @@ export function WarehouseBanner() {
       <div className="wm-facility-body">
         <div className="wm-facility-head-row">
           <div className="wm-facility-title-line">
-            <h1 className="wm-facility-name">Central Warehouse</h1>
-            <span className="wm-facility-active-pill">Active</span>
+            <h1 className="wm-facility-name">{profile.facility || 'Central Warehouse'}</h1>
+            <span className="wm-facility-active-pill">{isRealMode ? 'Real mode' : 'Demo mode'}</span>
           </div>
-          <span className="wm-facility-id">Warehouse ID: WH_001</span>
+          <span className="wm-facility-id">Warehouse ID: {profile.facilityCode || 'WH_001'}</span>
         </div>
 
         <div className="wm-facility-stats-grid">
@@ -33,7 +33,7 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Location</span>
-              <span className="wm-stat-value">No78/2/B, Wellawaththa, Colombo</span>
+              <span className="wm-stat-value">{isRealMode ? '—' : 'No78/2/B, Wellawaththa, Colombo'}</span>
             </div>
           </div>
 
@@ -43,7 +43,7 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Phone</span>
-              <span className="wm-stat-value">011 555 0198</span>
+              <span className="wm-stat-value">{isRealMode ? '—' : '011 555 0198'}</span>
             </div>
           </div>
 
@@ -73,7 +73,7 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Opening Hours</span>
-              <span className="wm-stat-value">8.00A.M - 8.00P.M</span>
+              <span className="wm-stat-value">{isRealMode ? '—' : '8.00A.M - 8.00P.M'}</span>
             </div>
           </div>
         </div>

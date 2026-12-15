@@ -14,15 +14,16 @@ export type ChatPageProps = {
   error?: string
   onRetry?: () => void
   initialSearch?: string
+  initialContactSearch?: string
   actions?: ReactNode
 }
 
-export function ChatPage({ conversations, contacts, service, branchName, deliveryMode = 'local', initialConversationId, loading = false, error, onRetry, initialSearch = '', actions }: ChatPageProps) {
+export function ChatPage({ conversations, contacts, service, branchName, deliveryMode = 'local', initialConversationId, loading = false, error, onRetry, initialSearch = '', initialContactSearch = '', actions }: ChatPageProps) {
   const [selectedId, setSelectedId] = useState(initialConversationId ?? conversations[0]?.id ?? '')
   const [query, setQuery] = useState(initialSearch)
   const [draft, setDraft] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [userQuery, setUserQuery] = useState('')
+  const [creating, setCreating] = useState(Boolean(initialContactSearch))
+  const [userQuery, setUserQuery] = useState(initialContactSearch)
   const [candidateId, setCandidateId] = useState('')
   const [remoteCandidates, setRemoteCandidates] = useState<SharedChatContact[] | null>(null)
   const [contactSearchError, setContactSearchError] = useState('')

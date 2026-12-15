@@ -25,11 +25,11 @@ export function LocationsPage() {
   const [selectedRow, setSelectedRow] = useState<WarehouseShelfRow | null>(rows[0] ?? null)
   const [detailDrawerRow, setDetailDrawerRow] = useState<WarehouseShelfRow | null>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
-  const [newLocId, setNewLocId] = useState('C-R05-S02')
-  const [newLocZone, setNewLocZone] = useState('ZONE-C')
-  const [newLocRack, setNewLocRack] = useState('05')
-  const [newLocShelf, setNewLocShelf] = useState('02')
-  const [newLocStaff, setNewLocStaff] = useState('Amali Fernando')
+  const [newLocId, setNewLocId] = useState(isRealMode ? '' : 'C-R05-S02')
+  const [newLocZone, setNewLocZone] = useState(isRealMode ? zones[0]?.code ?? '' : 'ZONE-C')
+  const [newLocRack, setNewLocRack] = useState(isRealMode ? '' : '05')
+  const [newLocShelf, setNewLocShelf] = useState(isRealMode ? '' : '02')
+  const [newLocStaff, setNewLocStaff] = useState(isRealMode ? '' : 'Amali Fernando')
   const [savingLocation, setSavingLocation] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
@@ -64,7 +64,7 @@ export function LocationsPage() {
     e.preventDefault()
     setLocationError('')
     setSavingLocation(true)
-    const code = newLocId.trim() || 'C-R05-S02'
+    const code = newLocId.trim()
     try {
       await addShelfLocation({
         locationCode: code,
@@ -117,7 +117,7 @@ export function LocationsPage() {
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
       </div>
 
       <div className="wm-page-header">
@@ -193,7 +193,7 @@ export function LocationsPage() {
         <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span className="wm-td-muted">5 of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Sample rack counts'}</span>
+            <span className="wm-td-muted">{zoneOverviewCards.length} of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Sample rack counts'}</span>
             <button
               type="button"
               className="wm-btn wm-btn--outline wm-btn--sm"
@@ -348,6 +348,7 @@ export function LocationsPage() {
               </tr>
             </thead>
             <tbody>
+              {isRealMode && filteredRows.length === 0 && <tr><td className="wm-empty-cell" colSpan={8}>No storage locations match this view.</td></tr>}
               {filteredRows.map((row) => (
                 <tr
                   key={row.id}

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { appMode } from '../../../app/config'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
@@ -49,9 +48,11 @@ const reportOptions: { value: KpiReportType; label: string }[] = [
 export function KpiPage({
   onNavigate,
   authToken,
+  onExpired,
 }: {
   onNavigate: (p: WarehousePage) => void
   authToken?: string
+  onExpired?: () => void
 }) {
   const { products, requests, adjustments, zones, exceptions, kpiRevisionRequests, createKpiRevisionRequest, isRealMode } = useWarehouse()
 
@@ -59,8 +60,8 @@ export function KpiPage({
   const [selectedDepartment, setSelectedDepartment] = useState<'All' | string>('All')
   const [filter, setFilter] = useState<KpiDateFilter>({
     preset: 'monthly',
-    customFrom: '2026-11-01',
-    customTo: '2026-11-28',
+    customFrom: isRealMode ? '' : '2026-11-01',
+    customTo: isRealMode ? '' : '2026-11-28',
     warehouseId: 'WH_001',
   })
   const [categoryFilter, setCategoryFilter] = useState<'All' | KpiCategory>('All')
@@ -68,27 +69,39 @@ export function KpiPage({
   const [searchQuery, setSearchQuery] = useState('')
   const [reportType, setReportType] = useState<KpiReportType>('warehouse_kpi_performance')
 
-  const [definitions] = useState<KpiDefinition[]>(loadSavedKpiDefinitions)
+  const [definitions] = useState<KpiDefinition[]>(() => isRealMode ? [] : loadSavedKpiDefinitions())
   const [acknowledgedIds, setAcknowledgedIds] = useState<string[]>([])
   const [editingKpi, setEditingKpi] = useState<KpiDefinition | null>(null)
   const [revisionTargetInput, setRevisionTargetInput] = useState('')
-  const [revisionReason, setRevisionReason] = useState('Operational adjustment after recent warehouse audit cycle.')
+  const [revisionReason, setRevisionReason] = useState(isRealMode ? '' : 'Operational adjustment after recent warehouse audit cycle.')
   const [submittingRevision, setSubmittingRevision] = useState(false)
+  const openRevision = (definition: KpiDefinition) => {
+    if (isRealMode) {
+      setRevisionTargetInput(String(definition.targetValue))
+      setRevisionReason('')
+    }
+    setEditingKpi(definition)
+  }
+  const validRevision = revisionReason.trim() && revisionTargetInput.trim() &&
+    Number.isFinite(Number(revisionTargetInput)) && Number(revisionTargetInput) >= 0 &&
+    (editingKpi?.unit !== '%' || Number(revisionTargetInput) <= 100)
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
   // Real-mode state (keyed by filter so loading is derived without synchronous setState in useEffect)
-  const filterKey = `${filter.preset}|${filter.warehouseId}|${filter.customFrom}|${filter.customTo}`
+  const [retry, setRetry] = useState(0)
+  const filterKey = `${retry}|${filter.preset}|${filter.warehouseId}|${filter.customFrom}|${filter.customTo}`
   const [resolvedKey, setResolvedKey] = useState('')
   const [realError, setRealError] = useState('')
   const [realData, setRealData] = useState<ReturnType<typeof buildDemoDashboard> | null>(null)
-  const loading = appMode === 'real' && resolvedKey !== filterKey
+  const loading = isRealMode && resolvedKey !== filterKey
 
   const selectedZone = useMemo(() => {
     if (selectedDepartment === 'All') return null
     return zones.find((z) => z.id === selectedDepartment) || null
   }, [zones, selectedDepartment])
 
-  const { inputs, nearExpiryBatches } = useMemo(() => {
+  const demo = useMemo(() => {
+    if (isRealMode) return null
     if (!selectedZone) {
       return deriveManagerKpiInputs(products, requests, adjustments, zones, exceptions)
     }
@@ -103,16 +116,16 @@ export function KpiPage({
     )
     const deptExceptions = exceptions.filter((e) => e.zone === selectedZone.code)
     return deriveManagerKpiInputs(activeProducts, requests, deptAdjustments, [selectedZone], deptExceptions)
-  }, [selectedZone, products, requests, adjustments, zones, exceptions])
+  }, [isRealMode, selectedZone, products, requests, adjustments, zones, exceptions])
 
   useEffect(() => {
-    saveKpiDefinitions(definitions)
-  }, [definitions])
+    if (!isRealMode) saveKpiDefinitions(definitions)
+  }, [isRealMode, definitions])
 
   useEffect(() => {
-    if (appMode !== 'real') return
+    if (!isRealMode) return
     let cancelled = false
-    fetchRealKpiDashboard(authToken || '', filter)
+    fetchRealKpiDashboard(authToken || '', filter, () => { if (!cancelled) onExpired?.() })
       .then((res) => {
         if (!cancelled) {
           setRealData(res)
@@ -129,15 +142,15 @@ export function KpiPage({
     return () => {
       cancelled = true
     }
-  }, [authToken, filter, filterKey])
+  }, [authToken, filter, filterKey, isRealMode, onExpired])
 
-  const dashboard = useMemo(() => {
-    if (appMode === 'real' && realData) return realData
-    return buildDemoDashboard(definitions, inputs, filter, nearExpiryBatches)
-  }, [realData, definitions, inputs, filter, nearExpiryBatches])
+  const inputs = demo?.inputs
+  const dashboard = useMemo(() => demo
+    ? buildDemoDashboard(definitions, demo.inputs, filter, demo.nearExpiryBatches)
+    : realData, [demo, realData, definitions, filter])
 
   const filteredMetrics = useMemo(() => {
-    return dashboard.metrics.filter((m) => {
+    return (dashboard?.metrics ?? []).filter((m) => {
       const mCat = categoryFilter === 'All' || m.definition.category === categoryFilter
       const mStat = statusFilter === 'All' || m.status === statusFilter
       const q = searchQuery.trim().toLowerCase()
@@ -148,8 +161,15 @@ export function KpiPage({
         m.definition.description.toLowerCase().includes(q)
       return mCat && mStat && mSearch
     })
-  }, [dashboard.metrics, categoryFilter, statusFilter, searchQuery])
+  }, [dashboard, categoryFilter, statusFilter, searchQuery])
 
+  if (loading) return <p className="wm-notice-strip" role="status">Loading warehouse KPIs…</p>
+  if (!dashboard || realError) return <div className="wm-notice-strip" role="alert">
+    {realError || 'Warehouse KPIs are unavailable.'}
+    <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button>
+  </div>
+  const availableReports = isRealMode ? reportOptions.filter(option =>
+    !['stock_movement', 'wastage_and_shrinkage'].includes(option.value)) : reportOptions
   const activeAlerts = dashboard.alerts.filter((a) => !acknowledgedIds.includes(a.id))
   const achievedCount = dashboard.metrics.filter((m) => m.status === 'target_achieved').length
   const attentionCount = dashboard.metrics.filter(
@@ -186,7 +206,7 @@ export function KpiPage({
           AUREVIX Central Warehouse · KPI Management
         </span>
         <span className="wm-breadcrumb-right">
-          {appMode === 'demo' ? 'Demo Calculation Engine (Live State)' : 'Real Backend API Mode'}
+          {!isRealMode ? 'Demo Calculation Engine (Live State)' : 'Real Backend API Mode'}
         </span>
       </div>
 
@@ -207,7 +227,7 @@ export function KpiPage({
             onChange={(e) => setReportType(e.target.value as KpiReportType)}
             aria-label="Select KPI report type"
           >
-            {reportOptions.map((opt) => (
+            {availableReports.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
@@ -224,7 +244,11 @@ export function KpiPage({
         </div>
       </div>
 
-      {/* Period & Warehouse Filter Bar */}
+      {isRealMode ? (
+        <div className="wm-notice-strip">Current warehouse metrics · {dashboard.generatedAt}
+          <button className="wm-btn wm-btn--outline" onClick={() => setRetry(n => n + 1)}>Refresh KPIs</button>
+        </div>
+      ) : (
       <section className="wm-card" style={{ padding: '16px 20px' }}>
         <div className="wm-kpi-filter-row">
           <div className="wm-pill-tabs">
@@ -368,19 +392,8 @@ export function KpiPage({
         </div>
       </section>
 
-      {/* Real-mode Loading / Error / Unavailable Data Banner */}
-      {appMode === 'real' && loading && (
-        <div className="wm-notice-strip wm-notice-strip--blue">
-          <span>Loading live Warehouse KPI metrics from backend API…</span>
-        </div>
       )}
-      {appMode === 'real' && realError && (
-        <div className="wm-notice-strip" style={{ borderColor: 'var(--wm-red)', color: 'var(--wm-red)' }}>
-          <WarehouseIcon name="exceptions" size={16} />
-          <span>{realError}</span>
-        </div>
-      )}
-      {appMode === 'real' && !loading && !dashboard.dataSourceAvailable && (
+      {isRealMode && !loading && !dashboard.dataSourceAvailable && (
         <div className="wm-notice-strip wm-notice-strip--blue">
           <WarehouseIcon name="alert" size={16} />
           <span>
@@ -474,7 +487,7 @@ export function KpiPage({
           className={`wm-sop-tab-btn ${activeTab === 'analytics' ? 'active' : ''}`}
           onClick={() => setActiveTab('analytics')}
         >
-          Analytics & Charts (10)
+          {isRealMode ? 'Analytics & Charts' : 'Analytics & Charts (10)'}
         </button>
         <button
           type="button"
@@ -571,7 +584,7 @@ export function KpiPage({
                 <KpiCardItem
                   key={m.definition.id}
                   metric={m}
-                  onEdit={() => setEditingKpi(m.definition)}
+                  onEdit={() => openRevision(m.definition)}
                 />
               ))}
             </div>
@@ -580,7 +593,20 @@ export function KpiPage({
       )}
 
       {/* TAB 2: ANALYTICS & CHARTS (10 Visualizations) */}
-      {activeTab === 'analytics' && (
+      {activeTab === 'analytics' && isRealMode && (
+        <section className="wm-card">
+          <h3>Current target achievement</h3>
+          <p>Historical comparisons require dated KPI snapshots.</p>
+          {dashboard.metrics.filter(metric => metric.achievementPct !== null).map(metric =>
+            <div key={metric.definition.code} className="wm-callout-row">
+              <span>{metric.definition.name}</span>
+              <progress max="100" value={metric.achievementPct ?? 0} aria-label={metric.definition.name} />
+              <strong>{metric.achievementPct?.toFixed(1)}%</strong>
+            </div>
+          )}
+        </section>
+      )}
+      {activeTab === 'analytics' && !isRealMode && inputs && (
         <div className="wm-kpi-charts-grid">
           {/* 1. Warehouse Performance Trends */}
           <section className="wm-card">
@@ -919,7 +945,7 @@ export function KpiPage({
                         <button
                           type="button"
                           className="wm-btn wm-btn--outline wm-btn--xs"
-                          onClick={() => setEditingKpi(m.definition)}
+                          onClick={() => openRevision(m.definition)}
                         >
                           Audit Specs 🔒
                         </button>
@@ -956,7 +982,7 @@ export function KpiPage({
             {activeAlerts.length === 0 ? (
               <div className="wm-inline-review-card" style={{ textAlign: 'center', padding: '28px' }}>
                 <strong>All Warehouse KPI Alerts Cleared</strong>
-                <span className="wm-td-muted">No unacknowledged KPI threshold breaches right now.</span>
+                <span className="wm-td-muted">{isRealMode ? 'No KPI alerts provided by the service.' : 'No unacknowledged KPI threshold breaches right now.'}</span>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -978,7 +1004,7 @@ export function KpiPage({
                       <button
                         type="button"
                         className="wm-btn wm-btn--outline wm-btn--xs"
-                        onClick={() => setAcknowledgedIds((prev) => [...prev, al.id])}
+                        disabled={isRealMode} onClick={() => setAcknowledgedIds((prev) => [...prev, al.id])}
                       >
                         Acknowledge
                       </button>
@@ -999,10 +1025,10 @@ export function KpiPage({
           <section className="wm-card">
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Downloadable KPI Reports</h3>
-              <p>Export executive PDF or raw CSV files across all 8 warehouse KPI report domains.</p>
+              <p>Export executive PDF or raw CSV files across available warehouse KPI report domains.</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {reportOptions.map((rep) => (
+              {availableReports.map((rep) => (
                 <div
                   key={rep.value}
                   className="wm-inline-review-card"
@@ -1116,9 +1142,11 @@ export function KpiPage({
                 <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>PROPOSED NEW TARGET ({editingKpi.unit})</label>
                 <input
                   type="number"
-                  step="0.1"
+                  step="0.01"
+                  min={isRealMode ? 0 : undefined}
+                  max={isRealMode && editingKpi.unit === '%' ? 100 : undefined}
                   className="wm-input"
-                  value={revisionTargetInput || String(editingKpi.targetValue)}
+                  value={isRealMode ? revisionTargetInput : revisionTargetInput || String(editingKpi.targetValue)}
                   onChange={(e) => setRevisionTargetInput(e.target.value)}
                 />
               </div>
@@ -1127,6 +1155,7 @@ export function KpiPage({
                 <input
                   type="text"
                   className="wm-input"
+                  maxLength={500}
                   value={revisionReason}
                   onChange={(e) => setRevisionReason(e.target.value)}
                 />
@@ -1146,7 +1175,7 @@ export function KpiPage({
               <button
                 type="button"
                 className="wm-btn wm-btn--outline"
-                disabled={submittingRevision}
+                disabled={submittingRevision || (isRealMode && !validRevision)}
                 onClick={() => {
                   const requested = Number(revisionTargetInput || editingKpi.targetValue)
                   setSubmittingRevision(true)
@@ -1155,7 +1184,7 @@ export function KpiPage({
                     kpiName: editingKpi.name,
                     currentTarget: editingKpi.targetValue,
                     requestedTarget: Number.isFinite(requested) ? requested : editingKpi.targetValue,
-                    reason: revisionReason.trim() || 'Operational target review.',
+                    reason: isRealMode ? revisionReason.trim() : revisionReason.trim() || 'Operational target review.',
                   })
                     .then(() => {
                       setNotice({

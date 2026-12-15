@@ -38,8 +38,6 @@ public sealed class WarehouseWorkspaceService(
 
     public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct)
     {
-        await EnsureDevelopmentBaselineAsync(ct);
-
         var zones = await db.WarehouseZones
             .AsNoTracking()
             .Where(z => z.WarehouseCode == DefaultWarehouseCode)
@@ -190,8 +188,6 @@ public sealed class WarehouseWorkspaceService(
     public async Task<WarehouseShelfLocationDto> CreateShelfLocationAsync(
         CreateShelfLocationRequest request, string actorUsername, CancellationToken ct)
     {
-        await EnsureDevelopmentBaselineAsync(ct);
-
         var locationCode = request.LocationCode.Trim().ToUpperInvariant();
         var normalizedLocationCode = locationCode;
         var normZoneCode = NormalizeZoneLookup(request.ZoneCode);
@@ -322,8 +318,6 @@ public sealed class WarehouseWorkspaceService(
     public async Task<WarehouseStockItemDto> UpdateStockAsync(
         string sku, UpdateWarehouseStockRequest request, string actorUsername, CancellationToken ct)
     {
-        await EnsureDevelopmentBaselineAsync(ct);
-
         var normalizedSku = sku.Trim().ToUpperInvariant();
         var item = await db.WarehouseStockItems
             .Include(i => i.Zone)
@@ -447,12 +441,12 @@ public sealed class WarehouseWorkspaceService(
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task EnsureDevelopmentBaselineAsync(CancellationToken ct)
+    public bool CanBootstrapLocally()
     {
-        if (environment.IsDevelopment())
-        {
-            await EnsureBaselineSeededAsync(ct);
-        }
+        if (!environment.IsDevelopment()) return false;
+        if (!db.Database.IsNpgsql()) return db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite";
+        var host = new Npgsql.NpgsqlConnectionStringBuilder(db.Database.GetConnectionString()).Host;
+        return host is "localhost" or "127.0.0.1" or "::1";
     }
 
     private static string NormalizeZoneLookup(string raw)

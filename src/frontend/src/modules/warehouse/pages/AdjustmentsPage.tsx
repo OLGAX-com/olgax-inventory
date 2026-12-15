@@ -17,10 +17,10 @@ export function AdjustmentsPage() {
 
   // Regular supply adjustment form state (bottom card in Figma 732:2994)
   const [supplySku, setSupplySku] = useState(products[2]?.sku || products[0]?.sku || '')
-  const [proposedQty, setProposedQty] = useState('250')
+  const [proposedQty, setProposedQty] = useState(isRealMode ? '' : '250')
   const [deliveryFreq, setDeliveryFreq] = useState('Weekly')
-  const [effectiveDate, setEffectiveDate] = useState('01 Jul 2026')
-  const [supplyReason, setSupplyReason] = useState('Higher demand in summer replenishment cycle')
+  const [effectiveDate, setEffectiveDate] = useState(isRealMode ? '' : '01 Jul 2026')
+  const [supplyReason, setSupplyReason] = useState(isRealMode ? '' : 'Higher demand in summer replenishment cycle')
   const [demoSupplyRequests, setDemoSupplyRequests] = useState([
     { id: 'SUP-2026-014', product: 'White Sugar 1kg · SKU-SUG', current: '200 units', requested: '250 units', status: 'Pending Review' },
     { id: 'SUP-2026-012', product: 'Zesta Tea 200g · SKU-TEA', current: '150 units', requested: '120 units', status: 'Approved / Scheduled' },
@@ -47,16 +47,16 @@ export function AdjustmentsPage() {
   const approvedCount = adjustments.filter((a) => a.status === 'Approved').length
   const rejectedCount = adjustments.filter((a) => a.status === 'Rejected').length
 
-  const handleApprove = (adj: StockAdjustment) => {
-    approveStockAdjustment(adj.id)
+  const handleApprove = async (adj: StockAdjustment) => {
+    if (await approveStockAdjustment(adj.id) === false) return
     setConfirmNotice({
       title: 'Stock Adjustment Approved',
       desc: `Inventory ledger updated for ${adj.product} (${adj.recordedQty} → ${adj.countedQty} units).`,
     })
   }
 
-  const handleReject = (adj: StockAdjustment) => {
-    rejectStockAdjustment(adj.id)
+  const handleReject = async (adj: StockAdjustment) => {
+    if (await rejectStockAdjustment(adj.id) === false) return
     setRejectReason('')
     setConfirmNotice({
       title: 'Adjustment Rejected',
@@ -66,22 +66,23 @@ export function AdjustmentsPage() {
 
   const handleCreateSupplyRequest = (e: React.FormEvent) => {
     e.preventDefault()
-    const prod = products.find((p) => p.sku === supplySku) || products[0]
+    const prod = products.find((p) => p.sku === supplySku) || (isRealMode ? undefined : products[0])
     const productSummary = `${prod?.name || supplySku} · ${prod?.sku || supplySku}`
     if (isRealMode) {
+      if (!prod || !supplyReason.trim() || !Number.isInteger(Number(proposedQty)) || Number(proposedQty) < 1) return
       void createSupplyAdjustment({
         product: productSummary,
-        currentQty: prod ? `${prod.stock} units` : '200 units',
+        currentQty: `${prod.stock} units`,
         requestedQty: `${proposedQty} units`,
         deliveryFrequency: deliveryFreq,
         effectiveDate,
         reason: supplyReason,
       }).then(() => {
         setConfirmNotice({
-          title: 'Supply Adjustment Routed',
-          desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request for ${productSummary} to Purchasing Manager.`,
+          title: 'Supply Adjustment Recorded',
+          desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request for ${productSummary} for review.`,
         })
-      })
+      }).catch(() => { /* Provider shows the rejected submission. */ })
       return
     }
     const nextId = `SUP-2026-0${15 + demoSupplyRequests.length}`
@@ -96,8 +97,8 @@ export function AdjustmentsPage() {
       ...prev,
     ])
     setConfirmNotice({
-      title: 'Supply Adjustment Routed',
-      desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request (${nextId}) to Purchasing Manager.`,
+      title: 'Supply Adjustment Recorded',
+      desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request (${nextId}) for review.`,
     })
   }
 
@@ -110,7 +111,7 @@ export function AdjustmentsPage() {
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
       </div>
 
       <div className="wm-page-header">
@@ -140,7 +141,7 @@ export function AdjustmentsPage() {
             <img src="/figma-assets/warehouse/kpi-pending-req.svg" alt="" className="wm-metric-figma-icon" />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String(pendingCount + 6).padStart(2, '0')}</span>
+            <span className="wm-metric-val">{String((isRealMode ? pendingCount : pendingCount + 6)).padStart(2, '0')}</span>
           </div>
           <span className="wm-metric-foot">Awaiting manager approval</span>
         </div>
@@ -151,7 +152,7 @@ export function AdjustmentsPage() {
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String(approvedCount + 10).padStart(2, '0')}</span>
+            <span className="wm-metric-val">{String((isRealMode ? approvedCount : approvedCount + 10)).padStart(2, '0')}</span>
           </div>
           <span className="wm-metric-foot">Recorded stock updated</span>
         </div>
@@ -162,7 +163,7 @@ export function AdjustmentsPage() {
             <span className="wm-metric-svg-icon wm-metric-svg-icon--amber"><WarehouseIcon name="exceptions" size={22} /></span>
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String(rejectedCount + 2).padStart(2, '0')}</span>
+            <span className="wm-metric-val">{String((isRealMode ? rejectedCount : rejectedCount + 2)).padStart(2, '0')}</span>
           </div>
           <span className="wm-metric-foot">Recorded stock unchanged</span>
         </div>
@@ -173,7 +174,7 @@ export function AdjustmentsPage() {
             <img src="/figma-assets/warehouse/kpi-out-stock.svg" alt="" className="wm-metric-figma-icon" />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">05</span>
+            <span className="wm-metric-val">{isRealMode ? supplyAdjustments.filter(row => row.status === 'Pending Review').length : '05'}</span>
           </div>
           <span className="wm-metric-foot">Pending Purchasing Manager review</span>
         </div>
@@ -250,6 +251,7 @@ export function AdjustmentsPage() {
               </tr>
             </thead>
             <tbody>
+              {isRealMode && filtered.length === 0 && <tr><td className="wm-empty-cell" colSpan={7}>No stock adjustments match this view.</td></tr>}
               {filtered.map((adj) => (
                 <tr
                   key={adj.id}
@@ -369,6 +371,7 @@ export function AdjustmentsPage() {
                   <input
                     type="text"
                     className="wm-input"
+                    hidden={isRealMode}
                     placeholder="Enter rejection reason"
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
@@ -415,14 +418,16 @@ export function AdjustmentsPage() {
               </select>
             </div>
             <div className="wm-field">
-              <label>Existing Regular Quantity</label>
-              <input className="wm-input wm-input--disabled" value="200 units" readOnly />
+              <label>{isRealMode ? 'Current stock' : 'Existing Regular Quantity'}</label>
+              <input className="wm-input wm-input--disabled" value={isRealMode ? String(products.find(p => p.sku === supplySku)?.stock ?? '—') : '200 units'} readOnly />
             </div>
             <div className="wm-field">
               <label>Proposed Regular Quantity</label>
               <input
                 type="number"
                 className="wm-input"
+                required={isRealMode}
+                min={isRealMode ? 1 : undefined}
                 value={proposedQty}
                 onChange={(e) => setProposedQty(e.target.value)}
               />
@@ -439,6 +444,7 @@ export function AdjustmentsPage() {
               <label>Effective Delivery Date</label>
               <input
                 className="wm-input"
+                type={isRealMode ? 'date' : 'text'}
                 value={effectiveDate}
                 onChange={(e) => setEffectiveDate(e.target.value)}
               />
@@ -447,6 +453,8 @@ export function AdjustmentsPage() {
               <label>Reason</label>
               <input
                 className="wm-input"
+                required={isRealMode}
+                maxLength={500}
                 value={supplyReason}
                 onChange={(e) => setSupplyReason(e.target.value)}
               />
@@ -457,7 +465,8 @@ export function AdjustmentsPage() {
             <span className="wm-td-muted">
               Changes affect future replenishment schedules only; current warehouse stock is unchanged.
             </span>
-            <button type="submit" className="wm-btn wm-btn--primary wm-btn--sm">
+            <button type="submit" className="wm-btn wm-btn--primary wm-btn--sm"
+              disabled={isRealMode && (!products.some(p => p.sku === supplySku) || !supplyReason.trim())}>
               Send Supply Request
             </button>
           </div>
@@ -475,6 +484,7 @@ export function AdjustmentsPage() {
               </tr>
             </thead>
             <tbody>
+              {isRealMode && visibleSupplyRequests.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No supply requests match this view.</td></tr>}
               {visibleSupplyRequests.map((sr) => (
                 <tr key={sr.id}>
                   <td><strong>{sr.id}</strong></td>

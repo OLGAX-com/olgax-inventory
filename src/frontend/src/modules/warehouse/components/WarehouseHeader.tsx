@@ -19,7 +19,7 @@ export function WarehouseHeader({
   onMenuClick: () => void
 }) {
   const {
-    profile,
+    profile, isRealMode, updatePreferences,
     products,
     notifications,
     unreadNotificationsCount,
@@ -152,9 +152,7 @@ export function WarehouseHeader({
             aria-label="View notifications"
           >
             <WarehouseIcon name="bell" size={21} />
-            <span className="wm-badge-unread">
-              {unreadNotificationsCount > 0 ? unreadNotificationsCount : 3}
-            </span>
+            {unreadNotificationsCount > 0 && <span className="wm-badge-unread">{unreadNotificationsCount}</span>}
           </button>
 
           {notifOpen && (
@@ -223,7 +221,11 @@ export function WarehouseHeader({
         <button
           type="button"
           className="wm-icon-btn"
-          onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+          onClick={() => {
+            const next = theme === 'dark' ? 'light' : 'dark'
+            if (isRealMode) void updatePreferences({ themePreference: next }).catch(() => { /* Provider shows the error. */ })
+            else onThemeChange(next)
+          }}
           aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
         >

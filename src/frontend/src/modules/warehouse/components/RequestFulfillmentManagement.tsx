@@ -8,7 +8,7 @@ import {
 
 export function RequestFulfillmentManagement() {
   const {
-    requests,
+    requests, isRealMode,
     staff,
     pickingTasks,
     approveBranchRequest,
@@ -68,7 +68,7 @@ export function RequestFulfillmentManagement() {
   const completedCount = pickingTasks.filter((t) => t.status === 'Completed').length
 
   // Departments list for filter
-  const departments = [
+  const departments = isRealMode ? ['All', ...new Set(pickingTasks.map(t => t.department).filter(Boolean))] : [
     'All',
     'Zone A · Vegetables & Produce',
     'Zone B · Meat & Poultry',
@@ -102,7 +102,8 @@ export function RequestFulfillmentManagement() {
       }
 
       // Department filter
-      if (departmentFilter !== 'All' && !task.department.includes(departmentFilter.slice(0, 6))) {
+      if (departmentFilter !== 'All' && (isRealMode
+        ? task.department !== departmentFilter : !task.department.includes(departmentFilter.slice(0, 6)))) {
         return false
       }
 
@@ -128,7 +129,7 @@ export function RequestFulfillmentManagement() {
 
       return true
     })
-  }, [pickingTasks, activeTab, departmentFilter, statusFilter, searchQuery])
+  }, [pickingTasks, activeTab, departmentFilter, statusFilter, searchQuery, isRealMode])
 
   // Incoming Requests
   const incomingRequests = useMemo(() => {
@@ -148,13 +149,15 @@ export function RequestFulfillmentManagement() {
     setScanMessage(null)
   }
 
-  const handleSimulateScan = (overrideBarcode?: string) => {
+  const handleVerifyBarcode = (overrideBarcode?: string) => {
     if (!scanningTask) return
-    const code = overrideBarcode || scanningTask.barcode
+    const code = isRealMode ? scannedBarcode.trim() : overrideBarcode || scanningTask.barcode
     setScannedBarcode(code)
 
     // FEFO check & expiration check
-    const isExpired = new Date(scanningTask.expiryDate).getTime() < new Date().getTime()
+    const isExpired = isRealMode
+      ? Boolean(scanningTask.expiryDate && scanningTask.expiryDate < new Date().toISOString().slice(0, 10))
+      : new Date(scanningTask.expiryDate).getTime() < Date.now()
     if (isExpired) {
       setScanMessage({
         tone: 'red',
@@ -166,7 +169,7 @@ export function RequestFulfillmentManagement() {
     if (code === scanningTask.barcode) {
       setScanMessage({
         tone: 'green',
-        text: `Barcode verified: ${code} · Batch ${scanningTask.batchNumber} adheres to FIFO / FEFO rules (Earliest expiry).`,
+        text: `Barcode verified: ${code} · Batch ${scanningTask.batchNumber || 'not recorded'}.`,
       })
     } else {
       setScanMessage({
@@ -176,13 +179,13 @@ export function RequestFulfillmentManagement() {
     }
   }
 
-  const handleConfirmScan = () => {
+  const handleConfirmScan = async () => {
     if (!scanningTask) return
-    if (scanQty <= 0) {
+    if (!Number.isInteger(scanQty) || scanQty <= 0 || scanQty > scanningTask.remainingQty) {
       alert('Please enter a valid picked quantity.')
       return
     }
-    confirmPickedQty(scanningTask.id, scanningTask.pickedQty + scanQty)
+    if (await confirmPickedQty(scanningTask.id, scanningTask.pickedQty + scanQty) === false) return
     setActionSuccessNotice(
       `Confirmed picking of ${scanQty} units of ${scanningTask.productName} for ${scanningTask.id}.`
     )
@@ -190,10 +193,10 @@ export function RequestFulfillmentManagement() {
   }
 
   // Discrepancy handler
-  const handleReportDiscrepancySubmit = () => {
+  const handleReportDiscrepancySubmit = async () => {
     if (!discrepancyTask) return
     const fullNote = `${discrepancyReason} (${discrepancySeverity} severity): ${discrepancyNote.trim() || 'Variance detected during picking inspection.'}`
-    reportPickingDiscrepancy(discrepancyTask.id, fullNote)
+    if (await reportPickingDiscrepancy(discrepancyTask.id, fullNote) === false) return
     setActionSuccessNotice(
       `Discrepancy reported for ${discrepancyTask.productName} (${discrepancyTask.id}). Flagged for quality inspection.`
     )
@@ -202,9 +205,9 @@ export function RequestFulfillmentManagement() {
   }
 
   // Assign staff handler
-  const handleAssignStaffSubmit = () => {
+  const handleAssignStaffSubmit = async () => {
     if (!assigningTask || !selectedStaffName) return
-    assignPickingStaff(assigningTask.id, selectedStaffName)
+    if (await assignPickingStaff(assigningTask.id, selectedStaffName) === false) return
     setActionSuccessNotice(`Assigned ${selectedStaffName} to ${assigningTask.id}.`)
     setAssigningTask(null)
     setSelectedStaffName('')
@@ -355,14 +358,14 @@ export function RequestFulfillmentManagement() {
                       </td>
                       <td>{req.destinationBay}</td>
                       <td>
-                        <span className="wm-fefo-badge wm-fefo-badge--ok">Available in Staging</span>
+                        <span className="wm-fefo-badge wm-fefo-badge--ok">{isRealMode ? 'Pending review' : 'Available in Staging'}</span>
                       </td>
                       <td>
                         <button
                           type="button"
                           className="wm-btn wm-btn--primary wm-btn--xs"
-                          onClick={() => {
-                            approveBranchRequest(req.id)
+                          onClick={async () => {
+                            if (await approveBranchRequest(req.id) === false) return
                             setActionSuccessNotice(
                               `Approved ${req.id} for ${req.branchName} and created picking list tasks.`
                             )
@@ -457,8 +460,8 @@ export function RequestFulfillmentManagement() {
                             <button
                               type="button"
                               className="wm-btn wm-btn--primary wm-btn--xs"
-                              onClick={() => {
-                                createPickingList(req.id)
+                              onClick={async () => {
+                                if (await createPickingList(req.id) === false) return
                                 setActionSuccessNotice(
                                   `Created Picking List for ${req.id}. Released to warehouse floor.`
                                 )
@@ -689,8 +692,8 @@ export function RequestFulfillmentManagement() {
                             <button
                               type="button"
                               className="wm-btn wm-btn--primary wm-btn--xs"
-                              onClick={() => {
-                                completePackingTask(task.id)
+                              onClick={async () => {
+                                if (await completePackingTask(task.id) === false) return
                                 setActionSuccessNotice(
                                   `Packing completed for ${task.productName} (${task.id}). Slip generated.`
                                 )
@@ -713,8 +716,8 @@ export function RequestFulfillmentManagement() {
                               <button
                                 type="button"
                                 className="wm-btn wm-btn--primary wm-btn--xs"
-                                onClick={() => {
-                                  markReadyForDispatch(task.id)
+                                onClick={async () => {
+                                  if (await markReadyForDispatch(task.id) === false) return
                                   setActionSuccessNotice(
                                     `Marked ${task.id} as Ready for Dispatch to ${task.branchName}.`
                                   )
@@ -729,8 +732,8 @@ export function RequestFulfillmentManagement() {
                             <button
                               type="button"
                               className="wm-btn wm-btn--outline wm-btn--xs"
-                              onClick={() => {
-                                startPickingTask(task.id)
+                              onClick={async () => {
+                                if (await startPickingTask(task.id) === false) return
                                 setActionSuccessNotice(
                                   `Cleared discrepancy hold for ${task.id}. Resumed picking.`
                                 )
@@ -787,7 +790,7 @@ export function RequestFulfillmentManagement() {
                   filteredTasks.map((task) => (
                     <tr key={task.id}>
                       <td>
-                        <strong>{task.packingSlipId || 'PSL-PENDING'}</strong>
+                        <strong>{task.packingSlipId || task.id}</strong>
                         <small className="wm-d-block wm-td-muted">Slip verified</small>
                       </td>
                       <td>
@@ -808,7 +811,7 @@ export function RequestFulfillmentManagement() {
                         </span>
                       </td>
                       <td>
-                        <strong>Dispatch Bay 02</strong>
+                        <strong>{isRealMode ? requests.find(r => r.id === task.requestId)?.destinationBay || '—' : 'Dispatch Bay 02'}</strong>
                         <small className="wm-d-block wm-td-muted">Truck Route #04</small>
                       </td>
                       <td>
@@ -824,8 +827,8 @@ export function RequestFulfillmentManagement() {
                           <button
                             type="button"
                             className="wm-btn wm-btn--primary wm-btn--xs"
-                            onClick={() => {
-                              completeFulfillmentTask(task.id)
+                            onClick={async () => {
+                              if (await completeFulfillmentTask(task.id) === false) return
                               setActionSuccessNotice(
                                 `Dispatched ${task.id} on delivery truck to ${task.branchName}.`
                               )
@@ -899,7 +902,7 @@ export function RequestFulfillmentManagement() {
                           className="wm-link-text-btn"
                           onClick={() => setPackingSlipTask(task)}
                         >
-                          {task.packingSlipId || 'PSL-COMPLETED'}
+                          {task.packingSlipId || task.id}
                         </button>
                       </td>
                       <td>
@@ -946,12 +949,12 @@ export function RequestFulfillmentManagement() {
             </div>
 
             {/* Simulated Optical Viewfinder */}
-            <div className="wm-scanner-viewfinder">
+            {isRealMode ? <p>Use a keyboard scanner or enter the barcode printed on the item.</p> : <div className="wm-scanner-viewfinder">
               <div className="wm-scanner-laser-line" />
               <div className="wm-scanner-target-corners" />
               <WarehouseIcon name="barcode" size={48} className="wm-scanner-watermark" />
               <span className="wm-scanner-hint-text">Position barcode within scanner frame</span>
-            </div>
+            </div>}
 
             {/* Product & FEFO Rule Card */}
             <div className="wm-scanner-info-card">
@@ -995,14 +998,14 @@ export function RequestFulfillmentManagement() {
                   className="wm-input"
                   placeholder="Enter or scan barcode…"
                   value={scannedBarcode}
-                  onChange={(e) => setScannedBarcode(e.target.value)}
+                  onChange={(e) => { setScannedBarcode(e.target.value); setScanMessage(null) }}
                 />
                 <button
                   type="button"
                   className="wm-btn wm-btn--outline"
-                  onClick={() => handleSimulateScan()}
+                  onClick={() => handleVerifyBarcode()}
                 >
-                  Simulate Laser Scan
+                  {isRealMode ? 'Verify barcode' : 'Simulate Laser Scan'}
                 </button>
               </div>
             </div>
@@ -1043,7 +1046,7 @@ export function RequestFulfillmentManagement() {
                 type="button"
                 className="wm-btn wm-btn--primary"
                 onClick={handleConfirmScan}
-                disabled={!scannedBarcode || scannedBarcode !== scanningTask.barcode}
+                disabled={!scannedBarcode || scannedBarcode !== scanningTask.barcode || (isRealMode && scanMessage?.tone !== 'green')}
               >
                 Confirm & Pick Units
               </button>
@@ -1171,7 +1174,7 @@ export function RequestFulfillmentManagement() {
             </div>
 
             <div className="wm-form-group">
-              <label>Select from Central Warehouse Staff (30 Existing Members)</label>
+              <label>Select from Central Warehouse Staff ({staff.length} members)</label>
               <select
                 className="wm-select"
                 value={selectedStaffName}
@@ -1228,11 +1231,11 @@ export function RequestFulfillmentManagement() {
               <div className="wm-slip-header">
                 <div>
                   <h2>AUREVIX LOGISTICS & WAREHOUSING</h2>
-                  <small>CENTRAL WAREHOUSE FACILITY (WH_001) · WELLAWATHTHA, COLOMBO</small>
+                  <small>{isRealMode ? 'CENTRAL WAREHOUSE (WH_001)' : 'CENTRAL WAREHOUSE FACILITY (WH_001) · WELLAWATHTHA, COLOMBO'}</small>
                 </div>
                 <div className="wm-slip-meta">
                   <strong className="wm-slip-id">
-                    {packingSlipTask.packingSlipId || 'PSL-1048-A'}
+                    {packingSlipTask.packingSlipId || packingSlipTask.id}
                   </strong>
                   <span>DATE: {new Date().toLocaleDateString()}</span>
                 </div>
@@ -1244,7 +1247,7 @@ export function RequestFulfillmentManagement() {
                   <strong>
                     {packingSlipTask.branchCode} — {packingSlipTask.branchName}
                   </strong>
-                  <span>Staging Bay: Dispatch Bay 02 · Route #04</span>
+                  <span>{isRealMode ? requests.find(r => r.id === packingSlipTask.requestId)?.destinationBay : 'Staging Bay: Dispatch Bay 02 · Route #04'}</span>
                 </div>
                 <div>
                   <span className="wm-slip-label">REQUISITION REF:</span>
@@ -1277,7 +1280,7 @@ export function RequestFulfillmentManagement() {
                     </td>
                     <td>{packingSlipTask.sku}</td>
                     <td>{packingSlipTask.batchNumber}</td>
-                    <td>{packingSlipTask.expiryDate} (FEFO ✓)</td>
+                    <td>{packingSlipTask.expiryDate || '—'}{!isRealMode && ' (FEFO ✓)'}</td>
                     <td>{packingSlipTask.storageLocation}</td>
                     <td>
                       <strong>{packingSlipTask.approvedQty} Units</strong>
@@ -1287,19 +1290,19 @@ export function RequestFulfillmentManagement() {
               </table>
 
               <div className="wm-slip-foot">
-                <div className="wm-slip-qr-box">
+                {!isRealMode && <div className="wm-slip-qr-box">
                   <WarehouseIcon name="qr" size={54} />
                   <small>Scan for Digital Consignment Trail</small>
-                </div>
+                </div>}
                 <div className="wm-slip-signatures">
                   <div className="wm-slip-sig-line">
-                    <span>Picked by: {packingSlipTask.assignedStaff}</span>
+                    <span>{isRealMode ? 'Assigned to' : 'Picked by'}: {packingSlipTask.assignedStaff || '—'}</span>
                   </div>
                   <div className="wm-slip-sig-line">
-                    <span>Packed by: Nimal Perera (Quality Lead)</span>
+                    <span>{isRealMode ? 'Packing signature' : 'Packed by: Nimal Perera (Quality Lead)'}</span>
                   </div>
                   <div className="wm-slip-sig-line">
-                    <span>Authorized by: Sahiru Sheyan (Warehouse Manager)</span>
+                    <span>{isRealMode ? 'Authorization signature' : 'Authorized by: Sahiru Sheyan (Warehouse Manager)'}</span>
                   </div>
                 </div>
               </div>
@@ -1317,7 +1320,7 @@ export function RequestFulfillmentManagement() {
                 type="button"
                 className="wm-btn wm-btn--primary"
                 onClick={() => {
-                  alert('Packing slip sent to thermal warehouse printer (Bay 02).')
+                  window.print()
                   setPackingSlipTask(null)
                 }}
               >

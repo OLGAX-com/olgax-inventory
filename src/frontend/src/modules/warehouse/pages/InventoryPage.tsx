@@ -55,7 +55,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
       </div>
 
       <div className="wm-page-header">
@@ -261,6 +261,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
               </tr>
             </thead>
             <tbody>
+              {isRealMode && pagedProducts.length === 0 && <tr><td className="wm-empty-cell" colSpan={7}>No inventory items match this view.</td></tr>}
               {pagedProducts.map((p) => (
                 <tr key={p.sku}>
                   <td>

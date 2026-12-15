@@ -416,8 +416,10 @@ export function buildDemoDashboard(
 
 export async function fetchRealKpiDashboard(
   token: string,
-  filter: KpiDateFilter
+  filter: KpiDateFilter,
+  onExpired?: () => void
 ): Promise<KpiDashboardResponse> {
+  if (!token) throw new Error('Sign in to load warehouse KPIs.')
   const params = new URLSearchParams({
     preset: filter.preset,
     warehouseId: filter.warehouseId,
@@ -431,6 +433,7 @@ export async function fetchRealKpiDashboard(
     },
   })
 
+  if (res.status === 401) onExpired?.()
   if (!res.ok) {
     throw new Error(`Warehouse KPI API responded with status ${res.status}.`)
   }
@@ -441,7 +444,7 @@ export function exportKpiReportCsv(
   reportType: KpiReportType,
   metrics: KpiComputedMetric[],
   trends: KpiTrendPoint[],
-  inputs: KpiOperationalInputs,
+  inputs: KpiOperationalInputs | undefined,
   warehouseLabel: string
 ): void {
   const rows: string[][] = []
@@ -457,7 +460,7 @@ export function exportKpiReportCsv(
   } else if (reportType === 'wastage_and_shrinkage') {
     rows.push(['Period', 'Wastage Value (LKR)', 'Expired Value (LKR)', 'Handled Value (LKR)'])
     trends.forEach((t) =>
-      rows.push([t.label, formatLkr(t.wastageLkr), formatLkr(t.expiredLkr), formatLkr(inputs.totalHandledInventoryValueLkr)])
+      rows.push([t.label, formatLkr(t.wastageLkr), formatLkr(t.expiredLkr), inputs ? formatLkr(inputs.totalHandledInventoryValueLkr) : '—'])
     )
   } else {
     const filtered =
@@ -489,7 +492,7 @@ export function exportKpiReportCsv(
   }
 
   const csvContent = rows
-    .map((r) => r.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(','))
+    .map((r) => r.map((cell) => `"${String(cell).replace(/^(\s*[=+\-@])/, "'$1").replaceAll('"', '""')}"`).join(','))
     .join('\n')
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -512,16 +515,17 @@ export function exportKpiReportPdf(
   const win = window.open('', '_blank', 'width=960,height=720')
   if (!win) return false
 
+  const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const rowsHtml = metrics
     .map(
       (m) => `
       <tr>
-        <td><strong>${m.definition.name}</strong><br/><small>${m.definition.formulaText}</small></td>
-        <td>${m.definition.category}</td>
-        <td>${formatKpiValue(m.currentValue, m.definition.unit)}</td>
-        <td>${formatKpiValue(m.definition.targetValue, m.definition.unit)}</td>
+        <td><strong>${escape(m.definition.name)}</strong><br/><small>${escape(m.definition.formulaText)}</small></td>
+        <td>${escape(m.definition.category)}</td>
+        <td>${escape(formatKpiValue(m.currentValue, m.definition.unit))}</td>
+        <td>${escape(formatKpiValue(m.definition.targetValue, m.definition.unit))}</td>
         <td>${m.achievementPct === null ? '—' : `${m.achievementPct.toFixed(1)}%`}</td>
-        <td>${m.statusLabel}</td>
+        <td>${escape(m.statusLabel)}</td>
       </tr>`
     )
     .join('')
@@ -543,7 +547,7 @@ export function exportKpiReportPdf(
 </head>
 <body>
   <h1>AUREVIX — ${reportType.replaceAll('_', ' ').toUpperCase()}</h1>
-  <p>${warehouseLabel} · Generated ${new Date().toLocaleString()}</p>
+  <p>${escape(warehouseLabel)} · Generated ${new Date().toLocaleString()}</p>
   <div class="score">Overall Warehouse Score: ${overallScore === null ? 'N/A' : `${overallScore.toFixed(1)}%`}</div>
   <table>
     <thead>

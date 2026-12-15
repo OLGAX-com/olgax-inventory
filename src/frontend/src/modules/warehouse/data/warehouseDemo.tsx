@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  warehouseService,
   type CreateShelfLocationInput,
   type GoodsReceiptApi,
   type InboundPurchaseOrderApi,
   type KpiRevisionRequestApi,
   type ReplenishmentRequestApi,
   type SupplyAdjustmentRequestApi,
-  type WarehouseFullWorkspaceApi,
-  type WarehouseOverviewApi,
   type WarehouseReportsApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
@@ -178,6 +175,7 @@ export type ManagerSopDeduction = {
 }
 
 export type WarehouseStaffMember = {
+  username?: string
   id: string
   name: string
   role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker'
@@ -190,9 +188,10 @@ export type WarehouseStaffMember = {
 }
 
 export type WarehouseAuditLog = {
+  createdAt?: string
   id: string
   timestamp: string
-  type: 'Receipt' | 'Dispatch' | 'Adjustment' | 'Relocation' | 'Exception'
+  type: 'Receipt' | 'Dispatch' | 'Adjustment' | 'Relocation' | 'Exception' | 'Profile' | 'Task' | 'KPI' | 'SOP' | 'Request'
   reference: string
   detail: string
   actor: string
@@ -228,6 +227,7 @@ export type WarehouseConversation = {
 }
 
 export type WarehouseManagerProfile = {
+  isActive?: boolean
   name: string
   displayName: string
   role: string
@@ -1239,6 +1239,9 @@ import { WarehouseContext } from './warehouseStore'
    STORE INTERFACE
    ======================================================== */
 
+// Demo commands complete synchronously. Real commands return false on rejection
+// so a dialog can retain its draft and suppress success feedback.
+type CommandResult = void | Promise<boolean>
 export type WarehouseStore = {
   profile: WarehouseManagerProfile
   products: WarehouseProduct[]
@@ -1273,28 +1276,28 @@ export type WarehouseStore = {
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
-  approveBranchRequest: (requestId: string) => void
-  rejectBranchRequest: (requestId: string, reason: string) => void
-  createStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'date' | 'status'>) => void
-  approveStockAdjustment: (adjId: string) => void
-  rejectStockAdjustment: (adjId: string) => void
-  resolveException: (excId: string, resolutionNotes: string) => void
-  addExceptionNote: (excId: string, note: string) => void
-  submitSopRestorationSignoff: (deductionId: string) => void
-  sendChatMessage: (conversationId: string, text: string) => void
+  approveBranchRequest: (requestId: string) => CommandResult
+  rejectBranchRequest: (requestId: string, reason: string) => CommandResult
+  createStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'date' | 'status'>) => CommandResult
+  approveStockAdjustment: (adjId: string) => CommandResult
+  rejectStockAdjustment: (adjId: string) => CommandResult
+  resolveException: (excId: string, resolutionNotes: string) => CommandResult
+  addExceptionNote: (excId: string, note: string) => CommandResult
+  submitSopRestorationSignoff: (deductionId: string) => CommandResult
+  sendChatMessage: (conversationId: string, text: string) => CommandResult
   startNewChat: (name: string, username: string, role: string) => string
-  markAllNotificationsRead: () => void
-  dismissNotification: (id: string) => void
-  createPickingList: (requestId: string, assignedStaff?: string) => void
-  assignPickingStaff: (taskId: string, staffName: string) => void
-  startPickingTask: (taskId: string) => void
-  confirmPickedQty: (taskId: string, qty: number) => void
-  reportPickingDiscrepancy: (taskId: string, note: string) => void
-  verifyPickingTask: (taskId: string) => void
-  startPackingTask: (taskId: string) => void
-  completePackingTask: (taskId: string) => void
-  markReadyForDispatch: (taskId: string) => void
-  completeFulfillmentTask: (taskId: string) => void
+  markAllNotificationsRead: () => CommandResult
+  dismissNotification: (id: string) => CommandResult
+  createPickingList: (requestId: string, assignedStaff?: string) => CommandResult
+  assignPickingStaff: (taskId: string, staffName: string) => CommandResult
+  startPickingTask: (taskId: string) => CommandResult
+  confirmPickedQty: (taskId: string, qty: number) => CommandResult
+  reportPickingDiscrepancy: (taskId: string, note: string) => CommandResult
+  verifyPickingTask: (taskId: string) => CommandResult
+  startPackingTask: (taskId: string) => CommandResult
+  completePackingTask: (taskId: string) => CommandResult
+  markReadyForDispatch: (taskId: string) => CommandResult
+  completeFulfillmentTask: (taskId: string) => CommandResult
   fetchReports: (params: { period?: string; reportType?: string; category?: string }) => Promise<WarehouseReportsApi | null>
   createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
   receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
@@ -1315,143 +1318,42 @@ const initialShelfRows: WarehouseShelfRow[] = [
   { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'Zone I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I02', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
 ]
 
-function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
-  return overview.zones.map((z) => ({
-    id: z.id,
-    name: z.name,
-    code: z.code,
-    category: z.category,
-    totalCapacity: z.totalCapacity,
-    occupiedPallets: z.occupiedPallets,
-    capacityPercent: z.capacityPercent,
-    temperature: z.temperature,
-    aisles: z.aisles,
-    assignedStaff: z.assignedStaff,
-    status: z.status,
-    description: z.description,
-    emoji: z.emoji,
-    totalShelves: z.totalShelves,
-    occupiedShelves: z.occupiedShelves,
-    availableShelves: z.availableShelves,
-  }))
-}
-
-function mapOverviewToProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
-  return overview.inventory.map((i) => ({
-    sku: i.sku,
-    name: i.name,
-    category: i.category,
-    zone: i.zoneName,
-    rack: i.rack,
-    bin: i.bin,
-    stock: i.stockQty,
-    reorder: i.reorderLevel,
-    batch: i.batchNumber,
-    expiry: i.expiryDate,
-    unitPrice: i.unitPriceFormatted,
-    status: i.managerStatus,
-  }))
-}
-
-function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow[] {
-  return overview.shelfLocations.map((s) => ({
-    id: s.locationCode,
-    locationCode: s.locationCode,
-    zoneId: s.zoneId,
-    zoneCode: s.zoneCode,
-    zoneName: s.zoneName,
-    zoneCategory: s.zoneCategory,
-    rack: s.rack,
-    shelf: s.shelf,
-    bin: s.bin,
-    product: s.assignedProductSummary,
-    sku: s.assignedSkuSummary,
-    status: s.status,
-    staff: s.assignedStaff,
-    version: s.version,
-  }))
-}
-
-function mapOverviewToLogs(overview: WarehouseOverviewApi): WarehouseAuditLog[] {
-  return overview.recentLogs.map((l) => {
-    const validType: WarehouseAuditLog['type'] =
-      l.type === 'Receipt' ||
-      l.type === 'Dispatch' ||
-      l.type === 'Adjustment' ||
-      l.type === 'Relocation' ||
-      l.type === 'Exception'
-        ? l.type
-        : 'Relocation'
-    return {
-      id: l.id,
-      timestamp: new Date(l.createdAtUtc).toLocaleString(),
-      type: validType,
-      reference: l.reference,
-      detail: l.detail,
-      actor: l.actor,
-      location: l.location,
-    }
-  })
-}
-
 export function WarehouseProvider({
   username = 'demo.pasindu',
-  authToken,
-  onThemeSync,
-  onPasswordChanged,
-  onExpired,
   children,
 }: {
   username?: string
-  authToken?: string
-  onThemeSync?: (theme: 'light' | 'dark') => void
-  onPasswordChanged?: () => void
-  onExpired?: () => void
   children: ReactNode
 }) {
-  const isRealMode = Boolean(authToken)
   const prefix = `aurevix-wm-v2-${username}-`
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
-  const [profile, setProfile] = useState<WarehouseManagerProfile>(() =>
-    isRealMode
-      ? {
-          ...initialProfile,
-          name: username,
-          displayName: username,
-          email: `${username}@aurevix.com`,
-        }
-      : loadStorage(prefix + 'profile', initialProfile)
-  )
+  const [profile, setProfile] = useState<WarehouseManagerProfile>(() => loadStorage(prefix + 'profile', initialProfile))
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'products', initialProducts)
+    loadStorage(prefix + 'products', initialProducts)
   )
   const [requests, setRequests] = useState<BranchRequest[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'requests', initialRequests)
+    loadStorage(prefix + 'requests', initialRequests)
   )
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'adjustments', initialAdjustments)
+    loadStorage(prefix + 'adjustments', initialAdjustments)
   )
-  const [zones, setZones] = useState<StorageZone[]>(() => (isRealMode ? [] : initialZones))
+  const [zones] = useState<StorageZone[]>(() => (initialZones))
   const [shelfLocations, setShelfLocations] = useState<WarehouseShelfRow[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'shelves', initialShelfRows)
+    loadStorage(prefix + 'shelves', initialShelfRows)
   )
-  const [realSummary, setRealSummary] = useState<WarehouseSummaryApi | null>(null)
-  const [syncLoading, setSyncLoading] = useState<boolean>(isRealMode)
-  const [syncError, setSyncError] = useState<string>('')
   const [exceptions, setExceptions] = useState<WarehouseException[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'exceptions', initialExceptions)
+    loadStorage(prefix + 'exceptions', initialExceptions)
   )
-  const [sopScorecards, setSopScorecards] = useState<ManagerSopScorecard[]>(() => (isRealMode ? [] : initialSopScorecards))
+  const [sopScorecards] = useState<ManagerSopScorecard[]>(() => (initialSopScorecards))
   const [sopDeductions, setSopDeductions] = useState<ManagerSopDeduction[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'sop-deductions', initialSopDeductions)
+    loadStorage(prefix + 'sop-deductions', initialSopDeductions)
   )
-  const [staff, setStaff] = useState<WarehouseStaffMember[]>(() => (isRealMode ? [] : initialStaff))
+  const [staff] = useState<WarehouseStaffMember[]>(() => (initialStaff))
   const [logs, setLogs] = useState<WarehouseAuditLog[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'logs', initialLogs)
+    loadStorage(prefix + 'logs', initialLogs)
   )
   const [notifications, setNotifications] = useState<WarehouseNotification[]>(() => {
-    if (isRealMode) return []
     const loaded = loadStorage(prefix + 'notifications', initialNotifications)
     const unread = loaded.filter((n: WarehouseNotification) => !n.read).length
     if (unread < 3) {
@@ -1460,189 +1362,18 @@ export function WarehouseProvider({
     return loaded
   })
   const [conversations, setConversations] = useState<WarehouseConversation[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'conversations', initialConversations)
+    loadStorage(prefix + 'conversations', initialConversations)
   )
   const [pickingTasks, setPickingTasks] = useState<PickingTask[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'picking-tasks', initialPickingTasks)
+    loadStorage(prefix + 'picking-tasks', initialPickingTasks)
   )
   const [replenishments, setReplenishments] = useState<ReplenishmentRequestApi[]>([])
   const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceiptApi[]>([])
-  const [inboundPurchaseOrders, setInboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
+  const [inboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
   const [kpiRevisionRequests, setKpiRevisionRequests] = useState<KpiRevisionRequestApi[]>([])
   const [supplyAdjustments, setSupplyAdjustments] = useState<SupplyAdjustmentRequestApi[]>([])
 
-  const applyOverview = useCallback((overview: WarehouseOverviewApi) => {
-    setRealSummary(overview.summary)
-    setZones(mapOverviewToZones(overview))
-    setProducts(mapOverviewToProducts(overview))
-    setShelfLocations(mapOverviewToShelves(overview))
-    setLogs(mapOverviewToLogs(overview))
-  }, [])
-
-  const applyFullWorkspace = useCallback((ws: WarehouseFullWorkspaceApi) => {
-    applyOverview(ws.overview)
-    setRequests(ws.requests)
-    setPickingTasks(ws.pickingTasks)
-    setReplenishments(ws.replenishments ?? [])
-    setGoodsReceipts(ws.goodsReceipts ?? [])
-    setInboundPurchaseOrders(ws.inboundPurchaseOrders ?? [])
-    setKpiRevisionRequests(ws.kpiRevisionRequests ?? [])
-    setSupplyAdjustments(ws.supplyAdjustments ?? [])
-    setAdjustments(ws.adjustments)
-    setExceptions(
-      ws.exceptions.map((e) => ({
-        id: e.id,
-        sku: e.sku,
-        product: e.product,
-        zone: e.zone,
-        type: (e.type as WarehouseException['type']) || 'Damaged in transit',
-        severity: e.severity,
-        qty: e.qty,
-        reportedDate: e.reportedDate,
-        reportedBy: e.reportedBy,
-        status: e.managerStatus,
-        notes: e.notes,
-        actionRequired: e.actionRequired,
-      }))
-    )
-    setSopScorecards(
-      ws.sopScorecards.map((s) => ({
-        department: s.department,
-        symbol: s.symbol,
-        score: s.score,
-        maxScore: s.maxScore,
-        status: s.status,
-        deductions: s.deductions,
-        restored: s.restored,
-        zones: s.zones,
-        keyFocus: s.keyFocus,
-      }))
-    )
-    setSopDeductions(
-      ws.sopFindings.map((f) => ({
-        id: f.id,
-        criterion: f.criterion,
-        department: f.department,
-        zone: f.zone,
-        marksDeducted: f.points,
-        status: f.managerStatus,
-        assignedStaff: f.assignedStaff,
-        evidenceNote: f.evidenceNote,
-      }))
-    )
-    setStaff(
-      ws.staff.map((m) => ({
-        id: m.id,
-        name: m.name,
-        role: m.role,
-        zone: m.zone,
-        shift: m.shift,
-        status: m.status,
-        phone: m.phone,
-        email: m.email,
-        completedTasks: m.completedTasks,
-      }))
-    )
-    setNotifications(
-      ws.notifications.map((n) => ({
-        id: n.id,
-        title: n.title,
-        detail: n.detail,
-        time: n.time,
-        tone: n.tone,
-        read: n.read,
-        page: n.page as WarehousePage | undefined,
-      }))
-    )
-    setConversations(
-      ws.conversations.map((c) => ({
-        id: c.id,
-        name: c.name,
-        username: c.username,
-        role: c.role,
-        initials: c.initials,
-        snippet: c.snippet,
-        online: c.online,
-        messages: c.messages.map((m) => ({
-          id: m.id,
-          from: m.from === 'me' ? 'me' : 'them',
-          text: m.body,
-          time: m.time,
-        })),
-      }))
-    )
-    setProfile({
-      name: ws.profile.displayName || username,
-      displayName: ws.profile.displayName || username,
-      role: 'Warehouse Manager',
-      employeeId: ws.profile.employeeId,
-      facility: ws.profile.facility,
-      facilityCode: ws.profile.facilityCode,
-      email: ws.profile.email,
-      phone: ws.profile.phone,
-      address: ws.profile.address,
-      joinedDate: ws.profile.joinedDate,
-      shiftHours: ws.profile.shiftHours,
-      photo: ws.profile.photo,
-    })
-    setNotificationsEnabled(ws.profile.notificationsEnabled ?? true)
-    if (onThemeSync && (ws.profile.themePreference === 'light' || ws.profile.themePreference === 'dark')) {
-      onThemeSync(ws.profile.themePreference)
-    }
-  }, [applyOverview, onThemeSync, username])
-
-  const refreshWarehouse = useCallback(async () => {
-    if (!authToken) return
-    setSyncLoading(true)
-    setSyncError('')
-    try {
-      const ws = await warehouseService.getFullWorkspace(authToken)
-      applyFullWorkspace(ws)
-    } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Unable to load warehouse data.')
-    } finally {
-      setSyncLoading(false)
-    }
-  }, [authToken, applyFullWorkspace])
-
   useEffect(() => {
-    if (!authToken) return
-    let cancelled = false
-    warehouseService
-      .getFullWorkspace(authToken)
-      .then((ws) => {
-        if (!cancelled) {
-          applyFullWorkspace(ws)
-          setSyncError('')
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSyncError(err instanceof Error ? err.message : 'Unable to load warehouse data.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setSyncLoading(false)
-        }
-      })
-    const intervalId = window.setInterval(() => {
-      if (cancelled || document.visibilityState !== 'visible') return
-      void warehouseService
-        .getFullWorkspace(authToken)
-        .then((ws) => {
-          if (!cancelled) applyFullWorkspace(ws)
-        })
-        .catch(() => { /* Silent background sync retry on next tick */ })
-    }, 15000)
-    return () => {
-      cancelled = true
-      window.clearInterval(intervalId)
-    }
-  }, [authToken, applyFullWorkspace])
-
-  useEffect(() => {
-    if (isRealMode) return
     try {
       window.localStorage.setItem(prefix + 'profile', JSON.stringify(profile))
       window.localStorage.setItem(prefix + 'products', JSON.stringify(products))
@@ -1658,7 +1389,7 @@ export function WarehouseProvider({
     } catch {
       /* ignore */
     }
-  }, [isRealMode, prefix, profile, products, requests, adjustments, shelfLocations, exceptions, sopDeductions, logs, notifications, conversations, pickingTasks])
+  }, [prefix, profile, products, requests, adjustments, shelfLocations, exceptions, sopDeductions, logs, notifications, conversations, pickingTasks])
 
   const unreadNotificationsCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -1686,22 +1417,17 @@ export function WarehouseProvider({
       inboundPurchaseOrders,
       kpiRevisionRequests,
       supplyAdjustments,
-      isRealMode,
-      realSummary,
+      isRealMode: false,
+      realSummary: null,
       shelfLocations,
-      syncLoading,
-      syncError,
+      syncLoading: false,
+      syncError: '',
       username,
       notificationsEnabled,
 
-      refreshWarehouse,
+      refreshWarehouse: async () => {},
 
       async addShelfLocation(input) {
-        if (authToken) {
-          await warehouseService.createShelfLocation(authToken, input)
-          await refreshWarehouse()
-          return
-        }
         const matchedZone = zones.find((z) => z.code === input.zoneCode || z.name.startsWith(input.zoneCode))
         const newRow: WarehouseShelfRow = {
           id: input.locationCode.trim() || 'C-R05-S02',
@@ -1721,29 +1447,6 @@ export function WarehouseProvider({
       },
 
       async updateProfile(draft) {
-        if (authToken) {
-          const parts = (draft.displayName || draft.name || username).trim().split(/\s+/)
-          await warehouseService.updateProfile(authToken, {
-            firstName: parts[0] || username,
-            middleName: '',
-            lastName: parts.slice(1).join(' '),
-            displayName: draft.displayName || draft.name || username,
-            email: draft.email,
-            phone: draft.phone,
-            address: draft.address,
-            city: 'Colombo',
-            province: 'Western province',
-            birth: '',
-            nic: '',
-            gender: '',
-            homeTown: '',
-            age: '',
-            photo: draft.photo,
-          })
-          setProfile(draft)
-          await refreshWarehouse()
-          return
-        }
         setProfile(draft)
       },
 
@@ -1751,30 +1454,13 @@ export function WarehouseProvider({
         if (typeof prefs.notificationsEnabled === 'boolean') {
           setNotificationsEnabled(prefs.notificationsEnabled)
         }
-        if (authToken) {
-          const updated = await warehouseService.updatePreferences(authToken, prefs)
-          setNotificationsEnabled(updated.notificationsEnabled ?? true)
-        }
       },
 
-      async changePassword(currentPassword, newPassword) {
-        if (!authToken) {
-          throw new Error('This Demo portal has no authenticated password service. No password was changed.')
-        }
-        const status = await warehouseService.changePassword(authToken, currentPassword, newPassword)
-        if (status === 'unauthorized') {
-          onExpired?.()
-          throw new Error('Your session expired. Sign in again.')
-        }
-        if (onPasswordChanged) onPasswordChanged()
-        else onExpired?.()
+      async changePassword() {
+        throw new Error('Password changes are unavailable in Demo mode.')
       },
 
       approveBranchRequest(requestId) {
-        if (authToken) {
-          void warehouseService.approveBranchRequest(authToken, requestId).then(() => refreshWarehouse())
-          return
-        }
         setRequests((prev) =>
           prev.map((r) => (r.id === requestId ? { ...r, status: 'Approved' } : r))
         )
@@ -1844,10 +1530,6 @@ export function WarehouseProvider({
       },
 
       createPickingList(requestId, assignedStaffName) {
-        if (authToken) {
-          void warehouseService.createPickingList(authToken, requestId, assignedStaffName).then(() => refreshWarehouse())
-          return
-        }
         const targetReq = requests.find((r) => r.id === requestId)
         if (!targetReq) return
         setPickingTasks((prev) => {
@@ -1882,30 +1564,18 @@ export function WarehouseProvider({
       },
 
       assignPickingStaff(taskId, staffName) {
-        if (authToken) {
-          void warehouseService.assignPickingStaff(authToken, taskId, staffName).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, assignedStaff: staffName } : t))
         )
       },
 
       startPickingTask(taskId) {
-        if (authToken) {
-          void warehouseService.startPickingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, status: 'In Progress' } : t))
         )
       },
 
       confirmPickedQty(taskId, qty) {
-        if (authToken) {
-          void warehouseService.confirmPickedQty(authToken, taskId, qty).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => {
             if (t.id !== taskId) return t
@@ -1925,10 +1595,6 @@ export function WarehouseProvider({
       },
 
       reportPickingDiscrepancy(taskId, note) {
-        if (authToken) {
-          void warehouseService.reportPickingDiscrepancy(authToken, taskId, note).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) =>
             t.id === taskId ? { ...t, status: 'Discrepancy', discrepancyNote: note } : t
@@ -1937,30 +1603,18 @@ export function WarehouseProvider({
       },
 
       verifyPickingTask(taskId) {
-        if (authToken) {
-          void warehouseService.verifyPickingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, status: 'Picked' } : t))
         )
       },
 
       startPackingTask(taskId) {
-        if (authToken) {
-          void warehouseService.startPackingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, status: 'Packing' } : t))
         )
       },
 
       completePackingTask(taskId) {
-        if (authToken) {
-          void warehouseService.completePackingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         const slipId = `PSL-${Date.now().toString().slice(-4)}`
         setPickingTasks((prev) =>
           prev.map((t) =>
@@ -1972,10 +1626,6 @@ export function WarehouseProvider({
       },
 
       markReadyForDispatch(taskId) {
-        if (authToken) {
-          void warehouseService.markReadyForDispatch(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) =>
             t.id === taskId ? { ...t, status: 'Ready for Dispatch' } : t
@@ -1984,10 +1634,6 @@ export function WarehouseProvider({
       },
 
       completeFulfillmentTask(taskId) {
-        if (authToken) {
-          void warehouseService.completeFulfillmentTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => {
             if (t.id !== taskId) return t
@@ -1997,30 +1643,12 @@ export function WarehouseProvider({
       },
 
       rejectBranchRequest(requestId, reason) {
-        if (authToken) {
-          void warehouseService.rejectBranchRequest(authToken, requestId, reason).then(() => refreshWarehouse())
-          return
-        }
         setRequests((prev) =>
           prev.map((r) => (r.id === requestId ? { ...r, status: 'Rejected', remarks: reason } : r))
         )
       },
 
       createStockAdjustment(adj) {
-        if (authToken) {
-          void warehouseService
-            .createAdjustment(authToken, {
-              sku: adj.sku,
-              product: adj.product,
-              location: adj.location,
-              recordedQty: adj.recordedQty,
-              countedQty: adj.countedQty,
-              reason: adj.reason,
-              reportedBy: adj.reportedBy,
-            })
-            .then(() => refreshWarehouse())
-          return
-        }
         const id = `ADJ-WH-${Date.now().toString().slice(-3)}`
         const date = 'Today · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         const record: StockAdjustment = { ...adj, id, date, status: 'Pending Review' }
@@ -2040,10 +1668,6 @@ export function WarehouseProvider({
       },
 
       approveStockAdjustment(adjId) {
-        if (authToken) {
-          void warehouseService.approveAdjustment(authToken, adjId).then(() => refreshWarehouse())
-          return
-        }
         setAdjustments((prev) =>
           prev.map((a) => (a.id === adjId ? { ...a, status: 'Approved' } : a))
         )
@@ -2066,20 +1690,12 @@ export function WarehouseProvider({
       },
 
       rejectStockAdjustment(adjId) {
-        if (authToken) {
-          void warehouseService.rejectAdjustment(authToken, adjId).then(() => refreshWarehouse())
-          return
-        }
         setAdjustments((prev) =>
           prev.map((a) => (a.id === adjId ? { ...a, status: 'Rejected' } : a))
         )
       },
 
       resolveException(excId, resolutionNotes) {
-        if (authToken) {
-          void warehouseService.resolveException(authToken, excId, resolutionNotes).then(() => refreshWarehouse())
-          return
-        }
         setExceptions((prev) =>
           prev.map((e) =>
             e.id === excId
@@ -2090,30 +1706,18 @@ export function WarehouseProvider({
       },
 
       addExceptionNote(excId, note) {
-        if (authToken) {
-          void warehouseService.addExceptionNote(authToken, excId, note).then(() => refreshWarehouse())
-          return
-        }
         setExceptions((prev) =>
           prev.map((e) => (e.id === excId ? { ...e, notes: e.notes + ' | ' + note } : e))
         )
       },
 
       submitSopRestorationSignoff(deductionId) {
-        if (authToken) {
-          void warehouseService.signOffSop(authToken, deductionId).then(() => refreshWarehouse())
-          return
-        }
         setSopDeductions((prev) =>
           prev.map((d) => (d.id === deductionId ? { ...d, status: 'Verified & Restored' } : d))
         )
       },
 
       sendChatMessage(conversationId, text) {
-        if (authToken) {
-          void warehouseService.sendChatMessage(authToken, conversationId, text).then(() => refreshWarehouse())
-          return
-        }
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setConversations((prev) =>
           prev.map((c) => {
@@ -2133,9 +1737,6 @@ export function WarehouseProvider({
         const id = username.replace('@', '').toLowerCase()
         const existing = conversations.find((c) => c.id === id)
         if (existing) return existing.id
-        if (authToken) {
-          void warehouseService.startChat(authToken, { name, username, role }).then(() => refreshWarehouse())
-        }
         const initials = name
           .split(' ')
           .map((w) => w[0])
@@ -2164,32 +1765,16 @@ export function WarehouseProvider({
       },
 
       markAllNotificationsRead() {
-        if (authToken) {
-          void warehouseService.readAllNotifications(authToken).then(() => refreshWarehouse())
-          return
-        }
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
       },
 
       dismissNotification(id) {
-        if (authToken) {
-          void warehouseService.dismissNotification(authToken, id).then(() => refreshWarehouse())
-          return
-        }
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
 
-      async fetchReports(params) {
-        if (!authToken) return null
-        return await warehouseService.getReports(authToken, params)
-      },
+      async fetchReports() { return null },
 
       async createReplenishmentRequest(payload) {
-        if (authToken) {
-          await warehouseService.createReplenishmentRequest(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         setReplenishments((prev) => [
           {
             id: `RPL-${2043 + prev.length}`,
@@ -2205,11 +1790,6 @@ export function WarehouseProvider({
       },
 
       async receiveInboundGoods(payload) {
-        if (authToken) {
-          await warehouseService.receiveInboundGoods(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         const total = payload.lines.reduce((s, l) => s + l.receivedQty, 0)
         setGoodsReceipts((prev) => [
           {
@@ -2227,11 +1807,6 @@ export function WarehouseProvider({
       },
 
       async createKpiRevisionRequest(payload) {
-        if (authToken) {
-          await warehouseService.createKpiRevisionRequest(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         setKpiRevisionRequests((prev) => [
           {
             id: `KPI-REQ-${Date.now()}`,
@@ -2249,11 +1824,6 @@ export function WarehouseProvider({
       },
 
       async createSupplyAdjustment(payload) {
-        if (authToken) {
-          await warehouseService.createSupplyAdjustment(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         setSupplyAdjustments((prev) => [
           {
             id: `SUP-2026-${String(15 + prev.length).padStart(3, '0')}`,
@@ -2270,14 +1840,9 @@ export function WarehouseProvider({
         ])
       },
 
-      async requestSopFollowUp() {
-        if (authToken) {
-          await warehouseService.requestSopFollowUp(authToken)
-          await refreshWarehouse()
-        }
-      },
+      async requestSopFollowUp() {},
     }),
-    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
+    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

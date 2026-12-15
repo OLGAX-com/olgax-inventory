@@ -49,14 +49,15 @@ export function ExceptionsPage() {
     setZoneFilter('All')
   }
 
-  const handleSaveNotes = () => {
+  const handleSaveNotes = async () => {
     if (!selectedExc) return
-    const text = noteInput.trim() || selectedExc.notes
-    addExceptionNote(selectedExc.id, text)
+    const text = noteInput.trim() || (isRealMode ? '' : selectedExc.notes)
+    if (!text) return
+    if (await addExceptionNote(selectedExc.id, text) === false) return
     setNoteInput('')
     setNotice({
       title: 'Investigation Notes Saved',
-      desc: `Updated investigation notes and next action ("${nextAction}") for ${selectedExc.id}.`,
+      desc: isRealMode ? 'Your note was saved.' : `Updated investigation notes and next action ("${nextAction}") for ${selectedExc.id}.`,
     })
   }
 
@@ -108,7 +109,7 @@ export function ExceptionsPage() {
               <WarehouseIcon name="clock" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{openCount + 9}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{(isRealMode ? openCount : openCount + 9)}</span></div>
           <span className="wm-metric-foot">Pending manager review or action</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
@@ -118,7 +119,7 @@ export function ExceptionsPage() {
               <WarehouseIcon name="alert" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(criticalCount + 2).padStart(2, '0')}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{String((isRealMode ? criticalCount : criticalCount + 2)).padStart(2, '0')}</span></div>
           <span className="wm-metric-foot">High-severity temperature or expiry</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
@@ -128,7 +129,7 @@ export function ExceptionsPage() {
               <WarehouseIcon name="check" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{resolvedCount + 25}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{(isRealMode ? resolvedCount : resolvedCount + 25)}</span></div>
           <span className="wm-metric-foot">Closed & approved investigations</span>
         </div>
       </div>
@@ -187,6 +188,7 @@ export function ExceptionsPage() {
               </tr>
             </thead>
             <tbody>
+              {isRealMode && filtered.length === 0 && <tr><td className="wm-empty-cell" colSpan={7}>No exceptions match this view.</td></tr>}
               {filtered.map((exc) => (
                 <tr
                   key={exc.id}
@@ -289,7 +291,7 @@ export function ExceptionsPage() {
                 <label>CASE STATUS</label>
                 <select
                   className="wm-select"
-                  value={caseStatus}
+                  disabled={isRealMode} value={isRealMode ? selectedExc.status : caseStatus}
                   onChange={(e) => setCaseStatus(e.target.value as 'Open' | 'Investigating' | 'Resolved')}
                 >
                   <option value="Investigating">Investigating</option>
@@ -301,7 +303,7 @@ export function ExceptionsPage() {
                 <label>NEXT ACTION</label>
                 <input
                   className="wm-input"
-                  value={nextAction}
+                  readOnly={isRealMode} value={isRealMode ? selectedExc.actionRequired : nextAction}
                   onChange={(e) => setNextAction(e.target.value)}
                 />
               </div>

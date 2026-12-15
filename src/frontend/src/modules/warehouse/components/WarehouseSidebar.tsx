@@ -1,3 +1,4 @@
+import { useWarehouse } from '../data/warehouseStore'
 import { useState } from 'react'
 import { WarehouseIcon } from './WarehouseIcons'
 import { warehouseNavigation } from './warehouseNav'
@@ -16,6 +17,7 @@ export function WarehouseSidebar({
   mobileOpen: boolean
   onMobileClose: () => void
 }) {
+  const { isRealMode } = useWarehouse()
   const [supportModalOpen, setSupportModalOpen] = useState(false)
 
   return (
@@ -114,7 +116,8 @@ export function WarehouseSidebar({
                 Central Warehouse Helpdesk & Escalation Line (WH_001)
               </p>
 
-              <div className="wm-support-details">
+              {isRealMode ? <p>For account or warehouse access issues, contact your administrator.
+                Use Private Chat to find an active colleague.</p> : <div className="wm-support-details">
                 <div className="wm-support-row">
                   <strong>IT Helpdesk:</strong> <span>support@aurevix.com</span>
                 </div>
@@ -127,7 +130,7 @@ export function WarehouseSidebar({
                 <div className="wm-support-row">
                   <strong>Shift Hours:</strong> <span>24/7 Operations Control Center</span>
                 </div>
-              </div>
+              </div>}
 
               <div className="wm-modal-btn-row">
                 <button

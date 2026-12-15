@@ -22,12 +22,12 @@ Use existing role shell/navigation and shared pages inside its content area. Sha
 | Admin | Existing Demo UI; shared Real API not wired into this route | Combined account page (shared settings account fields) | Shared; retains Admin password dialog | `admin/chat/SharedAdminChat.tsx`, `admin/AdminAccountSettings.tsx` |
 | Branch Manager | Shared Demo/Real | Shared Demo/Real; protected employment extension in Real | Shared Demo/Real; shared password form in Real | `branch/pages/ChatPage.tsx`, `branch/real/BranchChat.tsx`, `branch/pages/ProfilePage.tsx`, `branch/real/PersonalProfile.tsx`, `branch/pages/SettingsPage.tsx`, `branch/real/RealBranchSettings.tsx`, `branch/real/PasswordSettings.tsx` |
 | Branch Staff | Shared Demo/Real | Shared Demo/Real | Shared Demo/Real; shared password form in Real | `branchStaff/pages/Chat.tsx`, `branch/real/BranchChat.tsx`, `branchStaff/pages/Profile.tsx`, `branch/real/PersonalProfile.tsx`, `branchStaff/pages/Settings.tsx`, `branch/real/RealStaffSettings.tsx` |
-| Warehouse Manager | Shared Demo | Shared Demo | Shared Demo | `warehouse/pages/{ChatPage,ProfilePage,SettingsPage}.tsx` |
+| Warehouse Manager | Shared Demo/Real | Shared Demo/Real with protected employment fields | Shared Demo/Real with email verification and password change in Real | `warehouse/pages/{ChatPage,ProfilePage,SettingsPage}.tsx` |
 | Warehouse Staff | Shared Demo | Shared Demo | Shared Demo | `warehouseStaff/pages/{Chat,Profile,Settings}.tsx` |
 | Purchasing Manager | Shared Demo; Real uses the shared role-neutral REST API and application-wide active-user directory | Shared Demo; Real identity profile unavailable | Shared Demo; Real uses shared shell with existing revision-aware preferences form | `purchasing/chat/SharedPrivateChatPage.tsx`, `purchasing/account/{AccountPages,AccountWorkspace}.tsx`, `purchasing/pages/RealPurchasingPreferencesPage.tsx` |
 | Supplier | Shared Demo and REAL order messaging through the Supplier API | REAL Supplier profile and Demo profile | Supplier portal settings | `supplier/SupplierModule.tsx`, `supplier/pages/SupplierSharedPages.tsx` |
 
-Warehouse Manager, Warehouse Staff and Supplier have REAL portal routes in the application. Their messaging stays in their respective workspaces. Purchasing P09 uses the shared private-chat API, whose directory includes eligible active Identity users from every role and whose history requires conversation membership. Admin uses one combined profile and settings route. Purchasing REAL P10 uses its preferences controls, revision checks and validation as a shared settings extension.
+[Warehouse Manager](warehouse-manager-real-mode.md) and Purchasing P09 use the shared private-chat API, whose directory includes eligible active Identity users from every role and whose history requires conversation membership. Admin uses one combined profile and settings route. Purchasing REAL P10 uses its preferences controls, revision checks and validation as a shared settings extension.
 
 ## Backend integration (separate from UI)
 
@@ -36,7 +36,7 @@ Warehouse Manager, Warehouse Staff and Supplier have REAL portal routes in the a
 | Admin | Demo UI; shared REST API available but not wired to Admin route | Existing account settings service (combined) | Existing account service; Real notifications unavailable | Existing Admin service/dialog | Owner-coordinated shared chat UI adapter and notification preferences |
 | Branch Manager | Branch workspace messages | Personal details and manager-only employment | Branch settings | `/api/branch/me/change-password` | HR record population and live end-to-end regression |
 | Branch Staff | Branch workspace messages | Branch personal details | Branch settings | `/api/auth/change-password` | Live end-to-end regression |
-| Warehouse Manager | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
+| Warehouse Manager | Shared private API | Identity and warehouse profile | Account preferences and email verification | Shared auth | Per-user notification receipts require a persistence decision |
 | Warehouse Staff | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
 | Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
 | Supplier | REAL order messages and local Demo messages | Identity-linked Supplier profile | Supplier portal settings | Shared account security | Shared private-chat UI adapter |

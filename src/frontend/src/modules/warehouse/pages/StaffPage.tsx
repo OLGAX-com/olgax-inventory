@@ -37,9 +37,13 @@ export function StaffPage({
     })
   }, [staff, search, roleFilter, zoneFilter, statusFilter])
 
-  const activeMember = filtered.find((m) => m.id === selectedStaff?.id) || filtered[0] || staff[0]
+  const activeMember = filtered.find((m) => m.id === selectedStaff?.id) || filtered[0]
 
   const handleMessage = (member: WarehouseStaffMember) => {
+    if (isRealMode) {
+      onNavigateToChat?.(member.username || member.name)
+      return
+    }
     const id = startNewChat(member.name, `@${member.name.toLowerCase().replace(/\s+/g, '.')}`, member.role)
     if (onNavigateToChat) onNavigateToChat(id)
   }
@@ -53,7 +57,7 @@ export function StaffPage({
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
       </div>
 
       <div className="wm-page-header">
@@ -88,7 +92,7 @@ export function StaffPage({
             <span className="wm-metric-title">Assistant Manager</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--purple"><WarehouseIcon name="user" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">01</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? staff.filter(s => /assistant manager/i.test(s.role)).length : '01'}</span></div>
           <span className="wm-metric-foot">Warehouse operations support</span>
         </div>
 
@@ -97,8 +101,8 @@ export function StaffPage({
             <span className="wm-metric-title">Zone Supervisors</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="staff" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">05</span></div>
-          <span className="wm-metric-foot">Supervising 10 storage zones</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? staff.filter(s => /supervisor/i.test(s.role)).length : '05'}</span></div>
+          <span className="wm-metric-foot">Supervising {isRealMode ? warehouseZones.length : 10} storage zones</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--amber">
@@ -190,6 +194,7 @@ export function StaffPage({
                 </tr>
               </thead>
               <tbody>
+                {isRealMode && filtered.length === 0 && <tr><td className="wm-empty-cell" colSpan={4}>No staff members match this view.</td></tr>}
                 {filtered.map((member) => {
                   const initials = member.name.split(' ').map((w) => w[0]).slice(0, 2).join('')
                   const isSel = activeMember?.id === member.id

@@ -6,12 +6,14 @@ import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function HistoryPage() {
-  const { logs, adjustments, exceptions, isRealMode } = useWarehouse()
+  const { logs, adjustments, exceptions, isRealMode, requests } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [typeTab, setTypeTab] = useState<'All' | 'Stock Movements' | 'Adjustments' | 'Storage Locations' | 'Exceptions'>('All')
   const [branchFilter, setBranchFilter] = useState('All')
   const [staffFilter, setStaffFilter] = useState('All')
+  const [since, setSince] = useState(0)
+  const [range, setRange] = useState('All')
   const [downloadModal, setDownloadModal] = useState(false)
 
   const filteredLogs = useMemo(() => {
@@ -23,18 +25,32 @@ export function HistoryPage() {
         log.actor.toLowerCase().includes(search.toLowerCase()) ||
         log.location.toLowerCase().includes(search.toLowerCase())
       const mStaff = staffFilter === 'All' || log.actor === staffFilter
-      return mSearch && mStaff
+      const branch = branchFilter === 'All' || requests.some(request =>
+        request.branchName === branchFilter && (request.id === log.reference || log.detail.includes(request.branchName)))
+      const withinRange = range === 'All' || (log.createdAt && Date.parse(log.createdAt) >=
+        since)
+      return mSearch && mStaff && branch && withinRange
     })
-  }, [logs, search, staffFilter])
+  }, [logs, search, staffFilter, branchFilter, requests, range, since])
 
-  const movementLogs = filteredLogs.filter((l) => l.type === 'Receipt' || l.type === 'Dispatch')
+  const movementLogs = isRealMode && typeTab === 'All' ? filteredLogs : filteredLogs.filter((l) => l.type === 'Receipt' || l.type === 'Dispatch')
   const relocationLogs = filteredLogs.filter((l) => l.type === 'Relocation')
+
+  const unfiltered = !search && staffFilter === 'All' && branchFilter === 'All' && range === 'All'
+  const matchesRecord = (entry: { id: string }) => unfiltered || filteredLogs.some(log => log.reference === entry.id)
+  const visibleAdjustments = isRealMode ? adjustments.filter(matchesRecord) : adjustments.slice(0, 4)
+  const visibleExceptions = isRealMode ? exceptions.filter(matchesRecord) : exceptions.slice(0, 4)
+  const exportLogs = !isRealMode || typeTab === 'All' ? filteredLogs
+    : typeTab === 'Stock Movements' ? movementLogs
+    : typeTab === 'Storage Locations' ? relocationLogs
+    : filteredLogs.filter(log => log.type === (typeTab === 'Adjustments' ? 'Adjustment' : 'Exception'))
 
   const resetFilters = () => {
     setSearch('')
     setTypeTab('All')
     setBranchFilter('All')
     setStaffFilter('All')
+    setRange('All')
   }
 
   return (
@@ -55,7 +71,7 @@ export function HistoryPage() {
               downloadWarehouseCsv(
                 `warehouse-audit-history-${new Date().toISOString().slice(0, 10)}.csv`,
                 ['Timestamp', 'Type', 'Reference', 'Detail', 'Actor', 'Location'],
-                filteredLogs.map((l) => [l.timestamp, l.type, l.reference, l.detail, l.actor, l.location])
+                exportLogs.map((l) => [l.timestamp, l.type, l.reference, l.detail, l.actor, l.location])
               )
               setDownloadModal(true)
             }}
@@ -70,7 +86,7 @@ export function HistoryPage() {
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
-            <span className="wm-metric-title">Total Movements</span>
+            <span className="wm-metric-title">{isRealMode ? 'Recent activity' : 'Total Movements'}</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
               <WarehouseIcon name="history" size={22} />
             </span>
@@ -90,7 +106,7 @@ export function HistoryPage() {
         </div>
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
-            <span className="wm-metric-title">Dispatched / Branches</span>
+            <span className="wm-metric-title">{isRealMode ? 'Dispatch activity' : 'Dispatched / Branches'}</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
               <WarehouseIcon name="arrowUpRight" size={22} />
             </span>
@@ -140,8 +156,7 @@ export function HistoryPage() {
           </div>
           <select className="wm-select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
             <option value="All">Branch ▾</option>
-            <option value="Moratuwa">Moratuwa Branch</option>
-            <option value="Negombo">Negombo Branch</option>
+            {Array.from(new Set(requests.map(r => r.branchName))).map(name => <option key={name}>{name}</option>)}
           </select>
           <select className="wm-select" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)}>
             <option value="All">Staff ▾</option>
@@ -149,7 +164,7 @@ export function HistoryPage() {
               <option key={a} value={a}>{a}</option>
             ))}
           </select>
-          <select className="wm-select" defaultValue="All">
+          <select className="wm-select" value={range} onChange={event => { setRange(event.target.value); setSince(Date.now() - Number.parseInt(event.target.value, 10) * 86400000) }} disabled={!isRealMode}>
             <option value="All">Date Range ▾</option>
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
@@ -165,7 +180,7 @@ export function HistoryPage() {
         <section className="wm-card">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Movement History</h3>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{isRealMode && typeTab === 'All' ? 'Recent warehouse activity' : 'Stock Movement History'}</h3>
               <p>Incoming deliveries from Purchasing and outgoing stock to branches.</p>
             </div>
             <button type="button" className="wm-btn wm-btn--tint wm-btn--sm" onClick={() => setTypeTab('Stock Movements')}>
@@ -185,13 +200,14 @@ export function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
+                {isRealMode && movementLogs.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No activity records match this view.</td></tr>}
                 {movementLogs.map((log) => (
                   <tr key={log.id}>
                     <td><strong>{log.id}</strong></td>
                     <td className="wm-td-muted">{log.timestamp}</td>
                     <td>
                       <span className={log.type === 'Receipt' ? 'wm-text-green' : 'wm-text-red'} style={{ fontWeight: 600 }}>
-                        {log.type === 'Receipt' ? 'Received' : 'Dispatched'}
+                        {log.type}
                       </span>
                     </td>
                     <td>{log.detail}</td>
@@ -230,7 +246,8 @@ export function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {adjustments.slice(0, 4).map((adj) => (
+                {isRealMode && visibleAdjustments.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No adjustments match this view.</td></tr>}
+                {visibleAdjustments.map((adj) => (
                   <tr key={adj.id}>
                     <td><strong>{adj.id}</strong></td>
                     <td>{adj.product} / {adj.sku}</td>
@@ -274,6 +291,7 @@ export function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
+                {isRealMode && relocationLogs.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No relocations match this view.</td></tr>}
                 {relocationLogs.map((log) => (
                   <tr key={log.id}>
                     <td><strong>{log.id}</strong></td>
@@ -314,7 +332,8 @@ export function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {exceptions.slice(0, 4).map((exc) => (
+                {isRealMode && visibleExceptions.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No exceptions match this view.</td></tr>}
+                {visibleExceptions.map((exc) => (
                   <tr key={exc.id}>
                     <td><strong>{exc.id}</strong></td>
                     <td>{exc.type} · {exc.product}</td>
@@ -337,7 +356,7 @@ export function HistoryPage() {
       {downloadModal && (
         <WarehouseConfirmModal
           title="Audit History Exported"
-          description="A CSV archive of Central Warehouse movements, adjustments, relocations and exceptions has been generated."
+          description="The selected activity records have been exported to CSV."
           badgeText="CSV Exported"
           backLabel="Done"
           onClose={() => setDownloadModal(false)}

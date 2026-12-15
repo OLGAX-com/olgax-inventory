@@ -1,39 +1,43 @@
 import { useWarehouse } from '../data/warehouseStore'
-import { ProfilePage as SharedProfilePage } from '../../shared'
+import { ProfilePage as SharedProfilePage, ReadOnlyDetailsGrid } from '../../shared'
 
 export function ProfilePage() {
   const { profile, updateProfile, isRealMode, username } = useWarehouse()
   const nameParts = profile.displayName.trim().split(/\s+/)
+  const status = isRealMode ? (profile.isActive === undefined ? '' : profile.isActive ? 'Active' : 'Inactive') : 'Demo active'
+  const employment = [
+    { label: 'Job role', value: profile.role },
+    { label: 'Warehouse', value: [profile.facility, profile.facilityCode].filter(Boolean).join(' · ') },
+    { label: 'Joined date', value: profile.joinedDate },
+    { label: 'Shift', value: profile.shiftHours },
+    { label: 'Employee ID', value: profile.employeeId },
+    { label: 'Account status', value: status },
+  ].filter(item => item.value)
   return <SharedProfilePage adapter={{
     state: 'ready',
     account: {
       name: profile.displayName,
       username: isRealMode ? username : undefined,
       role: profile.role,
-      status: isRealMode ? 'Active' : 'Demo',
+      status,
       avatar: profile.photo,
     },
     avatarEditable: true,
     sections: [
       { id: 'personal', title: 'Personal information', fields: [{ key: 'displayName', label: 'Display name', value: profile.displayName, required: true }] },
-      { id: 'contact', title: 'Contact & address', fields: [
-        { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: true },
+      { id: 'contact', title: 'Contact & address', description: isRealMode ? 'Manage email verification in Settings → Email & Security.' : undefined, fields: [
+        { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: !isRealMode, readOnly: isRealMode },
         { key: 'phone', label: 'Mobile number', value: profile.phone, type: 'tel' },
         { key: 'address', label: 'Address line 1', value: profile.address },
       ] },
-      { id: 'employment', title: 'Employment & account details', fields: [
-        { key: 'role', label: 'Job role', value: profile.role, readOnly: true },
-        { key: 'facility', label: 'Warehouse', value: `${profile.facility} · ${profile.facilityCode}`, readOnly: true },
-        { key: 'joinedDate', label: 'Joined date', value: profile.joinedDate, readOnly: true },
-        { key: 'shift', label: 'Shift', value: profile.shiftHours, readOnly: true },
-        { key: 'employeeId', label: 'Employee ID', value: profile.employeeId, readOnly: true },
-        { key: 'status', label: 'Account status', value: isRealMode ? 'Active' : 'Demo active', readOnly: true },
-      ] },
     ],
+    extension: <section className="sp-settings-section"><h2>Employment &amp; account details</h2>
+      <ReadOnlyDetailsGrid fields={employment} columns={3} />
+    </section>,
     onSave: async values => {
       const displayName = values.displayName?.trim() ?? ''
       const email = values.email?.trim() ?? ''
-      if (!displayName || !email.includes('@')) throw new Error('Enter a display name and valid email address.')
+      if (!displayName || (!isRealMode && !email.includes('@'))) throw new Error('Enter a display name and valid email address.')
       await updateProfile({
         ...profile,
         name: displayName,
