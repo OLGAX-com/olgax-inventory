@@ -25,9 +25,9 @@ Use existing role shell/navigation and shared pages inside its content area. Sha
 | Warehouse Manager | Shared Demo | Shared Demo | Shared Demo | `warehouse/pages/{ChatPage,ProfilePage,SettingsPage}.tsx` |
 | Warehouse Staff | Shared Demo | Shared Demo | Shared Demo | `warehouseStaff/pages/{Chat,Profile,Settings}.tsx` |
 | Purchasing Manager | Shared Demo; Real uses the shared role-neutral REST API and application-wide active-user directory | Shared Demo; Real identity profile unavailable | Shared Demo; Real uses shared shell with existing revision-aware preferences form | `purchasing/chat/SharedPrivateChatPage.tsx`, `purchasing/account/{AccountPages,AccountWorkspace}.tsx`, `purchasing/pages/RealPurchasingPreferencesPage.tsx` |
-| Supplier | Shared Demo; an eligible active Supplier Identity user is permitted by the shared Real API, but the Supplier page is not wired to it | Shared Demo (no photo persistence) | Shared Demo | `supplier/SupplierSharedPages.tsx` |
+| Supplier | Shared Demo and REAL order messaging through the Supplier API | REAL Supplier profile and Demo profile | Supplier portal settings | `supplier/SupplierModule.tsx`, `supplier/pages/SupplierSharedPages.tsx` |
 
-Warehouse Manager/Staff and Supplier have no equivalent Real portal routes in the current application. The shared private-chat API policy is approved for all eligible active Identity users regardless of role; it does not grant access to conversations unless the caller is a participant. Existing role-owned chat pages have not been replaced or connected automatically. Admin uses one combined profile/settings route; its existing password dialog is intentionally retained. Purchasing Real P10 keeps its specialized preferences controls, revision checks and validation as a shared settings extension. Legacy files outside these routes are not removed merely because names are similar; review imports and teammate ownership before deletion.
+Warehouse Manager, Warehouse Staff and Supplier have REAL portal routes in the application. Their messaging stays in their respective workspaces. Purchasing P09 uses the shared private-chat API, whose directory includes eligible active Identity users from every role and whose history requires conversation membership. Admin uses one combined profile and settings route. Purchasing REAL P10 uses its preferences controls, revision checks and validation as a shared settings extension.
 
 ## Backend integration (separate from UI)
 
@@ -39,9 +39,9 @@ Warehouse Manager/Staff and Supplier have no equivalent Real portal routes in th
 | Warehouse Manager | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
 | Warehouse Staff | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
 | Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
-| Supplier | Local Demo UI; shared REST API permits eligible active Supplier Identity accounts | Local Demo fields | Local Demo fields/theme | Unavailable | Supplier Real portal and APIs, Identity-to-Supplier master linkage, chat UI adapter, photo persistence |
+| Supplier | REAL order messages and local Demo messages | Identity-linked Supplier profile | Supplier portal settings | Shared account security | Shared private-chat UI adapter |
 
-The shared chat REST API enforces authenticated active-user eligibility and conversation-participant authorization server-side. UI configuration is not an authorization boundary. The shared API does not expose Supplier master-record names because no Supplier-to-Identity relationship exists in the current backend.
+The shared chat REST API enforces active-user eligibility and conversation membership on the server. It uses Identity display names for directory results. Supplier profiles link to Identity, and Supplier order messages remain in the Supplier portal.
 
 ## Integration examples
 

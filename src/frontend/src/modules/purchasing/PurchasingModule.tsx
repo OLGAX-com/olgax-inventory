@@ -1,3 +1,4 @@
+import { SupplierInbox } from '../supplier/pages/SupplierInbox'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '../../services/auth'
 import type { Theme } from './types/types'
@@ -142,7 +143,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P06' && session.mode === 'real' && <RealSupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P06' && session.mode === 'demo' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && session.mode === 'demo' && <ProposalsPage key={routeHash(route)} {...props!} />}
-      {ready && route.screen === 'P07' && session.mode === 'real' && <ProposalsPage key={routeHash(route)} {...props!} />}
+      {ready && route.screen === 'P07' && session.mode === 'real' && <SupplierInbox onRelease={refresh} session={session} onExpired={onLogout} search={search} />}
       {ready && route.screen === 'P10Settings' && session.mode === 'real' && <RealPurchasingPreferencesPage key={routeHash(route)} service={adapter} onPreferencesChange={onPreferencesChange} />}
       {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onReauthenticate={onLogout} />}
       {ready && route.screen === 'P08' && session.mode === 'demo' && <HistoryPage key={routeHash(route)} {...props!} />}

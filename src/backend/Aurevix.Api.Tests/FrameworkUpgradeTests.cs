@@ -72,6 +72,8 @@ public sealed class FrameworkUpgradeTests
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/admin/audit-events", out _));
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/warehouse/kpi/dashboard", out _));
         var paths = document.GetProperty("paths");
+        Assert.True(paths.GetProperty("/api/admin/dashboard").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/api/supplier/workspace").TryGetProperty("get", out _));
         Assert.True(paths.GetProperty("/api/chat/contacts").TryGetProperty("get", out _));
         var conversations = paths.GetProperty("/api/chat/conversations");
         Assert.True(conversations.TryGetProperty("get", out _));

@@ -1,3 +1,4 @@
+using Aurevix.Api.Modules.Supplier;
 using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +17,12 @@ namespace Aurevix.Api.Data;
 public class ApplicationDbContext
     : IdentityDbContext<ApplicationUser>
 {
+    public DbSet<SupplierProfile> SupplierProfiles => Set<SupplierProfile>();
+    public DbSet<SupplierOrder> SupplierOrders => Set<SupplierOrder>();
+    public DbSet<SupplierOrderPrice> SupplierOrderPrices => Set<SupplierOrderPrice>();
+    public DbSet<SupplierEvent> SupplierEvents => Set<SupplierEvent>();
+    public DbSet<SupplierProposal> SupplierProposals => Set<SupplierProposal>();
+    public DbSet<SupplierReturn> SupplierReturns => Set<SupplierReturn>();
     public DbSet<AuthenticationSession> AuthenticationSessions => Set<AuthenticationSession>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<VerificationChallenge> VerificationChallenges => Set<VerificationChallenge>();
@@ -155,6 +162,7 @@ public class ApplicationDbContext
         });
         ConfigurePurchasing(builder);
         ConfigurePurchasingQuotations(builder);
+        SupplierModel.Configure(builder);
         ConfigurePurchasingPreferences(builder);
         ConfigureMasterData(builder);
         ConfigureWarehouse(builder);

@@ -2,6 +2,13 @@
    Responsive flow and Dark adapt the existing app's palette. No global selectors. */
 .aurevix-admin { min-height: max(1510px, 100dvh); }
 .aurevix-admin .av-dashboard-workspace { background: linear-gradient(var(--dashboard-surface) 0 86px, var(--dashboard-page) 86px); }
+.aurevix-admin .av-admin-unavailable { color: var(--dashboard-muted); line-height: 1.5; }
+.aurevix-admin .av-admin-chart.is-unavailable { padding-bottom: 12px; }
+.aurevix-admin .av-admin-chart.is-unavailable .av-admin-chart-heading { min-height: 0; padding-bottom: 14px; }
+.aurevix-admin .av-admin-stock-flow.is-unavailable { align-self: stretch; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.aurevix-admin .av-admin-stock-flow.is-unavailable > strong { color: var(--dashboard-muted); }
+.aurevix-admin .av-admin-low-stock.is-unavailable { min-height: 0; }
+.aurevix-admin .av-admin-attention.is-unavailable { background: var(--dashboard-subtle); color: var(--dashboard-muted); }
 .aurevix-admin .av-dashboard-header { max-width: 1010px; }
 .aurevix-admin .av-admin-icon { display: block; flex: none; max-width: none; }
 .aurevix-admin .av-admin-brand { display: flex; align-items: center; gap: 12px; margin: 18px 22px 0; padding-bottom: 20px; border-bottom: 1px solid var(--dashboard-border); }

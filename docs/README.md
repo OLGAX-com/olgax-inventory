@@ -66,3 +66,5 @@ For reusable role-neutral portal UI, current role integration status, and safe a
 For the current code organization and role-to-domain mapping, see [Project Structure](project-structure.md).
 
 For the source-archive review, duplicate-code findings, structural cleanup and verification limits, see [Code Review & Structure Cleanup](code-review-2026-12-12.md).
+
+For the A02 Admin Dashboard Real Mode endpoint, data-source limits, authorization and Demo isolation, see [Admin Dashboard Real Mode](admin-dashboard-real-mode.md).

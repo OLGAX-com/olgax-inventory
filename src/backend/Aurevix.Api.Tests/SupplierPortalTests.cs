@@ -1,0 +1,164 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Aurevix.Api.Auth;
+using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Admin.Access;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Purchasing.Orders.Contracts;
+using Aurevix.Api.Modules.Supplier;
+using Xunit;
+
+namespace Aurevix.Api.Tests;
+
+public sealed class SupplierPortalTests
+{
+    private const string Supplier = "/api/supplier";
+    private const string Workspace = Supplier + "/workspace";
+    private const string Inbox = "/api/purchasing/supplier-portal";
+    private static async Task<HttpClient> Login(AuthenticationFactory factory, ApplicationUser user)
+    {
+        var client = factory.NewClient();
+        var login = await factory.LoginAsync(client, user);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", login.AccessToken);
+        return client;
+    }
+
+    private static Task<JsonElement> Read(HttpClient client, string path = Workspace) =>
+        client.GetFromJsonAsync<JsonElement>(path);
+
+    [Fact]
+    public async Task RoleChecksAndCookieRestorationUseExistingLoginAndRevocation()
+    {
+        using var f = new AuthenticationFactory();
+        using var client = f.NewClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Workspace)).StatusCode);
+        var login = await f.LoginAsync(client, await f.CreateUserAsync("Supplier"));
+        Assert.Equal("Supplier", Assert.Single(login.User.Roles));
+        const string restore = "/api/auth/supplier-session";
+        Assert.False((await client.PostAsync(restore, null)).IsSuccessStatusCode);
+        client.DefaultRequestHeaders.Add("X-Aurevix-Restore", "1");
+        (await client.PostAsync(restore, null)).EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", login.AccessToken);
+        foreach (var path in new[] { "/api/admin/access", "/api/branch/workspace", Inbox })
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
+        (await client.PostAsync("/api/auth/logout", null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Workspace)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(restore, null)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("BranchManager")]
+    [InlineData("BranchStaff")]
+    [InlineData("PurchasingManager")]
+    public async Task ExistingRolesCannotAccessSupplierWorkspace(string role)
+    {
+        using var f = new AuthenticationFactory();
+        using var client = await Login(f, await f.CreateUserAsync(role));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(Workspace)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(Supplier+"/messages", new { })).StatusCode);
+    }
+
+    [Fact]
+    public async Task ProfileDraftSubmissionReviewAndChatArePrivateAndVersioned()
+    {
+        using var f = new AuthenticationFactory();
+        var user = await f.CreateUserAsync("Supplier");
+        var manager = await f.CreateUserAsync("PurchasingManager");
+        using var a = await Login(f, user);
+        using var b = await Login(f, await f.CreateUserAsync("Supplier"));
+        using var buyer = await Login(f, manager);
+        var profile = new { name="Contact", phone="", company="Private", theme="dark", notifications=false, version=0 };
+        (await a.PutAsJsonAsync(Supplier+"/profile", profile)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await a.PutAsJsonAsync(Supplier+"/profile", profile)).StatusCode);
+        Assert.Equal("Private", (await Read(a)).GetProperty("profile").GetProperty("company").GetString());
+        Assert.DoesNotContain("Private", await b.GetStringAsync(Workspace+"?supplierId="+user.Id));
+        var offer = new Offer("Product", "", "Dairy", "Pack", "", "", "Description", "12.50","1","5","","","","");
+        const string proposals = Supplier+"/proposals";
+        var draft = new ProposalInput(null,0,manager.Id,false,offer);
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync(proposals,
+            draft with {Details=offer with {Price="-1"}})).StatusCode);
+        (await a.PostAsJsonAsync(proposals,draft)).EnsureSuccessStatusCode();
+        Assert.Empty((await Read(buyer, Inbox)).GetProperty("proposals").EnumerateArray());
+        var id = (await Read(a)).GetProperty("proposals")[0].GetProperty("id").GetGuid();
+        var submit = draft with {Id=id,Version=1,Submit=true};
+        Assert.Equal(HttpStatusCode.NotFound, (await b.PostAsJsonAsync(proposals,submit)).StatusCode);
+        (await a.PostAsJsonAsync(proposals,submit)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await a.PostAsJsonAsync(proposals,submit)).StatusCode);
+        (await buyer.PostAsJsonAsync($"{Inbox}/proposals/{id}/review",
+            new DecisionInput(2,"Revision asked","Clarify pricing"))).EnsureSuccessStatusCode();
+        (await a.PostAsJsonAsync(Supplier+"/messages",new {contactId=manager.Id,text="Private reply"})).EnsureSuccessStatusCode();
+        (await buyer.PostAsJsonAsync(Inbox+"/messages",new {contactId=user.Id,text="Buyer reply"})).EnsureSuccessStatusCode();
+        (await a.PostAsync($"{Supplier}/messages/{manager.Id}/read",null)).EnsureSuccessStatusCode();
+        var evt = (await Read(a)).GetProperty("events").EnumerateArray().Single(e=>e.GetProperty("text").GetString()=="Buyer reply");
+        Assert.True(evt.GetProperty("read").GetBoolean());
+        var dismiss = $"{Supplier}/notifications/{evt.GetProperty("id").GetGuid()}/dismiss";
+        Assert.Equal(HttpStatusCode.NotFound,(await b.PostAsync(dismiss,null)).StatusCode);
+        (await a.PostAsync(dismiss,null)).EnsureSuccessStatusCode();
+        Assert.Empty((await Read(b)).GetProperty("events").EnumerateArray());
+        Assert.Empty((await Read(b)).GetProperty("proposals").EnumerateArray());
+    }
+
+    [PostgresFact]
+    public async Task RealRevisionReleaseDeliveryReceiptInvoiceAndWarehouseReturnOnPostgres()
+    {
+        using var f = new AuthenticationFactory(postgres:true);
+        var account = await f.CreateUserAsync("Supplier");
+        var receiver = await f.CreateUserAsync("WarehouseManager");
+        using var buyer = await Login(f,await f.CreateUserAsync("PurchasingManager"));
+        using var seller = await Login(f,account);
+        using var other = await Login(f,await f.CreateUserAsync("Supplier"));
+        await using var db = new ApplicationDbContext(f.DatabaseOptions);
+        var site = new Location { Id=Guid.NewGuid(),Name="Central",Code="WH-101",Type="Warehouse",Status="Active" };
+        var product = new Product { Id=Guid.NewGuid(),Name="Milk",Category=new Category {Name="Food"},BaseUnit=new Unit {Name="Pack"} };
+        var sku = new ProductSku {Id=Guid.NewGuid(),ProductId=product.Id,Sku="MILK",NormalizedSku="MILK"};
+        db.AddRange(site,product,sku,new UserLocationAssignment {UserId=receiver.Id,LocationId=site.Id,AssignedAtUtc=DateTimeOffset.UtcNow});
+        await db.SaveChangesAsync();
+        using var warehouse = await Login(f,receiver);
+        var draft = await buyer.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts",new {
+            supplierId=account.Id,warehouseId=site.Id,notes="private buyer note",lines=new[]{new {productId=sku.Id,quantity=3}}
+        });
+        draft.EnsureSuccessStatusCode();
+        var po = (await draft.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
+        Assert.Single((await Read(buyer,Inbox)).GetProperty("drafts").EnumerateArray());
+        Assert.Empty((await Read(seller)).GetProperty("orders").EnumerateArray());
+        var release = $"{Inbox}/orders/{po.Id}/release";
+        Assert.Equal(HttpStatusCode.BadRequest,(await buyer.PostAsJsonAsync(release,new ReleaseInput(po.Revision,[-1m]))).StatusCode);
+        (await buyer.PostAsJsonAsync(release,new ReleaseInput(po.Revision,[12.50m]))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await buyer.PutAsJsonAsync(
+            $"/api/purchasing/purchase-orders/drafts/{po.Id}?revision={po.Revision}",new {
+            supplierId=account.Id,warehouseId=site.Id,lines=new[]{new {productId=sku.Id,quantity=5}}
+        })).StatusCode);
+        Assert.DoesNotContain("private buyer note",await seller.GetStringAsync(Workspace));
+        Assert.Empty((await Read(other)).GetProperty("orders").EnumerateArray());
+        var path = $"{Supplier}/orders/{po.Id}/";
+        var accept = new DecisionInput(1,"Accepted","");
+        Assert.Equal(HttpStatusCode.NotFound,(await other.PostAsJsonAsync(path+"response",accept)).StatusCode);
+        (await seller.PostAsJsonAsync(path+"response",accept)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest,(await seller.PostAsJsonAsync(path+"shipment",new DecisionInput(2,"Received",""))).StatusCode);
+        (await seller.PostAsJsonAsync(path+"shipment",new DecisionInput(2,"Dispatched","Dispatch confirmed"))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict,(await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(3))).StatusCode);
+        const string inbound = "/api/warehouse/inbound-orders/receive";
+        var receipt = new {linkedReference=po.Reference,supplierName=account.UserName,
+            lines=new[]{new {sku=sku.Sku,productName=product.Name,orderedQty=3,receivedQty=3}}};
+        using var wrongSite = await Login(f,await f.CreateUserAsync("WarehouseStaff"));
+        Assert.Equal(HttpStatusCode.Forbidden,(await wrongSite.PostAsJsonAsync(inbound,receipt)).StatusCode);
+        (await warehouse.PostAsJsonAsync(inbound,receipt)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest,(await warehouse.PostAsJsonAsync(inbound,receipt)).StatusCode);
+        var received = (await Read(warehouse, "/api/warehouse/supplier-returns/receipts"))[0];
+        Assert.Equal(3, received.GetProperty("remaining").GetInt32());
+        var receiptLineId = received.GetProperty("receiptLineId").GetGuid();
+        (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(4))).EnsureSuccessStatusCode();
+        Assert.Equal(37.5m,(await Read(buyer,Inbox)).GetProperty("orders")[0].GetProperty("total").GetDecimal());
+        const string returns="/api/warehouse/supplier-returns";
+        var report = new ReturnInput(receiptLineId,2,"Damaged","Damaged packaging");
+        Assert.Equal(HttpStatusCode.Forbidden,(await seller.PostAsJsonAsync(returns,report)).StatusCode);
+        (await warehouse.PostAsJsonAsync(returns,report)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest,(await warehouse.PostAsJsonAsync(returns,report)).StatusCode);
+        Assert.Single((await Read(seller)).GetProperty("orders")[0].GetProperty("returns").EnumerateArray());
+        Assert.Equal(1, (await Read(warehouse,returns+"/receipts"))[0].GetProperty("remaining").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden,(await seller.GetAsync(returns+"/receipts")).StatusCode);
+    }
+}

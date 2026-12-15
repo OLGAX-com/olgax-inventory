@@ -6,7 +6,7 @@ The shared REST chat service in `src/backend/Aurevix.Api/Shared/Chat` follows th
 
 The shared chat API is integrated into the Purchasing P09 page. Existing Admin, Branch, Warehouse and Supplier chat pages have not been replaced or rewired in this milestone. Their users can be participants through the shared API, but those portals still need owner-coordinated UI adapters before they can use this shared history in their own pages.
 
-`ApplicationUser` currently supplies `IsActive`, `AccountSetup` and `FullName`; Identity roles supply safe role labels. There is no Supplier-specific API or Supplier-master-to-Identity association in the repository, so a genuine active Identity account with the `Supplier` role can appear under its Identity username/full name, but the directory cannot show a linked Supplier master name. It does not fabricate Supplier accounts or contacts.
+`ApplicationUser` supplies `IsActive`, `AccountSetup` and `FullName`. Identity roles supply role labels. The Supplier portal uses an Identity-linked `SupplierProfile`. Shared chat lists eligible Supplier users by their Identity username and display name, and the Supplier portal continues to use its existing order messaging.
 
 DEMO Mode continues to use its fictional allowlist and identity-scoped browser storage. REAL Mode does not read demo fixtures or browser storage. The UI renders message bodies as plain text. The application does not claim end-to-end encryption, online presence, typing indicators, attachments, or delivery/read receipts beyond the stored read cursor.
 
@@ -29,7 +29,7 @@ The P09 UI polls the conversation list and selected conversation about every fiv
 
 Migration `20261215114805_PurchasingSharedPrivateChat` adds three tables: `ChatConversations`, `ChatParticipants`, and `ChatMessages`. Participants and senders reference `AspNetUsers.Id`; usernames are display/search data, not permanent foreign keys. A unique canonical pair key prevents duplicate direct conversations. Composite participant keys prevent duplicate membership. Unique message sequence and sender/client-message indexes support ordered history and idempotency. Conversation sequence updates use EF optimistic concurrency. Conversation deletion cascades to its messages and participants; Identity user deletion is restricted while referenced.
 
-The migration is additive and contains no seed data or edits to Branch, Warehouse, Administration, or Purchasing tables. It has not been applied. No schema change is needed for the cross-role policy or contact pagination; the existing participants reference arbitrary `AspNetUsers.Id` values. The generated SQL should be reviewed before a shared database update.
+The migration adds the chat tables without seed data or changes to existing module tables. Participants reference `AspNetUsers.Id`. Verify the target's migration history before any update, since the chat migration may already be applied.
 
 ## Local verification and shared development update
 
