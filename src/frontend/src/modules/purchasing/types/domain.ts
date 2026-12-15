@@ -104,5 +104,17 @@ export interface PurchasingWorkspaceService {
   saveQuotation?(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
   getPurchasingPreferences?(): Promise<PurchasingPreferences>
   savePurchasingPreferences?(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
+  getWarehouseReceipts?(): Promise<PurchasingWarehouseReceipt[]>
+}
+export type PurchasingWarehouseReceipt = {
+  id: string
+  purchaseOrderId: string
+  purchaseOrderReference: string
+  receiptCode: string
+  supplierNameRecorded: string
+  status: string
+  receivedAtUtc: string
+  receivedBy: string
+  lines: { sku: string; productName: string; orderedQuantity: number; receivedQuantity: number }[]
 }
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
