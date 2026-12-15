@@ -32,7 +32,7 @@ import { createAdminAuditService } from '../services/adminAuditService'
 import { emptyAuditFilters } from '../utils/audit'
 import type { AuditViewState } from '../types/auditTypes'
 
-type LoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: AdminDashboardData }
+type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: AdminDashboardData }
 
 export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSessionEnded, service }: {
   session: Session
@@ -42,11 +42,11 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   onSessionEnded?: (expectedSession: Session) => void
   service?: AdminDashboardService
 }) {
-  const adapter = useMemo(() => service ?? createAdminDashboardService(session.mode), [service, session.mode])
+  const endCurrentSession = useCallback(() => onSessionEnded?.(session), [onSessionEnded, session])
+  const adapter = useMemo(() => service ?? createAdminDashboardService(session, endCurrentSession), [service, session, endCurrentSession])
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [page, setPage] = useState(() => parseAdminPage(location.hash))
-  const endCurrentSession = useCallback(() => onSessionEnded?.(session), [onSessionEnded, session])
   const accessService = useMemo(() => createAdminAccessService(session), [session])
   const productService = useMemo(() => createAdminProductService(session, endCurrentSession), [session, endCurrentSession])
   const [initialTheme] = useState(theme)
@@ -78,9 +78,13 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   }
   useEffect(() => {
     let active = true
-    adapter.getDashboard().then(data => { if (active) setState({ status: 'ready', data }) })
-      .catch(() => { if (active) setState({ status: 'error' }) })
-    return () => { active = false }
+    const controller = new AbortController()
+    adapter.getDashboard(controller.signal).then(data => { if (active) setState({ status: 'ready', data }) })
+      .catch(error => {
+        if (!active || controller.signal.aborted) return
+        setState({ status: 'error', message: error instanceof Error ? error.message : 'The dashboard could not be loaded. Retry.' })
+      })
+    return () => { active = false; controller.abort() }
   }, [adapter, attempt])
 
   if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
@@ -104,23 +108,23 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
       <p className="av-admin-eyebrow">ADMINISTRATION / OVERVIEW</p>
       <h1>Admin Dashboard</h1>
       <p className="av-admin-subtitle">Company-wide inventory, purchasing, and stock movement insights</p>
-      <div className="av-admin-demo-notice" role="note"><AdminIcon name="overview" /><strong>INVENTORY OVERVIEW</strong><span>{session.mode === 'demo' ? <><b>DEMO MODE</b> · Fictional data. No live inventory, purchases, or stock changes.</> : <><b>REAL MODE</b> · Live Admin data services are not connected.</>}</span></div>
+      <div className="av-admin-demo-notice" role="note"><AdminIcon name="overview" /><strong>INVENTORY OVERVIEW</strong><span>{session.mode === 'demo' ? <><b>DEMO MODE</b> · Fictional data. No live inventory, purchases, or stock changes.</> : <><b>REAL MODE</b> · Live database-backed summary. Unsupported metrics are marked unavailable.</>}</span></div>
       {state.status === 'loading' && <p className="av-admin-load-state" role="status">Loading Admin Dashboard...</p>}
-      {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Admin Dashboard unavailable</h2><p>{session.mode === 'demo' ? 'Could not load fictional dashboard data.' : 'The live Admin Dashboard API is not connected. No demo data is shown.'}</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
+      {state.status === 'error' && <div className="av-admin-load-state" role="alert"><h2>Admin Dashboard unavailable</h2><p>{state.message}</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div>}
       {state.status === 'ready' && <AdminDashboardContent data={state.data} onNavigate={navigate} />}
     </main>
   </DashboardLayout>
 }
 
 function AdminDashboardContent({ data, onNavigate }: { data: AdminDashboardData; onNavigate: (page: AdminPage) => void }) {
-  const lowStockTotal = data.lowStock.reduce((total, item) => total + item.items, 0)
+  const displayMetric = (metric: AdminDashboardData['totalProducts']) => metric.available && metric.value !== null ? metric.value : 'Unavailable'
   return <>
-    <section className="av-admin-kpis" aria-label="Fictional company summary">
-      <SummaryCard label="TOTAL PRODUCTS" value={data.totalProducts} note="Catalog records" icon={<AdminIcon name="totalProducts" />} />
-      <SummaryCard label="LOW-STOCK ITEMS" value={lowStockTotal} note="Across stock locations" tone="warning" icon={<AdminIcon name="lowStock" />} />
-      <SummaryCard label="PENDING POs" value={data.pendingOrders} note="Review states pending" tone="teal" icon={<AdminIcon name="pendingOrders" />} />
-      <SummaryCard label="TODAY'S MOVEMENTS" value={data.todayMovements} note="Example movements" icon={<AdminIcon name="movements" />} />
-      <SummaryCard label="Active Branches" value={data.activeBranches} note="Active branches" tone="teal" icon={<AdminIcon name="activeBranches" />} />
+    <section className="av-admin-kpis" aria-label="Admin company summary">
+      <SummaryCard label="TOTAL PRODUCTS" value={displayMetric(data.totalProducts)} note={data.totalProducts.note} icon={<AdminIcon name="totalProducts" />} />
+      <SummaryCard label="LOW-STOCK ITEMS" value={displayMetric(data.lowStockItems)} note={data.lowStockItems.note} tone="warning" icon={<AdminIcon name="lowStock" />} />
+      <SummaryCard label="PENDING POs" value={displayMetric(data.pendingOrders)} note={data.pendingOrders.note} tone="teal" icon={<AdminIcon name="pendingOrders" />} />
+      <SummaryCard label="TODAY'S MOVEMENTS" value={displayMetric(data.todayMovements)} note={data.todayMovements.note} icon={<AdminIcon name="movements" />} />
+      <SummaryCard label="Active Branches" value={displayMetric(data.activeBranches)} note={data.activeBranches.note} tone="teal" icon={<AdminIcon name="activeBranches" />} />
     </section>
     <div className="av-admin-analytics-heading"><p>INVENTORY ANALYTICS</p><h2>Overview of movement and availability</h2></div>
     <div className="av-admin-analytics-grid"><InventoryMovement data={data} /><LowStockSummary data={data} /></div>
