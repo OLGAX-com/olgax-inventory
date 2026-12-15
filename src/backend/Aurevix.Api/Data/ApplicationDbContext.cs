@@ -10,6 +10,7 @@ using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
 using Aurevix.Api.Modules.Warehouse.Domain;
+using Aurevix.Api.Shared.Chat.Models;
 
 namespace Aurevix.Api.Data;
 
@@ -73,6 +74,9 @@ public class ApplicationDbContext
     public DbSet<WarehouseKpiRevisionRequest> WarehouseKpiRevisionRequests => Set<WarehouseKpiRevisionRequest>();
     public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests => Set<WarehouseSupplyAdjustmentRequest>();
     public DbSet<WarehouseSopChecklistItem> WarehouseSopChecklistItems => Set<WarehouseSopChecklistItem>();
+    public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
+    public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     public ApplicationDbContext(
         DbContextOptions<ApplicationDbContext> options)
@@ -163,6 +167,41 @@ public class ApplicationDbContext
         ConfigureMasterData(builder);
         ConfigureWarehouse(builder);
         ConfigureWarehouseWorkflows(builder);
+        ConfigureChat(builder);
+    }
+
+    private static void ConfigureChat(ModelBuilder builder)
+    {
+        builder.Entity<ChatConversation>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Type).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.DirectConversationKey).HasMaxLength(64).IsRequired();
+            entity.Property(item => item.LastMessageSequence).IsConcurrencyToken();
+            entity.HasIndex(item => item.DirectConversationKey).IsUnique();
+        });
+        builder.Entity<ChatParticipant>(entity =>
+        {
+            entity.HasKey(item => new { item.ConversationId, item.UserId });
+            entity.Property(item => item.UserId).HasMaxLength(450).IsRequired();
+            entity.HasIndex(item => new { item.UserId, item.ConversationId });
+            entity.HasOne(item => item.Conversation).WithMany(conversation => conversation.Participants)
+                .HasForeignKey(item => item.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ChatMessage>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.SenderUserId).HasMaxLength(450).IsRequired();
+            entity.Property(item => item.Body).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(item => new { item.ConversationId, item.Sequence }).IsUnique();
+            entity.HasIndex(item => new { item.ConversationId, item.SenderUserId, item.ClientMessageId }).IsUnique();
+            entity.HasOne(item => item.Conversation).WithMany(conversation => conversation.Messages)
+                .HasForeignKey(item => item.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.Sender).WithMany().HasForeignKey(item => item.SenderUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     private static void ConfigurePurchasingPreferences(ModelBuilder builder)

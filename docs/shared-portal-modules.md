@@ -19,29 +19,29 @@ Use existing role shell/navigation and shared pages inside its content area. Sha
 
 | Role | Chat | Profile | Settings | Route adapter(s), relative to `src/frontend/src/modules` |
 |---|---|---|---|---|
-| Admin | Shared; Real unavailable | Combined account page (shared settings account fields) | Shared; retains Admin password dialog | `admin/chat/SharedAdminChat.tsx`, `admin/AdminAccountSettings.tsx` |
+| Admin | Existing Demo UI; shared Real API not wired into this route | Combined account page (shared settings account fields) | Shared; retains Admin password dialog | `admin/chat/SharedAdminChat.tsx`, `admin/AdminAccountSettings.tsx` |
 | Branch Manager | Shared Demo/Real | Shared Demo/Real; protected employment extension in Real | Shared Demo/Real; shared password form in Real | `branch/pages/ChatPage.tsx`, `branch/real/BranchChat.tsx`, `branch/pages/ProfilePage.tsx`, `branch/real/PersonalProfile.tsx`, `branch/pages/SettingsPage.tsx`, `branch/real/RealBranchSettings.tsx`, `branch/real/PasswordSettings.tsx` |
 | Branch Staff | Shared Demo/Real | Shared Demo/Real | Shared Demo/Real; shared password form in Real | `branchStaff/pages/Chat.tsx`, `branch/real/BranchChat.tsx`, `branchStaff/pages/Profile.tsx`, `branch/real/PersonalProfile.tsx`, `branchStaff/pages/Settings.tsx`, `branch/real/RealStaffSettings.tsx` |
 | Warehouse Manager | Shared Demo | Shared Demo | Shared Demo | `warehouse/pages/{ChatPage,ProfilePage,SettingsPage}.tsx` |
 | Warehouse Staff | Shared Demo | Shared Demo | Shared Demo | `warehouseStaff/pages/{Chat,Profile,Settings}.tsx` |
-| Purchasing Manager | Shared Demo; Real has no authorized chat service | Shared Demo; Real identity profile unavailable | Shared Demo; Real uses shared shell with existing revision-aware preferences form | `purchasing/chat/SharedPrivateChatPage.tsx`, `purchasing/account/{AccountPages,AccountWorkspace}.tsx`, `purchasing/pages/RealPurchasingPreferencesPage.tsx` |
-| Supplier | Shared Demo | Shared Demo (no photo persistence) | Shared Demo | `supplier/SupplierSharedPages.tsx` |
+| Purchasing Manager | Shared Demo; Real uses the shared role-neutral REST API and application-wide active-user directory | Shared Demo; Real identity profile unavailable | Shared Demo; Real uses shared shell with existing revision-aware preferences form | `purchasing/chat/SharedPrivateChatPage.tsx`, `purchasing/account/{AccountPages,AccountWorkspace}.tsx`, `purchasing/pages/RealPurchasingPreferencesPage.tsx` |
+| Supplier | Shared Demo and REAL order messaging through the Supplier API | REAL Supplier profile and Demo profile | Supplier portal settings | `supplier/SupplierModule.tsx`, `supplier/pages/SupplierSharedPages.tsx` |
 
-Warehouse Manager/Staff and Supplier have no equivalent Real portal routes in the current application. Do not create routes or authorize cross-role access without the respective module owners' contracts. Admin uses one combined profile/settings route; its existing password dialog is intentionally retained. Purchasing Real P10 keeps its specialized preferences controls, revision checks and validation as a shared settings extension. Its Real chat route is not a supported pilot navigation destination. Legacy files outside these routes are not removed merely because names are similar; review imports and teammate ownership before deletion.
+Warehouse Manager, Warehouse Staff and Supplier have REAL portal routes in the application. Their messaging stays in their respective workspaces. Purchasing P09 uses the shared private-chat API, whose directory includes eligible active Identity users from every role and whose history requires conversation membership. Admin uses one combined profile and settings route. Purchasing REAL P10 uses its preferences controls, revision checks and validation as a shared settings extension.
 
 ## Backend integration (separate from UI)
 
 | Role | Chat | Profile | Settings | Password | Outstanding |
 |---|---|---|---|---|---|
-| Admin | Demo only | Existing account settings service (combined) | Existing account service; Real notifications unavailable | Existing Admin service/dialog | Authorized Real chat and notification preferences |
+| Admin | Demo UI; shared REST API available but not wired to Admin route | Existing account settings service (combined) | Existing account service; Real notifications unavailable | Existing Admin service/dialog | Owner-coordinated shared chat UI adapter and notification preferences |
 | Branch Manager | Branch workspace messages | Personal details and manager-only employment | Branch settings | `/api/branch/me/change-password` | HR record population and live end-to-end regression |
 | Branch Staff | Branch workspace messages | Branch personal details | Branch settings | `/api/auth/change-password` | Live end-to-end regression |
 | Warehouse Manager | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
 | Warehouse Staff | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
-| Purchasing Manager | Demo store | Demo account only | Real P10 preferences; Demo account | Unavailable | Real identity profile, chat, password; notification delivery |
-| Supplier | Local Demo | Local Demo fields | Local Demo fields/theme | Unavailable | Authorized Real portal and APIs, photo persistence |
+| Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
+| Supplier | REAL order messages and local Demo messages | Identity-linked Supplier profile | Supplier portal settings | Shared account security | Shared private-chat UI adapter |
 
-No backend routes, credentials, migrations or shared database data are changed by this patch. UI configuration is not authorization; enforce access server-side.
+The shared chat REST API enforces active-user eligibility and conversation membership on the server. It uses Identity display names for directory results. Supplier profiles link to Identity, and Supplier order messages remain in the Supplier portal.
 
 ## Integration examples
 
@@ -77,7 +77,7 @@ const settingsAdapter: SharedSettingsAdapter = {
 <SettingsPage adapter={settingsAdapter}/>
 ```
 
-- Chat: `contacts` and `conversations` must already be authorization-filtered by the role. `deliveryMode` defaults to `local`; set `live` only for a real delivery operation. Loading and unavailable states hide the composer and new-chat action. A failed send preserves the draft. Optional select/add callbacks are role-owned. A callback returning `false` is not a successful send.
+- Chat: role-owned adapters must supply only data permitted by their API. The shared `/api/chat` adapter instead uses the approved application-wide active-user directory and participant-only conversation access; it has no role, location or business-relationship filter. `deliveryMode` defaults to `local`; set `live` only for a real delivery operation. Loading and unavailable states hide the composer and new-chat action. A failed send preserves the draft. Optional select/add callbacks are role-owned. A callback returning `false` is not a successful send.
 - Profile: use `state` (`loading`, `error`, `unavailable`, `ready`), `sections`, and an authorized `onSave`. Mark unsupported fields read-only or omit them. Set `avatarEditable: false` if the adapter does not persist images. Optional `onChange`/`onAvatarChange` support an owning page's draft guard. Throw on failed persistence; do not resolve a failed save as success. `ReadOnlyDetailsGrid` and `extension` support protected employment information without exposing a new endpoint.
 - Settings: use account fields, theme, notification capabilities, password adapter and optional role-specific `extension`. `onChangeAccount` receives the complete current field draft; use one atomic update. `dirtyMessage` is owned by the role, not globally tied to Admin. Throw on unsuccessful saves. An unsupported password service must not provide a simulated successful callback.
 - ChangePassword: `supported`, an authorized `changePassword(current, next)` callback, optional rules/strength and `signsOut`. Branch Manager passes the manager-specific backend; other roles must not call that endpoint unless explicitly authorized. The callback owns session changes and must reject errors. The UI does not store passwords in fixtures or local storage.

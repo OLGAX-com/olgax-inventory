@@ -1,0 +1,294 @@
+using System.Security.Cryptography;
+using System.Text;
+using Aurevix.Api.Auth;
+using Aurevix.Api.Data;
+using Aurevix.Api.Shared.Chat.Contracts;
+using Aurevix.Api.Shared.Chat.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aurevix.Api.Shared.Chat.Services;
+
+public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvider)
+{
+    private const int MaximumPageSize = 100;
+
+    public async Task<SharedChatContactPageDto> SearchContactsAsync(string userId, string? username, int page,
+        int pageSize, CancellationToken cancellationToken)
+    {
+        if (!await IsActiveApplicationUserAsync(userId, cancellationToken))
+            return new SharedChatContactPageDto([], page, pageSize, 0, false);
+        var query = (username ?? string.Empty).Trim().TrimStart('@');
+        if (query.Length == 1) return new SharedChatContactPageDto([], page, pageSize, 0, false);
+
+        var normalized = query.ToUpperInvariant();
+        var eligibleUsers = EligibleUsers().Where(user => user.Id != userId);
+        if (query.Length >= 2)
+            eligibleUsers = eligibleUsers.Where(user =>
+                (user.NormalizedUserName != null && user.NormalizedUserName.Contains(normalized)) ||
+                (user.FullName != null && user.FullName.ToUpper().Contains(normalized)));
+
+        var totalCount = await eligibleUsers.CountAsync(cancellationToken);
+        var users = await eligibleUsers.OrderBy(user => user.NormalizedUserName).ThenBy(user => user.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(user => new { user.Id, user.UserName, user.FullName })
+            .ToListAsync(cancellationToken);
+        var roleLabels = await GetRoleLabelsAsync(users.Select(user => user.Id).ToArray(), cancellationToken);
+        var contacts = users.Select(user => new SharedChatContactDto(user.Id, user.UserName!,
+            string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName,
+            roleLabels.GetValueOrDefault(user.Id, string.Empty))).ToArray();
+        return new SharedChatContactPageDto(contacts, page, pageSize, totalCount,
+            (long)page * pageSize < totalCount);
+    }
+
+    public async Task<IReadOnlyList<SharedChatConversationDto>> GetConversationsAsync(string userId,
+        CancellationToken cancellationToken)
+    {
+        if (!await IsActiveApplicationUserAsync(userId, cancellationToken)) return [];
+
+        var participantRows = await db.ChatParticipants.AsNoTracking().Where(item => item.UserId == userId)
+            .Select(item => new
+            {
+                item.ConversationId,
+                item.LastReadSequence,
+                item.Conversation.LastMessageSequence,
+                item.Conversation.CreatedAtUtc,
+                item.Conversation.LastMessageAtUtc,
+            }).ToListAsync(cancellationToken);
+        if (participantRows.Count == 0) return [];
+
+        var conversationIds = participantRows.Select(item => item.ConversationId).ToArray();
+        var peers = await db.ChatParticipants.AsNoTracking().Where(item => conversationIds.Contains(item.ConversationId) && item.UserId != userId)
+            .Select(item => new { item.ConversationId, item.UserId, item.User.UserName, item.User.FullName })
+            .ToListAsync(cancellationToken);
+        var roleLabels = await GetRoleLabelsAsync(peers.Select(peer => peer.UserId).Distinct().ToArray(), cancellationToken);
+        var unread = await (
+            from message in db.ChatMessages.AsNoTracking()
+            join participant in db.ChatParticipants.AsNoTracking() on message.ConversationId equals participant.ConversationId
+            where conversationIds.Contains(message.ConversationId) && participant.UserId == userId &&
+                  message.Sequence > participant.LastReadSequence && message.SenderUserId != userId
+            group message by message.ConversationId into items
+            select new { ConversationId = items.Key, Count = items.Count() }
+        ).ToListAsync(cancellationToken);
+        var latest = await (
+            from message in db.ChatMessages.AsNoTracking()
+            join maximum in db.ChatMessages.AsNoTracking().Where(item => conversationIds.Contains(item.ConversationId))
+                .GroupBy(item => item.ConversationId)
+                .Select(items => new { ConversationId = items.Key, Sequence = items.Max(item => item.Sequence) })
+                on new { message.ConversationId, message.Sequence } equals new { maximum.ConversationId, maximum.Sequence }
+            select new { message.ConversationId, message.Body }
+        ).ToListAsync(cancellationToken);
+
+        var peerByConversation = peers.ToDictionary(item => item.ConversationId);
+        var unreadByConversation = unread.ToDictionary(item => item.ConversationId, item => item.Count);
+        var previewByConversation = latest.ToDictionary(item => item.ConversationId, item => item.Body);
+        return participantRows.Select(item =>
+        {
+            var peer = peerByConversation[item.ConversationId];
+            return new SharedChatConversationDto(item.ConversationId, peer.UserId, peer.UserName!,
+                string.IsNullOrWhiteSpace(peer.FullName) ? peer.UserName! : peer.FullName,
+                roleLabels.GetValueOrDefault(peer.UserId, string.Empty),
+                unreadByConversation.GetValueOrDefault(item.ConversationId), item.LastMessageSequence,
+                previewByConversation.GetValueOrDefault(item.ConversationId), item.LastMessageAtUtc);
+        }).OrderByDescending(item => item.LastMessageAtUtc ??
+            participantRows.Single(row => row.ConversationId == item.Id).CreatedAtUtc).ToArray();
+    }
+
+    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(string userId, string contactId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(contactId) || contactId == userId ||
+            !await IsActiveApplicationUserAsync(userId, cancellationToken) ||
+            !await IsActiveApplicationUserAsync(contactId, cancellationToken)) return (null, false);
+
+        var key = CreateDirectConversationKey(userId, contactId);
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var existing = await FindConversationForUserAsync(key, userId, cancellationToken);
+            if (existing is not null) return (existing, false);
+
+            var now = timeProvider.GetUtcNow();
+            var conversation = new ChatConversation
+            {
+                Id = Guid.NewGuid(),
+                Type = "Direct",
+                DirectConversationKey = key,
+                CreatedAtUtc = now,
+                Participants =
+                [
+                    new ChatParticipant { UserId = userId, JoinedAtUtc = now },
+                    new ChatParticipant { UserId = contactId, JoinedAtUtc = now },
+                ],
+            };
+            db.ChatConversations.Add(conversation);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return (await FindConversationForUserAsync(key, userId, cancellationToken), true);
+            }
+            catch (DbUpdateException) when (attempt < 2)
+            {
+                db.ChangeTracker.Clear();
+                await Task.Delay(TimeSpan.FromMilliseconds(25 * (attempt + 1)), cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                db.ChangeTracker.Clear();
+                var racedConversation = await FindConversationForUserAsync(key, userId, cancellationToken);
+                if (racedConversation is not null) return (racedConversation, false);
+                throw;
+            }
+        }
+        throw new InvalidOperationException("Could not create or retrieve the direct conversation after concurrent attempts.");
+    }
+
+    public async Task<SharedChatMessagePageDto?> GetMessagesAsync(string userId, Guid conversationId, long? afterSequence,
+        long? beforeSequence, int pageSize, CancellationToken cancellationToken)
+    {
+        if (afterSequence < 0 || beforeSequence < 1 || (afterSequence.HasValue && beforeSequence.HasValue))
+            throw new ArgumentOutOfRangeException(nameof(afterSequence));
+        pageSize = Math.Clamp(pageSize, 1, MaximumPageSize);
+        if (!await IsActiveApplicationUserAsync(userId, cancellationToken) ||
+            !await IsParticipantAsync(conversationId, userId, cancellationToken)) return null;
+
+        var query = db.ChatMessages.AsNoTracking().Where(message => message.ConversationId == conversationId);
+        if (afterSequence.HasValue) query = query.Where(message => message.Sequence > afterSequence.Value);
+        else if (beforeSequence.HasValue) query = query.Where(message => message.Sequence < beforeSequence.Value);
+
+        var descending = !afterSequence.HasValue;
+        var rows = await (descending ? query.OrderByDescending(message => message.Sequence) : query.OrderBy(message => message.Sequence))
+            .Take(pageSize + 1)
+            .Select(message => new SharedChatMessageDto(message.Id, message.Sequence,
+                message.SenderUserId == userId, message.Body, message.CreatedAtUtc, message.ClientMessageId))
+            .ToListAsync(cancellationToken);
+        var hasMore = rows.Count > pageSize;
+        if (hasMore) rows.RemoveAt(pageSize);
+        if (descending) rows.Reverse();
+        return new SharedChatMessagePageDto(rows, hasMore, hasMore && rows.Count > 0 ? rows[0].Sequence : null);
+    }
+
+    public async Task<(SharedChatMessageDto? Message, bool Created)> SendMessageAsync(string userId, Guid conversationId,
+        Guid clientMessageId, string body, CancellationToken cancellationToken)
+    {
+        var text = body.Trim();
+        if (clientMessageId == Guid.Empty || text.Length is < 1 or > 2000)
+            throw new ArgumentException("A message and a valid client message identifier are required.");
+        if (!await IsActiveApplicationUserAsync(userId, cancellationToken) ||
+            !await IsParticipantAsync(conversationId, userId, cancellationToken)) return (null, false);
+        var participantIds = await db.ChatParticipants.AsNoTracking()
+            .Where(item => item.ConversationId == conversationId).Select(item => item.UserId).ToArrayAsync(cancellationToken);
+        if (participantIds.Length != 2 || await EligibleUsers().CountAsync(user => participantIds.Contains(user.Id), cancellationToken) != 2)
+            return (null, false);
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var existing = await db.ChatMessages.AsNoTracking().SingleOrDefaultAsync(message =>
+                message.ConversationId == conversationId && message.SenderUserId == userId &&
+                message.ClientMessageId == clientMessageId, cancellationToken);
+            if (existing is not null) return (ToDto(existing, userId), false);
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var conversation = await db.ChatConversations.SingleOrDefaultAsync(item => item.Id == conversationId,
+                cancellationToken);
+            if (conversation is null || !await IsParticipantAsync(conversationId, userId, cancellationToken)) return (null, false);
+
+            conversation.LastMessageSequence++;
+            var now = timeProvider.GetUtcNow();
+            conversation.LastMessageAtUtc = now;
+            var message = new ChatMessage
+            {
+                Id = Guid.NewGuid(), ConversationId = conversationId, Sequence = conversation.LastMessageSequence,
+                SenderUserId = userId, Body = text, CreatedAtUtc = now, ClientMessageId = clientMessageId,
+            };
+            db.ChatMessages.Add(message);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return (ToDto(message, userId), true);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+                if (attempt == 2)
+                    throw new InvalidOperationException("The conversation changed repeatedly. Retry the message using the same client identifier.");
+            }
+        }
+
+        throw new InvalidOperationException("The conversation changed repeatedly. Retry the message using the same client identifier.");
+    }
+
+    public async Task<bool> MarkReadAsync(string userId, Guid conversationId, long throughSequence,
+        CancellationToken cancellationToken)
+    {
+        if (!await IsActiveApplicationUserAsync(userId, cancellationToken)) return false;
+        var participant = await db.ChatParticipants.Include(item => item.Conversation)
+            .SingleOrDefaultAsync(item => item.ConversationId == conversationId && item.UserId == userId,
+                cancellationToken);
+        if (participant is null) return false;
+        if (throughSequence < 0 || throughSequence > participant.Conversation.LastMessageSequence)
+            throw new ArgumentOutOfRangeException(nameof(throughSequence));
+        participant.LastReadSequence = Math.Max(participant.LastReadSequence, throughSequence);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    private IQueryable<ApplicationUser> EligibleUsers() => db.Users.Where(user => user.IsActive &&
+        user.AccountSetup == AccountSetupState.Complete && db.UserRoles.Any(link => link.UserId == user.Id));
+
+    private Task<bool> IsActiveApplicationUserAsync(string userId, CancellationToken cancellationToken) =>
+        EligibleUsers().AnyAsync(user => user.Id == userId, cancellationToken);
+
+    private async Task<Dictionary<string, string>> GetRoleLabelsAsync(string[] userIds,
+        CancellationToken cancellationToken)
+    {
+        if (userIds.Length == 0) return [];
+        var rows = await (from link in db.UserRoles.AsNoTracking()
+                          join role in db.Roles.AsNoTracking() on link.RoleId equals role.Id
+                          where userIds.Contains(link.UserId) && role.Name != null
+                          orderby role.Name
+                          select new { link.UserId, role.Name })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(row => row.UserId).ToDictionary(group => group.Key,
+            group => string.Join(", ", group.Select(row => row.Name).Distinct()));
+    }
+
+    private Task<bool> IsParticipantAsync(Guid conversationId, string userId, CancellationToken cancellationToken) =>
+        db.ChatParticipants.AsNoTracking().AnyAsync(item => item.ConversationId == conversationId && item.UserId == userId,
+            cancellationToken);
+
+    private async Task<SharedChatConversationDto?> FindConversationForUserAsync(string key, string userId,
+        CancellationToken cancellationToken)
+    {
+        var row = await db.ChatParticipants.AsNoTracking().Where(item => item.UserId == userId &&
+                item.Conversation.DirectConversationKey == key)
+            .Select(item => new
+            {
+                item.ConversationId,
+                ContactId = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.UserId).First(),
+                Username = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.UserName!).First(),
+                DisplayName = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.FullName ?? peer.User.UserName!).First(),
+                UnreadCount = item.Conversation.Messages.Count(message => message.Sequence > item.LastReadSequence && message.SenderUserId != userId),
+                item.Conversation.LastMessageSequence,
+                LastMessagePreview = item.Conversation.Messages.OrderByDescending(message => message.Sequence)
+                    .Select(message => message.Body).FirstOrDefault(),
+                item.Conversation.LastMessageAtUtc,
+            }).SingleOrDefaultAsync(cancellationToken);
+        if (row is null) return null;
+        var roleLabels = await GetRoleLabelsAsync([row.ContactId], cancellationToken);
+        return new SharedChatConversationDto(row.ConversationId, row.ContactId, row.Username,
+            row.DisplayName, roleLabels.GetValueOrDefault(row.ContactId, string.Empty), row.UnreadCount,
+            row.LastMessageSequence, row.LastMessagePreview, row.LastMessageAtUtc);
+    }
+
+    private static string CreateDirectConversationKey(string firstUserId, string secondUserId)
+    {
+        var first = string.CompareOrdinal(firstUserId, secondUserId) <= 0 ? firstUserId : secondUserId;
+        var second = first == firstUserId ? secondUserId : firstUserId;
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{first}\n{second}")));
+    }
+
+    private static SharedChatMessageDto ToDto(ChatMessage message, string userId) =>
+        new(message.Id, message.Sequence, message.SenderUserId == userId,
+            message.Body, message.CreatedAtUtc, message.ClientMessageId);
+}

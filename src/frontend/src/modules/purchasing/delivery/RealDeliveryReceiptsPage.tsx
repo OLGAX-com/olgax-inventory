@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react'
 import type { PurchasingWarehouseReceipt } from '../types/domain'
 import { Panel } from '../components/WorkspaceUI'
+import { classifyReceiptLoadFailure } from './receiptErrors'
 
-type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; records: PurchasingWarehouseReceipt[] }
+type State = { status: 'loading' } | { status: 'error' }
+  | { status: 'unauthorized'; code: 401 | 403; message: string }
+  | { status: 'ready'; records: PurchasingWarehouseReceipt[] }
 
 export function RealDeliveryReceiptsPage({
   getReceipts,
   search,
+  onReauthenticate,
+  onBack,
 }: {
   getReceipts?: () => Promise<PurchasingWarehouseReceipt[]>
   search: string
+  onReauthenticate: () => void
+  onBack: () => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -20,8 +27,8 @@ export function RealDeliveryReceiptsPage({
       return getReceipts()
     }).then(records => {
       if (active) setState({ status: 'ready', records })
-    }).catch(() => {
-      if (active) setState({ status: 'error' })
+    }).catch((error: unknown) => {
+      if (active) setState(classifyReceiptLoadFailure(error))
     })
     return () => { active = false }
   }, [getReceipts, attempt])
@@ -36,6 +43,9 @@ export function RealDeliveryReceiptsPage({
     <div className="p11-policy"><strong>Warehouse receipts are reported by the Warehouse service.</strong><p>These records show only receipt details linked to Purchase Orders created by your account. A receipt is not a supplier shipment update or invoice.</p></div>
     {state.status === 'loading' && <Panel title="Warehouse receipts"><p role="status">Loading receipt records…</p></Panel>}
     {state.status === 'error' && <Panel title="Warehouse receipts unavailable"><p role="alert">Could not load receipt records from the Purchasing API. No demo records were substituted.</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></Panel>}
+    {state.status === 'unauthorized' && <Panel title="Warehouse receipts access unavailable"><p role="alert">{state.message}</p>{state.code === 401
+      ? <button type="button" onClick={onReauthenticate}>Sign out and sign in again</button>
+      : <button type="button" onClick={onBack}>Return to Purchasing dashboard</button>}</Panel>}
     {state.status === 'ready' && <>
       <div className="p11-metrics" aria-label="Receipt summary">
         <article className="p11-metric p11-tone-0"><h2>Linked receipts</h2><strong>{visible.length}</strong><p>Warehouse records for your orders</p></article>

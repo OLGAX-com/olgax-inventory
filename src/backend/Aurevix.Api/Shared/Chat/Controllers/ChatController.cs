@@ -1,0 +1,94 @@
+using System.Security.Claims;
+using Aurevix.Api.Shared.Chat.Contracts;
+using Aurevix.Api.Shared.Chat.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace Aurevix.Api.Shared.Chat.Controllers;
+
+[ApiController]
+[Route("api/chat")]
+[Authorize]
+[EnableRateLimiting(ChatRateLimitPolicy.Api)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class ChatController(ChatService chatService) : ControllerBase
+{
+    [HttpGet("contacts")]
+    [EnableRateLimiting(ChatRateLimitPolicy.ContactSearch)]
+    public async Task<ActionResult<SharedChatContactPageDto>> SearchContacts(
+        [FromQuery] string? username, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || (long)(page - 1) * pageSize > int.MaxValue || pageSize is < 1 or > 50)
+            return BadRequest(new { message = "Page must be positive and page size must be between 1 and 50." });
+        return Ok(await chatService.SearchContactsAsync(CurrentUserId(), username, page, pageSize, cancellationToken));
+    }
+
+    [HttpGet("conversations")]
+    public async Task<ActionResult<IReadOnlyList<SharedChatConversationDto>>> GetConversations(CancellationToken cancellationToken) =>
+        Ok(await chatService.GetConversationsAsync(CurrentUserId(), cancellationToken));
+
+    [HttpPost("conversations")]
+    public async Task<IActionResult> StartDirectConversation(SharedChatStartDirectConversationInput input,
+        CancellationToken cancellationToken)
+    {
+        var (conversation, created) = await chatService.StartDirectConversationAsync(CurrentUserId(), input.ContactId, cancellationToken);
+        if (conversation is null) return NotFound(new { message = "An authorized Purchasing Manager contact was not found." });
+        if (!created) return Ok(conversation);
+        return CreatedAtAction(nameof(GetMessages), new { conversationId = conversation.Id }, conversation);
+    }
+
+    [HttpGet("conversations/{conversationId:guid}/messages")]
+    public async Task<IActionResult> GetMessages(Guid conversationId, [FromQuery] long? afterSequence,
+        [FromQuery] long? beforeSequence, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default)
+    {
+        if (pageSize is < 1 or > 100 || (afterSequence.HasValue && beforeSequence.HasValue) ||
+            afterSequence < 0 || beforeSequence < 1)
+            return BadRequest(new { message = "Use a page size from 1 to 100 and one valid message cursor." });
+
+        var page = await chatService.GetMessagesAsync(CurrentUserId(), conversationId, afterSequence, beforeSequence,
+            pageSize, cancellationToken);
+        return page is null ? NotFound() : Ok(page);
+    }
+
+    [HttpPost("conversations/{conversationId:guid}/messages")]
+    public async Task<IActionResult> SendMessage(Guid conversationId, SharedChatSendMessageInput input,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (message, created) = await chatService.SendMessageAsync(CurrentUserId(), conversationId,
+                input.ClientMessageId, input.Body, cancellationToken);
+            if (message is null) return NotFound();
+            return created ? StatusCode(StatusCodes.Status201Created, message) : Ok(message);
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [HttpPost("conversations/{conversationId:guid}/read")]
+    public async Task<IActionResult> MarkRead(Guid conversationId, SharedChatMarkReadInput input,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await chatService.MarkReadAsync(CurrentUserId(), conversationId, input.ThroughSequence, cancellationToken)
+                ? NoContent()
+                : NotFound();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return BadRequest(new { message = "The read cursor is outside the conversation history." });
+        }
+    }
+
+    private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new InvalidOperationException("The authenticated user identifier is missing.");
+}

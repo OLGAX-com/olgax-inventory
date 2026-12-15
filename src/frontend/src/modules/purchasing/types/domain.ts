@@ -105,6 +105,7 @@ export interface PurchasingWorkspaceService {
   getPurchasingPreferences?(): Promise<PurchasingPreferences>
   savePurchasingPreferences?(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
   getWarehouseReceipts?(): Promise<PurchasingWarehouseReceipt[]>
+  getStockPositions?(): Promise<PurchasingStockPosition[]>
 }
 export type PurchasingWarehouseReceipt = {
   id: string
@@ -116,5 +117,22 @@ export type PurchasingWarehouseReceipt = {
   receivedAtUtc: string
   receivedBy: string
   lines: { sku: string; productName: string; orderedQuantity: number; receivedQuantity: number }[]
+}
+/** Proposed read projection for the Warehouse-owned Purchasing stock contract. */
+export type PurchasingStockPosition = {
+  productId: string
+  productName: string
+  sku: string
+  warehouseId: string
+  warehouseName: string
+  physicalQuantity: number
+  reorderLevel: number
+  unit: string
+  status: 'Out of Stock' | 'Low Stock' | 'In Stock' | 'Quarantined'
+  updatedAtUtc: string
+}
+export interface PurchasingStockPositionReader {
+  /** Present only after the Warehouse owner approves and implements the read-only contract. */
+  getStockPositions(): Promise<PurchasingStockPosition[]>
 }
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }

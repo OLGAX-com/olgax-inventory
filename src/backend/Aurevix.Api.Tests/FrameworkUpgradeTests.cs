@@ -71,6 +71,17 @@ public sealed class FrameworkUpgradeTests
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/auth/login", out _));
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/admin/audit-events", out _));
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/warehouse/kpi/dashboard", out _));
+        var paths = document.GetProperty("paths");
+        Assert.True(paths.GetProperty("/api/admin/dashboard").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/api/supplier/workspace").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/api/chat/contacts").TryGetProperty("get", out _));
+        var conversations = paths.GetProperty("/api/chat/conversations");
+        Assert.True(conversations.TryGetProperty("get", out _));
+        Assert.True(conversations.TryGetProperty("post", out _));
+        var messages = paths.GetProperty("/api/chat/conversations/{conversationId}/messages");
+        Assert.True(messages.TryGetProperty("get", out _));
+        Assert.True(messages.TryGetProperty("post", out _));
+        Assert.True(paths.GetProperty("/api/chat/conversations/{conversationId}/read").TryGetProperty("post", out _));
     }
 
     private static HttpClient CreateLoopbackClient(WebApplicationFactory<Program> factory)

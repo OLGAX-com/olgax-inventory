@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { workspaceData } from '../src/modules/purchasing/data/mocks/workspaceData.ts'
 import { createDeliveryService, deliveryMetrics, demoDeliveries, discrepancySummary } from '../src/modules/purchasing/delivery/service.ts'
+import { classifyReceiptLoadFailure } from '../src/modules/purchasing/delivery/receiptErrors.ts'
+import { PurchasingApiError } from '../src/modules/purchasing/services/realPurchasingService.ts'
 import { parsePurchasingRoute, routeHash } from '../src/modules/purchasing/utils/workspace.ts'
 
 test('P11 reconciles every shipment, receipt, price and invoice with existing PO records', () => {
@@ -42,6 +44,18 @@ test('P11 route round-trips delivery and order selection and rejects unknown scr
   const route = { screen: 'P11' as const, deliveryId: 'DEL-188', orderId: 'demo-po-2398' }
   assert.deepEqual(parsePurchasingRoute(routeHash(route)), route)
   assert.equal(parsePurchasingRoute('#/purchasing/P12').screen, 'P01')
+})
+test('P11 distinguishes expired sessions and forbidden receipt access from service failures', () => {
+  assert.deepEqual(classifyReceiptLoadFailure(new PurchasingApiError('unauthorized', 401)), {
+    status: 'unauthorized', code: 401,
+    message: 'Your session may have expired. Sign in again to view Warehouse receipts.',
+  })
+  assert.deepEqual(classifyReceiptLoadFailure(new PurchasingApiError('forbidden', 403)), {
+    status: 'unauthorized', code: 403,
+    message: 'Your account is not authorized to view these Warehouse receipts.',
+  })
+  assert.deepEqual(classifyReceiptLoadFailure(new PurchasingApiError('offline', 0)), { status: 'error' })
+  assert.deepEqual(classifyReceiptLoadFailure(new Error('unexpected')), { status: 'error' })
 })
 test('P11 exact Figma SVG exports exist with their original intrinsic dimensions', () => {
   for (const theme of ['light', 'dark']) for (const [name, size] of [['truck', 24], ['orders', 22], ['transit', 22], ['received', 22], ['invoice', 22], ['shield', 24], ['navigation', 19]] as const) {

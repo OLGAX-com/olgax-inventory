@@ -13,13 +13,25 @@ export type SharedChatContact = {
   initials: string
 }
 
+export type SharedChatContactPage = {
+  items: SharedChatContact[]
+  page: number
+  pageSize: number
+  totalCount: number
+  hasMore: boolean
+}
+
 export type SharedChatConversation = SharedChatContact & {
   messages: SharedChatMessage[]
   unread?: number
+  preview?: string | null
+  hasOlderMessages?: boolean
 }
 
 export type SharedChatService = {
   sendMessage: (contactId: string, text: string) => Promise<boolean>
   selectConversation?: (contactId: string) => Promise<void>
   addContact?: (contact: SharedChatContact) => void | Promise<void>
+  searchContacts?: (username: string, page: number, signal?: AbortSignal) => Promise<SharedChatContactPage>
+  loadOlder?: (contactId: string) => void | Promise<void>
 }
