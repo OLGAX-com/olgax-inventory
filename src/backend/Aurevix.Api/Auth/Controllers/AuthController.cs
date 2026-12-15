@@ -64,11 +64,20 @@ public class AuthController(
     {
         if (login is null) return new ObjectResult(new { message = "Please sign in again." }) { StatusCode = 503 };
         if (login.SetupStep is null && login.User.Roles is ["BranchManager" or "BranchStaff"])
+        {
             response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
-        else response.Cookies.Delete(BranchCookie, BranchCookieOptions());
-        if (login.SetupStep is null && login.User.Roles is ["WarehouseManager" or "WarehouseStaff"])
+            response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+        }
+        else if (login.SetupStep is null && login.User.Roles is ["WarehouseManager" or "WarehouseStaff"])
+        {
+            response.Cookies.Delete(BranchCookie, BranchCookieOptions());
             response.Cookies.Append(WarehouseCookie, login.AccessToken, WarehouseCookieOptions());
-        else response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+        }
+        else
+        {
+            response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+            response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+        }
         return new OkObjectResult(login);
     }
 

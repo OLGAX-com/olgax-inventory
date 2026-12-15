@@ -104,12 +104,13 @@ function App() {
     if (expectedSession && sessionRef.current !== expectedSession) return
     logoutStarted.current = false
     try {
-      if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1 &&
-          ['BranchStaff', 'BranchManager'].includes(nextSession.user.roles[0])) {
+      const role = nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1
+        ? nextSession.user.roles[0]
+        : undefined
+      if (role && ['BranchStaff', 'BranchManager'].includes(role)) {
         sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
         sessionStorage.removeItem('aurevix-warehouse-user')
-      } else if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1 &&
-          ['WarehouseStaff', 'WarehouseManager'].includes(nextSession.user.roles[0])) {
+      } else if (role && ['WarehouseStaff', 'WarehouseManager'].includes(role)) {
         sessionStorage.setItem('aurevix-warehouse-user', nextSession.user.username)
         sessionStorage.removeItem('aurevix-branch-user')
       } else {

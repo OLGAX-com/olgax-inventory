@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
 import type { Session } from '../../services/auth'
-import { warehouseService } from '../../services/api/warehouseService'
 import { usePersistedTheme } from '../shared'
 import { WarehouseStaffProvider } from './data/warehouseStaffDemo'
 import { useWarehouseStaff, type WarehouseStaffPage } from './data/warehouseStaffStore'
+import { warehouseService } from '../../services/api/warehouseService'
 import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
@@ -33,20 +33,23 @@ export function WarehouseStaffModule({
 }) {
   const storageKey = `aurevix-warehouse-staff-v1-${session.user.username}-theme`
 
-  const { theme: staffTheme, changeTheme: applyStaffThemeLocal } = usePersistedTheme(
+  const { theme: staffTheme, changeTheme } = usePersistedTheme(
     storageKey,
     theme,
     onThemeChange,
   )
 
-  const authToken = session.mode === 'real' ? session.accessToken : undefined
-
-  const changeTheme = useCallback((newTheme: 'light' | 'dark') => {
-    applyStaffThemeLocal(newTheme)
-    if (authToken) {
-      void warehouseService.updatePreferences(authToken, { themePreference: newTheme })
+  const [preferenceError, setPreferenceError] = useState('')
+  const changeThemeFromHeader = useCallback((newTheme: 'light' | 'dark') => {
+    changeTheme(newTheme)
+    if (session.mode === 'real' && session.accessToken) {
+      void warehouseService.updatePreferences(session.accessToken, { themePreference: newTheme }).then(() => {
+        setPreferenceError('')
+      }).catch(() => {
+        setPreferenceError('Theme changed for this session, but could not be saved to your account.')
+      })
     }
-  }, [applyStaffThemeLocal, authToken])
+  }, [changeTheme, session])
 
   const [currentPage, setCurrentPage] = useState<WarehouseStaffPage>('home')
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
@@ -55,7 +58,7 @@ export function WarehouseStaffModule({
     <WarehouseStaffProvider
       username={session.user.username}
       authToken={authToken}
-      onThemeSync={applyStaffThemeLocal}
+      onThemeSync={changeTheme}
       onExpired={onExpired}
       onPasswordChanged={onPasswordChanged}
     >
@@ -72,13 +75,14 @@ export function WarehouseStaffModule({
           <WarehouseStaffHeader
             username={session.user.username}
             theme={staffTheme}
-            onThemeChange={changeTheme}
+            onThemeChange={changeThemeFromHeader}
             onLogout={onLogout}
             onNavigate={setCurrentPage}
             onMenu={() => setMobileDrawerOpen(true)}
           />
 
           <main className="ws-content">
+            {preferenceError && <p className="ws-priority-banner" role="alert">{preferenceError}</p>}
             <WarehouseStaffMainContent
               currentPage={currentPage}
               setCurrentPage={setCurrentPage}

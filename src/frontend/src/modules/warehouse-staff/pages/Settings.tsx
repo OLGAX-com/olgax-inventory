@@ -1,7 +1,7 @@
 import { SettingsPage as SharedSettingsPage } from '../../shared'
 import type { SharedSettingsAdapter } from '../../shared'
-import { branchManagerPasswordRules, branchManagerPasswordStrength } from '../../branch/real/passwordPolicy'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
+import { passwordRules, passwordStrength } from '../../../shared/auth/passwordPolicy'
 
 export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; onThemeChange: (theme: 'light' | 'dark') => void }) {
   const {
@@ -56,8 +56,8 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
       ? {
           supported: true,
           signsOut: true,
-          rules: branchManagerPasswordRules,
-          strength: branchManagerPasswordStrength,
+          rules: passwordRules,
+          strength: passwordStrength,
           changePassword,
         }
       : {

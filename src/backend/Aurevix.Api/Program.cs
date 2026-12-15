@@ -218,6 +218,7 @@ public partial class Program
         builder.Services.AddScoped<WarehouseWorkflowService>();
         builder.Services.AddScoped<WarehouseLiveKpiService>();
         builder.Services.AddScoped<PurchaseOrderService>();
+        builder.Services.AddScoped<PurchasingWarehouseReceiptService>();
         builder.Services.AddScoped<PurchasingQuotationService>();
         builder.Services.AddScoped<PurchasingPreferenceService>();
         if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
