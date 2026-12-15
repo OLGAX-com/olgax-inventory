@@ -1,0 +1,751 @@
+export type WarehouseZoneApi = {
+  id: string
+  code: string
+  name: string
+  category: string
+  emoji: string
+  totalCapacity: number
+  occupiedPallets: number
+  capacityPercent: number
+  temperature: string
+  aisles: string
+  assignedStaff: string
+  status: 'Normal' | 'Near Capacity' | 'Critical'
+  description: string
+  totalShelves: number
+  occupiedShelves: number
+  availableShelves: number
+  version: number
+}
+
+export type WarehouseShelfLocationApi = {
+  id: string
+  locationCode: string
+  zoneId: string
+  zoneCode: string
+  zoneName: string
+  zoneCategory: string
+  rack: string
+  shelf: string
+  bin: string
+  status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'
+  assignedStaff: string
+  assignedProductSummary: string
+  assignedSkuSummary: string
+  version: number
+}
+
+export type WarehouseStockItemApi = {
+  id: string
+  sku: string
+  barcode: string
+  name: string
+  category: string
+  supplier: string
+  zoneId: string
+  zoneCode: string
+  zoneName: string
+  zoneEmoji: string
+  shelfLocationId: string | null
+  rack: string
+  bin: string
+  stockQty: number
+  reorderLevel: number
+  batchNumber: string
+  expiryDate: string
+  unitPriceLkr: number
+  unitPriceFormatted: string
+  managerStatus: 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Quarantined'
+  staffStorageStatus: 'Stored' | 'Needs Relocation' | 'Awaiting Putaway' | 'Quarantined'
+  updatedAtUtc: string
+  version: number
+}
+
+export type WarehouseAuditLogApi = {
+  id: string
+  type: string
+  reference: string
+  detail: string
+  actor: string
+  location: string
+  createdAtUtc: string
+}
+
+export type WarehouseSummaryApi = {
+  totalSkus: number
+  inStockCount: number
+  lowStockCount: number
+  outOfStockCount: number
+  totalUnits: number
+  totalShelves: number
+  occupiedShelves: number
+  availableShelves: number
+  activeZones: number
+}
+
+export type WarehouseOverviewApi = {
+  summary: WarehouseSummaryApi
+  zones: WarehouseZoneApi[]
+  shelfLocations: WarehouseShelfLocationApi[]
+  inventory: WarehouseStockItemApi[]
+  recentLogs: WarehouseAuditLogApi[]
+}
+
+export type BranchRequestApi = {
+  id: string
+  branchName: string
+  branchCode: string
+  requestedDate: string
+  items: { sku: string; name: string; qty: number }[]
+  totalUnits: number
+  priority: 'Urgent' | 'Standard' | 'Low'
+  status: 'Pending' | 'Approved' | 'Dispatched' | 'Rejected'
+  destinationBay: string
+  remarks?: string
+}
+
+export type PickingTaskApi = {
+  id: string
+  requestId: string
+  branchName: string
+  branchCode: string
+  department: string
+  assignedStaff: string
+  productName: string
+  sku: string
+  barcode: string
+  batchNumber: string
+  expiryDate: string
+  storageLocation: string
+  rackShelf: string
+  approvedQty: number
+  pickedQty: number
+  remainingQty: number
+  status: 'Pending' | 'In Progress' | 'Picked' | 'Packing' | 'Packed' | 'Discrepancy' | 'Ready for Dispatch' | 'Completed'
+  progress: number
+  fefoCompliant: boolean
+  packingSlipId?: string
+  discrepancyNote?: string
+}
+
+export type RelocationTaskApi = {
+  id: string
+  sku: string
+  product: string
+  title: string
+  sourceLocation: string
+  destLocation: string
+  qty: number
+  batch: string
+  status: 'Relocation requested' | 'Putaway assigned' | 'Completed'
+  priorityTone: 'blue' | 'amber'
+  assignedStaff: string
+}
+
+export type StaffTaskApi = {
+  id: string
+  title: string
+  detail: string
+  status: 'In Progress' | 'Pending' | 'Completed'
+  tone: 'blue' | 'amber' | 'green' | 'red'
+  reference?: string
+}
+
+export type StockAdjustmentApi = {
+  id: string
+  sku: string
+  product: string
+  location: string
+  recordedQty: number
+  countedQty: number
+  variance: number
+  reason: 'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
+  date: string
+  reportedBy: string
+  status: 'Pending Review' | 'Approved' | 'Recount Requested' | 'Rejected'
+}
+
+export type ExceptionRecordApi = {
+  id: string
+  sku: string
+  product: string
+  zone: string
+  type: string
+  severity: 'High' | 'Medium' | 'Low'
+  source: 'Supplier arrival' | 'Stored stock'
+  batch: string
+  supplier?: string
+  expiryDate?: string
+  qty: number
+  reportedDate: string
+  reportedBy: string
+  managerStatus: 'Open' | 'Investigating' | 'Resolved'
+  staffStatus: 'Pending Review' | 'Task Issued' | 'Awaiting Action' | 'Resolved'
+  notes: string
+  actionRequired: string
+}
+
+export type ManagerInstructionApi = {
+  id: string
+  title: string
+  product: string
+  detail: string
+  tag: string
+  actionLabel: string
+  tone: 'blue' | 'red' | 'amber'
+  note: string
+  acknowledged: boolean
+}
+
+export type SopScorecardApi = {
+  department: string
+  symbol: string
+  score: string
+  maxScore: string
+  status: 'Needs attention' | 'Improving' | 'Critical findings' | 'Compliant'
+  deductions: number
+  restored: number
+  movement: string
+  zones: string
+  keyFocus: string
+}
+
+export type SopFindingApi = {
+  id: string
+  title: string
+  criterion: string
+  department: string
+  zone: string
+  points: number
+  managerStatus: 'Pending Action' | 'Restoration Requested' | 'Verified & Restored' | 'Warning'
+  staffStatus: 'Critical' | 'Assigned' | 'Warning' | 'Awaiting admin review' | 'Verified correction'
+  assignedStaff: string
+  actionLabel: string
+  containmentAction?: string
+  evidenceNote?: string
+  evidenceSubmittedAt?: string
+}
+
+export type StaffMemberApi = {
+  id: string
+  name: string
+  username: string
+  role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker'
+  zone: string
+  shift: 'Day Shift' | 'Night Shift'
+  status: 'On Duty' | 'Break' | 'Off Duty'
+  phone: string
+  email: string
+  completedTasks: number
+}
+
+export type NotificationApi = {
+  id: string
+  title: string
+  detail: string
+  time: string
+  tone: 'blue' | 'amber' | 'red' | 'green'
+  symbol: string
+  categoryAccent: string
+  read: boolean
+  page?: string
+}
+
+export type ChatConversationApi = {
+  id: string
+  name: string
+  username: string
+  role: string
+  initials: string
+  snippet: string
+  online: boolean
+  messages: {
+    id: number
+    from: 'me' | 'other'
+    senderUsername: string
+    body: string
+    time: string
+  }[]
+}
+
+export type UserProfileApi = {
+  username: string
+  role: string
+  firstName: string
+  middleName: string
+  lastName: string
+  displayName: string
+  employeeId: string
+  facility: string
+  facilityCode: string
+  email: string
+  phone: string
+  address: string
+  city: string
+  province: string
+  birth: string
+  nic: string
+  gender: string
+  homeTown: string
+  age: string
+  shiftHours: string
+  assignedZones: string
+  joinedDate: string
+  photo: string
+  themePreference?: 'light' | 'dark'
+  notificationsEnabled?: boolean
+}
+
+export type ReplenishmentRequestApi = {
+  id: string
+  items: string
+  qty: string
+  date: string
+  to: string
+  status: string
+  notes: string
+}
+
+export type GoodsReceiptApi = {
+  ref: string
+  linked: string
+  supplier: string
+  items: string
+  qty: string
+  date: string
+  receivedBy: string
+  status: string
+}
+
+export type InboundPurchaseOrderApi = {
+  id: string
+  reference: string
+  status: string
+  supplierName: string
+  warehouseName: string
+  expectedDeliveryDate?: string
+  notes?: string
+  lines: {
+    productCode: string
+    productName: string
+    unit: string
+    orderedQty: number
+    receivedQty: number
+  }[]
+}
+
+export type KpiRevisionRequestApi = {
+  id: string
+  kpiCode: string
+  kpiName: string
+  currentTarget: number
+  requestedTarget: number
+  reason: string
+  requestedBy: string
+  status: string
+  createdAt: string
+}
+
+export type SupplyAdjustmentRequestApi = {
+  id: string
+  product: string
+  current: string
+  requested: string
+  frequency: string
+  effectiveDate: string
+  reason: string
+  requestedBy: string
+  status: string
+}
+
+export type SopChecklistItemApi = {
+  code: string
+  title: string
+  description: string
+  isChecked: boolean
+  updatedBy: string
+  updatedAt: string
+}
+
+export type WarehouseReportsApi = {
+  period: string
+  reportType: string
+  category: string
+  totalStockUnits: number
+  inventoryValueLkr: number
+  lowStockCount: number
+  urgentLowStockCount: number
+  expiredUnits: number
+  affectedExpiredBatches: number
+  branchFulfillmentPct: number
+  stockMovementDeltaPct: number
+  exceptionExposureLkr: number
+  movementSeries: { day: string; received: number; dispatched: number }[]
+  categoryBreakdown: { label: string; units: number; pct: number; color: string }[]
+  snapshots: { name: string; period: string; type: string; updated: string; status: string }[]
+}
+
+export type WarehouseFullWorkspaceApi = {
+  overview: WarehouseOverviewApi
+  requests: BranchRequestApi[]
+  pickingTasks: PickingTaskApi[]
+  relocationTasks: RelocationTaskApi[]
+  staffTasks: StaffTaskApi[]
+  adjustments: StockAdjustmentApi[]
+  exceptions: ExceptionRecordApi[]
+  instructions: ManagerInstructionApi[]
+  sopScorecards: SopScorecardApi[]
+  sopFindings: SopFindingApi[]
+  staff: StaffMemberApi[]
+  notifications: NotificationApi[]
+  conversations: ChatConversationApi[]
+  profile: UserProfileApi
+  replenishments?: ReplenishmentRequestApi[]
+  goodsReceipts?: GoodsReceiptApi[]
+  inboundPurchaseOrders?: InboundPurchaseOrderApi[]
+  kpiRevisionRequests?: KpiRevisionRequestApi[]
+  supplyAdjustments?: SupplyAdjustmentRequestApi[]
+  sopChecklist?: SopChecklistItemApi[]
+}
+
+export type CreateShelfLocationInput = {
+  locationCode: string
+  zoneCode: string
+  rack: string
+  shelf: string
+  bin?: string
+  assignedStaff: string
+}
+
+export type UpdateWarehouseStockInput = {
+  stockQty: number
+  bin?: string
+  rack?: string
+  zoneCode?: string
+  staffStorageStatus?: 'Stored' | 'Needs Relocation' | 'Awaiting Putaway' | 'Quarantined'
+  isQuarantined?: boolean
+  reason?: string
+  version?: number
+}
+
+async function readErrorMessage(response: Response, fallback: string): Promise<string> {
+  const body = await response.json().catch(() => null) as
+    | { title?: string; message?: string; errors?: Record<string, string[]> }
+    | null
+  if (body?.errors) {
+    const first = Object.values(body.errors).flat()[0]
+    if (first) return first
+  }
+  return body?.title || body?.message || fallback
+}
+
+async function apiRequest<T>(
+  url: string,
+  accessToken: string,
+  init: RequestInit = {},
+  fallbackError = 'Warehouse request failed.'
+): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.headers || {}),
+    },
+  })
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, fallbackError))
+  }
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
+
+export const warehouseService = {
+  getOverview(accessToken: string): Promise<WarehouseOverviewApi> {
+    return apiRequest('/api/warehouse/overview', accessToken, {}, 'Failed to load warehouse overview.')
+  },
+
+  getFullWorkspace(accessToken: string): Promise<WarehouseFullWorkspaceApi> {
+    return apiRequest('/api/warehouse/workspace', accessToken, {}, 'Failed to load warehouse workspace.')
+  },
+
+  createShelfLocation(accessToken: string, payload: CreateShelfLocationInput): Promise<WarehouseShelfLocationApi> {
+    return apiRequest('/api/warehouse/locations', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, 'Failed to create storage location.')
+  },
+
+  updateStock(accessToken: string, sku: string, payload: UpdateWarehouseStockInput): Promise<WarehouseStockItemApi> {
+    return apiRequest(`/api/warehouse/inventory/${encodeURIComponent(sku)}/stock`, accessToken, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, 'Failed to update warehouse stock.')
+  },
+
+  approveBranchRequest(accessToken: string, requestCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/approve`, accessToken, { method: 'POST' })
+  },
+
+  rejectBranchRequest(accessToken: string, requestCode: string, reason: string): Promise<void> {
+    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/reject`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    })
+  },
+
+  createPickingList(accessToken: string, requestCode: string, assignedStaff?: string): Promise<void> {
+    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/picking-list`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ assignedStaff }),
+    })
+  },
+
+  assignPickingStaff(accessToken: string, taskCode: string, staffName: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/assign`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ staffName }),
+    })
+  },
+
+  startPickingTask(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start`, accessToken, { method: 'POST' })
+  },
+
+  confirmPickedQty(accessToken: string, taskCode: string, pickedQty: number): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/confirm-qty`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ pickedQty }),
+    })
+  },
+
+  reportPickingDiscrepancy(accessToken: string, taskCode: string, note: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/discrepancy`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    })
+  },
+
+  verifyPickingTask(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/verify`, accessToken, { method: 'POST' })
+  },
+
+  startPackingTask(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start-packing`, accessToken, { method: 'POST' })
+  },
+
+  completePackingTask(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete-packing`, accessToken, { method: 'POST' })
+  },
+
+  markReadyForDispatch(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/ready-dispatch`, accessToken, { method: 'POST' })
+  },
+
+  completeFulfillmentTask(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete`, accessToken, { method: 'POST' })
+  },
+
+  confirmRelocation(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/relocations/${encodeURIComponent(taskCode)}/confirm`, accessToken, { method: 'POST' })
+  },
+
+  toggleStaffTask(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/staff-tasks/${encodeURIComponent(taskCode)}/toggle`, accessToken, { method: 'POST' })
+  },
+
+  createAdjustment(
+    accessToken: string,
+    payload: { sku: string; product: string; location: string; recordedQty: number; countedQty: number; reason: string; reportedBy?: string }
+  ): Promise<StockAdjustmentApi> {
+    return apiRequest('/api/warehouse/adjustments', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  approveAdjustment(accessToken: string, code: string): Promise<void> {
+    return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}/approve`, accessToken, { method: 'POST' })
+  },
+
+  rejectAdjustment(accessToken: string, code: string): Promise<void> {
+    return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}/reject`, accessToken, { method: 'POST' })
+  },
+
+  createException(
+    accessToken: string,
+    payload: { sku: string; product: string; type: string; source?: string; severity?: string; qty: number; batch?: string; note: string; supplier?: string; expiryDate?: string; location?: string }
+  ): Promise<ExceptionRecordApi> {
+    return apiRequest('/api/warehouse/exceptions', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  addExceptionNote(accessToken: string, code: string, text: string): Promise<void> {
+    return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/notes`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    })
+  },
+
+  resolveException(accessToken: string, code: string, text: string): Promise<void> {
+    return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/resolve`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    })
+  },
+
+  acknowledgeInstruction(accessToken: string, code: string): Promise<void> {
+    return apiRequest(`/api/warehouse/instructions/${encodeURIComponent(code)}/acknowledge`, accessToken, { method: 'POST' })
+  },
+
+  submitSopEvidence(accessToken: string, findingCode: string, evidenceNote: string): Promise<void> {
+    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/evidence`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ evidenceNote }),
+    })
+  },
+
+  signOffSop(accessToken: string, findingCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/sign-off`, accessToken, { method: 'POST' })
+  },
+
+  acknowledgeSopFinding(accessToken: string, findingCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/acknowledge`, accessToken, { method: 'POST' })
+  },
+
+  getReports(
+    accessToken: string,
+    params: { period?: string; reportType?: string; category?: string }
+  ): Promise<WarehouseReportsApi> {
+    const query = new URLSearchParams()
+    if (params.period) query.set('period', params.period)
+    if (params.reportType) query.set('reportType', params.reportType)
+    if (params.category) query.set('category', params.category)
+    return apiRequest(`/api/warehouse/reports?${query.toString()}`, accessToken)
+  },
+
+  createReplenishmentRequest(
+    accessToken: string,
+    payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }
+  ): Promise<ReplenishmentRequestApi> {
+    return apiRequest('/api/warehouse/replenishment-requests', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  receiveInboundGoods(
+    accessToken: string,
+    payload: {
+      linkedReference: string
+      supplierName: string
+      notes?: string
+      lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[]
+    }
+  ): Promise<GoodsReceiptApi> {
+    return apiRequest('/api/warehouse/inbound-orders/receive', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  createKpiRevisionRequest(
+    accessToken: string,
+    payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }
+  ): Promise<KpiRevisionRequestApi> {
+    return apiRequest('/api/warehouse/kpi/revision-requests', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  createSupplyAdjustment(
+    accessToken: string,
+    payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }
+  ): Promise<SupplyAdjustmentRequestApi> {
+    return apiRequest('/api/warehouse/supply-adjustments', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  requestSopFollowUp(accessToken: string): Promise<void> {
+    return apiRequest('/api/warehouse/sop/follow-up', accessToken, { method: 'POST' })
+  },
+
+  toggleSopChecklist(accessToken: string, code: string): Promise<SopChecklistItemApi> {
+    return apiRequest(`/api/warehouse/sop/checklist/${encodeURIComponent(code)}/toggle`, accessToken, {
+      method: 'POST',
+    })
+  },
+
+  readAllNotifications(accessToken: string): Promise<void> {
+    return apiRequest('/api/warehouse/notifications/read-all', accessToken, { method: 'POST' })
+  },
+
+  dismissNotification(accessToken: string, id: string): Promise<void> {
+    return apiRequest(`/api/warehouse/notifications/${encodeURIComponent(id)}`, accessToken, { method: 'DELETE' })
+  },
+
+  startChat(accessToken: string, payload: { name: string; username: string; role: string }): Promise<{ id: string }> {
+    return apiRequest('/api/warehouse/chat/start', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  sendChatMessage(accessToken: string, slug: string, body: string): Promise<void> {
+    return apiRequest(`/api/warehouse/chat/${encodeURIComponent(slug)}/messages`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    })
+  },
+
+  updateProfile(accessToken: string, payload: Record<string, string>): Promise<UserProfileApi> {
+    return apiRequest('/api/warehouse/profile', accessToken, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updatePreferences(
+    accessToken: string,
+    payload: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }
+  ): Promise<UserProfileApi> {
+    return apiRequest('/api/warehouse/preferences', accessToken, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  async changePassword(
+    accessToken: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<'ok' | 'unauthorized'> {
+    let response: Response
+    try {
+      response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+        cache: 'no-store',
+      })
+    } catch {
+      throw new Error('Could not reach the authentication service. Try again.')
+    }
+    if (response.status === 401) {
+      return 'unauthorized'
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { message?: string }
+      throw new Error(body.message || 'Password change failed. Check your current password and try again.')
+    }
+    return 'ok'
+  },
+}

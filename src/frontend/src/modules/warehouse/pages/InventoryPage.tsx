@@ -3,9 +3,10 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
-  const { products } = useWarehouse()
+  const { products, isRealMode, realSummary, refreshWarehouse, syncLoading, syncError } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
@@ -64,7 +65,26 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             Monitor and manage stock levels, product availability and storage locations across the Central Warehouse.
           </p>
         </div>
+        {isRealMode && (
+          <div className="wm-page-header-actions">
+            <button
+              type="button"
+              className="wm-btn wm-btn--outline"
+              onClick={() => void refreshWarehouse()}
+              disabled={syncLoading}
+            >
+              {syncLoading ? 'Syncing...' : '↻ Refresh Inventory'}
+            </button>
+          </div>
+        )}
       </div>
+
+      {isRealMode && syncError && (
+        <div className="wm-info-footnote" style={{ borderColor: '#fecaca', color: '#b91c1c' }} role="alert">
+          <WarehouseIcon name="alert" size={14} />
+          <span>{syncError}</span>
+        </div>
+      )}
 
       {/* 4 KPI Summary Cards (Figma 685:10409) */}
       <div className="wm-metrics-grid">
@@ -74,7 +94,9 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">442</span>
+            <span className="wm-metric-val">
+              {isRealMode ? String(realSummary?.totalSkus ?? products.length) : '442'}
+            </span>
           </div>
           <span className="wm-metric-foot">Product variants recorded in the warehouse</span>
         </div>
@@ -87,7 +109,9 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             </span>
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">411</span>
+            <span className="wm-metric-val">
+              {isRealMode ? String(realSummary?.inStockCount ?? products.filter((p) => p.status === 'In Stock').length) : '411'}
+            </span>
           </div>
           <span className="wm-metric-foot">SKUs with adequate stock</span>
         </div>
@@ -100,7 +124,9 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             </span>
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">26</span>
+            <span className="wm-metric-val">
+              {isRealMode ? String(realSummary?.lowStockCount ?? products.filter((p) => p.status === 'Low Stock').length) : '26'}
+            </span>
           </div>
           <span className="wm-metric-foot">Below reorder threshold</span>
         </div>
@@ -111,7 +137,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             <img src="/figma-assets/warehouse/kpi-out-stock.svg" alt="" className="wm-metric-figma-icon" />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">05</span>
+            <span className="wm-metric-val">
+              {isRealMode
+                ? String(realSummary?.outOfStockCount ?? products.filter((p) => p.status === 'Out of Stock').length).padStart(2, '0')
+                : '05'}
+            </span>
           </div>
           <span className="wm-metric-foot">SKUs with zero available stock</span>
         </div>
@@ -127,7 +157,14 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() => setExportNotice(true)}
+            onClick={() => {
+              downloadWarehouseCsv(
+                `central-warehouse-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Status'],
+                filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, p.status])
+              )
+              setExportNotice(true)
+            }}
           >
             <WarehouseIcon name="download" size={14} />
             <span>Export CSV</span>
@@ -319,7 +356,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
 
         <div className="wm-info-footnote">
           <WarehouseIcon name="alert" size={14} />
-          <span>Representative warehouse catalog sample · summary counts cover 442 warehouse SKUs.</span>
+          <span>
+            {isRealMode
+              ? `Live PostgreSQL inventory · showing ${products.length} recorded warehouse SKUs.`
+              : 'Representative warehouse catalog sample · summary counts cover 442 warehouse SKUs.'}
+          </span>
         </div>
       </section>
 

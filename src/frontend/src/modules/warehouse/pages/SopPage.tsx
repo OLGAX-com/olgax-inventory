@@ -3,9 +3,16 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function SopPage() {
-  const { sopScorecards, sopDeductions, submitSopRestorationSignoff } = useWarehouse()
+  const { sopScorecards, sopDeductions, submitSopRestorationSignoff, requestSopFollowUp, isRealMode } = useWarehouse()
+
+  const totalScore = sopScorecards.reduce((sum, c) => sum + Number(c.score || 0), 0)
+  const totalMaxScore = sopScorecards.reduce((sum, c) => sum + Number(c.maxScore || 25), 0) || 100
+  const totalDeducted = sopScorecards.reduce((sum, c) => sum + c.deductions, 0)
+  const totalRestored = sopScorecards.reduce((sum, c) => sum + c.restored, 0)
+  const openWarningsCount = sopDeductions.filter((d) => d.status !== 'Verified & Restored').length
 
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [selectedDeduction, setSelectedDeduction] = useState<ManagerSopDeduction | null>(null)
@@ -34,18 +41,29 @@ export function SopPage() {
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() =>
-              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'SOP-WH-019 compliance summary exported.' })
-            }
+            onClick={() => {
+              downloadWarehouseCsv(
+                `warehouse-sop-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['Finding ID', 'Criterion', 'Department', 'Zone', 'Points', 'Assigned Staff', 'Status', 'Evidence Note'],
+                sopDeductions.map((d) => [d.id, d.criterion, d.department, d.zone, d.marksDeducted, d.assignedStaff, d.status, d.evidenceNote || ''])
+              )
+              setConfirmNotice({ title: 'SOP Audit Exported', desc: 'SOP-WH-019 compliance summary exported to CSV.' })
+            }}
           >
             Export audit
           </button>
           <button
             type="button"
             className="wm-btn wm-btn--primary wm-btn--sm"
-            onClick={() =>
+            onClick={() => {
+              if (isRealMode) {
+                void requestSopFollowUp().then(() =>
+                  setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin and logged in audit trail.' })
+                )
+                return
+              }
               setConfirmNotice({ title: 'Follow-up Requested', desc: 'Submitted restoration review request to Operations Admin.' })
-            }
+            }}
           >
             Request follow-up
           </button>
@@ -62,7 +80,9 @@ export function SopPage() {
             Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
           </small>
         </div>
-        <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>EXAMPLE AUDIT DATA</span>
+        <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>
+          {isRealMode ? 'LIVE POSTGRESQL AUDIT' : 'EXAMPLE AUDIT DATA'}
+        </span>
       </div>
 
       {/* 4 KPI Cards (Figma 1923:4070) */}
@@ -74,7 +94,7 @@ export function SopPage() {
               <WarehouseIcon name="sop" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">80 / 100</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `${totalScore} / ${totalMaxScore}` : '80 / 100'}</span></div>
           <span className="wm-metric-foot">Admin-published · Example target 85</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
@@ -84,7 +104,7 @@ export function SopPage() {
               <WarehouseIcon name="alert" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">-25</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `-${totalDeducted}` : '-25'}</span></div>
           <span className="wm-metric-foot">{sopDeductions.length} recorded audit findings</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
@@ -94,8 +114,8 @@ export function SopPage() {
               <WarehouseIcon name="check" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">+5</span></div>
-          <span className="wm-metric-foot">2 admin-verified improvements</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `+${totalRestored}` : '+5'}</span></div>
+          <span className="wm-metric-foot">Verified improvements</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
@@ -104,7 +124,7 @@ export function SopPage() {
               <WarehouseIcon name="bell" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">03</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(openWarningsCount).padStart(2, '0') : '03'}</span></div>
           <span className="wm-metric-foot">2 critical · 1 warning</span>
         </div>
       </div>

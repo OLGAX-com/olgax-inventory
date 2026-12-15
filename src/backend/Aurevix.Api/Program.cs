@@ -1,5 +1,6 @@
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Warehouse;
 using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
@@ -136,6 +137,11 @@ public partial class Program
                             && !context.Request.Headers.ContainsKey("Authorization")
                             && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.BranchCookie, out var token))
                             context.Token = token;
+                        else if (context.Request.Path == "/api/auth/warehouse-session" && HttpMethods.IsPost(context.Request.Method)
+                            && context.Request.Headers["X-Aurevix-Restore"] == "1"
+                            && !context.Request.Headers.ContainsKey("Authorization")
+                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.WarehouseCookie, out var whToken))
+                            context.Token = whToken;
                         return Task.CompletedTask;
                     },
                     OnTokenValidated = async context =>
@@ -208,6 +214,9 @@ public partial class Program
         // ========================================
 
         builder.Services.AddSingleton<WarehouseKpiCalculationService>();
+        builder.Services.AddScoped<WarehouseWorkspaceService>();
+        builder.Services.AddScoped<WarehouseWorkflowService>();
+        builder.Services.AddScoped<WarehouseLiveKpiService>();
         builder.Services.AddScoped<PurchaseOrderService>();
         builder.Services.AddScoped<PurchasingQuotationService>();
         builder.Services.AddScoped<PurchasingPreferenceService>();

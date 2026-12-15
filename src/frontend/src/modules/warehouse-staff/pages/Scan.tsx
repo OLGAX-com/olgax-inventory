@@ -8,7 +8,7 @@ import { ManualSkuModal, WarehouseConfirmModal } from '../components/WarehouseSt
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
 
 export function Scan() {
-  const { products, activities, exceptions, updateStock, addException } = useWarehouseStaff()
+  const { products, activities, exceptions, updateStock, addException, shelfLocations, isRealMode } = useWarehouseStaff()
 
   const [selectedSku, setSelectedSku] = useState('SKU-R25')
   const [barcodeInput, setBarcodeInput] = useState('')
@@ -50,7 +50,9 @@ export function Scan() {
       setFeedbackModal({
         title: 'Product identified successfully!',
         badgeText: 'PRODUCT VERIFIED',
-        description: `Verified ${match.name} in Central Warehouse sample catalog.`,
+        description: isRealMode
+          ? `Verified ${match.name} in Central Warehouse live catalog.`
+          : `Verified ${match.name} in Central Warehouse sample catalog.`,
         summaryTitle: 'PRODUCT SPECIFICATION',
         details: (
           <>
@@ -176,25 +178,31 @@ export function Scan() {
         cards={[
           {
             title: 'PRODUCTS SCANNED',
-            value: '128',
-            caption: 'Recorded this shift',
+            value: isRealMode ? String(activities.length) : '128',
+            caption: isRealMode ? 'Recorded warehouse activity logs' : 'Recorded this shift',
             accentColor: '#2563eb',
           },
           {
             title: 'STOCK RECEIVED',
-            value: '30 units',
-            caption: 'Latest shipment receipt',
+            value: isRealMode
+              ? `${activities.filter((a) => a.status === 'Received').reduce((s, a) => s + a.qty, 0)} units`
+              : '30 units',
+            caption: isRealMode ? 'Live inbound & scan receipts' : 'Latest shipment receipt',
             accentColor: '#15803d',
           },
           {
             title: 'OPEN EXCEPTIONS',
-            value: String(exceptions.length).padStart(2, '0'),
+            value: String(
+              isRealMode ? exceptions.filter((e) => e.status !== 'Resolved').length : exceptions.length
+            ).padStart(2, '0'),
             caption: 'Damage / expiry flagged',
             accentColor: '#bd4850',
           },
           {
             title: 'PENDING PUTAWAY',
-            value: '12 units',
+            value: isRealMode
+              ? `${products.filter((p) => p.status === 'Awaiting Putaway').length} SKUs`
+              : '12 units',
             caption: 'Awaiting bin assignment',
             accentColor: '#a76813',
           },
@@ -304,7 +312,10 @@ export function Scan() {
         </WarehouseStaffPanel>
 
         {/* Right: Scanned Product Details (Figma 575:2549) */}
-        <WarehouseStaffPanel title="Scanned product details" description="Central Warehouse sample catalog">
+        <WarehouseStaffPanel
+          title="Scanned product details"
+          description={isRealMode ? 'Central Warehouse live catalog' : 'Central Warehouse sample catalog'}
+        >
           <div className="ws-product-hero">
             <div className="ws-product-hero-info">
               <div className="ws-product-hero-icon">{activeProduct.zoneEmoji}</div>
@@ -392,16 +403,26 @@ export function Scan() {
             <label className="ws-col-full">
               DESTINATION BIN
               <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
-                <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)</option>
-                <option value="Bin B01">Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)</option>
-                <option value="Bin C01">Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)</option>
-                <option value="Bin D02">Zone D / Rack 02 / Bin D02 (Dairy & Chilled – Chilled Storage)</option>
-                <option value="Bin E01">Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)</option>
-                <option value="Bin F01">Zone F / Rack 01 / Bin F01 (Bakery – Bakery Storage)</option>
-                <option value="Bin G01">Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)</option>
-                <option value="Bin H01">Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)</option>
-                <option value="Bin I01">Zone I / Rack 01 / Bin I01 (Household – General Storage)</option>
-                <option value="Bin J01">Zone J / Rack 01 / Bin J01 (Other Products – General Storage)</option>
+                {isRealMode && shelfLocations.length > 0 ? (
+                  shelfLocations.map((s) => (
+                    <option key={s.id} value={s.bin}>
+                      {s.zoneName} / Rack {s.rack} / {s.bin} ({s.locationCode} · {s.status})
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)</option>
+                    <option value="Bin B01">Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)</option>
+                    <option value="Bin C01">Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)</option>
+                    <option value="Bin D02">Zone D / Rack 02 / Bin D02 (Dairy & Chilled – Chilled Storage)</option>
+                    <option value="Bin E01">Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)</option>
+                    <option value="Bin F01">Zone F / Rack 01 / Bin F01 (Bakery – Bakery Storage)</option>
+                    <option value="Bin G01">Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)</option>
+                    <option value="Bin H01">Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)</option>
+                    <option value="Bin I01">Zone I / Rack 01 / Bin I01 (Household – General Storage)</option>
+                    <option value="Bin J01">Zone J / Rack 01 / Bin J01 (Other Products – General Storage)</option>
+                  </>
+                )}
               </select>
             </label>
           </div>

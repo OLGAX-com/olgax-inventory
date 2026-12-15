@@ -64,20 +64,47 @@ public class AuthController(
     {
         if (login is null) return new ObjectResult(new { message = "Please sign in again." }) { StatusCode = 503 };
         if (login.SetupStep is null && login.User.Roles is ["BranchManager" or "BranchStaff"])
+        {
             response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
-        else response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+            response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+        }
+        else if (login.SetupStep is null && login.User.Roles is ["WarehouseManager" or "WarehouseStaff"])
+        {
+            response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+            response.Cookies.Append(WarehouseCookie, login.AccessToken, WarehouseCookieOptions());
+        }
+        else
+        {
+            response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+            response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
+        }
         return new OkObjectResult(login);
     }
 
     internal const string BranchCookie = "aurevix-branch-session";
+    internal const string WarehouseCookie = "aurevix-warehouse-session";
     private static CookieOptions BranchCookieOptions() => new() {
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/branch-session"
+    };
+    private static CookieOptions WarehouseCookieOptions() => new() {
+        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/warehouse-session"
     };
 
     [HttpPost("branch-session"), Authorize(Roles = "BranchManager,BranchStaff")]
     public IActionResult RestoreBranchSession()
     {
         if (Request.Headers["X-Aurevix-Restore"] != "1" || !Request.Cookies.TryGetValue(BranchCookie, out var token)
+            || Request.Headers.ContainsKey("Authorization") || sessions.CurrentUser is not { } user)
+            return Unauthorized();
+        var expires = User.FindFirstValue("exp");
+        if (!long.TryParse(expires, out var timestamp)) return Unauthorized();
+        return Ok(new LoginResponse("Session restored.", token, DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime, user));
+    }
+
+    [HttpPost("warehouse-session"), Authorize(Roles = "WarehouseManager,WarehouseStaff")]
+    public IActionResult RestoreWarehouseSession()
+    {
+        if (Request.Headers["X-Aurevix-Restore"] != "1" || !Request.Cookies.TryGetValue(WarehouseCookie, out var token)
             || Request.Headers.ContainsKey("Authorization") || sessions.CurrentUser is not { } user)
             return Unauthorized();
         var expires = User.FindFirstValue("exp");
@@ -94,6 +121,7 @@ public class AuthController(
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
         Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
+        Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }
@@ -130,6 +158,7 @@ public class AuthController(
                 await sessions.RevokeAllAsync(userId, cancellationToken);
                 Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
             }
+            Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
             return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
                 ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
         }

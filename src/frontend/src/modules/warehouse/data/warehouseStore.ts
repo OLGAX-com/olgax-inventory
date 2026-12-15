@@ -27,5 +27,6 @@ export type {
   WarehouseChatMessage,
   WarehouseConversation,
   WarehouseManagerProfile,
+  WarehouseShelfRow,
   WarehouseStore,
 } from './warehouseDemo'

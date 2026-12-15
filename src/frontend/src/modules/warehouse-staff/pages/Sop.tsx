@@ -11,7 +11,7 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 
 export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => void }) {
   void onNavigate
-  const { sopScorecards, sopFindings, submitSopEvidence } = useWarehouseStaff()
+  const { sopScorecards, sopFindings, sopChecklist, submitSopEvidence, acknowledgeSopFinding, toggleSopChecklist, isRealMode } = useWarehouseStaff()
 
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [searchQuery, setSearchQuery] = useState('')
@@ -121,7 +121,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       <div className="ws-sop-context-card">
         <div className="ws-sop-context-head">
           <strong>SOP-WH-019 · Admin audit · 18 Nov 2026</strong>
-          <span className="ws-sop-context-tag">EXAMPLE AUDIT DATA</span>
+          <span className="ws-sop-context-tag">{isRealMode ? 'LIVE POSTGRESQL AUDIT' : 'EXAMPLE AUDIT DATA'}</span>
         </div>
         <p>
           Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
@@ -289,7 +289,15 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                       </span>
                     </div>
                     <div className="ws-sop-col-action">
-                      {finding.status === 'Awaiting admin review' ? (
+                      {finding.status === 'Verified correction' ? (
+                        <button
+                          type="button"
+                          className="ws-sop-action-link ws-sop-action-link--blue"
+                          onClick={() => setSelectedFindingForReview(finding)}
+                        >
+                          View verification →
+                        </button>
+                      ) : finding.status === 'Awaiting admin review' ? (
                         <button
                           type="button"
                           className="ws-sop-action-link ws-sop-action-link--blue"
@@ -298,13 +306,24 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           View submission →
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className="ws-sop-action-link"
-                          onClick={() => handleOpenEvidence(finding)}
-                        >
-                          {finding.actionLabel || 'Fix & submit →'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          {(finding.status === 'Critical' || finding.status === 'Warning') && (
+                            <button
+                              type="button"
+                              className="ws-sop-action-link ws-sop-action-link--blue"
+                              onClick={() => acknowledgeSopFinding(finding.id)}
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="ws-sop-action-link"
+                            onClick={() => handleOpenEvidence(finding)}
+                          >
+                            {finding.actionLabel || 'Fix & submit →'}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -458,13 +477,24 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           View submission →
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className="ws-sop-action-link"
-                          onClick={() => handleOpenEvidence(finding)}
-                        >
-                          {finding.actionLabel || 'Fix & submit →'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                          {(finding.status === 'Critical' || finding.status === 'Warning') && (
+                            <button
+                              type="button"
+                              className="ws-sop-action-link ws-sop-action-link--blue"
+                              onClick={() => acknowledgeSopFinding(finding.id)}
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="ws-sop-action-link"
+                            onClick={() => handleOpenEvidence(finding)}
+                          >
+                            {finding.actionLabel || 'Fix & submit →'}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -778,48 +808,69 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
             </p>
 
             <div className="ws-sop-checklist-items">
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-01 · Bulk-bin hygiene & crate cleanliness</strong>
-                  <p>Wash and disinfect produce crates before refilling with fresh stock.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-02 · Expiry date monitoring & FIFO rotation</strong>
-                  <p>Rotate oldest goods to front. Quarantine items within 48h of expiry.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-03 · Date identification & barcode labels</strong>
-                  <p>Every stored carton must have visible thermal label and SKU barcode.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-04 · Chemical & Food Segregation</strong>
-                  <p>Store cleaning liquids on isolated lower shelves in Zone I only.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-05 · Meat & Seafood drip tray containment</strong>
-                  <p>Never store raw poultry directly above prepared foods or fish.</p>
-                </div>
-              </div>
-              <div className="ws-sop-checklist-item">
-                <input type="checkbox" defaultChecked />
-                <div>
-                  <strong>SOP-06 · Chiller & Freezer temperature logging</strong>
-                  <p>Log freezer temperatures morning and evening (-18°C target).</p>
-                </div>
-              </div>
+              {isRealMode && sopChecklist.length > 0 ? (
+                sopChecklist.map((item) => (
+                  <div key={item.code} className="ws-sop-checklist-item">
+                    <input
+                      type="checkbox"
+                      checked={item.isChecked}
+                      onChange={() => { void toggleSopChecklist(item.code) }}
+                    />
+                    <div>
+                      <strong>{item.title}</strong>
+                      <p>{item.description}</p>
+                      <small style={{ color: 'var(--ws-muted)' }}>
+                        Updated by {item.updatedBy} · {item.updatedAt}
+                      </small>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-01 · Bulk-bin hygiene & crate cleanliness</strong>
+                      <p>Wash and disinfect produce crates before refilling with fresh stock.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-02 · Expiry date monitoring & FIFO rotation</strong>
+                      <p>Rotate oldest goods to front. Quarantine items within 48h of expiry.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-03 · Date identification & barcode labels</strong>
+                      <p>Every stored carton must have visible thermal label and SKU barcode.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-04 · Chemical & Food Segregation</strong>
+                      <p>Store cleaning liquids on isolated lower shelves in Zone I only.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-05 · Meat & Seafood drip tray containment</strong>
+                      <p>Never store raw poultry directly above prepared foods or fish.</p>
+                    </div>
+                  </div>
+                  <div className="ws-sop-checklist-item">
+                    <input type="checkbox" defaultChecked />
+                    <div>
+                      <strong>SOP-06 · Chiller & Freezer temperature logging</strong>
+                      <p>Log freezer temperatures morning and evening (-18°C target).</p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="ws-modal-btn-row">

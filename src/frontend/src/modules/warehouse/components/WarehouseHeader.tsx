@@ -242,7 +242,15 @@ export function WarehouseHeader({
             aria-label="User profile menu"
           >
             <div className="wm-profile-avatar">
-              <WarehouseIcon name="user" size={22} />
+              {profile.photo ? (
+                <img
+                  src={profile.photo}
+                  alt={profile.displayName || username}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '999px' }}
+                />
+              ) : (
+                <WarehouseIcon name="user" size={22} />
+              )}
             </div>
             <div className="wm-profile-text">
               <strong>{profile.displayName || username}</strong>
