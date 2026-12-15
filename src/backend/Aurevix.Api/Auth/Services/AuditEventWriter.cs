@@ -14,21 +14,23 @@ public sealed class AuditEventWriter(
         ["Admin", "BranchManager", "BranchStaff", "PurchasingManager", "WarehouseManager", "WarehouseStaff", "Supplier"];
 
     internal AuditEvent Create(AuditCode code, AuthenticatedUser? actor = null,
-        bool fullNameChanged = false, bool phoneChanged = false, string? affectedUserId = null)
+        bool fullNameChanged = false, bool phoneChanged = false, string? affectedUserId = null,
+        string? changedFields = null)
     {
         var actorId = SafeAccountId(actor?.Id);
         var display = actor?.Username is { Length: > 0 and <= 80 } name && name.All(SafeIdCharacter)
             ? name : actor is null ? "Unknown" : "Account";
         var accountTarget = code is AuditCode.AccountLocked or AuditCode.MfaRequired
             or AuditCode.PasswordChanged or AuditCode.ProfileUpdated or AuditCode.AdminAccountCreated
-            or AuditCode.AdminAccountUpdated or AuditCode.EmailVerified or AuditCode.PasswordRecoveryRequested
+            or AuditCode.AdminAccountUpdated or AuditCode.AdminAccountStatusChanged or AuditCode.AdminAccountRoleChanged
+            or AuditCode.AdminAccountLocationChanged or AuditCode.EmailVerified or AuditCode.PasswordRecoveryRequested
             or AuditCode.PasswordRecoveryVerified or AuditCode.PasswordRecovered;
         return new AuditEvent
         {
             Id = Guid.NewGuid(),
             OccurredAtUtc = clock.GetUtcNow().UtcDateTime,
             Code = code.ToString(),
-            Category = "accounts",
+            Category = code == AuditCode.AdminRolePermissionsChanged ? "access" : "accounts",
             Outcome = code switch
             {
                 AuditCode.LoginRejected or AuditCode.MfaRequired => "rejected",
@@ -38,17 +40,17 @@ public sealed class AuditEventWriter(
             ActorUserId = actorId,
             ActorDisplay = display,
             ActorRoles = actor is null ? "" : string.Join(", ", KnownRoles.Where(actor.Roles.Contains)),
-            TargetType = accountTarget ? "UserAccount" : code is AuditCode.AdminAccessDenied ? "AdminResource" : null,
-            TargetId = accountTarget ? SafeAccountId(affectedUserId) ?? actorId
+            TargetType = code == AuditCode.AdminRolePermissionsChanged ? "IdentityRole" : accountTarget ? "UserAccount" : code is AuditCode.AdminAccessDenied ? "AdminResource" : null,
+            TargetId = code == AuditCode.AdminRolePermissionsChanged ? SafeAccountId(affectedUserId) : accountTarget ? SafeAccountId(affectedUserId) ?? actorId
                 : code is AuditCode.AdminAccessDenied ? "AdminAccess" : null,
             CorrelationId = Guid.NewGuid().ToString("N"),
-            ChangedFields = code != AuditCode.ProfileUpdated ? null : (fullNameChanged, phoneChanged) switch
+            ChangedFields = code == AuditCode.ProfileUpdated ? (fullNameChanged, phoneChanged) switch
             {
                 (true, true) => "fullName,phoneNumber",
                 (true, false) => "fullName",
                 (false, true) => "phoneNumber",
                 _ => null
-            }
+            } : changedFields
         };
     }
 

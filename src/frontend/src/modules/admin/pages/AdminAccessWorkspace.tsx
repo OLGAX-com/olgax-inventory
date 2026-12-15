@@ -10,7 +10,10 @@ export function AdminAccessWorkspace({ page, theme, service, onNavigate }: {
   page: 'users' | 'roles'; theme: DashboardTheme; service: AdminAccessService; onNavigate: (page: AdminPage) => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' }), [attempt, setAttempt] = useState(0)
-  const [selectedRoleId, setSelectedRoleId] = useState('branch-staff'), [message, setMessage] = useState('')
+  const [roleSelection, setRoleSelection] = useState({ mode: service.mode, id: service.mode === 'real' ? 'BranchStaff' : 'branch-staff' })
+  const selectedRoleId = roleSelection.mode === service.mode ? roleSelection.id : service.mode === 'real' ? 'BranchStaff' : 'branch-staff'
+  const setSelectedRoleId = (id: string) => setRoleSelection({ mode: service.mode, id })
+  const [message, setMessage] = useState('')
   useEffect(() => {
     let active = true
     service.getSnapshot().then(data => { if (active) setState({ status: 'ready', data }) }).catch(() => { if (active) setState({ status: 'error' }) })

@@ -21,6 +21,10 @@ public sealed class AuditEventQuery(ApplicationDbContext database, TimeProvider 
         [nameof(AuditCode.ProfileUpdated)] = "Profile updated",
         [nameof(AuditCode.AdminAccountCreated)] = "Admin account created",
         [nameof(AuditCode.AdminAccountUpdated)] = "Admin account updated",
+        [nameof(AuditCode.AdminAccountStatusChanged)] = "Admin account status changed",
+        [nameof(AuditCode.AdminAccountRoleChanged)] = "Admin account role changed",
+        [nameof(AuditCode.AdminAccountLocationChanged)] = "Admin account location changed",
+        [nameof(AuditCode.AdminRolePermissionsChanged)] = "Role permission settings changed",
         [nameof(AuditCode.EmailVerified)] = "Email verified",
         [nameof(AuditCode.PasswordRecoveryRequested)] = "Password recovery requested",
         [nameof(AuditCode.PasswordRecoveryVerified)] = "Password recovery verified",
@@ -36,7 +40,7 @@ public sealed class AuditEventQuery(ApplicationDbContext database, TimeProvider 
     };
 
     internal static bool SupportedCategory(string? category) =>
-        category is null or "" or "accounts" or "catalog" or "inventory" or "purchasing" or "locations";
+        category is null or "" or "accounts" or "access" or "catalog" or "inventory" or "purchasing" or "locations";
 
     internal static bool SupportedPeriod(string period) => period is "24h" or "7" or "30" or "90" or "all";
 

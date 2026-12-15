@@ -1,7 +1,7 @@
-export const auditEventTypes = ['accounts', 'catalog', 'inventory', 'purchasing', 'locations'] as const
+export const auditEventTypes = ['accounts', 'access', 'catalog', 'inventory', 'purchasing', 'locations'] as const
 export type AuditEventType = typeof auditEventTypes[number]
 export const auditTypeLabels: Record<AuditEventType, string> = {
-  accounts: 'User Accounts', catalog: 'Product Catalog', inventory: 'Warehouse', purchasing: 'Purchasing', locations: 'Administration',
+  accounts: 'User Accounts', access: 'Roles & Permissions', catalog: 'Product Catalog', inventory: 'Warehouse', purchasing: 'Purchasing', locations: 'Administration',
 }
 export const auditPeriods = ['24h', '7', '30', '90', 'all'] as const
 export type AuditPeriod = typeof auditPeriods[number]

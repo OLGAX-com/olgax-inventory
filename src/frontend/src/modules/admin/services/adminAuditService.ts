@@ -69,7 +69,7 @@ export function createAdminAuditService(session: Session): AdminAuditService {
       const data = await getJson(`/${encodeURIComponent(id)}`, signal)
       const event = toEvent(data?.event)
       if (event.id !== id || !Array.isArray(data.changedFields)
-        || !data.changedFields.every((field: unknown) => ['fullName', 'phoneNumber', 'name', 'code', 'type', 'status', 'parent', 'address', 'description', 'category', 'brand', 'unit', 'packaging', 'variants', 'sku', 'measurementType'].includes(String(field))))
+        || !data.changedFields.every((field: unknown) => ['fullName', 'username', 'email', 'phoneNumber', 'role', 'location', 'status', 'permissions', 'name', 'code', 'type', 'parent', 'address', 'description', 'category', 'brand', 'unit', 'packaging', 'variants', 'sku', 'measurementType'].includes(String(field))))
         throw new Error('The audit details response was invalid.')
       return { event, changedFields: data.changedFields }
     },
