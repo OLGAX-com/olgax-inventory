@@ -1,20 +1,22 @@
-import { WarehouseManagerPortal } from './modules/warehouse/WarehouseManagerModule';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { WarehouseManagerPortal } from './modules/warehouse';
+import { EmailVerificationContext } from './modules/shared/settings/emailVerificationContext'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import './App.css'
-import ForgotPasswordPage from './components/ForgotPasswordPage'
+import AccountSecurityPage from './shared/auth/AccountSecurityPage'
+import { createAccountSecurityService } from './services/passwordRecoveryService'
 
 import { appMode } from './app/config'
 import { authService } from './app/services'
 import { DemoBanner } from './components/DemoBanner'
 import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
 import { AuthServiceError, type Session } from './services/auth'
-import { PurchasingModule } from './modules/purchasing/PurchasingModule'
-import { AdminDashboard } from './modules/admin/AdminDashboard'
-import { BranchManagerModule } from './modules/branch/BranchManagerModule'
-import { BranchStaffModule } from './modules/branchStaff/BranchStaffModule'
-import { WarehouseStaffModule } from './modules/warehouseStaff/WarehouseStaffModule'
-import { SupplierModule } from './modules/supplier/SupplierModule'
-import { RealPurchasingPilot } from './modules/purchasing/RealPurchasingPilot'
+import { PurchasingModule, RealPurchasingPilot } from './modules/purchasing'
+import { AdminDashboard } from './modules/admin'
+import { BranchManagerModule } from './modules/branch'
+import { BranchStaffModule } from './modules/branch-staff'
+import { WarehouseStaffModule } from './modules/warehouse-staff'
+import { SupplierModule } from './modules/supplier'
+const accountSecurity = createAccountSecurityService(appMode)
 const isDemo = appMode === 'demo'
 type Theme = 'light' | 'dark'
 
@@ -27,6 +29,19 @@ const dashboardNames: Record<string, string> = {
   WarehouseStaff: 'Warehouse Staff Dashboard',
   PurchasingManager: 'Purchasing Manager Dashboard',
   Supplier: 'Supplier Dashboard',
+}
+
+function SettingsAccess({ session, replace, end, children }: {
+  session: Session | null
+  replace: (next: Session, expected: Session) => void
+  end: (expected: Session, reason: string) => void
+  children: ReactElement
+}) {
+  const adapter = useMemo(() => session && accountSecurity.forSettings(session,
+    next => replace(next, session),
+    () => end(session, 'Session expired. Please sign in again.')),
+  [session, replace, end])
+  return <EmailVerificationContext.Provider value={adapter}>{children}</EmailVerificationContext.Provider>
 }
 
 function App() {
@@ -84,9 +99,33 @@ function App() {
     return () => controller.abort()
   }, [])
 
+  const acceptSession = useCallback((nextSession: Session, expectedSession?: Session) => {
+    // A late verification response must never restore a logged-out or different account.
+    if (expectedSession && sessionRef.current !== expectedSession) return
+    logoutStarted.current = false
+    try {
+      if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1 &&
+          ['BranchStaff', 'BranchManager'].includes(nextSession.user.roles[0])) {
+        sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
+        sessionStorage.removeItem('aurevix-warehouse-user')
+      } else if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1 &&
+          ['WarehouseStaff', 'WarehouseManager'].includes(nextSession.user.roles[0])) {
+        sessionStorage.setItem('aurevix-warehouse-user', nextSession.user.username)
+        sessionStorage.removeItem('aurevix-branch-user')
+      } else {
+        sessionStorage.removeItem('aurevix-branch-user')
+        sessionStorage.removeItem('aurevix-warehouse-user')
+      }
+    } catch { /* Storage is optional. */ }
+    setPassword('')
+    setShowPassword(false)
+    sessionRef.current = nextSession
+    setSession(nextSession)
+  }, [])
+
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (loading) return
+    if (loading || loginStarted.current) return
     loginStarted.current = true
     setLoading(true)
     setError('')
@@ -95,25 +134,11 @@ function App() {
       const nextSession = await authService.signIn(isDemo
         ? { mode: 'demo', username, password }
         : { mode: 'real', username, password })
-      logoutStarted.current = false
-      try {
-        if (nextSession.mode === 'real' && nextSession.user.roles.length === 1 && ['BranchStaff', 'BranchManager'].includes(nextSession.user.roles[0])) {
-          sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
-          sessionStorage.removeItem('aurevix-warehouse-user')
-        } else if (nextSession.mode === 'real' && nextSession.user.roles.length === 1 && ['WarehouseStaff', 'WarehouseManager'].includes(nextSession.user.roles[0])) {
-          sessionStorage.setItem('aurevix-warehouse-user', nextSession.user.username)
-          sessionStorage.removeItem('aurevix-branch-user')
-        } else {
-          sessionStorage.removeItem('aurevix-branch-user')
-          sessionStorage.removeItem('aurevix-warehouse-user')
-        }
-      } catch { /* Storage is optional. */ }
-      setPassword('')
-      sessionRef.current = nextSession
-      setSession(nextSession)
+      acceptSession(nextSession)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Connection failed. Please try again.')
     } finally {
+      loginStarted.current = false
       setLoading(false)
     }
   }
@@ -166,7 +191,7 @@ function App() {
     }
   }
 
-  const endSessionLocally = useCallback((expectedSession: Session) => {
+  const endSessionLocally = useCallback((expectedSession: Session, reason = '') => {
     if (sessionRef.current !== expectedSession) return
     try {
       sessionStorage.removeItem('aurevix-branch-user')
@@ -176,7 +201,7 @@ function App() {
     setSession(null)
     if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)
     setVerification('')
-    setError('')
+    setError(reason)
     setNotice('')
     logoutStarted.current = false
   }, [])
@@ -189,7 +214,7 @@ function App() {
       ? window.setTimeout(() => { void verifyAccess() }, Math.max(0, expiresAtMs - Date.now()))
       : undefined
     const revalidate = () => {
-      if (document.visibilityState !== 'visible' || checking) return
+      if (session.setupStep || document.visibilityState !== 'visible' || checking) return
       checking = true
       void verifyAccess().finally(() => { checking = false })
     }
@@ -202,8 +227,18 @@ function App() {
     }
   }, [session, verifyAccess])
 
+  const withSettings = (dashboard: ReactElement) => (
+    <SettingsAccess session={session} replace={acceptSession} end={endSessionLocally}>{dashboard}</SettingsAccess>
+  )
+
+  if (session?.mode === 'real' && session.setupStep) {
+    return <AccountSecurityPage key={session.setupStep} theme={theme} onThemeChange={setTheme}
+      service={accountSecurity} session={session} onBack={() => void signOut()}
+      onSession={next => acceptSession(next, session)} />
+  }
+
   if (!session && forgotPasswordOpen) {
-    return <ForgotPasswordPage theme={theme} onThemeChange={setTheme} onBack={() => setForgotPasswordOpen(false)} />
+    return <AccountSecurityPage service={accountSecurity} theme={theme} onThemeChange={setTheme} onBack={() => setForgotPasswordOpen(false)} />
   }
 
   if (session?.mode === 'demo' && session.user.roles.includes('PurchasingManager')) {
@@ -211,36 +246,36 @@ function App() {
   }
 
   if (session && session.user.roles.includes('Admin')) {
-    return <AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />
+    return withSettings(<AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />)
   }
 
   if (session?.mode === 'real' && session.user.roles.includes('PurchasingManager')) {
-    return <RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
+    return withSettings(<RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />)
   }
 
   if (session && session.user.roles.includes('BranchManager')) {
-    return <BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>
+    return withSettings(<BranchManagerModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>)
   }
   if (session && session.user.roles.includes('BranchStaff')) {
-    return <BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>
+    return withSettings(<BranchStaffModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => void signOut()} onExpired={() => endSessionLocally(session)} onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }}/>)
   }
 
 // Warehouse Staff operates in both demo and real PostgreSQL modes.
-if (session && session.user.roles.includes('WarehouseStaff')) {
-  return (
-    <WarehouseStaffModule
-      session={session}
-      theme={theme}
-      onThemeChange={setTheme}
-      onLogout={() => { void signOut() }}
-      onExpired={() => endSessionLocally(session)}
-      onPasswordChanged={() => {
-        endSessionLocally(session)
-        setNotice('Password changed. Sign in with your new password.')
-      }}
-    />
-  )
-}
+  if (session && session.user.roles.includes('WarehouseStaff')) {
+    return withSettings(
+      <WarehouseStaffModule
+        session={session}
+        theme={theme}
+        onThemeChange={setTheme}
+        onLogout={() => { void signOut() }}
+        onExpired={() => endSessionLocally(session)}
+        onPasswordChanged={() => {
+          endSessionLocally(session)
+          setNotice('Password changed. Sign in with your new password.')
+        }}
+      />
+    )
+  }
 
   if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
     return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
@@ -251,7 +286,7 @@ if (session && session.user.roles.includes('WarehouseStaff')) {
     session !== null &&
     session.user.roles.includes('WarehouseManager')
   ) {
-    return (
+    return withSettings(
       <WarehouseManagerPortal
         session={session}
         theme={theme}
@@ -394,7 +429,7 @@ if (session && session.user.roles.includes('WarehouseStaff')) {
             </div>
 
             <div className="aurevix-form-links">
-              <button type="button" onClick={() => setForgotPasswordOpen(true)}>Forgot password?</button>
+              <button type="button" disabled={loading} onClick={() => { setPassword(''); setError(''); setForgotPasswordOpen(true) }}>Forgot Password?</button>
             </div>
 
             {error && <p className="aurevix-form-error" role="alert">{error}</p>}

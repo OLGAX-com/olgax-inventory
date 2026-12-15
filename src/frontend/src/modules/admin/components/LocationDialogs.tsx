@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import type { AdminLocation, AdminLocationService, LocationReview } from '../locationTypes'
+import type { AdminLocation, AdminLocationService, LocationReview } from '../types/locationTypes'
 import { AccessErrors, AdminDialog } from './AccessUI'
 
 export type LocationAction = 'view' | 'edit' | 'staff' | 'inventory' | 'parent' | 'assign' | 'activation' | 'deactivate'

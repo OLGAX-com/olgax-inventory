@@ -1,5 +1,5 @@
-import { accessLevels, accessScopes } from '../accessTypes.ts'
-import type { AccessSnapshot, AccountInput, AdminPage, DirectoryFilters, NewRoleInput, PermissionKey, PermissionSetting } from '../accessTypes.ts'
+import { accessLevels, accessScopes } from '../types/accessTypes.ts'
+import type { AccessSnapshot, AccountInput, AdminPage, DirectoryFilters, NewRoleInput, PermissionKey, PermissionSetting } from '../types/accessTypes.ts'
 
 export const emptyDirectoryFilters: DirectoryFilters = { search: '', roleId: '', locationId: '', status: '' }
 export function parseAdminPage(hash: string): AdminPage {

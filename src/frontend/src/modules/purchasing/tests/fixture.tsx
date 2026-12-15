@@ -1,9 +1,9 @@
 // Browser-test fixture only; not imported by the application entry.
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { PurchasingDashboard } from '../PurchasingDashboard'
+import { PurchasingDashboard } from '../pages/PurchasingDashboard'
 import { mockPurchasingService } from '../services/purchasingService'
-import type { PurchasingService, Theme } from '../types'
+import type { PurchasingService, Theme } from '../types/types'
 import '../../../App.css'
 import '../../../index.css'
 

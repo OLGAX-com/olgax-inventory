@@ -11,7 +11,7 @@ import type {
   WarehouseException as StaffException,
   WarehouseProduct as StaffProduct,
   WarehouseTask,
-} from '../../warehouseStaff/warehouseStaffDemo'
+} from '../../warehouse-staff/data/warehouseStaffDemo'
 import type { KpiOperationalInputs } from './kpiTypes'
 
 export function deriveManagerKpiInputs(

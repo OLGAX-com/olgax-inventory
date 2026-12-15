@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import type { AdminLocation, AdminLocationService, LocationInput } from '../locationTypes'
+import type { AdminLocation, AdminLocationService, LocationInput } from '../types/locationTypes'
 import { availableParents, emptyLocationInput, locationInput, LocationValidationError, validateLocation } from '../utils/locations'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
 import { AdminIcon } from './AdminIcon'

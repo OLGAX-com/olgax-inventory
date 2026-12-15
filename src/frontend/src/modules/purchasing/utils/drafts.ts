@@ -1,4 +1,4 @@
-import type { DraftInput, PurchasingData } from '../domain.ts'
+import type { DraftInput, PurchasingData } from '../types/domain.ts'
 
 export class DraftValidationError extends Error {
   errors: Record<string, string>

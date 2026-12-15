@@ -1,5 +1,5 @@
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import type { CatalogProduct, CatalogSnapshot } from '../productTypes'
+import type { CatalogProduct, CatalogSnapshot } from '../types/productTypes'
 import { AccessBadge } from './AccessUI'
 import { AdminIcon } from './AdminIcon'
 

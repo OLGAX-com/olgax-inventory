@@ -65,16 +65,16 @@ Paths are relative to `src/frontend/`, except the documentation paths.
 
 | Files | Change |
 | --- | --- |
-| `src/modules/admin/AdminReferences.tsx` | New A08 screen, sections, searches, counts, loading/error and dialog coordination |
+| `src/modules/admin/pages/AdminReferences.tsx` | New A08 screen, sections, searches, counts, loading/error and dialog coordination |
 | `src/modules/admin/components/ReferenceForm.tsx` | Add/Edit fields, status radios, validation and saves |
 | `src/modules/admin/components/ReferenceDialogs.tsx` | Action menus, details/usage, guarded status confirmation |
-| `src/modules/admin/referenceTypes.ts`, `utils/references.ts` | Typed contracts, search, linked usage and validation |
-| `src/modules/admin/referenceAssets.ts`, `references.css` | Exact local SVGs and responsive Light/Dark styling |
+| `src/modules/admin/types/referenceTypes.ts`, `utils/references.ts` | Typed contracts, search, linked usage and validation |
+| `src/modules/admin/assets/referenceAssets.ts`, `references.css` | Exact local SVGs and responsive Light/Dark styling |
 | `public/figma-assets/admin/references/*.svg` | Fourteen new exact exports, native dimensions preserved |
-| `src/modules/admin/productTypes.ts`, `mocks/productData.ts`, `services/adminProductService.ts` | Enriched shared references and validated demo operations |
+| `src/modules/admin/types/productTypes.ts`, `mocks/productData.ts`, `services/adminProductService.ts` | Enriched shared references and validated demo operations |
 | `src/modules/admin/utils/products.ts`, `components/ProductForm.tsx`, `ProductCatalogPanels.tsx` | Active reference assignment and consistent product choices/details |
-| `src/modules/admin/AdminDashboard.tsx`, `AdminProductCatalog.tsx` | Shared service and reciprocal A07/A08 handoffs |
-| `src/modules/admin/accessTypes.ts`, `utils/access.ts`, `components/AdminChrome.tsx`, `AdminIcon.tsx` | Exact route, Products active state and new icon slots |
+| `src/modules/admin/pages/AdminDashboard.tsx`, `AdminProductCatalog.tsx` | Shared service and reciprocal A07/A08 handoffs |
+| `src/modules/admin/types/accessTypes.ts`, `utils/access.ts`, `components/AdminChrome.tsx`, `AdminIcon.tsx` | Exact route, Products active state and new icon slots |
 | `tests/admin-references.test.ts`, `tests/admin-references.browser.mjs` | New unit/browser coverage |
 | `tests/admin-products.test.ts`, `admin-products.browser.mjs`, `admin-access.test.ts` | Updated navigation expectations |
 | Repository `docs/admin-references.md`, `docs/admin-products.md`, Admin `README.md` | Current behavior, boundaries and verification |

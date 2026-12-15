@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { User } from '../../../services/auth'
-import type { PurchasingRoute, ScreenId } from '../domain'
-import type { Theme } from '../types'
+import type { PurchasingRoute, ScreenId } from '../types/domain'
+import type { Theme } from '../types/types'
 import { FigmaIcon } from './FigmaIcon'
 
 function Brand({ mobile = false }: { mobile?: boolean }) {

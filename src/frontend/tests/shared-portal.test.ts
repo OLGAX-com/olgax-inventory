@@ -67,6 +67,21 @@ test('shared settings makes unsupported password changes explicit', async (t) =>
   assert.doesNotMatch(html, /Update password/)
 })
 
+
+test('shared settings reuses the appearance selector for every configured theme', async (t) => {
+  const css = registerSsrHooks()
+  t.after(() => css.deregister())
+  const { SettingsPage } = await tsImport('../src/modules/shared/settings/SettingsPage.tsx', { parentURL: import.meta.url, tsconfig: './tsconfig.app.json' })
+  const html = renderToStaticMarkup(createElement(SettingsPage, { adapter: {
+    account: [],
+    theme: { value: 'system', options: ['light', 'dark', 'system'], supported: true, onChange: () => undefined },
+  } }))
+  assert.match(html, /sp-settings-themes/)
+  assert.match(html, />System</)
+  assert.match(html, /aria-pressed="true"/)
+  assert.match(html, /Follow device preference/)
+})
+
 test('unsupported profile photo editing and unavailable chat actions fail closed', async t => {
   const hooks = registerSsrHooks()
   t.after(() => hooks.deregister())

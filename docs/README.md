@@ -47,6 +47,8 @@ For shared JWT session validation, server logout, Admin authorization and verifi
 
 For Real Mode A04 profile/password contracts, migration details and Phase 3 verification status, see [Admin authentication Phase 3](admin-authentication-phase3.md).
 
+For A03 Users & Roles Real Mode contracts, latest-main reconciliation, migration and permission boundaries, see [A03 Users & Roles Real Mode](admin-users-permissions-real-mode.md).
+
 For the implemented A06 frontend demo, its boundaries and verification commands, see [Admin Branches & Warehouses](admin-branches-warehouses.md).
 
 For A06–A08 Real Mode API contracts, persistence and audit behavior, see [Admin Master Data Real Mode](admin-master-data-real-mode.md).
@@ -58,3 +60,7 @@ For the session-only Admin messaging demo, registered recipients, privacy bounda
 For read-only fictional audit history and reciprocal Reports navigation, see [Admin Audit & Activity Logs](admin-audit-logs.md).
 
 For reusable role-neutral portal UI, current role integration status, and safe adapter guidance, see [Shared Portal Modules](shared-portal-modules.md).
+
+For the current code organization and role-to-domain mapping, see [Project Structure](project-structure.md).
+
+For the source-archive review, duplicate-code findings, structural cleanup and verification limits, see [Code Review & Structure Cleanup](code-review-2026-12-12.md).

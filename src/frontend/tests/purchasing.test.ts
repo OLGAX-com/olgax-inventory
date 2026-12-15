@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dashboardData } from '../src/modules/purchasing/mocks/dashboardData.ts'
+import { dashboardData } from '../src/modules/purchasing/data/mocks/dashboardData.ts'
 import { createPurchasingService } from '../src/modules/purchasing/services/purchasingService.ts'
 import { emptyFilters, filterOrders, getDashboardCounts, getWeeklyOrderCounts } from '../src/modules/purchasing/utils/dashboard.ts'
 

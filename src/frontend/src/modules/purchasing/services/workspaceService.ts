@@ -1,6 +1,6 @@
-import type { DemoStorage, DraftInput, PurchaseOrder, PurchasingData, PurchasingWorkspaceService, WorkspaceSnapshot } from '../domain.ts'
-import type { PurchasingMode } from '../types.ts'
-import { workspaceData } from '../mocks/workspaceData.ts'
+import type { DemoStorage, DraftInput, PurchaseOrder, PurchasingData, PurchasingWorkspaceService, WorkspaceSnapshot } from '../types/domain.ts'
+import type { PurchasingMode } from '../types/types.ts'
+import { workspaceData } from '../data/mocks/workspaceData.ts'
 import { DraftValidationError, draftSubtotal, validateDraft } from '../utils/drafts.ts'
 
 export const PURCHASING_STORAGE_KEY = 'aurevix.purchasing.demo.v1'

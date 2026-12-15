@@ -1,7 +1,7 @@
 import type { Session } from '../../../services/auth.ts'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout.tsx'
-import type { AccountSettingsData, AdminSettingsService } from '../settingsTypes.ts'
-import { demoSettings } from '../mocks/settingsData.ts'
+import type { AccountSettingsData, AdminSettingsService } from '../types/settingsTypes.ts'
+import { demoSettings } from '../data/mocks/settingsData.ts'
 import { passwordUnavailableMessage, SettingsValidationError, validateRealProfile, validateSettings } from '../utils/settings.ts'
 import { AuthServiceError, type RealSession } from '../../../services/auth.ts'
 

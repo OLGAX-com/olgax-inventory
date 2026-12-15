@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
-import { productData } from '../src/modules/admin/mocks/productData.ts'
+import { productData } from '../src/modules/admin/data/mocks/productData.ts'
 import { createAdminProductService } from '../src/modules/admin/services/adminProductService.ts'
 import { catalogPage, emptyProductFilters, emptyProductInput, filterProducts, ProductValidationError, validateProduct, validateVariants } from '../src/modules/admin/utils/products.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
-import { adminProductAssets } from '../src/modules/admin/productAssets.ts'
+import { adminProductAssets } from '../src/modules/admin/assets/productAssets.ts'
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
 import { createAdminDashboardService } from '../src/modules/admin/services/adminDashboardService.ts'
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
-import type { ProductInput, VariantInput } from '../src/modules/admin/productTypes.ts'
+import type { ProductInput, VariantInput } from '../src/modules/admin/types/productTypes.ts'
 import type { RealSession } from '../src/services/auth.ts'
 
 const input = (sku = 'DEMO-NEW'): ProductInput => ({ ...emptyProductInput, name: ' Demo Product ', sku, categoryId: 'grocery', baseUnitId: 'pcs' })

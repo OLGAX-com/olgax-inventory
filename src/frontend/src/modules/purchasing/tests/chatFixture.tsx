@@ -7,10 +7,10 @@ import { PurchasingLayout } from '../components/PurchasingLayout'
 import { PurchasingModule } from '../PurchasingModule'
 import type { PrivateChatService } from '../chat/types'
 import type { Session } from '../../../services/auth'
-import type { Theme } from '../types'
+import type { Theme } from '../types/types'
 import '../../../App.css'
 import '../../../index.css'
-import '../workspace.css'
+import '../styles/workspace.css'
 
 const scenario = new URLSearchParams(location.search).get('scenario')
 const user = { id: 'p09-fixture', username: 'demo.dinuki', roles: ['PurchasingManager'] }

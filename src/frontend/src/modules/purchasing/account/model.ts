@@ -1,4 +1,4 @@
-import type { Theme } from '../types.ts'
+import type { Theme } from '../types/types.ts'
 
 export type DemoAccount = {
   firstName: string; middleName: string; lastName: string; displayName: string

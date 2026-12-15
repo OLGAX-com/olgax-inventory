@@ -3,7 +3,7 @@ import type { PageProps } from './pageTypes'
 import { Metrics, Panel, SelectField, Information, ActionBar } from '../components/WorkspaceUI'
 import { getWeeklyOrderCounts } from '../utils/dashboard'
 import { downloadCsv, supplierName } from '../utils/workspace'
-import { orderStatuses } from '../types'
+import { orderStatuses } from '../types/types'
 
 export function ReportsPage({ data, navigate, notify }: PageProps) {
   const [supplier, setSupplier] = useState(''), [status, setStatus] = useState(''), [month, setMonth] = useState(''), [type, setType] = useState('orders')

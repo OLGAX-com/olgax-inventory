@@ -221,10 +221,10 @@ Exact repository locations to review before implementation; some are new and som
 
 **Backend, Purchasing-owned:**
 
-- `src/backend/Aurevix.Api/Modules/Purchasing/Orders/PurchaseOrder.cs` (new)
+- `src/backend/Aurevix.Api/Modules/Purchasing/Orders/Models/PurchaseOrder.cs` (new)
 - `src/backend/Aurevix.Api/Modules/Purchasing/Orders/PurchaseOrderLine.cs` (new)
-- `src/backend/Aurevix.Api/Modules/Purchasing/Orders/PurchaseOrderService.cs` (new)
-- `src/backend/Aurevix.Api/Modules/Purchasing/Orders/PurchaseOrdersController.cs` (new)
+- `src/backend/Aurevix.Api/Modules/Purchasing/Orders/Services/PurchaseOrderService.cs` (new)
+- `src/backend/Aurevix.Api/Modules/Purchasing/Orders/Controllers/PurchaseOrdersController.cs` (new)
 - `src/backend/Aurevix.Api/Modules/Purchasing/Orders/Contracts/CreateDraftPurchaseOrderRequest.cs` (new)
 - `src/backend/Aurevix.Api/Modules/Purchasing/Orders/Contracts/UpdateDraftPurchaseOrderRequest.cs` (new)
 - `src/backend/Aurevix.Api/Modules/Purchasing/Orders/Contracts/PurchaseOrderResponse.cs` (new)
@@ -237,9 +237,9 @@ Exact repository locations to review before implementation; some are new and som
 
 - `src/frontend/src/modules/purchasing/pages/PurchaseOrderEditor.tsx` (existing; retain form/design and add REAL-aware saving/error states)
 - `src/frontend/src/modules/purchasing/services/realPurchasingService.ts` (new unless shared service convention prefers a focused extension to an existing adapter)
-- `src/frontend/src/modules/purchasing/domain.ts` (existing; DTO/input and pilot service types if needed)
+- `src/frontend/src/modules/purchasing/types/domain.ts` (existing; DTO/input and pilot service types if needed)
 - `src/frontend/src/modules/purchasing/PurchasingModule.tsx` (existing DEMO workspace; avoid routing REAL through its all-screen route table)
-- `src/frontend/src/modules/purchasing/RealPurchasingPilot.tsx` (new narrow REAL-only pilot shell/page route)
+- `src/frontend/src/modules/purchasing/pages/RealPurchasingPilot.tsx` (new narrow REAL-only pilot shell/page route)
 - `src/frontend/src/App.tsx` (shared route integration; requires shared-owner approval and smallest possible addition)
 - `src/frontend/tests/purchasing-real.browser.mjs` (existing test harness; extend only with isolated real pilot scenarios)
 - `src/frontend/tests/purchasing-real.test.ts` (new or existing typed service test as the harness supports)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PurchasingQuotation, PurchasingWorkspaceService } from '../domain'
+import type { PurchasingQuotation, PurchasingWorkspaceService } from '../types/domain'
 import { PurchasingApiError } from '../services/realPurchasingService'
 
 export type RealQuotationState =

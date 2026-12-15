@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PurchaseOrderRevision, PurchasingData, PurchasingQuotation, PurchasingQuotationHistory, PurchasingRoute, PurchasingWorkspaceService } from '../domain'
+import type { PurchaseOrderRevision, PurchasingData, PurchasingQuotation, PurchasingQuotationHistory, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Panel, SelectField } from '../components/WorkspaceUI'
 import { dateLabel, downloadCsv } from '../utils/workspace'

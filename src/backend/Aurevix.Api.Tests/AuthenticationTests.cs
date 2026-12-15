@@ -6,6 +6,9 @@ using System.Security.Claims;
 using System.Text;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Branch;
+using Aurevix.Api.Modules.Purchasing.Orders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -340,10 +343,12 @@ public class AuthenticationTests
             "20261204150612_PurchasingUserPreferences",
             "20261208192735_AddBranchWorkspace",
             "20261210174814_AddBranchManagerEmployment",
+            "20261212063036_RequireAccountSetup",
             "20261212065520_WarehouseRealModeIntegration",
             "20261212070306_AddWarehouseProfilePreferences",
             "20261212073520_AddWarehouseCrossModuleReportsAndSync",
-            "20261212081220_AddWarehouseSupplyAdjustmentsAndSopChecklist"
+            "20261212081220_AddWarehouseSupplyAdjustmentsAndSopChecklist",
+            "20261213154758_IntegrateAdminUsersAndRolePermissions"
         }, database.Database.GetMigrations());
     }
 
@@ -392,17 +397,18 @@ public class AuthenticationTests
             VALUES ({id}, 'upgrade-test', 'UPGRADE-TEST', false, false, false, true, 0)
             """);
         await database.GetService<IMigrator>().MigrateAsync("20261129091412_AuthenticationAuditEvents");
-        Assert.True((await database.Users.SingleAsync(user => user.Id == id)).IsActive);
+        Assert.True(await database.Users.Where(user => user.Id == id).Select(user => user.IsActive).SingleAsync());
         Assert.Empty(await database.AuthenticationSessions.ToListAsync());
-        Assert.Null((await database.Users.SingleAsync(user => user.Id == id)).FullName);
+        Assert.Null(await database.Users.Where(user => user.Id == id).Select(user => user.FullName).SingleAsync());
         var fullNameColumn = await database.Database.SqlQuery<string>($"""
             SELECT data_type || ':' || is_nullable || ':' || character_maximum_length
             AS "Value" FROM information_schema.columns
             WHERE table_name = 'AspNetUsers' AND column_name = 'FullName'
             """).SingleAsync();
         Assert.Equal("character varying:YES:120", fullNameColumn);
-        var preserved = await database.Users.SingleAsync(user => user.Id == id);
-        preserved.FullName = "Pre-audit account";
+        // Project only columns present at this historical migration.
+        await database.Users.Where(user => user.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(user => user.FullName, "Pre-audit account"));
         var sessionId = new string('A', 64);
         database.AuthenticationSessions.Add(new AuthenticationSession
         {
@@ -432,13 +438,111 @@ public class AuthenticationTests
             NormalizedEmail = "UPGRADE-TEST@EXAMPLE.TEST", CreatedAtUtc = now, ExpiresAtUtc = now.AddMinutes(10)
         });
         await database.SaveChangesAsync();
-        await database.Database.MigrateAsync();
+        await database.GetService<IMigrator>().MigrateAsync("20261203044912_AdminMasterData");
+        var phaseOneLocation = new Location
+        {
+            Id = Guid.NewGuid(), Code = "PH1-" + Guid.NewGuid().ToString("N")[..8],
+            Name = "Phase One Preserved Location", Type = "Branch", Status = "Active"
+        };
+        phaseOneLocation.NormalizedCode = phaseOneLocation.Code;
+        phaseOneLocation.NormalizedName = phaseOneLocation.Name.ToUpperInvariant();
+        var category = new Category
+        {
+            Id = Guid.NewGuid(), Name = "Preserved Category", NormalizedName = "PRESERVED CATEGORY",
+            Code = "KEEP-CAT", NormalizedCode = "KEEP-CAT"
+        };
+        var unit = new Unit
+        {
+            Id = Guid.NewGuid(), Name = "Preserved Unit", NormalizedName = "PRESERVED UNIT",
+            Code = "KEEP-UNIT", NormalizedCode = "KEEP-UNIT", MeasurementType = "Count", Conversion = "Each"
+        };
+        var product = new Product
+        {
+            Id = Guid.NewGuid(), Name = "Preserved Product", CategoryId = category.Id, Category = category,
+            BaseUnitId = unit.Id, BaseUnit = unit, Packaging = "Each"
+        };
+        database.Locations.Add(phaseOneLocation);
+        database.Products.Add(product);
+        await database.SaveChangesAsync();
+        var latestMainMigration = "20261212063036_RequireAccountSetup";
+        await database.GetService<IMigrator>().MigrateAsync(latestMainMigration);
+        var branchUserId = Guid.NewGuid().ToString("N");
+        var branchLocation = new Location
+        {
+            Id = Guid.NewGuid(), Code = "KEEP-BR-" + Guid.NewGuid().ToString("N")[..8],
+            NormalizedCode = "KEEP-BR-" + Guid.NewGuid().ToString("N")[..8],
+            Name = "Preserved Branch", NormalizedName = "PRESERVED BRANCH", Type = "Branch", Status = "Active"
+        };
+        branchLocation.NormalizedCode = branchLocation.Code;
+        var warehouse = new Location
+        {
+            Id = Guid.NewGuid(), Code = "KEEP-WH-" + Guid.NewGuid().ToString("N")[..8],
+            Name = "Preserved Warehouse", Type = "Warehouse", Status = "Active"
+        };
+        warehouse.NormalizedCode = warehouse.Code;
+        warehouse.NormalizedName = warehouse.Name.ToUpperInvariant();
+        var branchUser = new ApplicationUser
+        {
+            Id = branchUserId, UserName = "preserved-branch-user", NormalizedUserName = "PRESERVED-BRANCH-USER",
+            FullName = "Preserved Branch User", IsActive = true
+        };
+        var sku = new ProductSku
+        {
+            Id = Guid.NewGuid(), ProductId = product.Id, Sku = "KEEP-SKU", NormalizedSku = "KEEP-SKU"
+        };
+        var order = new PurchaseOrder
+        {
+            Id = Guid.NewGuid(), Reference = "KEEP-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
+            SupplierId = "preserved-supplier", SupplierNameSnapshot = "Preserved Supplier",
+            WarehouseId = warehouse.Id.ToString(), WarehouseNameSnapshot = warehouse.Name,
+            CreatedByUserId = id, CreatedAtUtc = now, UpdatedAtUtc = now,
+            Lines = [new PurchaseOrderLine
+            {
+                Id = Guid.NewGuid(), ProductId = product.Id.ToString(), ProductCodeSnapshot = "KEEP-SKU",
+                ProductNameSnapshot = product.Name, UnitSnapshot = unit.Name, Quantity = 4
+            }]
+        };
+        await database.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "AspNetUsers" ("Id", "UserName", "NormalizedUserName", "EmailConfirmed",
+                "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "FullName", "IsActive", "AccountSetup")
+            VALUES ({branchUser.Id}, {branchUser.UserName}, {branchUser.NormalizedUserName}, false,
+                false, false, true, 0, {branchUser.FullName}, true, 0)
+            """);
+        database.Locations.AddRange(branchLocation, warehouse);
+        database.BranchMembers.Add(new BranchMember { UserId = branchUserId, LocationId = branchLocation.Id });
+        database.Set<BranchManagerEmployment>().Add(new BranchManagerEmployment
+        {
+            UserId = branchUserId, WarehouseId = warehouse.Id, JoinedDate = new DateOnly(2021, 4, 2),
+            EmployeeId = "KEEP-EMP-7", EmploymentType = "Permanent"
+        });
+        database.ProductSkus.Add(sku);
+        database.BranchStocks.Add(new BranchStock
+        {
+            LocationId = branchLocation.Id, ProductSkuId = sku.Id, ProductSku = sku,
+            Quantity = 9, Threshold = 2, Version = Guid.NewGuid()
+        });
+        database.PurchaseOrders.Add(order);
+        await database.SaveChangesAsync();
+        await database.GetService<IMigrator>().MigrateAsync();
         database.ChangeTracker.Clear();
         Assert.Equal("Pre-audit account", (await database.Users.SingleAsync(user => user.Id == id)).FullName);
         Assert.Equal(sessionId, (await database.AuthenticationSessions.SingleAsync()).Id);
         Assert.Equal("LoginSucceeded", (await database.AuditEvents.SingleAsync()).Code);
+        Assert.Equal(AccountSetupState.Complete, (await database.Users.SingleAsync(user => user.Id == id)).AccountSetup);
         Assert.Equal(challengeId, (await database.VerificationChallenges.SingleAsync()).Id);
         Assert.Equal(ticketId, (await database.PasswordResetTickets.SingleAsync()).Id);
+        Assert.Equal("Phase One Preserved Location", await database.Locations.Where(item => item.Id == phaseOneLocation.Id)
+            .Select(item => item.Name).SingleAsync());
+        Assert.True(await database.BranchMembers.AnyAsync(item => item.UserId == branchUserId && item.LocationId == branchLocation.Id));
+        Assert.Equal("KEEP-EMP-7", await database.Set<BranchManagerEmployment>().Where(item => item.UserId == branchUserId)
+            .Select(item => item.EmployeeId).SingleAsync());
+        Assert.Equal("Preserved Product", await database.Products.Where(item => item.Id == product.Id).Select(item => item.Name).SingleAsync());
+        Assert.Equal(9, await database.BranchStocks.Where(item => item.LocationId == branchLocation.Id)
+            .Select(item => item.Quantity).SingleAsync());
+        Assert.Equal(order.Reference, await database.PurchaseOrders.Where(item => item.Id == order.Id)
+            .Select(item => item.Reference).SingleAsync());
+        Assert.False(await database.UserLocationAssignments.AnyAsync());
+        Assert.False(await database.RolePermissionSettings.AnyAsync());
         factory.Dispose();
         Assert.Null(factory.CleanupFailure);
         Assert.False(factory.DisposableDatabaseExists());

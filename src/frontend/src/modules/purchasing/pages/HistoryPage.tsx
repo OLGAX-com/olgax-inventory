@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { PageProps } from './pageTypes'
 import { Metrics, Panel, SearchField, SelectField, RecordList, RecordButton, Information, ActionBar } from '../components/WorkspaceUI'
-import { orderStatuses } from '../types'
+import { orderStatuses } from '../types/types'
 import { dateLabel, downloadCsv, supplierName, ordersForQueue } from '../utils/workspace'
 
 export function HistoryPage({ data, route, navigate, search, onSearch, notify }: PageProps) {

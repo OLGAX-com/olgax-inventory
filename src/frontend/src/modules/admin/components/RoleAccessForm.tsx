@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { accessLevels, accessScopes, permissionNames } from '../accessTypes'
-import type { AccessSnapshot, AdminAccessService, DirectoryRole, NewRoleInput, PermissionSetting } from '../accessTypes'
-import { newRolePermissionKeys, unconfiguredPermissions } from '../mocks/accessData'
+import { accessLevels, accessScopes, permissionNames } from '../types/accessTypes'
+import type { AccessSnapshot, AdminAccessService, DirectoryRole, NewRoleInput, PermissionSetting } from '../types/accessTypes'
+import { newRolePermissionKeys, unconfiguredPermissions } from '../data/mocks/accessData'
 import { AccessValidationError, validateNewRole } from '../utils/access'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
 

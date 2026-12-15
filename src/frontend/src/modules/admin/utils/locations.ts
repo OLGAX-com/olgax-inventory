@@ -1,5 +1,5 @@
-import { locationStatuses, locationTypes } from '../locationTypes.ts'
-import type { AdminLocation, LocationInput, LocationType } from '../locationTypes.ts'
+import { locationStatuses, locationTypes } from '../types/locationTypes.ts'
+import type { AdminLocation, LocationInput, LocationType } from '../types/locationTypes.ts'
 
 export const emptyLocationInput: LocationInput = { name: '', code: '', type: '', parentId: '', address: '', status: 'Planned' }
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()

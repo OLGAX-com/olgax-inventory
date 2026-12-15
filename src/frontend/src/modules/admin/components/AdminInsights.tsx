@@ -1,7 +1,7 @@
 import { DashboardPanel, SummaryMeter } from '../../../components/dashboard/DashboardUI'
-import type { AdminDashboardData } from '../types'
-import type { AdminIconName } from '../assets'
-import type { AdminPage } from '../accessTypes'
+import type { AdminDashboardData } from '../types/types'
+import type { AdminIconName } from '../assets/assets'
+import type { AdminPage } from '../types/accessTypes'
 import { AdminIcon } from './AdminIcon'
 
 export function LowStockSummary({ data }: { data: AdminDashboardData }) {

@@ -1,6 +1,6 @@
-import type { CatalogSnapshot } from '../productTypes.ts'
-import type { CatalogReference, ReferenceInput, ReferenceKind } from '../referenceTypes.ts'
-import { measurementTypes } from '../referenceTypes.ts'
+import type { CatalogSnapshot } from '../types/productTypes.ts'
+import type { CatalogReference, ReferenceInput, ReferenceKind } from '../types/referenceTypes.ts'
+import { measurementTypes } from '../types/referenceTypes.ts'
 
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
 export const emptyReferenceInput: ReferenceInput = { name: '', code: '', description: '', status: 'Active', measurementType: '', conversion: '' }

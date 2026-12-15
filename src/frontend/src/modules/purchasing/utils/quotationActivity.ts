@@ -1,4 +1,4 @@
-import type { PurchasingQuotation, PurchaseOrder, PurchasingData } from '../domain'
+import type { PurchasingQuotation, PurchaseOrder, PurchasingData } from '../types/domain'
 
 export type QuotationActivityFilters = { month: string; supplierId: string; search: string; periodStart?: string }
 

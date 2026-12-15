@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { AdminSettingsService, PasswordInput } from '../settingsTypes'
+import type { AdminSettingsService, PasswordInput } from '../types/settingsTypes'
 import { passwordUnavailableMessage, validatePassword } from '../utils/settings'
 import { AuthServiceError } from '../../../services/auth'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'

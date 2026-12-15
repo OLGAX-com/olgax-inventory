@@ -61,15 +61,15 @@ Paths below are relative to `src/frontend/` unless noted.
 
 | Files | Purpose |
 | --- | --- |
-| `src/modules/admin/AdminProductCatalog.tsx` | Catalog loading, state, search/filter/selection/pagination, feedback |
+| `src/modules/admin/pages/AdminProductCatalog.tsx` | Catalog loading, state, search/filter/selection/pagination, feedback |
 | `src/modules/admin/components/ProductCatalogPanels.tsx` | Reusable product list and details panel |
 | `src/modules/admin/components/ProductForm.tsx` | Add/Edit and Manage Variants workflow |
 | `src/modules/admin/components/ProductFilters.tsx` | Draft/reset/apply filter dialog |
-| `src/modules/admin/productTypes.ts`, `mocks/productData.ts` | Typed replaceable contracts and isolated fictional fixtures |
+| `src/modules/admin/types/productTypes.ts`, `mocks/productData.ts` | Typed replaceable contracts and isolated fictional fixtures |
 | `src/modules/admin/services/adminProductService.ts`, `utils/products.ts` | Validated atomic in-memory operations, filtering/selection helpers and real boundary |
-| `src/modules/admin/productAssets.ts`, `products.css` | Exact local asset map and scoped light/dark/responsive CSS |
-| `src/modules/admin/AdminDashboard.tsx` | Session-scoped catalog service and content handoff |
-| `src/modules/admin/accessTypes.ts`, `utils/access.ts` | Exact Products destination in existing Admin routing |
+| `src/modules/admin/assets/productAssets.ts`, `products.css` | Exact local asset map and scoped light/dark/responsive CSS |
+| `src/modules/admin/pages/AdminDashboard.tsx` | Session-scoped catalog service and content handoff |
+| `src/modules/admin/types/accessTypes.ts`, `utils/access.ts` | Exact Products destination in existing Admin routing |
 | `src/modules/admin/components/AdminChrome.tsx`, `AdminIcon.tsx` | Products navigation and exact active/inactive theme icons |
 | `src/modules/admin/components/AccessUI.tsx` | Optional reusable field placeholder |
 | `public/figma-assets/admin/products/*.svg` | Seven exact new Figma exports |

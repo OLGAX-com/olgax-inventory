@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Admin.Access;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
@@ -23,6 +24,8 @@ public class ApplicationDbContext
     public DbSet<BranchEntry> BranchEntries => Set<BranchEntry>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<LocationCodeCounter> LocationCodeCounters => Set<LocationCodeCounter>();
+    public DbSet<UserLocationAssignment> UserLocationAssignments => Set<UserLocationAssignment>();
+    public DbSet<RolePermissionSetting> RolePermissionSettings => Set<RolePermissionSetting>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Unit> Units => Set<Unit>();
@@ -74,6 +77,27 @@ public class ApplicationDbContext
     {
         base.OnModelCreating(builder);
         BranchModel.Configure(builder);
+        builder.Entity<UserLocationAssignment>(entity =>
+        {
+            entity.HasKey(item => item.UserId);
+            entity.Property(item => item.UserId).HasMaxLength(450);
+            entity.HasIndex(item => item.LocationId);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Location>().WithMany().HasForeignKey(item => item.LocationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<RolePermissionSetting>(entity =>
+        {
+            entity.HasKey(item => new { item.RoleId, item.PermissionKey });
+            entity.Property(item => item.RoleId).HasMaxLength(450);
+            entity.Property(item => item.PermissionKey).HasMaxLength(40);
+            entity.Property(item => item.Level).HasMaxLength(24);
+            entity.Property(item => item.Revision).IsConcurrencyToken();
+            entity.HasOne<IdentityRole>().WithMany().HasForeignKey(item => item.RoleId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<ApplicationUser>().Property(user => user.AccountSetup).HasDefaultValue(AccountSetupState.Complete);
         builder.Entity<ApplicationUser>().Property(user => user.IsActive).HasDefaultValue(true);
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail)
             .HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique").IsUnique()
@@ -837,12 +861,20 @@ public class ApplicationDbContext
                 nameof(ApplicationUser.PasswordHash), nameof(ApplicationUser.TwoFactorEnabled),
                 nameof(ApplicationUser.UserName), nameof(ApplicationUser.LockoutEnd),
                 nameof(ApplicationUser.Email), nameof(ApplicationUser.NormalizedEmail),
-                nameof(ApplicationUser.EmailConfirmed)
+                nameof(ApplicationUser.EmailConfirmed), nameof(ApplicationUser.AccountSetup)
             }.Any(property => entry.Property(property).IsModified &&
                 !Equals(entry.Property(property).OriginalValue, entry.Property(property).CurrentValue)))
             .Select(entry => entry.Entity.Id).ToHashSet();
         ids.UnionWith(ChangeTracker.Entries<IdentityUserRole<string>>()
             .Where(entry => entry.State is EntityState.Added or EntityState.Deleted)
+            .Select(entry => entry.Entity.UserId));
+        ids.UnionWith(ChangeTracker.Entries<UserLocationAssignment>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(entry => entry.Entity.UserId));
+        ids.UnionWith(ChangeTracker.Entries<BranchMember>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Deleted ||
+                entry.State == EntityState.Modified && entry.Property(member => member.LocationId).IsModified &&
+                entry.Property(member => member.LocationId).OriginalValue != entry.Entity.LocationId)
             .Select(entry => entry.Entity.UserId));
         return ids;
     }

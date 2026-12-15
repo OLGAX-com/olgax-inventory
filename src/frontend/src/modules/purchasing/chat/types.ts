@@ -1,4 +1,4 @@
-import type { DemoStorage } from '../domain.ts'
+import type { DemoStorage } from '../types/domain.ts'
 import type { Session } from '../../../services/auth.ts'
 
 export type ChatContact = { id: string; username: string; name: string; role: string; initials: string }

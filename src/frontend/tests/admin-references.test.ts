@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
-import { productData } from '../src/modules/admin/mocks/productData.ts'
+import { productData } from '../src/modules/admin/data/mocks/productData.ts'
 import { createAdminProductService } from '../src/modules/admin/services/adminProductService.ts'
 import { emptyReferenceInput, linkedProducts, referenceInput, ReferenceValidationError, searchReferences, validateReference } from '../src/modules/admin/utils/references.ts'
 import { emptyProductInput, validateProduct } from '../src/modules/admin/utils/products.ts'
 import { parseAdminPage, adminPageHash } from '../src/modules/admin/utils/access.ts'
-import { adminReferenceAssets } from '../src/modules/admin/referenceAssets.ts'
+import { adminReferenceAssets } from '../src/modules/admin/assets/referenceAssets.ts'
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
-import type { ReferenceInput, ReferenceKind } from '../src/modules/admin/referenceTypes.ts'
+import type { ReferenceInput, ReferenceKind } from '../src/modules/admin/types/referenceTypes.ts'
 import type { RealSession } from '../src/services/auth.ts'
 
 const kinds: ReferenceKind[] = ['categories', 'brands', 'units']

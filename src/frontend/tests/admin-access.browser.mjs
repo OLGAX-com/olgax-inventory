@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { adminAccessAssets } from '../src/modules/admin/accessAssets.ts'
+import { adminAccessAssets } from '../src/modules/admin/assets/accessAssets.ts'
 import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
 
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()

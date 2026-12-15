@@ -1,6 +1,6 @@
-import type { AdminLocation } from '../locationTypes.ts'
-import { reportPeriods } from '../reportTypes.ts'
-import type { AdminReport, ReportFilters, ReportRange, ReportRecord } from '../reportTypes.ts'
+import type { AdminLocation } from '../types/locationTypes.ts'
+import { reportPeriods } from '../types/reportTypes.ts'
+import type { AdminReport, ReportFilters, ReportRange, ReportRecord } from '../types/reportTypes.ts'
 
 const dayMs = 86_400_000
 export const emptyReportFilters: ReportFilters = { period: '30', start: '', end: '', locationId: '' }

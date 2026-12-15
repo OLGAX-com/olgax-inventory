@@ -1,7 +1,7 @@
 import { AuthServiceError, type DemoSession, type RealSession, type Session } from '../../../services/auth.ts'
-import { auditEventTypes } from '../auditTypes.ts'
-import type { AdminAuditService, AuditEvent, DemoAuditService, RealAuditService } from '../auditTypes.ts'
-import { auditData } from '../mocks/auditData.ts'
+import { auditEventTypes } from '../types/auditTypes.ts'
+import type { AdminAuditService, AuditEvent, DemoAuditService, RealAuditService } from '../types/auditTypes.ts'
+import { auditData } from '../data/mocks/auditData.ts'
 
 function toEvent(value: unknown): AuditEvent {
   if (!value || typeof value !== 'object') throw new Error('The audit record response was invalid.')
@@ -69,7 +69,7 @@ export function createAdminAuditService(session: Session): AdminAuditService {
       const data = await getJson(`/${encodeURIComponent(id)}`, signal)
       const event = toEvent(data?.event)
       if (event.id !== id || !Array.isArray(data.changedFields)
-        || !data.changedFields.every((field: unknown) => ['fullName', 'phoneNumber', 'name', 'code', 'type', 'status', 'parent', 'address', 'description', 'category', 'brand', 'unit', 'packaging', 'variants', 'sku', 'measurementType'].includes(String(field))))
+        || !data.changedFields.every((field: unknown) => ['fullName', 'username', 'email', 'phoneNumber', 'role', 'location', 'status', 'permissions', 'name', 'code', 'type', 'parent', 'address', 'description', 'category', 'brand', 'unit', 'packaging', 'variants', 'sku', 'measurementType'].includes(String(field))))
         throw new Error('The audit details response was invalid.')
       return { event, changedFields: data.changedFields }
     },

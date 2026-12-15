@@ -1,5 +1,5 @@
-import { dashboardData } from '../mocks/dashboardData.ts'
-import type { PurchasingMode, PurchasingService } from '../types.ts'
+import { dashboardData } from '../data/mocks/dashboardData.ts'
+import type { PurchasingMode, PurchasingService } from '../types/types.ts'
 
 export const mockPurchasingService: PurchasingService = {
   async getDashboard() { return structuredClone(dashboardData) },

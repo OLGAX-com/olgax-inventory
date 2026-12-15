@@ -1,6 +1,7 @@
 @Aurevix.Api_HostAddress = http://localhost:5201
 
-GET {{Aurevix.Api_HostAddress}}/weatherforecast/
+# Without an access token, the authenticated endpoint should return 401.
+GET {{Aurevix.Api_HostAddress}}/api/auth/me
 Accept: application/json
 
 ###
