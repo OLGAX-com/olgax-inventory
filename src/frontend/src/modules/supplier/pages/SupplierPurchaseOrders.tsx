@@ -1,9 +1,11 @@
+import type { Portal } from '../types/portal'
+import { amount, dateLabel, product, quantity } from '../services/presentation'
 import { useEffect, useState, type ReactNode } from 'react'
 import '../styles/supplier-purchase-orders.css'
 
 type POStatus = 'Awaiting reply' | 'Accepted' | 'Needs review' | 'Preparing' | 'Needs clarification' | 'On hold' | 'Unable to fulfil'
 type NewStatus = 'Accepted' | 'Needs clarification' | 'On hold' | 'Unable to fulfil'
-type PurchaseOrder = { id: string; product: string; quantity: number; due: string; status: POStatus }
+type PurchaseOrder = { id: string; product: string; quantity: number; due: string; status: POStatus; warehouse?: string }
 type Delivery = { id: string; po: string; product: string; shipped: number; received: number; note: string; tone: 'orange' | 'green' | 'red' }
 type ReturnItem = { id: string; po: string; product: string; context: string; reason: 'Damaged' | 'Expired'; quantity: number; status: string }
 type DialogState = { type: 'order'; id: string } | { type: 'confirm'; id: string; selected: NewStatus } | { type: 'delivery'; id: string } | { type: 'return'; id: string }
@@ -66,38 +68,57 @@ function ModalFrame({ children, titleId, onClose, width }: { children: ReactNode
   </div>
 }
 
-export default function SupplierPurchaseOrders({ search = '' }: { search?: string }) {
-  const [orders, setOrders] = useState(demoOrders)
+export default function SupplierPurchaseOrders({ search = '', live }: { search?: string; live?: Portal }) {
+  const [samples, setOrders] = useState(live ? [] : demoOrders)
+  const orders: PurchaseOrder[] = live ? live.data.orders.map(o=>({
+    id:o.reference,product:product(o),quantity:quantity(o),due:dateLabel(o.due),status:o.response as POStatus,warehouse:o.warehouse,
+  })) : samples
+  const deliveries: Delivery[] = live ? live.data.orders.flatMap(o=>o.receipts.map((r,i)=>({
+    id:r.reference+' / '+r.sku+' · '+(i+1),po:o.reference,product:r.product,
+    shipped:o.lines.find(l=>l.sku.toUpperCase()===r.sku.toUpperCase())?.quantity ?? 0,received:r.received,note:dateLabel(r.date)+' · '+r.status,tone:'green' as const,
+  }))) : demoDeliveries
+  const returns: ReturnItem[] = live ? live.data.orders.flatMap(o=>o.returns.map(r=>({
+    id:r.id,po:o.reference,product:r.product,context:r.receipt+' · '+r.note,reason:r.reason,quantity:r.quantity,status:dateLabel(r.date),
+  }))) : demoReturns
+  const company = live ? live.data.profile.company || live.data.profile.name : 'LankaTrade Distributors'
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [note, setNote] = useState('')
   const [toast, setToast] = useState('')
   const closeDialog = () => { setDialog(null); setNote('') }
   const matchingOrders = orders.filter(order => `${order.id} ${order.product} ${order.status}`.toLowerCase().includes(search.trim().toLowerCase()))
-  const awaiting = 3 - orders.filter((order, index) => index === 0 && order.status !== 'Awaiting reply').length
+  const awaiting = live ? orders.filter(o=>o.status==="Awaiting reply").length : 3 - orders.filter((order, index) => index === 0 && order.status !== 'Awaiting reply').length
   const order = dialog && (dialog.type === 'order' || dialog.type === 'confirm') ? orders.find(o => o.id === dialog.id) : undefined
-  const delivery = dialog?.type === 'delivery' ? demoDeliveries.find(d => d.id === dialog.id) : undefined
-  const returned = dialog?.type === 'return' ? demoReturns.find(r => r.id === dialog.id) : undefined
+  const delivery = dialog?.type === 'delivery' ? deliveries.find(d => d.id === dialog.id) : undefined
+  const returned = dialog?.type === 'return' ? returns.find(r => r.id === dialog.id) : undefined
   const beginConfirm = (status: NewStatus) => { if (order) { setNote(''); setDialog({ type: 'confirm', id: order.id, selected: status }) } }
-  const confirmUpdate = () => {
+  const issued = live?.data.orders.find(o=>o.reference===order?.id)
+  const confirmUpdate = async () => {
     if (dialog?.type !== 'confirm') return
     const currentOrder = orders.find(o => o.id === dialog.id)
     if (!currentOrder) return
+    if (live) {
+      if (issued && await live.save('orders/'+issued.id+'/response', {version:issued.version,status:dialog.selected,note})) {
+        setToast(dialog.id+' · '+dialog.selected+'. Purchasing has been notified.')
+        closeDialog()
+      }
+      return
+    }
     setOrders(previous => previous.map(o => o.id === dialog.id ? { ...o, status: dialog.selected } : o))
     setToast(`${dialog.id} status changed to ${dialog.selected} in this demo. Purchasing Manager notification is a preview only${note.trim() ? ' (note included)' : ''}.`)
     closeDialog()
   }
   return <div className="spo-page" data-figma-node="872:3823">
-    <div className="spo-company-tag">LankaTrade Distributors</div>
+    <div className="spo-company-tag">{company}</div>
     <section className="spo-policy" aria-label="Warehouse delivery policy">
       <span className="spo-policy-rail"/><span className="spo-policy-icon"><Icon name="warehouse" size={24}/></span>
-      <div><strong>Delivery destination: AUREVIX Central Warehouse ONLY</strong><p>Purchasing Manager issues POs · Supplier dispatches directly to warehouse · Returns come from warehouse inspection.</p></div>
+      <div><strong>{live ? 'Ship to the warehouse named on each order' : 'Delivery destination: AUREVIX Central Warehouse ONLY'}</strong><p>Purchasing Manager issues POs · Supplier dispatches directly to warehouse · Returns come from warehouse inspection.</p></div>
     </section>
     <section className="spo-metrics" aria-label="Purchase order statistics">
       {[
-        { label: 'TOTAL PURCHASE ORDERS', value: '07', detail: 'Issued by Purchasing Manager', tone: 'blue', icon: 'clipboard' },
+        { label: 'TOTAL PURCHASE ORDERS', value: live ? String(orders.length) : '07', detail: 'Issued by Purchasing Manager', tone: 'blue', icon: 'clipboard' },
         { label: 'AWAITING RESPONSE', value: String(awaiting).padStart(2, '0'), detail: 'Review and confirm supply', tone: 'orange', icon: 'clock' },
-        { label: 'UNITS SUPPLIED', value: '304', detail: 'Recent warehouse receipts', tone: 'green', icon: 'truck' },
-        { label: 'RETURN REQUESTS', value: '02', detail: 'Damage / expiry reported', tone: 'red', icon: 'return' },
+        { label: 'UNITS SUPPLIED', value: live ? String(deliveries.reduce((n,d)=>n+d.received,0)) : '304', detail: 'Recent warehouse receipts', tone: 'green', icon: 'truck' },
+        { label: 'RETURN REQUESTS', value: live ? String(returns.length) : '02', detail: 'Damage / expiry reported', tone: 'red', icon: 'return' },
       ].map(metric => <article key={metric.label} className={`spo-metric spo-${metric.tone}`}>
         <span className="spo-metric-label">{metric.label}</span><span className="spo-metric-icon"><Icon name={metric.icon} size={21}/></span>
         <strong>{metric.value}</strong><small>{metric.detail}</small>
@@ -105,13 +126,13 @@ export default function SupplierPurchaseOrders({ search = '' }: { search?: strin
     </section>
 
     <section className="spo-card spo-requests">
-      <div className="spo-card-heading"><div><h2>Purchase Requests from Purchasing Manager</h2><p>Requests issued by Purchasing Manager for Central Warehouse delivery.</p></div><span className="spo-heading-badge spo-blue">PURCHASING MANAGER</span></div>
+      <div className="spo-card-heading"><div><h2>Purchase Requests from Purchasing Manager</h2><p>Requests issued by Purchasing Manager for {live ? 'warehouse' : 'Central Warehouse'} delivery.</p></div><span className="spo-heading-badge spo-blue">PURCHASING MANAGER</span></div>
       <div className="spo-table-scroll"><div className="spo-table spo-orders-table">
         <div className="spo-table-head"><span>PURCHASE ORDER</span><span>PRODUCT / QTY</span><span>REQUESTED FOR</span><span>DUE DATE</span><span>STATUS</span><span>DETAILS</span></div>
         {matchingOrders.map(row => <div className="spo-table-row" key={row.id}>
           <div><strong>{row.id}</strong><small>Issued by Purchasing</small></div>
           <div><span>{row.product}</span><small>{row.quantity} units</small></div>
-          <div><span>Central Warehouse</span></div><div><span>{row.due}</span></div>
+          <div><span>{row.warehouse ?? 'Central Warehouse'}</span></div><div><span>{row.due}</span></div>
           <div><Pill tone={getStatusTone(row.status)}>{row.status}</Pill></div>
           <div><button type="button" className="spo-action" onClick={() => setDialog({ type: 'order', id: row.id })}>View details <Icon name="arrow" size={14}/></button></div>
         </div>)}
@@ -125,9 +146,10 @@ export default function SupplierPurchaseOrders({ search = '' }: { search?: strin
         <div className="spo-card-heading"><div><h2>Goods Supplied to Warehouse</h2><p>Recorded deliveries received by the warehouse receiving team.</p></div></div>
         <div className="spo-table-scroll"><div className="spo-table spo-delivery-table">
           <div className="spo-table-head"><span>DELIVERY / PO</span><span>PRODUCT / SENT</span><span>RECEIVED</span><span>ACTION</span></div>
-          {demoDeliveries.map(d => <div className="spo-table-row" key={d.id}>
+          {!deliveries.length && <p className="spo-empty-rows">No warehouse receipts yet.</p>}
+          {deliveries.map(d => <div className="spo-table-row" key={d.id}>
             <div><strong>{d.id}</strong><small>{d.po}</small></div>
-            <div><span>{d.product}</span><small>{d.shipped} units shipped</small></div>
+            <div><span>{d.product}</span><small>{d.shipped} units {live ? 'ordered' : 'shipped'}</small></div>
             <div><span>{d.received} units</span><small className={`spo-status-text spo-text-${d.tone}`}>{d.note}</small></div>
             <div><button type="button" className="spo-action" onClick={() => setDialog({ type: 'delivery', id: d.id })}>Details <Icon name="arrow" size={14}/></button></div>
           </div>)}
@@ -139,18 +161,19 @@ export default function SupplierPurchaseOrders({ search = '' }: { search?: strin
         <div className="spo-steps">{[
           { n: '01', title: 'Purchasing Manager issues PO', desc: 'Requested items, quantity and due date', tone: 'blue' },
           { n: '02', title: 'Supplier confirms & dispatches', desc: 'Delivery note and tracking prepared', tone: 'teal' },
-          { n: '03', title: 'Central Warehouse receives', desc: 'Goods received and quality-checked', tone: 'green' },
+          { n: '03', title: live ? 'Warehouse receives' : 'Central Warehouse receives', desc: 'Goods received and quality-checked', tone: 'green' },
           { n: '04', title: 'Returns raised if needed', desc: 'Damage / expired products sent back', tone: 'red' },
         ].map((step,i) => <div className="spo-step" key={step.n}><span className={`spo-step-num spo-${step.tone}`}>{step.n}</span>{i<3&&<span className="spo-step-line"/>}<div><strong>{step.title}</strong><small>{step.desc}</small></div></div>)}</div>
       </section>
     </div>
 
     <section className="spo-card spo-returns">
-      <div className="spo-card-heading"><div><h2>Damaged &amp; Expired Returns</h2><p>Products sent back to the supplier after Central Warehouse inspection.</p></div><span className="spo-heading-badge spo-red">WAREHOUSE-INITIATED</span></div>
+      <div className="spo-card-heading"><div><h2>Damaged &amp; Expired Returns</h2><p>Products sent back to the supplier after {live ? 'warehouse' : 'Central Warehouse'} inspection.</p></div><span className="spo-heading-badge spo-red">WAREHOUSE-INITIATED</span></div>
       <div className="spo-table-scroll"><div className="spo-table spo-returns-table">
         <div className="spo-table-head"><span>RETURN ID</span><span>PRODUCT / PO</span><span>REASON</span><span>QUANTITY</span><span>RETURN STATUS</span><span>ACTION</span></div>
-        {demoReturns.map(r => <div className="spo-table-row" key={r.id}>
-          <div><strong>{r.id}</strong><small>{r.po}</small></div>
+        {!returns.length && <p className="spo-empty-rows">No returns reported.</p>}
+          {returns.map(r => <div className="spo-table-row" key={r.id}>
+          <div><strong title={r.id}>{live ? 'RET-'+r.id.slice(0,8) : r.id}</strong><small>{r.po}</small></div>
           <div><strong>{r.product}</strong><small>{r.context}</small></div>
           <div><Pill tone={r.reason === 'Damaged' ? 'red' : 'orange'}>{r.reason}</Pill></div>
           <div><strong>{r.quantity} units</strong></div>
@@ -161,32 +184,45 @@ export default function SupplierPurchaseOrders({ search = '' }: { search?: strin
       <p className="spo-return-note">Returns include reason, warehouse inspection findings and supplier-side replacement / credit follow-up.</p>
     </section>
 
-    <section className="spo-card spo-responsibilities"><span className="spo-responsibility-icon"><Icon name="info" size={24}/></span><div><h2>Supplier responsibilities</h2><p>Review Purchasing Manager POs, confirm available quantities, dispatch to Central Warehouse, and follow up on inspected returns.</p><small>Illustrative records only · No real orders, deliveries, returns or warehouse stock are changed by this Figma prototype.</small></div></section>
+    <section className="spo-card spo-responsibilities"><span className="spo-responsibility-icon"><Icon name="info" size={24}/></span><div><h2>Supplier responsibilities</h2><p>Review Purchasing Manager POs, confirm available quantities, dispatch to {live ? 'the assigned warehouse' : 'Central Warehouse'}, and follow up on inspected returns.</p>{!live && <small>Illustrative records only · No real orders, deliveries, returns or warehouse stock are changed by this Figma prototype.</small>}</div></section>
 
-    {toast && <div className="spo-toast" role="status"><Icon name="check" size={20}/><div><strong>Demo status updated</strong><p>{toast}</p></div><button aria-label="Dismiss message" type="button" onClick={() => setToast('')}><Icon name="close" size={16}/></button></div>}
+    {toast && <div className="spo-toast" role="status"><Icon name="check" size={20}/><div><strong>{live ? 'Order updated' : 'Demo status updated'}</strong><p>{toast}</p></div><button aria-label="Dismiss message" type="button" onClick={() => setToast('')}><Icon name="close" size={16}/></button></div>}
 
     {dialog?.type === 'order' && order && <ModalFrame titleId="spo-order-title" onClose={closeDialog} width="wide">
       <p className="spo-modal-eyebrow">PURCHASE ORDER&nbsp; / &nbsp;STATUS MANAGEMENT</p>
-      <h2 id="spo-order-title">Order Details · {order.id}</h2><p className="spo-modal-subtitle">From Purchasing Manager · To LankaTrade Distributors</p>
-      <div className="spo-order-summary"><div><span className="spo-overline">REQUESTED PRODUCTS</span><strong>{order.product}</strong><p>Requested: {order.quantity} units</p><p className="spo-due">Due: {order.due}</p><b>Delivery only to AUREVIX Central Warehouse</b></div><Pill tone={getStatusTone(order.status)}>Current: {order.status}</Pill></div>
-      <h3>Update Supplier Order Status</h3><p className="spo-modal-subtitle spo-status-subtitle">Select the next applicable status for this purchase order.</p>
-      <div className="spo-choice-list">{statusChoices.map(c => <button type="button" className="spo-choice" onClick={() => beginConfirm(c.status)} key={c.status}><span className="spo-choice-ring"/><span><strong>{c.status}</strong><small>{c.helper}</small></span><Icon name="chevron" size={22}/></button>)}</div>
-      <div className="spo-modal-notice"><strong>PURCHASING MANAGER · NOTIFICATION PREVIEW</strong><p>Confirming a status change prepares a PO-specific notification. Demo only.</p></div>
-      <p className="spo-modal-small">Only supplier-owned statuses are selectable. Warehouse receipt is verified by Warehouse Manager.</p><p className="spo-modal-small">Prototype only · No status is saved to a server and no notification is actually sent.</p>
+      <h2 id="spo-order-title">Order Details · {order.id}</h2><p className="spo-modal-subtitle">From Purchasing Manager · To {company}</p>
+      <div className="spo-order-summary"><div><span className="spo-overline">REQUESTED PRODUCTS</span><strong>{order.product}</strong><p>Requested: {order.quantity} units</p><p className="spo-due">Due: {order.due}</p><b>Delivery only to {order.warehouse ?? 'AUREVIX Central Warehouse'}</b></div><Pill tone={getStatusTone(order.status)}>Current: {order.status}</Pill></div>
+      {issued && issued.lines.map(l=><p key={l.sku}>{l.product} · {l.sku} · {l.quantity} {l.unit} × {amount(l.unitPrice)}</p>)}
+      {issued?.note && <p>{issued.note}</p>}
+      {!issued || issued.responses.length ? <><h3>Update Supplier Order Status</h3><p className="spo-modal-subtitle spo-status-subtitle">Select the next applicable status for this purchase order.</p>
+      <div className="spo-choice-list">{statusChoices.filter(c=>!live || issued?.responses.includes(c.status)).map(c => <button type="button" className="spo-choice" onClick={() => beginConfirm(c.status)} key={c.status}><span className="spo-choice-ring"/><span><strong>{c.status}</strong><small>{c.helper}</small></span><Icon name="chevron" size={22}/></button>)}</div>
+      </> : <p>No further responses are available. See Order Tracking for delivery progress.</p>}
+      {!live && <><div className="spo-modal-notice"><strong>PURCHASING MANAGER · NOTIFICATION PREVIEW</strong><p>Confirming a status change prepares a PO-specific notification. Demo only.</p></div>
+      <p className="spo-modal-small">Only supplier-owned statuses are selectable. Warehouse receipt is verified by Warehouse Manager.</p><p className="spo-modal-small">Prototype only · No status is saved to a server and no notification is actually sent.</p></>}
     </ModalFrame>}
 
     {dialog?.type === 'confirm' && order && <ModalFrame titleId="spo-confirm-title" onClose={closeDialog} width="confirm">
       <p className="spo-modal-eyebrow">SUPPLIER PURCHASE ORDER&nbsp; / &nbsp;UPDATE STATUS</p>
       <h2 id="spo-confirm-title">Confirm status change</h2><p className="spo-modal-subtitle">Review this update before notifying Purchasing Manager.</p>
-      <div className="spo-confirm-summary"><strong>{order.id} &nbsp; · &nbsp; {order.product}</strong><p>Requested by Purchasing Manager</p><p>Quantity: {order.quantity} units &nbsp; · &nbsp; Receiving site: Central Warehouse</p></div>
+      <div className="spo-confirm-summary"><strong>{order.id} &nbsp; · &nbsp; {order.product}</strong><p>Requested by Purchasing Manager</p><p>Quantity: {order.quantity} units &nbsp; · &nbsp; Receiving site: {order.warehouse ?? 'Central Warehouse'}</p></div>
       <span className="spo-overline spo-confirm-label">SELECTED STATUS</span><div className="spo-state-changes"><div className="spo-state-old"><span>CURRENT</span><strong>{order.status}</strong></div><Icon name="arrow" size={25}/><div className="spo-state-new"><span>NEW STATUS</span><strong>{dialog.selected}</strong></div></div>
       <label className="spo-note-label" htmlFor="spo-status-note">UPDATE NOTE / DISPATCH REFERENCE</label><textarea id="spo-status-note" className="spo-note-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Add a note for Purchasing Manager (optional)…" rows={2}/>
-      <div className="spo-modal-notice spo-confirm-preview"><strong>NOTIFICATION PREVIEW · PURCHASING MANAGER</strong><p>{order.id} updated by Amaya Senadheera: {order.status} → {dialog.selected}</p><small>This alert would appear in Purchasing Manager notifications.</small></div>
-      <div className="spo-confirm-buttons"><button type="button" className="spo-modal-primary" onClick={confirmUpdate}>Update Status &amp; Notify</button><button type="button" className="spo-modal-secondary" onClick={() => setDialog({ type: 'order', id: order.id })}>Change selection</button></div>
-      <p className="spo-modal-small">Prototype preview only · Backend must validate and send the real alert.</p>
+      <div className="spo-modal-notice spo-confirm-preview"><strong>NOTIFICATION PREVIEW · PURCHASING MANAGER</strong><p>{order.id} updated by {live?.data.profile.name ?? 'Amaya Senadheera'}: {order.status} → {dialog.selected}</p><small>{live ? 'Purchasing can see this update in Proposals.' : 'This alert would appear in Purchasing Manager notifications.'}</small></div>
+      <div className="spo-confirm-buttons"><button type="button" className="spo-modal-primary" disabled={live?.busy} onClick={confirmUpdate}>Update Status &amp; Notify</button><button type="button" className="spo-modal-secondary" onClick={() => setDialog({ type: 'order', id: order.id })}>Change selection</button></div>
+      {live ? live.error && <p role="alert">{live.error}</p> : <p className="spo-modal-small">Prototype preview only · Backend must validate and send the real alert.</p>}
     </ModalFrame>}
 
-    {dialog?.type === 'delivery' && delivery && <ModalFrame titleId="spo-delivery-title" onClose={closeDialog}>
+    {live && (delivery || returned) && <ModalFrame titleId="receipt-title" onClose={closeDialog}>
+      <h2 id="receipt-title">{delivery ? 'Warehouse receipt' : 'Warehouse return'}</h2>
+      <div className="spo-modal-fields">
+        <DetailPair label="PURCHASE ORDER" value={delivery?.po ?? returned?.po}/>
+        <DetailPair label="PRODUCT" value={delivery?.product ?? returned?.product}/>
+        <DetailPair label="REFERENCE" value={delivery?.id ?? returned?.id}/>
+        <DetailPair label={delivery ? 'RECEIVED' : 'RETURNED'} value={delivery?.received ?? returned?.quantity}/>
+      </div>
+      <p>{delivery?.note ?? [returned?.reason,returned?.status,returned?.context].join(' · ')}</p>
+    </ModalFrame>}
+    {!live && dialog?.type === 'delivery' && delivery && <ModalFrame titleId="spo-delivery-title" onClose={closeDialog}>
       <p className="spo-modal-eyebrow spo-green-text">SUPPLIER TO WAREHOUSE DELIVERY</p><h2 id="spo-delivery-title">Delivery Record · {delivery.id}</h2><p className="spo-modal-subtitle">AUREVIX &nbsp;/&nbsp; Illustrative record details</p>
       <div className={`spo-detail-banner spo-detail-${delivery.tone}`}><strong>{delivery.tone === 'green' ? 'Warehouse accepted full delivery' : delivery.tone === 'orange' ? 'Warehouse reported damaged products' : 'Warehouse flagged expired items'}</strong><p>{delivery.tone === 'green' ? 'All dispatched units passed the warehouse receiving inspection.' : delivery.tone === 'orange' ? 'Damaged packaging or leakage was recorded during warehouse inspection.' : 'Some received products were found expired during inspection.'}</p></div>
       <span className="spo-overline spo-info-title">RECORD INFORMATION</span>
@@ -195,7 +231,7 @@ export default function SupplierPurchaseOrders({ search = '' }: { search?: strin
       <p className="spo-modal-small">Sample Figma record · No live inventory or order actions</p><button type="button" className="spo-modal-primary spo-modal-full" onClick={closeDialog}>Close details</button>
     </ModalFrame>}
 
-    {dialog?.type === 'return' && returned && <ModalFrame titleId="spo-return-title" onClose={closeDialog}>
+    {!live && dialog?.type === 'return' && returned && <ModalFrame titleId="spo-return-title" onClose={closeDialog}>
       <p className="spo-modal-eyebrow spo-red-text">WAREHOUSE TO SUPPLIER RETURN</p><h2 id="spo-return-title">Warehouse Return · {returned.id}</h2><p className="spo-modal-subtitle">AUREVIX &nbsp;/&nbsp; Illustrative record details</p>
       <div className={`spo-detail-banner spo-detail-${returned.reason === 'Damaged' ? 'red' : 'orange'}`}><strong>{returned.reason === 'Damaged' ? 'Damaged products returned by warehouse' : 'Expired products returned by warehouse'}</strong><p>{returned.reason === 'Damaged' ? 'Damaged packaging and leakage found during receiving inspection.' : 'Expiry date was flagged during Central Warehouse inspection.'}</p></div>
       <span className="spo-overline spo-info-title">RECORD INFORMATION</span>

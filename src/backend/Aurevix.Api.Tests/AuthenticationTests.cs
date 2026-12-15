@@ -348,7 +348,8 @@ public class AuthenticationTests
             "20261212070306_AddWarehouseProfilePreferences",
             "20261212073520_AddWarehouseCrossModuleReportsAndSync",
             "20261212081220_AddWarehouseSupplyAdjustmentsAndSopChecklist",
-            "20261213154758_IntegrateAdminUsersAndRolePermissions"
+            "20261213154758_IntegrateAdminUsersAndRolePermissions",
+            "20261215122902_AddSupplierPortal"
         }, database.Database.GetMigrations());
     }
 

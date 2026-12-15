@@ -64,8 +64,10 @@ function App() {
     if (isDemo) return
     let expectedBranch: string | null
     let expectedWarehouse: string | null
+    let expectedSupplier: string | null
     try {
       expectedBranch = sessionStorage.getItem('aurevix-branch-user')
+      expectedSupplier = sessionStorage.getItem('aurevix-supplier-user')
       expectedWarehouse = sessionStorage.getItem('aurevix-warehouse-user')
     } catch {
       return
@@ -74,7 +76,9 @@ function App() {
       ? { expected: expectedBranch, url: '/api/auth/branch-session', key: 'aurevix-branch-user' }
       : expectedWarehouse
         ? { expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
-        : null
+        : expectedSupplier
+          ? { expected: expectedSupplier, url: '/api/auth/supplier-session', key: 'aurevix-supplier-user' }
+          : null
     if (!target) return
     const controller = new AbortController()
     void (async () => {
@@ -107,6 +111,8 @@ function App() {
       const role = nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1
         ? nextSession.user.roles[0]
         : undefined
+      if (role === 'Supplier') sessionStorage.setItem('aurevix-supplier-user', nextSession.user.username)
+      else sessionStorage.removeItem('aurevix-supplier-user')
       if (role && ['BranchStaff', 'BranchManager'].includes(role)) {
         sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
         sessionStorage.removeItem('aurevix-warehouse-user')
@@ -175,6 +181,7 @@ function App() {
     try {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
+      sessionStorage.removeItem('aurevix-supplier-user')
     } catch { /* Storage is optional. */ }
     logoutStarted.current = true
     const currentSession = session
@@ -197,6 +204,7 @@ function App() {
     try {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
+      sessionStorage.removeItem('aurevix-supplier-user')
     } catch { /* Storage is optional. */ }
     sessionRef.current = null
     setSession(null)
@@ -278,6 +286,11 @@ if (session && session.user.roles.includes('WarehouseStaff')) {
   )
 }
 
+  if (session?.mode === 'real' && session.user.roles.includes('Supplier')) {
+    return withSettings(<SupplierModule key={session.user.id} session={session} theme={theme} onThemeChange={setTheme}
+      onLogout={() => void signOut()} onExpired={() => endSessionLocally(session, 'Session expired. Please sign in again.')}
+      onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }} />)
+  }
   if (session?.mode === 'demo' && session.user.roles.includes('Supplier')) {
     return <SupplierModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />
   }

@@ -1,0 +1,120 @@
+.sp-shell.sp-live-load {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+.sp-live-load section {
+  padding: 2rem;
+}
+.sp-live-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: end;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.sp-live-load button,
+.sp-live-status button {
+  background: var(--sp-surface);
+  color: var(--sp-blue);
+  border: 1px solid var(--sp-border);
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+.sp-live-empty {
+  padding: 16px;
+  color: var(--sp-muted);
+  font-size: 14px;
+}
+.sp-shell:has(.sp-live-status)
+  :is(
+    .sp-heading,
+    .sp-figma-demo,
+    .spo-table-row,
+    .srm-table-row,
+    .spo-modal,
+    .sp-notification,
+    .sp-user,
+    .sp-figma-order-row,
+    .srm-panel,
+    .srm-modal
+  ) {
+  overflow-wrap: anywhere;
+  height: auto;
+  min-width: 0;
+}
+.sp-shell:has(.sp-live-status) .sp-heading {
+  max-width: 32%;
+}
+.sp-shell:has(.sp-live-status) .sp-notification {
+  min-height: 96px;
+}
+.sp-shell:has(.sp-live-status) .sp-popover {
+  max-height: 75vh;
+  overflow: auto;
+}
+.sp-shell:has(.sp-live-status) .sp-notif-content p {
+  white-space: normal;
+}
+.sp-shell:has(.sp-live-status) .srm-field select,
+.sup-inbox :is(select, input) {
+  width: 100%;
+  background: var(--sp-surface, var(--p-surface));
+  border: 1px solid var(--sp-border, var(--p-border));
+  border-radius: 9px;
+  color: inherit;
+  margin: 6px 0;
+  padding: 11px;
+}
+.sup-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.sup-facts dt {
+  font-size: 12px;
+  opacity: 0.8;
+  letter-spacing: 0.025em;
+}
+.sup-facts dd {
+  margin: 4px 0;
+  font-size: 15px;
+}
+.sup-inbox {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.sup-inbox > section {
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sup-inbox summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.sup-inbox details {
+  border-top: 1px solid var(--p-border);
+  margin: 12px 0;
+}
+.sup-inbox > section > :is(p, h2),
+.sup-inbox .sup-invoice {
+  margin-bottom: 12px;
+}
+.sup-inbox [role='alert'],
+.sp-live-status [role='alert'] {
+  color: #c93832;
+  font-weight: 600;
+}
+.sp-dark .sp-live-status [role='alert'],
+.p01--dark .sup-inbox [role='alert'] {
+  color: #ffb4b4;
+}
