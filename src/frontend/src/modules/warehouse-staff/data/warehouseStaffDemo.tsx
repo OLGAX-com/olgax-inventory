@@ -875,8 +875,8 @@ export type WarehouseStaffStore = {
   sopFindings: WarehouseSopFinding[]
   sopChecklist: SopChecklistItemApi[]
   refreshStaffWarehouse: () => Promise<void>
-  markNotificationsAllRead: () => void
-  dismissNotification: (id: string) => void
+  markNotificationsAllRead: () => Promise<void>
+  dismissNotification: (id: string) => Promise<void>
   updateStock: (sku: string, newQty: number, destBin?: string) => Promise<void> | void
   toggleTask: (id: string) => void
   acknowledgeInstruction: (id: string) => void
@@ -1229,16 +1229,18 @@ export function WarehouseStaffProvider({
       sopFindings,
       sopChecklist,
       refreshStaffWarehouse,
-      markNotificationsAllRead() {
+      async markNotificationsAllRead() {
         if (authToken) {
-          void warehouseService.readAllNotifications(authToken).then(() => refreshStaffWarehouse())
+          await warehouseService.readAllNotifications(authToken)
+          await refreshStaffWarehouse()
           return
         }
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
       },
-      dismissNotification(id: string) {
+      async dismissNotification(id: string) {
         if (authToken) {
-          void warehouseService.dismissNotification(authToken, id).then(() => refreshStaffWarehouse())
+          await warehouseService.dismissNotification(authToken, id)
+          await refreshStaffWarehouse()
           return
         }
         setNotifications((prev) => prev.filter((n) => n.id !== id))

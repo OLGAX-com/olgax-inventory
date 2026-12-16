@@ -331,7 +331,7 @@ public sealed class PrivateChatTests
     }
 
     [Fact]
-    public async Task Contact_directory_is_stably_paginated_searches_display_name_and_excludes_self_and_incomplete_users()
+    public async Task Contact_directory_is_stably_paginated_searches_display_name_and_includes_pending_accounts()
     {
         using var factory = new AuthenticationFactory();
         var current = await CreateUserAsync(factory, "directory-current", "Admin");
@@ -362,12 +362,13 @@ public sealed class PrivateChatTests
             "/api/chat/contacts?username=directory&page=2&pageSize=20");
         Assert.NotNull(pageOne);
         Assert.NotNull(pageTwo);
-        Assert.Equal(22, pageOne.TotalCount);
+        Assert.Equal(23, pageOne.TotalCount);
         Assert.Equal(20, pageOne.Items.Count);
         Assert.True(pageOne.HasMore);
-        Assert.Equal(2, pageTwo.Items.Count);
+        Assert.Equal(3, pageTwo.Items.Count);
         Assert.False(pageTwo.HasMore);
-        Assert.DoesNotContain(pageOne.Items.Concat(pageTwo.Items), contact => contact.Id == current.UserName || contact.Id == incomplete.UserName);
+        Assert.DoesNotContain(pageOne.Items.Concat(pageTwo.Items), contact => contact.Id == current.UserName);
+        Assert.True(Assert.Single(pageOne.Items.Concat(pageTwo.Items), contact => contact.Id == incomplete.UserName).SetupPending);
         Assert.Equal(first.UserName, pageOne.Items[0].Id);
         Assert.Equal(second.UserName, pageOne.Items[1].Id);
 
@@ -377,6 +378,117 @@ public sealed class PrivateChatTests
         using var selfConversation = await client.PostAsJsonAsync("/api/chat/conversations",
             new SharedChatStartDirectConversationInput { ContactId = current.UserName! });
         Assert.Equal(HttpStatusCode.NotFound, selfConversation.StatusCode);
+    }
+
+    [Fact]
+    public async Task Clear_chat_is_private_persistent_and_does_not_hide_future_messages()
+    {
+        using var factory = new AuthenticationFactory();
+        var alice = await CreateUserAsync(factory, "clear-alice", "BranchManager");
+        var bob = await CreateUserAsync(factory, "clear-bob", "Supplier");
+        var outsider = await CreateUserAsync(factory, "clear-outsider", "Admin");
+        using var aliceClient = await LoginClientAsync(factory, alice);
+        using var bobClient = await LoginClientAsync(factory, bob);
+        using var outsiderClient = await LoginClientAsync(factory, outsider);
+        using var started = await aliceClient.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = bob.UserName! });
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        var thread = (await started.Content.ReadFromJsonAsync<SharedChatConversationDto>())!;
+        var route = $"/api/chat/conversations/{thread.Id}";
+        using var first = await bobClient.PostAsJsonAsync($"{route}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "Old message" });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        using var blocked = await outsiderClient.PostAsync($"{route}/clear", null);
+        Assert.Equal(HttpStatusCode.NotFound, blocked.StatusCode);
+        using var anonymous = factory.NewClient();
+        using var unauthorized = await anonymous.PostAsync($"{route}/clear", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+        using var cleared = await aliceClient.PostAsync($"{route}/clear", null);
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        Assert.Equal(1L, (await cleared.Content.ReadFromJsonAsync<SharedChatClearResult>())!.ClearedThroughSequence);
+
+        // Fresh authenticated session must not resurrect cleared history or its preview.
+        using var freshAlice = await LoginClientAsync(factory, alice);
+        var inbox = await freshAlice.GetFromJsonAsync<List<SharedChatConversationDto>>("/api/chat/conversations");
+        var summary = Assert.Single(inbox!);
+        Assert.Equal(0, summary.UnreadCount);
+        Assert.Null(summary.LastMessagePreview);
+        Assert.Equal(1L, summary.ClearedThroughSequence);
+        foreach (var query in new[] { "", "?afterSequence=0", "?beforeSequence=100" })
+        {
+            var page = await freshAlice.GetFromJsonAsync<SharedChatMessagePageDto>($"{route}/messages{query}");
+            Assert.Empty(page!.Messages);
+            Assert.False(page.HasMore);
+        }
+        var peerHistory = await bobClient.GetFromJsonAsync<SharedChatMessagePageDto>($"{route}/messages");
+        Assert.Equal("Old message", Assert.Single(peerHistory!.Messages).Body);
+
+        using var next = await bobClient.PostAsJsonAsync($"{route}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "New message" });
+        Assert.Equal(HttpStatusCode.Created, next.StatusCode);
+        var newMessages = await freshAlice.GetFromJsonAsync<SharedChatMessagePageDto>($"{route}/messages");
+        Assert.Equal("New message", Assert.Single(newMessages!.Messages).Body);
+        var allPeerMessages = await bobClient.GetFromJsonAsync<SharedChatMessagePageDto>($"{route}/messages");
+        Assert.Equal(2, allPeerMessages!.Messages.Count);
+    }
+
+    [Fact]
+    public async Task Newly_provisioned_user_is_discoverable_and_can_receive_messages_before_setup()
+    {
+        using var factory = new AuthenticationFactory();
+        var sender = await CreateUserAsync(factory, "new-discovery-sender", "WarehouseStaff");
+        using var senderClient = await LoginClientAsync(factory, sender);
+        var empty = await senderClient.GetFromJsonAsync<SharedChatContactPageDto>(
+            "/api/chat/contacts?username=new-discovery-recipient");
+        Assert.Empty(empty!.Items);
+
+        var recipient = await CreateUserAsync(factory, "new-discovery-recipient", "Supplier");
+        await factory.MutateAsync(async (_, users) =>
+        {
+            var persisted = await users.FindByIdAsync(recipient.Id);
+            Assert.NotNull(persisted);
+            persisted.AccountSetup = AccountSetupState.EmailRequired;
+            Assert.True((await users.UpdateAsync(persisted)).Succeeded);
+        });
+        var found = await senderClient.GetFromJsonAsync<SharedChatContactPageDto>(
+            "/api/chat/contacts?username=%40NEW-DISCOVERY-RECIPIENT");
+        var contact = Assert.Single(found!.Items);
+        Assert.Equal(recipient.UserName, contact.Username);
+        Assert.True(contact.SetupPending);
+        using var started = await senderClient.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = "@NEW-DISCOVERY-RECIPIENT" });
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        var conversation = (await started.Content.ReadFromJsonAsync<SharedChatConversationDto>())!;
+        Assert.True(conversation.SetupPending);
+        using var repeated = await senderClient.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = recipient.UserName! });
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.Equal(conversation.Id, (await repeated.Content.ReadFromJsonAsync<SharedChatConversationDto>())!.Id);
+        using var sent = await senderClient.PostAsJsonAsync($"/api/chat/conversations/{conversation.Id}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "Welcome to AUREVIX" });
+        Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
+
+        using var setupClient = await LoginClientAsync(factory, recipient);
+        using var denied = await setupClient.GetAsync($"/api/chat/conversations/{conversation.Id}/messages");
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+
+        await factory.MutateAsync(async (_, users) =>
+        {
+            var persisted = await users.FindByIdAsync(recipient.Id);
+            Assert.NotNull(persisted);
+            persisted.AccountSetup = AccountSetupState.Complete;
+            Assert.True((await users.UpdateAsync(persisted)).Succeeded);
+        });
+        using var recipientClient = await LoginClientAsync(factory, recipient);
+        var inbox = await recipientClient.GetFromJsonAsync<List<SharedChatConversationDto>>("/api/chat/conversations");
+        Assert.Equal(conversation.Id, Assert.Single(inbox!).Id);
+        var messages = await recipientClient.GetFromJsonAsync<SharedChatMessagePageDto>(
+            $"/api/chat/conversations/{conversation.Id}/messages");
+        Assert.Equal("Welcome to AUREVIX", Assert.Single(messages!.Messages).Body);
+        var refreshed = await senderClient.GetFromJsonAsync<SharedChatContactPageDto>(
+            "/api/chat/contacts?username=new-discovery-recipient");
+        Assert.False(Assert.Single(refreshed!.Items).SetupPending);
     }
 
     [Fact]

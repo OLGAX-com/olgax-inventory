@@ -97,6 +97,13 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
         }
     }
 
+    [HttpPost("conversations/{conversationId:guid}/clear")]
+    public async Task<IActionResult> ClearConversation(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var result = await chatService.ClearConversationAsync(CurrentUserId(), conversationId, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("The authenticated user identifier is missing.");
 }

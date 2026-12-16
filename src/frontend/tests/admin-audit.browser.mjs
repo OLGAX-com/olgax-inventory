@@ -143,13 +143,13 @@ try {
     }
   }
   await audit();assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'),'a09-preserve-purchasing')
-  await click('.av-admin-account summary');await click('.av-admin-account-menu button');await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary');await click('.av-admin-account-menu button:last-child');await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('location.hash'),'')
   await call('Page.navigate',{url:'http://127.0.0.1:4173/#/admin/audit-logs'});await login();await waitFor('!!document.querySelector(".av-audit-events")')
   assert.equal(await evaluate('document.querySelector("[data-audit-id][aria-pressed=true]").dataset.auditId'),'LOG-002')
   assert.equal(await evaluate('document.querySelector(".av-audit-select:last-child select").value'),'7')
   await call('Page.reload');await login();await waitFor('!!document.querySelector(".av-audit-events")');assert.deepEqual(await ids(),['LOG-001','LOG-002','LOG-003','LOG-004','LOG-005'])
-  await click('.av-admin-account summary');await click('.av-admin-account-menu button');await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary');await click('.av-admin-account-menu button:last-child');await waitFor('!!document.querySelector("#username")')
   await call('Page.navigate',{url:'http://127.0.0.1:4173/#/admin/audit-logs'});await waitFor('!!document.querySelector("#username")')
   await setInput('#username',purchasing.username);await setInput('#password',demoPassword);await evaluate('document.querySelector("form").requestSubmit()');await waitFor('!!document.querySelector(".p01")')
   assert.equal(await evaluate('!!document.querySelector(".aurevix-admin,.av-audit-events")'),false)

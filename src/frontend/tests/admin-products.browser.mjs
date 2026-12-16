@@ -140,7 +140,7 @@ try {
     }
   }
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'), 'catalog-must-preserve')
-  await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('location.hash'), '')
   await login(); await waitFor('!!document.querySelector(".av-admin-nav")'); await catalog(); assert.match(await evaluate('document.querySelector(".av-product-list-heading").textContent'), /5 DEMO PRODUCTS/)
   await call('Page.reload'); await login(); await waitFor('!!document.querySelector(".av-product-columns")'); assert.equal((await names()).length, 5)

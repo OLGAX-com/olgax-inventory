@@ -93,7 +93,7 @@ export function WarehouseManagerModule({
     return <p role="alert">Sign in with a Warehouse Manager account.</p>
 
   const shell = (
-      <div className={`wm-shell wm-shell--${currentTheme}`}>
+      <div className={`portal-chrome portal-chrome--${currentTheme} wm-shell wm-shell--${currentTheme}`}>
         {/* Left Navigation Sidebar */}
         <WarehouseSidebar
           activePage={page}
@@ -120,6 +120,7 @@ export function WarehouseManagerModule({
               setPage(targetPage)
               setMobileOpen(false)
             }}
+            mobileOpen={mobileOpen}
             onMenuClick={() => setMobileOpen(true)}
           />
 

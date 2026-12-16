@@ -13,7 +13,7 @@ import { Exceptions } from './pages/Exceptions'
 import { Locations } from './pages/Locations'
 import { Profile } from './pages/Profile'
 import { Settings } from './pages/Settings'
-import { SharedPrivateChatPage } from '../purchasing/chat/SharedPrivateChatPage'
+import { SharedPrivateChatPage } from '../shared/chat/SharedPrivateChatPage'
 import { Chat } from './pages/Chat'
 import './styles/warehouseStaff.css'
 
@@ -64,7 +64,7 @@ export function WarehouseStaffModule({
       onExpired={onExpired}
       onPasswordChanged={onPasswordChanged}
     >
-      <div className={`ws-shell ws-shell--${staffTheme}`}>
+      <div className={`portal-chrome portal-chrome--${staffTheme} ws-shell ws-shell--${staffTheme}`}>
         <WarehouseStaffSidebar
           page={currentPage}
           setPage={setCurrentPage}
@@ -80,7 +80,8 @@ export function WarehouseStaffModule({
             onThemeChange={changeThemeFromHeader}
             onLogout={onLogout}
             onNavigate={setCurrentPage}
-            onMenu={() => setMobileDrawerOpen(true)}
+            onMenu={() => setMobileDrawerOpen(value => !value)}
+            mobileOpen={mobileDrawerOpen}
           />
 
           <main className="ws-content">
