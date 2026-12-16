@@ -13,7 +13,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
     private const int MaximumPageSize = 100;
 
     public async Task<SharedChatContactPageDto> SearchContactsAsync(string userId, string? username, int page,
-        int pageSize, CancellationToken cancellationToken)
+        int pageSize, string? role, CancellationToken cancellationToken)
     {
         if (!await IsActiveApplicationUserAsync(userId, cancellationToken))
             return new SharedChatContactPageDto([], page, pageSize, 0, false);
@@ -22,6 +22,9 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
 
         var normalized = query.ToUpperInvariant();
         var eligibleUsers = EligibleUsers().Where(user => user.Id != userId);
+        if (role is not null)
+            eligibleUsers = eligibleUsers.Where(user => db.UserRoles.Any(link => link.UserId == user.Id &&
+                db.Roles.Any(identityRole => identityRole.Id == link.RoleId && identityRole.Name == role)));
         if (query.Length >= 2)
             eligibleUsers = eligibleUsers.Where(user =>
                 (user.NormalizedUserName != null && user.NormalizedUserName.Contains(normalized)) ||
@@ -33,7 +36,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             .Select(user => new { user.Id, user.UserName, user.FullName })
             .ToListAsync(cancellationToken);
         var roleLabels = await GetRoleLabelsAsync(users.Select(user => user.Id).ToArray(), cancellationToken);
-        var contacts = users.Select(user => new SharedChatContactDto(user.Id, user.UserName!,
+        var contacts = users.Select(user => new SharedChatContactDto(user.UserName!, user.UserName!,
             string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName,
             roleLabels.GetValueOrDefault(user.Id, string.Empty))).ToArray();
         return new SharedChatContactPageDto(contacts, page, pageSize, totalCount,
@@ -84,7 +87,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         return participantRows.Select(item =>
         {
             var peer = peerByConversation[item.ConversationId];
-            return new SharedChatConversationDto(item.ConversationId, peer.UserId, peer.UserName!,
+            return new SharedChatConversationDto(item.ConversationId, peer.UserName!, peer.UserName!,
                 string.IsNullOrWhiteSpace(peer.FullName) ? peer.UserName! : peer.FullName,
                 roleLabels.GetValueOrDefault(peer.UserId, string.Empty),
                 unreadByConversation.GetValueOrDefault(item.ConversationId), item.LastMessageSequence,
@@ -93,12 +96,17 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             participantRows.Single(row => row.ConversationId == item.Id).CreatedAtUtc).ToArray();
     }
 
-    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(string userId, string contactId,
+    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(string userId, string contactUsername,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(contactId) || contactId == userId ||
-            !await IsActiveApplicationUserAsync(userId, cancellationToken) ||
-            !await IsActiveApplicationUserAsync(contactId, cancellationToken)) return (null, false);
+        if (string.IsNullOrWhiteSpace(contactUsername) ||
+            !await IsActiveApplicationUserAsync(userId, cancellationToken)) return (null, false);
+
+        // Resolve the public contact reference server-side. Stored participants keep their Identity foreign keys.
+        var normalizedUsername = contactUsername.Trim().ToUpperInvariant();
+        var contactId = await EligibleUsers().Where(user => user.NormalizedUserName == normalizedUsername)
+            .Select(user => user.Id).SingleOrDefaultAsync(cancellationToken);
+        if (contactId is null || contactId == userId) return (null, false);
 
         var key = CreateDirectConversationKey(userId, contactId);
         for (var attempt = 0; attempt < 3; attempt++)
@@ -276,7 +284,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             }).SingleOrDefaultAsync(cancellationToken);
         if (row is null) return null;
         var roleLabels = await GetRoleLabelsAsync([row.ContactId], cancellationToken);
-        return new SharedChatConversationDto(row.ConversationId, row.ContactId, row.Username,
+        return new SharedChatConversationDto(row.ConversationId, row.Username, row.Username,
             row.DisplayName, roleLabels.GetValueOrDefault(row.ContactId, string.Empty), row.UnreadCount,
             row.LastMessageSequence, row.LastMessagePreview, row.LastMessageAtUtc);
     }

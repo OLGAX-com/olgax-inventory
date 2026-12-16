@@ -36,7 +36,7 @@ export function startChatPolling(
     } catch (error) {
       if (!activeRequest.signal.aborted) {
         options.onError(error)
-        delay = Math.min(delay * 2, maximumDelay)
+        delay = Math.min(Math.max(initialDelay, delay * 2), maximumDelay)
       }
     } finally {
       activeRequest = undefined
@@ -45,7 +45,11 @@ export function startChatPolling(
     }
   }
   const visibilityChanged = () => {
-    if (!options.isVisible() || stopped) return
+    if (stopped) return
+    if (!options.isVisible()) {
+      activeRequest?.abort()
+      return
+    }
     if (timer !== undefined) cancel(timer)
     timer = undefined
     delay = 0
