@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ReactNode } from 'react'
 import type { SharedChatContact, SharedChatConversation, SharedChatService } from './types'
+import { sharedChatRoleOptions, type SharedChatRole } from './types'
 import './chat.css'
 
 export type ChatPageProps = {
@@ -24,6 +25,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
   const [draft, setDraft] = useState('')
   const [creating, setCreating] = useState(Boolean(initialContactSearch))
   const [userQuery, setUserQuery] = useState(initialContactSearch)
+  const [contactRole, setContactRole] = useState<SharedChatRole>('')
   const [candidateId, setCandidateId] = useState('')
   const [remoteCandidates, setRemoteCandidates] = useState<SharedChatContact[] | null>(null)
   const [contactSearchError, setContactSearchError] = useState('')
@@ -46,7 +48,11 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
   )
   const candidates = service.searchContacts
     ? remoteCandidates ?? []
-    : contacts.filter((contact) => `${contact.name} ${contact.username} ${contact.role}`.toLowerCase().includes(userQuery.trim().toLowerCase()))
+    : contacts.filter((contact) => {
+      const query = `${contact.name} ${contact.username} ${contact.role}`.toLowerCase()
+      const roles = contact.role.split(',').map(value => value.trim())
+      return query.includes(userQuery.trim().toLowerCase()) && (!contactRole || roles.includes(contactRole))
+    })
 
   useEffect(() => {
     if (!creating || !searchContacts) return
@@ -60,7 +66,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
         return
       }
       setSearchingContacts(true)
-      searchContacts(query, 1, controller.signal).then(result => {
+      searchContacts(query, 1, contactRole, controller.signal).then(result => {
         if (controller.signal.aborted) return
         setRemoteCandidates(result.items)
         setContactPage(result.page)
@@ -71,7 +77,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
         .finally(() => { if (!controller.signal.aborted) setSearchingContacts(false) })
     }, 250)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [creating, searchContacts, userQuery])
+  }, [creating, searchContacts, userQuery, contactRole])
 
   const resetContactSearch = () => {
     contactRequest.current?.abort()
@@ -90,7 +96,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
     setSearchingContacts(true)
     setContactSearchError('')
     try {
-      const result = await searchContacts(userQuery.trim().replace(/^@/, ''), contactPage + 1, signal)
+      const result = await searchContacts(userQuery.trim().replace(/^@/, ''), contactPage + 1, contactRole, signal)
       if (signal.aborted) return
       setRemoteCandidates(current => [...(current ?? []), ...result.items])
       setContactPage(result.page)
@@ -152,13 +158,17 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
   }
 
   const selectConversation = async (contactId: string) => {
-    if (sending || blocked) return
+    if (sending || opening || blocked) return
     if (contactId !== conversation?.id) setDraft('')
-    setSelectedId(contactId)
+    setOpening(true)
     setFeedback('')
     setSendError('')
-    try { await service.selectConversation?.(contactId) }
+    try {
+      await service.selectConversation?.(contactId)
+      setSelectedId(contactId)
+    }
     catch (reason) { setSendError(reason instanceof Error ? reason.message : 'Could not open this conversation.') }
+    finally { setOpening(false) }
   }
 
   return <section className="sp-chat-page" aria-label="Private chat">
@@ -173,7 +183,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
     {sendError && <p className="sp-chat-error" role="alert">{sendError}</p>}
     {feedback && <p className="sp-chat-feedback" role="status">{feedback}</p>}
     {loading ? <div className="sp-chat-state" role="status">Loading conversations...</div> : error ? null : conversations.length === 0 ?
-      <div className="sp-chat-state" role="status">No other active contacts are available.</div> :
+      <div className="sp-chat-state" role="status">{service.searchContacts ? 'No conversations yet. Start a private chat to send a message.' : 'No other active contacts are available.'}</div> :
       <div className="sp-chat-layout">
         <aside className="sp-chat-directory" aria-label="Conversations">
           <div className="sp-chat-directory-title"><strong>Messages</strong><span>{conversations.length} chats</span></div>
@@ -200,6 +210,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
     {creating && !blocked && <div className="sp-chat-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCreating(false) }}>
       <section className="sp-chat-dialog" role="dialog" aria-modal="true" aria-labelledby="sp-chat-dialog-title">
         <header><div><h2 id="sp-chat-dialog-title">Start a Private Chat</h2><p>Choose any active AUREVIX user. Role labels help identify the account.</p></div><button type="button" aria-label="Close" onClick={() => setCreating(false)}>×</button></header>
+        <label>FILTER BY ROLE<select aria-label="Filter contacts by role" value={contactRole} onChange={(event) => { resetContactSearch(); setContactRole(event.target.value as SharedChatRole) }}>{sharedChatRoleOptions.map(option => <option key={option.value || 'all'} value={option.value}>{option.label}</option>)}</select></label>
         <label>SEARCH USERS<input autoFocus type="search" value={userQuery} onChange={(event) => { resetContactSearch(); setUserQuery(event.target.value) }} placeholder="Search username or display name..." /></label>
         <p className="sp-chat-result-count">{service.searchContacts
           ? `${remoteCandidates?.length ?? 0} of ${contactTotalCount} active users`

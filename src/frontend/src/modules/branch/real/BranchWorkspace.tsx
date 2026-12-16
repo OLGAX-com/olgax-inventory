@@ -10,7 +10,7 @@ import { branchApi, SessionExpired, type Workspace } from './branchApi'
 import { BranchWorkflow } from './BranchWorkflow'
 import { BranchIcon } from '../components/BranchIcon'
 import { ManagerNotifications } from './ManagerNotifications'
-import { BranchChat } from './BranchChat'
+import { SharedPrivateChatPage } from '../../purchasing/chat/SharedPrivateChatPage'
 import { PasswordSettings } from './PasswordSettings'
 import { PersonalProfile } from './PersonalProfile'
 import '../styles/real.css'
@@ -70,13 +70,6 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
       generation.version++
     }
   }, [refresh])
-  useEffect(() => {
-    if (page !== 'chat') return
-    const tick = window.setInterval(() => {
-      if (!lock.current && document.visibilityState === 'visible') void refresh()
-    }, 15000)
-    return () => window.clearInterval(tick)
-  }, [page, refresh])
   const save = async (path: string, method: string, body: unknown) => {
     if (lock.current) return false
     lock.current = true
@@ -160,7 +153,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
   const mine =
     data?.entries.filter((e) => e.actorId === session.user.id && e.createdUtc.startsWith(today)) ??
     []
-  const content = (
+  const content = page === 'chat' ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} /> : (
     <>
       {error && (
         <p role="alert">
@@ -216,20 +209,6 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
                   changeTask={(id) => void save('entries/' + id, 'PATCH', { status: 'Completed' })}
                 />
               )
-            ) : page === 'chat' ? (
-              <BranchChat
-                data={data}
-                actor={session.user.id}
-                send={(recipientId, note) =>
-                  save('entries', 'POST', {
-                    kind: 'Message',
-                    recipientId,
-                    note,
-                    skuId: null,
-                    quantity: 0,
-                  })
-                }
-              />
             ) : page === 'profile' ? (
               <PersonalProfile session={session} data={data} save={save} onExpired={onExpired} />
             ) : (

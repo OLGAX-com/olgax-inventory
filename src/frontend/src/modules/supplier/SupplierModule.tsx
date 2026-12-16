@@ -1,7 +1,9 @@
+import { ChatUnreadBadge } from '../shared/chat/ChatUnreadBadge'
 import { useSupplier } from './services/useSupplier'
 import type { Portal } from './types/portal'
 import { dashboard } from './services/presentation'
-import { LiveAccount, PortalChat } from './pages/LiveAccount'
+import { SharedPrivateChatPage } from '../purchasing/chat/SharedPrivateChatPage'
+import { LiveAccount } from './pages/LiveAccount'
 import { LiveProposals, LiveHistory, LiveTracking } from './pages/LiveOperations'
 import './styles/supplier-live.css'
 /* AUREVIX_SUPPLIER_REMAINING_FIGMA_V1: six Figma screens; preserve existing Home/Purchase Orders. */
@@ -64,7 +66,7 @@ function LiveSupplier(props: Props & {session: RealSession}) {
     onThemeChange={theme => { void portal.profile({theme}).catch(() => undefined) }}/>
 }
 
-function SupplierShell({theme,onThemeChange,onLogout,live}: Props & {live?:Portal}) {
+function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {live?:Portal}) {
   const [screen,setScreen] = useState<Screen>('home')
   const [mobileOpen,setMobileOpen]=useState(false)
   const [search,setSearch]=useState('')
@@ -85,7 +87,7 @@ function SupplierShell({theme,onThemeChange,onLogout,live}: Props & {live?:Porta
     <aside className={`sp-sidebar ${mobileOpen?'sp-mobile-open':''}`}>
       <div className="sp-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX"/><div><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT</small></div></div>
       <span className="sp-group-label">WORKSPACE</span>
-      <nav aria-label="Supplier navigation">{navigation.map(item=><button type="button" className={`sp-nav ${screen===item.id?'active':''}`} key={item.id} onClick={()=>go(item.id)}><span aria-hidden="true"><SupplierIcon name={item.icon}/></span>{item.name}</button>)}</nav>
+      <nav aria-label="Supplier navigation">{navigation.map(item=><button type="button" className={`sp-nav ${screen===item.id?'active':''}`} key={item.id} onClick={()=>go(item.id)}><span aria-hidden="true"><SupplierIcon name={item.icon}/></span>{item.name}{item.id === 'chat' && <ChatUnreadBadge />}</button>)}</nav>
       <div className="sp-sidebar-bottom"><div className="sp-support"><strong>Need Help?</strong><p>Check our documentation or contact support.</p><button type="button" onClick={()=>live ? go('chat') : setDialog({title:'Demo support',body:'Support requests are not connected to a backend in this frontend demo.'})}>Get support</button></div><button type="button" className="sp-logout" onClick={onLogout}><SupplierIcon name="logout"/> Logout</button></div>
     </aside>
     {mobileOpen&&<button className="sp-backdrop" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/>}
@@ -177,7 +179,7 @@ function SupplierShell({theme,onThemeChange,onLogout,live}: Props & {live?:Porta
       {screen==='proposal'&&(live ? <LiveProposals portal={live} search={search}/> : <SupplierProposals search={search}/>)}
       {screen==='history'&&(live ? <LiveHistory portal={live} search={search}/> : <SupplierHistory search={search}/>)}
       {screen==='tracking'&&(live ? <LiveTracking portal={live} search={search}/> : <SupplierTracking search={search}/>)}
-      {screen==='chat'&&(live ? <PortalChat portal={live} search={search}/> : <SupplierSharedChat/>)}
+      {screen==='chat'&&(session.mode === 'real' ? <SharedPrivateChatPage session={session} search={search} onReauthenticate={onLogout}/> : <SupplierSharedChat/>)}
       {screen==='profile'&&(live ? <LiveAccount portal={live} page="profile"/> : <SupplierSharedProfile profile={profile} onProfileChange={setProfile}/>)}
       {screen==='settings'&&(live ? <LiveAccount portal={live} page="settings"/> : <SupplierSharedSettings profile={profile} onProfileChange={setProfile} theme={theme} onThemeChange={onThemeChange} username="amaya.nawarathne"/>)}
       </main>

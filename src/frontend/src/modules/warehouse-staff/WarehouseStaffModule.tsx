@@ -13,6 +13,7 @@ import { Exceptions } from './pages/Exceptions'
 import { Locations } from './pages/Locations'
 import { Profile } from './pages/Profile'
 import { Settings } from './pages/Settings'
+import { SharedPrivateChatPage } from '../purchasing/chat/SharedPrivateChatPage'
 import { Chat } from './pages/Chat'
 import './styles/warehouseStaff.css'
 
@@ -83,14 +84,16 @@ export function WarehouseStaffModule({
           />
 
           <main className="ws-content">
-            {preferenceError && <p className="ws-priority-banner" role="alert">{preferenceError}</p>}
-            <WarehouseStaffMainContent
+            {currentPage !== 'chat' && preferenceError && <p className="ws-priority-banner" role="alert">{preferenceError}</p>}
+            {currentPage === 'chat' && session.mode === 'real'
+              ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} />
+              : <WarehouseStaffMainContent
               currentPage={currentPage}
               setCurrentPage={setCurrentPage}
               staffTheme={staffTheme}
               changeTheme={changeTheme}
               realToken={session.mode === 'real' ? session.accessToken : undefined}
-            />
+            />}
           </main>
         </div>
       </div>

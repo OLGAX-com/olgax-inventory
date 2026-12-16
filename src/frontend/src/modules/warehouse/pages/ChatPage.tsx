@@ -1,7 +1,5 @@
-import { useMemo } from 'react'
 import type { Session } from '../../../services/auth'
 import { SharedPrivateChatPage } from '../../purchasing/chat/SharedPrivateChatPage'
-import { createRealPrivateChatService } from '../../purchasing/chat/realService'
 import { useWarehouse } from '../data/warehouseStore'
 import { ChatPage as SharedChatPage } from '../../shared'
 
@@ -10,9 +8,7 @@ export function ChatPage({ session, initialChatId, onExpired }: {
   initialChatId?: string
   onExpired?: () => void
 }) {
-  const service = useMemo(() => session.mode === 'real'
-    ? createRealPrivateChatService({ session, onSessionExpired: onExpired }) : undefined, [session, onExpired])
-  if (session.mode === 'real') return <SharedPrivateChatPage session={session} service={service}
+  if (session.mode === 'real') return <SharedPrivateChatPage session={session}
     search="" contactSearch={initialChatId} onReauthenticate={onExpired} />
   return <DemoChat initialChatId={initialChatId} />
 }

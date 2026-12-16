@@ -1,3 +1,4 @@
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
 import type { ReactNode } from 'react'
 import type { User } from '../../../services/auth'
 import type { PurchasingRoute, ScreenId } from '../types/domain'
@@ -25,7 +26,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
       <Brand /><p className="p01-workspace-label">WORKSPACE</p>
       <nav aria-label="Purchasing navigation">{navigation.map(item => <button key={item.target} className={isPurchasingNavigationActive(item, screen) ? 'p01-active' : ''} aria-current={isPurchasingNavigationActive(item, screen) ? 'page' : undefined}
         disabled={!onNavigate && item.target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: item.target }) : reviewOrders()}>
-        <FigmaIcon name={item.target === 'P10Settings' && screen === item.target ? 'settings-security-active' : item.icon} theme={theme} /><span>{item.label}</span></button>)}</nav>
+        <FigmaIcon name={item.target === 'P10Settings' && screen === item.target ? 'settings-security-active' : item.icon} theme={theme} /><span>{item.label}</span>{item.target === 'P09' && <ChatUnreadBadge />}</button>)}</nav>
       <div className="p01-support-account"><div className="p01-support"><h2>Need Help?</h2><p>Check our documentation or contact support.</p><button disabled title="Support integration is not available in this demo">Get Support</button></div>
         <button className="p01-logout" onClick={onLogout}><FigmaIcon name="logout" theme={theme} />Logout</button></div>
     </aside>
@@ -46,7 +47,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
     </div>
     <nav className="p01-bottom-nav" aria-label="Mobile purchasing navigation">
       {bottomNavigation.map(item => <button key={item.target} aria-current={screen === item.target ? 'page' : undefined} disabled={!onNavigate && item.target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: item.target }) : reviewOrders()}><FigmaIcon name={item.icon} theme={theme} mobile /><span>{item.label}</span></button>)}
-      <details><summary><FigmaIcon name="menu" theme={theme} mobile /><span>More</span></summary><div>{onNavigate && navigation.filter(item => !bottomNavigation.some(bottom => bottom.target === item.target)).map(item => <button key={item.target} aria-current={screen === item.target ? 'page' : undefined} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); onNavigate({ screen: item.target }) }}>{item.label}</button>)}<button onClick={toggleTheme}>Switch theme</button>{onReset && <button onClick={onReset}>Reset Demo Data</button>}<button onClick={onLogout}>Logout</button></div></details>
+      <details><summary><FigmaIcon name="menu" theme={theme} mobile /><span>More</span></summary><div>{onNavigate && navigation.filter(item => !bottomNavigation.some(bottom => bottom.target === item.target)).map(item => <button key={item.target} aria-current={screen === item.target ? 'page' : undefined} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); onNavigate({ screen: item.target }) }}>{item.label}{item.target === 'P09' && <ChatUnreadBadge />}</button>)}<button onClick={toggleTheme}>Switch theme</button>{onReset && <button onClick={onReset}>Reset Demo Data</button>}<button onClick={onLogout}>Logout</button></div></details>
     </nav>
   </div>
 }

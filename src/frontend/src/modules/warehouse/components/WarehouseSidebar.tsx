@@ -1,3 +1,4 @@
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
 import { useWarehouse } from '../data/warehouseStore'
 import { useState } from 'react'
 import { WarehouseIcon } from './WarehouseIcons'
@@ -65,7 +66,7 @@ export function WarehouseSidebar({
               >
                 {isActive && <div className="wm-active-rail" />}
                 <WarehouseIcon name={item.icon} size={18} className="wm-nav-icon" />
-                <span>{item.label}</span>
+                <span>{item.label}</span>{item.id === 'chat' && <ChatUnreadBadge />}
               </button>
             )
           })}

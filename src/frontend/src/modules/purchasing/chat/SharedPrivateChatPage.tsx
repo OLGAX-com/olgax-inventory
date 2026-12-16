@@ -1,18 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatPage } from '../../shared'
-import type { SharedChatContact, SharedChatConversation } from '../../shared'
+import type { SharedChatContact, SharedChatConversation, SharedChatRole } from '../../shared'
 import type { Session } from '../../../services/auth'
 import { createPrivateChatService } from './service'
 import type { ChatSnapshot, PrivateChatService } from './types'
 import { startChatPolling } from './polling'
+import { ChatSessionContext } from '../../shared/chat/chatSessionContext'
 
 export function SharedPrivateChatPage({ session, search, contactSearch, service: suppliedService, onReauthenticate }: {
   session: Session; search: string; contactSearch?: string; service?: PrivateChatService; onReauthenticate?: () => void
 }) {
+  const scope = useContext(ChatSessionContext)
+  const publish = scope?.publish
+  const registerPoll = scope?.register
+  const scopedService = session.mode === 'real' ? scope?.service : undefined
+  const actionPending = useRef(false)
+  const actionVersion = useRef(0)
   const [expiredSession, setExpiredSession] = useState<Session | null>(null)
-  const sessionExpired = expiredSession === session
-  const service = useMemo(() => suppliedService ?? createPrivateChatService({ session, onSessionExpired: () => setExpiredSession(session) }),
-    [suppliedService, session])
+  const sessionExpired = expiredSession === session || (session.mode === 'real' && scope?.expired === true)
+  const service = useMemo(() => suppliedService ?? scopedService ?? createPrivateChatService({ session, onSessionExpired: () => setExpiredSession(session) }),
+    [suppliedService, scopedService, session])
   const [snapshot, setSnapshot] = useState<ChatSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -32,6 +39,7 @@ export function SharedPrivateChatPage({ session, search, contactSearch, service:
     service.load().then(data => {
       if (controller.signal.aborted) return
       setSnapshot(data)
+      publish?.(data)
       const selected = data.conversations[0]?.contactId ?? ''
       setActiveContactId(selected)
       setError(''); setLoading(false)
@@ -39,33 +47,45 @@ export function SharedPrivateChatPage({ session, search, contactSearch, service:
       if (!controller.signal.aborted) { setSnapshot(null); setError(reason instanceof Error ? reason.message : 'Private Chat is unavailable.'); setLoading(false) }
     })
     return () => controller.abort()
-  }, [service, attempt])
+  }, [service, attempt, publish])
 
   useEffect(() => {
-    if (session.mode !== 'real' || sessionExpired || !service.refresh || loading || error) return
-    return startChatPolling(async signal => {
-      const next = await service.refresh!(activeContactId, signal)
-      if (!signal.aborted) {
-        setSnapshot(next)
-        if (!activeContactId && next.conversations.length) setActiveContactId(next.conversations[0].contactId)
-        setPollingWarning('')
+    if (session.mode !== 'real' || sessionExpired || !service.refresh) return
+    const poll = async (signal: AbortSignal) => {
+      if (loading || error || actionPending.current) return
+      const version = actionVersion.current
+      const isCurrent = () => !signal.aborted && !actionPending.current && version === actionVersion.current
+      try {
+        let next = await service.refresh!(activeContactId, signal)
+        const firstContact = !activeContactId ? next.conversations[0]?.contactId : undefined
+        if (firstContact && isCurrent()) {
+          next = await service.open(firstContact)
+          if (isCurrent()) setActiveContactId(firstContact)
+        }
+        if (isCurrent()) {
+          setSnapshot(next)
+          publish?.(next)
+          setPollingWarning('')
+        }
+      } catch (reason) {
+        if (isCurrent()) setPollingWarning(reason instanceof Error ? reason.message : 'Messages could not refresh.')
+        throw reason
       }
-    }, {
+    }
+    if (registerPoll) return registerPoll(poll)
+    return startChatPolling(poll, {
       isVisible: () => !document.hidden,
       subscribeVisibility: listener => {
         document.addEventListener('visibilitychange', listener)
         return () => document.removeEventListener('visibilitychange', listener)
       },
-      onError: reason => {
-        if (!(reason instanceof DOMException && reason.name === 'AbortError'))
-          setPollingWarning('Messages could not refresh. Retrying automatically.')
-      },
+      onError: () => undefined,
     })
-  }, [activeContactId, service, session.mode, sessionExpired, attempt, loading, error])
+  }, [activeContactId, service, session.mode, sessionExpired, loading, error, publish, registerPoll])
 
-  const searchContacts = useCallback(async (query: string, page: number, signal?: AbortSignal) => {
+  const searchContacts = useCallback(async (query: string, page: number, role?: SharedChatRole, signal?: AbortSignal) => {
     if (!service.searchContactPage) throw new Error('Contact search is unavailable.')
-    const result = await service.searchContactPage(query, page, signal)
+    const result = await service.searchContactPage(query, page, role, signal)
     return { ...result, items: result.items.map(contact => ({ ...contact, username: `@${contact.username}` })) }
   }, [service])
 
@@ -79,15 +99,25 @@ export function SharedPrivateChatPage({ session, search, contactSearch, service:
       })) }] : []
   }) ?? []
 
-  const apply = (next: ChatSnapshot) => { setSnapshot(next); setError(''); setPollingWarning('') }
-  const select = async (id: string) => {
-    setActiveContactId(id)
-    apply(await service.open(id))
+  const apply = (next: ChatSnapshot) => {
+    setSnapshot(next)
+    publish?.(next)
+    setError('')
+    setPollingWarning('')
   }
-  const openContact = async (contact: SharedChatContact) => {
-    setActiveContactId(contact.id)
-    apply(await service.open(contact.id))
+  const runAction = async (action: () => Promise<ChatSnapshot>, contactId?: string) => {
+    if (actionPending.current) throw new Error('Wait for the current chat action to finish.')
+    actionPending.current = true
+    actionVersion.current++
+    try {
+      apply(await action())
+      if (contactId) setActiveContactId(contactId)
+    } finally {
+      actionPending.current = false
+    }
   }
+  const select = (id: string) => runAction(() => service.open(id), id)
+  const openContact = (contact: SharedChatContact) => select(contact.id)
   const actions = <>
     <p className="sp-chat-info" role="status">{session.mode === 'real'
       ? 'REAL MODE · Messages are persisted by the authenticated API. Server authorization controls access; this chat does not claim end-to-end encryption.'
@@ -115,8 +145,8 @@ export function SharedPrivateChatPage({ session, search, contactSearch, service:
         selectConversation: select,
         addContact: openContact,
         searchContacts: session.mode === 'real' && service.searchContactPage ? searchContacts : undefined,
-        loadOlder: service.loadOlder ? async id => apply(await service.loadOlder!(id)) : undefined,
-        sendMessage: async (id, text) => { apply(await service.send(id, text)); return true },
+        loadOlder: service.loadOlder ? id => runAction(() => service.loadOlder!(id)) : undefined,
+        sendMessage: async (id, text) => { await runAction(() => service.send(id, text)); return true },
       }}
     />
   </>
