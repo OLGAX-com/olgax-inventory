@@ -1,17 +1,21 @@
-import { useState, type ReactNode } from 'react'
-import { SharedSidebar, type PortalNavigationItem } from '../../shared/navigation/SharedSidebar'
-import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
-import { SharedNotifications } from '../../shared/navigation/SharedNotifications'
-import { WarehouseIcon } from './WarehouseStaffIcons'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
+import { WarehouseIcon, type WarehouseIconName } from './WarehouseStaffIcons'
 import { useWarehouseStaff, type WarehouseStaffPage } from '../data/warehouseStaffStore'
-import { ZoneFilterModal } from './WarehouseStaffPopups'
+import { SupportInfoModal, ZoneFilterModal } from './WarehouseStaffPopups'
 
-const navigationMenu: readonly PortalNavigationItem<WarehouseStaffPage>[] = [
+type WarehouseStaffNavigationItem = {
+  id: WarehouseStaffPage
+  label: string
+  icon: WarehouseIconName
+}
+
+const navigationMenu: readonly WarehouseStaffNavigationItem[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'scan', label: 'Scan Product', icon: 'scan' },
-  { id: 'sop', label: 'SOP Audits', icon: 'requests' },
-  { id: 'kpi', label: 'KPI', icon: 'reports' },
-  { id: 'locations', label: 'Locations', icon: 'inventory' },
+  { id: 'sop', label: 'SOP Audits', icon: 'sop' },
+  { id: 'kpi', label: 'KPI', icon: 'kpi' },
+  { id: 'locations', label: 'Locations', icon: 'locations' },
   { id: 'exceptions', label: 'Exceptions', icon: 'exceptions' },
   { id: 'profile', label: 'Profile', icon: 'profile' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -121,7 +125,6 @@ export function WarehouseStaffHeader({
   onNavigate: (p: WarehouseStaffPage) => void
   onProduct: (sku: string) => void
   onMenu: () => void
-  mobileOpen: boolean
 }) {
   const { profile, products, notifications, unreadCount, markNotificationsAllRead, dismissNotification, isRealMode, notificationsEnabled } =
     useWarehouseStaff()
