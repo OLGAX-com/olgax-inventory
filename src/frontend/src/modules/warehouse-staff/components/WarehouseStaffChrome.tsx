@@ -29,6 +29,7 @@ export function WarehouseStaffSidebar({
   mobileOpen: boolean
   setMobileOpen: (v: boolean) => void
 }) {
+  const { isRealMode } = useWarehouseStaff()
   const [supportOpen, setSupportOpen] = useState(false)
 
   return (
@@ -85,9 +86,12 @@ export function WarehouseStaffSidebar({
               <WarehouseIcon name="help" size={18} />
               <span>Need Help?</span>
             </div>
-            <p>Check our documentation or contact support.</p>
-            <button type="button" onClick={() => setSupportOpen(true)}>
-              Get Support
+            <p>{isRealMode ? 'Contact a manager in private chat.' : 'Check our documentation or contact support.'}</p>
+            <button type="button" onClick={() => {
+              if (isRealMode) { setPage('chat'); setMobileOpen(false) }
+              else setSupportOpen(true)
+            }}>
+              {isRealMode ? 'Open chat' : 'Get Support'}
             </button>
           </div>
 
@@ -109,6 +113,7 @@ export function WarehouseStaffHeader({
   onThemeChange,
   onLogout,
   onNavigate,
+  onProduct,
   onMenu,
 }: {
   username: string
@@ -116,9 +121,10 @@ export function WarehouseStaffHeader({
   onThemeChange: (v: 'light' | 'dark') => void
   onLogout: () => void
   onNavigate: (p: WarehouseStaffPage) => void
+  onProduct: (sku: string) => void
   onMenu: () => void
 }) {
-  const { profile, products, notifications, unreadCount, markNotificationsAllRead, dismissNotification } =
+  const { profile, products, notifications, unreadCount, markNotificationsAllRead, dismissNotification, isRealMode, notificationsEnabled } =
     useWarehouseStaff()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -153,7 +159,7 @@ export function WarehouseStaffHeader({
       </button>
 
       <div className="ws-header-title">
-        <strong>Central Warehouse</strong>
+        <strong>{isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}</strong>
         <span>Multi-branch inventory management</span>
       </div>
 
@@ -164,7 +170,7 @@ export function WarehouseStaffHeader({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search items, transactions, or anything…"
+          placeholder="Search products or pages…"
           aria-label="Global search"
         />
         <kbd>Ctrl+S</kbd>
@@ -189,7 +195,7 @@ export function WarehouseStaffHeader({
                 type="button"
                 key={sku.sku}
                 onClick={() => {
-                  onNavigate('scan')
+                  onProduct(sku.sku)
                   setSearch('')
                 }}
               >
@@ -236,13 +242,13 @@ export function WarehouseStaffHeader({
               </div>
 
               <div className="ws-notif-subtitle">
-                Updates for {profile.firstName} · Central Warehouse
+                Updates for {isRealMode ? profile.displayName : profile.firstName} · {isRealMode ? profile.facility : 'Central Warehouse'}
               </div>
 
               <div className="ws-notif-divider" />
 
               {notifications.length === 0 ? (
-                <div className="ws-notif-empty">No notifications at this time.</div>
+                <div className="ws-notif-empty">{notificationsEnabled ? 'No notifications at this time.' : 'Warehouse notifications are turned off in Settings.'}</div>
               ) : (
                 <div className="ws-notif-items">
                   {notifications.map((n) => (
@@ -285,7 +291,7 @@ export function WarehouseStaffHeader({
                     : `You have ${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`}
                 </span>
                 {unreadCount > 0 && (
-                  <button type="button" onClick={markNotificationsAllRead}>
+                  <button type="button" disabled={isRealMode && !unreadCount} onClick={markNotificationsAllRead}>
                     Mark all as read
                   </button>
                 )}
@@ -385,6 +391,7 @@ export function WarehouseStaffTitle({
   facility?: string
   children?: ReactNode
 }) {
+  const { isRealMode, profile } = useWarehouseStaff()
   const [zoneModalOpen, setZoneModalOpen] = useState(false)
   const [activeZone, setActiveZone] = useState('All')
 
@@ -396,7 +403,9 @@ export function WarehouseStaffTitle({
         <p>{description}</p>
       </div>
 
-      {children ?? (
+      {children ?? (isRealMode ? <span className="ws-location-chip">
+        <WarehouseIcon name="pin" size={16} /> {profile.facility || 'Warehouse'}
+      </span> : (
         <>
           <button
             type="button"
@@ -415,7 +424,7 @@ export function WarehouseStaffTitle({
             />
           )}
         </>
-      )}
+      ))}
     </div>
   )
 }
@@ -470,30 +479,30 @@ export function WarehouseStaffPanel({
 }
 
 export function WarehouseStaffFacilityBanner() {
-  const { profile } = useWarehouseStaff()
+  const { profile, isRealMode, username } = useWarehouseStaff()
 
   return (
-    <section className="ws-facility-banner" aria-label="Central Warehouse staff facility overview">
+    <section className="ws-facility-banner" aria-label="Warehouse staff facility overview">
       <div className="ws-facility-shield" aria-hidden="true">
         <img src="/figma-assets/warehouse/banner-shield.svg" alt="" width={13} height={16} />
       </div>
 
-      <div className="ws-facility-photo-box">
+      {!isRealMode && <div className="ws-facility-photo-box">
         <img
           src="/figma-assets/warehouse/central-warehouse.png"
           alt="Central Warehouse Facility"
           className="ws-facility-img"
         />
       </div>
-
+      }
       <div className="ws-facility-body">
         <div className="ws-facility-head-row">
           <div className="ws-facility-title-line">
-            <h2 className="ws-facility-name">Central Warehouse</h2>
-            <span className="ws-facility-active-pill">Active Shift</span>
+            <h2 className="ws-facility-name">{isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}</h2>
+            <span className="ws-facility-active-pill">{isRealMode ? 'Warehouse Staff' : 'Active Shift'}</span>
           </div>
           <span className="ws-facility-id">
-            Warehouse ID: WH_001 · {profile.displayName} ({profile.employeeId})
+            {isRealMode ? profile.displayName : <>Warehouse ID: WH_001 · {profile.displayName} ({profile.employeeId})</>}
           </span>
         </div>
 
@@ -504,7 +513,7 @@ export function WarehouseStaffFacilityBanner() {
             </div>
             <div className="ws-stat-copy">
               <span className="ws-stat-label">Primary Location</span>
-              <span className="ws-stat-value">No78/2/B, Wellawaththa, Colombo</span>
+            <span className="ws-stat-value">{isRealMode ? profile.facility || '—' : 'No78/2/B, Wellawaththa, Colombo'}</span>
             </div>
           </div>
 
@@ -514,7 +523,7 @@ export function WarehouseStaffFacilityBanner() {
             </div>
             <div className="ws-stat-copy">
               <span className="ws-stat-label">Operational Shift</span>
-              <span className="ws-stat-value">{profile.shift}</span>
+            <span className="ws-stat-value">{profile.shift || '—'}</span>
             </div>
           </div>
 
@@ -524,7 +533,7 @@ export function WarehouseStaffFacilityBanner() {
             </div>
             <div className="ws-stat-copy">
               <span className="ws-stat-label">Assigned Zones</span>
-              <span className="ws-stat-value">{profile.assignedZones}</span>
+            <span className="ws-stat-value">{profile.assignedZones || '—'}</span>
             </div>
           </div>
 
@@ -533,8 +542,8 @@ export function WarehouseStaffFacilityBanner() {
               <WarehouseIcon name="user" size={21} />
             </div>
             <div className="ws-stat-copy">
-              <span className="ws-stat-label">Shift Supervisor</span>
-              <span className="ws-stat-value">Sahiru Sheyan (Manager)</span>
+            <span className="ws-stat-label">{isRealMode ? 'Username' : 'Shift Supervisor'}</span>
+            <span className="ws-stat-value">{isRealMode ? username : 'Sahiru Sheyan (Manager)'}</span>
             </div>
           </div>
 
@@ -543,8 +552,8 @@ export function WarehouseStaffFacilityBanner() {
               <WarehouseIcon name="calendar" size={21} />
             </div>
             <div className="ws-stat-copy">
-              <span className="ws-stat-label">Facility Hours</span>
-              <span className="ws-stat-value">8.00A.M - 8.00P.M</span>
+            <span className="ws-stat-label">{isRealMode ? 'Employee ID' : 'Facility Hours'}</span>
+            <span className="ws-stat-value">{isRealMode ? profile.employeeId || '—' : '8.00A.M - 8.00P.M'}</span>
             </div>
           </div>
         </div>

@@ -16,14 +16,18 @@ public sealed class WarehouseWorkflowService(
     public async Task<WarehouseFullWorkspaceDto> GetFullWorkspaceAsync(
         string currentUsername, string currentRole, CancellationToken ct)
     {
-        await SyncBranchEntriesAsync(ct);
+        if (currentRole == "WarehouseManager") await SyncBranchEntriesAsync(ct);
 
-        var overview = await workspaceService.GetOverviewAsync(ct);
+        var manager = currentRole == "WarehouseManager";
+        var assignments = manager ? Array.Empty<string>() : await AssignmentKeysAsync(currentUsername, ct);
+        var overview = await workspaceService.GetOverviewAsync(ct, manager ? null : currentUsername);
+        var assignees = manager ? await StaffAccounts().OrderBy(u => u.UserName)
+            .Select(u => new WarehouseAssigneeDto(u.UserName!, u.FullName ?? u.UserName!)).ToListAsync(ct) : [];
 
         var requests = (await db.WarehouseBranchRequests
             .AsNoTracking()
             .Include(r => r.Items)
-            .Where(r => r.WarehouseCode == DefaultWarehouseCode)
+            .Where(r => manager && r.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct))
             .OrderByDescending(r => r.CreatedAtUtc)
             .Select(r => new BranchRequestDto(
@@ -41,7 +45,7 @@ public sealed class WarehouseWorkflowService(
 
         var picking = (await db.WarehousePickingTasks
             .AsNoTracking()
-            .Where(t => t.WarehouseCode == DefaultWarehouseCode)
+            .Where(t => t.WarehouseCode == DefaultWarehouseCode && (manager || assignments.Contains(t.AssignedStaff)))
             .ToListAsync(ct))
             .OrderByDescending(t => t.UpdatedAtUtc)
             .Select(t => new PickingTaskDto(
@@ -70,7 +74,7 @@ public sealed class WarehouseWorkflowService(
 
         var relocations = (await db.WarehouseRelocationTasks
             .AsNoTracking()
-            .Where(t => t.WarehouseCode == DefaultWarehouseCode)
+            .Where(t => t.WarehouseCode == DefaultWarehouseCode && (manager || assignments.Contains(t.AssignedStaff)))
             .ToListAsync(ct))
             .OrderByDescending(t => t.CreatedAtUtc)
             .Select(t => new RelocationTaskDto(
@@ -78,7 +82,7 @@ public sealed class WarehouseWorkflowService(
                 t.Quantity, t.BatchNumber, t.Status, t.PriorityTone, t.AssignedStaff))
             .ToList();
 
-        var staffTasks = (await db.WarehouseStaffTasks
+        var staffTasks = (await VisibleStaffTasks(manager, assignments)
             .AsNoTracking()
             .Where(t => t.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct))
@@ -88,7 +92,7 @@ public sealed class WarehouseWorkflowService(
 
         var adjustments = (await db.WarehouseStockAdjustments
             .AsNoTracking()
-            .Where(a => a.WarehouseCode == DefaultWarehouseCode)
+            .Where(a => a.WarehouseCode == DefaultWarehouseCode && (manager || a.ReportedBy == currentUsername))
             .ToListAsync(ct))
             .OrderByDescending(a => a.CreatedAtUtc)
             .Select(a => new StockAdjustmentDto(
@@ -98,7 +102,7 @@ public sealed class WarehouseWorkflowService(
 
         var exceptions = (await db.WarehouseExceptionRecords
             .AsNoTracking()
-            .Where(e => e.WarehouseCode == DefaultWarehouseCode)
+            .Where(e => e.WarehouseCode == DefaultWarehouseCode && (manager || e.ReportedBy == currentUsername))
             .ToListAsync(ct))
             .OrderByDescending(e => e.CreatedAtUtc)
             .Select(e => new ExceptionRecordDto(
@@ -129,7 +133,7 @@ public sealed class WarehouseWorkflowService(
 
         var findings = (await db.WarehouseSopFindings
             .AsNoTracking()
-            .Where(f => f.WarehouseCode == DefaultWarehouseCode)
+            .Where(f => f.WarehouseCode == DefaultWarehouseCode && (manager || assignments.Contains(f.AssignedStaff)))
             .ToListAsync(ct))
             .OrderBy(f => f.FindingCode)
             .Select(f => new SopFindingDto(
@@ -138,7 +142,7 @@ public sealed class WarehouseWorkflowService(
                 f.ContainmentAction, f.EvidenceNote, f.EvidenceSubmittedAt))
             .ToList();
 
-        var staffMembers = await db.WarehouseStaffMembers
+        var staffMembers = await db.WarehouseStaffMembers.Where(s => manager)
             .AsNoTracking()
             .Where(s => s.WarehouseCode == DefaultWarehouseCode)
             .OrderBy(s => s.SortOrder)
@@ -258,7 +262,7 @@ public sealed class WarehouseWorkflowService(
 
         var kpiRevisionRequests = (await db.WarehouseKpiRevisionRequests
             .AsNoTracking()
-            .Where(k => k.WarehouseCode == DefaultWarehouseCode)
+            .Where(k => manager && k.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct))
             .OrderByDescending(k => k.CreatedAtUtc)
             .Select(k => new KpiRevisionRequestDto(
@@ -266,7 +270,7 @@ public sealed class WarehouseWorkflowService(
                 k.Reason, k.RequestedBy, k.Status, k.CreatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm")))
             .ToList();
 
-        var supplyAdjustments = (await db.WarehouseSupplyAdjustmentRequests
+        var supplyAdjustments = (await db.WarehouseSupplyAdjustmentRequests.Where(s => manager)
             .AsNoTracking()
             .Where(s => s.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct))
@@ -291,7 +295,7 @@ public sealed class WarehouseWorkflowService(
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
-            supplyAdjustments, sopChecklist);
+            supplyAdjustments, sopChecklist, assignees);
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct)
@@ -366,7 +370,7 @@ public sealed class WarehouseWorkflowService(
             ?? throw new WarehouseNotFoundException($"Branch request '{requestCode}' was not found.");
 
         RequireState(req.Status == "Approved", "Approve the request before creating a picking list.");
-        await ValidateAssigneeAsync(assignedStaff, ct);
+        if (!string.IsNullOrWhiteSpace(assignedStaff)) assignedStaff = await ResolveAssigneeAsync(assignedStaff, ct);
         if (await db.WarehousePickingTasks.AnyAsync(p => p.WarehouseCode == DefaultWarehouseCode && p.RequestCode == requestCode, ct))
             return;
 
@@ -388,12 +392,63 @@ public sealed class WarehouseWorkflowService(
         if (!allowed) throw new WarehouseValidationException("workflow", message);
     }
 
-    private async Task ValidateAssigneeAsync(string? name, CancellationToken ct)
+    // Managed usernames are immutable. Use @username for new assignments.
+    // A legacy roster label is safe only when it has a unique username mapping.
+    private IQueryable<ApplicationUser> StaffAccounts() => db.Users.AsNoTracking().Where(u =>
+        u.IsActive && u.AccountSetup == AccountSetupState.Complete && u.UserName != null &&
+        u.UserName.Length > 0 && u.UserName.Length < 120 &&
+        db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "WarehouseStaff")) &&
+        (!db.UserLocationAssignments.Any(a => a.UserId == u.Id) ||
+         db.UserLocationAssignments.Any(a => a.UserId == u.Id && db.Locations.Any(l =>
+             l.Id == a.LocationId && l.Status == "Active" && (l.Type == "Warehouse" || l.Type == "Storage")))));
+
+    private async Task<string[]> AssignmentKeysAsync(string username, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var staff = name.Trim();
-        RequireState(await db.WarehouseStaffMembers.AnyAsync(m =>
-            m.WarehouseCode == DefaultWarehouseCode && m.Name == staff, ct), "Select a warehouse staff member.");
+        if (!await StaffAccounts().AnyAsync(u => u.UserName == username, ct)) return [];
+        var roster = await db.WarehouseStaffMembers.AsNoTracking()
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .Select(s => new { s.Name, s.Username }).ToListAsync(ct);
+        return roster.Where(m => !string.IsNullOrWhiteSpace(m.Name) && !m.Name.StartsWith('@'))
+            .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() == 1 && string.Equals(g.Single().Username.TrimStart('@'), username, StringComparison.OrdinalIgnoreCase))
+            .Select(g => g.Single().Name).Append("@" + username).ToArray();
+    }
+
+    private async Task<string> ResolveAssigneeAsync(string name, CancellationToken ct)
+    {
+        var key = name.Trim();
+        if (!key.StartsWith('@'))
+        {
+            var mapped = await db.WarehouseStaffMembers.AsNoTracking()
+                .Where(m => m.WarehouseCode == DefaultWarehouseCode && m.Name == key)
+                .Select(m => m.Username).Take(2).ToListAsync(ct);
+            RequireState(mapped.Count == 1, "Select a unique warehouse staff account.");
+            key = mapped[0];
+        }
+        var normalized = key.TrimStart('@').ToUpperInvariant();
+        var user = await StaffAccounts().SingleOrDefaultAsync(u => u.NormalizedUserName == normalized, ct);
+        if (user == null) throw new WarehouseValidationException("staffName", "Choose an active warehouse staff account.");
+        return "@" + user.UserName;
+    }
+
+    private async Task EnsureAssignedAsync(string owner, string actor, string role, CancellationToken ct)
+    {
+        if (role == "WarehouseManager") return;
+        if (!(await AssignmentKeysAsync(actor, ct)).Contains(owner))
+            throw new WarehouseNotFoundException("Assigned work was not found.");
+    }
+
+    // Shift tasks are shared, except where their reference links to individually assigned work.
+    private IQueryable<WarehouseStaffTask> VisibleStaffTasks(bool manager, string[] keys)
+    {
+        var tasks = db.WarehouseStaffTasks.Where(t => t.WarehouseCode == DefaultWarehouseCode);
+        if (manager) return tasks;
+        return tasks.Where(t => !db.WarehousePickingTasks.Any(p => p.WarehouseCode == t.WarehouseCode &&
+                    p.TaskCode == t.ReferenceCode && !keys.Contains(p.AssignedStaff)) &&
+            !db.WarehouseRelocationTasks.Any(r => r.WarehouseCode == t.WarehouseCode &&
+                    r.TaskCode == t.ReferenceCode && !keys.Contains(r.AssignedStaff)) &&
+            !db.WarehouseSopFindings.Any(f => f.WarehouseCode == t.WarehouseCode &&
+                    f.FindingCode == t.ReferenceCode && !keys.Contains(f.AssignedStaff)));
     }
 
     private void AddPickingTask(WarehouseBranchRequest request, WarehouseBranchRequestItem line,
@@ -404,8 +459,7 @@ public sealed class WarehouseWorkflowService(
             Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode,
             TaskCode = $"PKL-{request.RequestCode.Replace("BREQ-", "")}-{index:00}",
             RequestCode = request.RequestCode, BranchName = request.BranchName, BranchCode = request.BranchCode,
-            Department = stock.Zone.Name, AssignedStaff = string.IsNullOrWhiteSpace(assignee)
-                ? stock.Zone.AssignedStaff.Split(',')[0].Trim() : assignee.Trim(),
+            Department = stock.Zone.Name, AssignedStaff = assignee?.Trim() ?? string.Empty,
             ProductName = line.ProductName, Sku = stock.Sku, Barcode = stock.Barcode,
             BatchNumber = stock.BatchNumber, ExpiryDate = stock.ExpiryDate?.ToString("yyyy-MM-dd") ?? "",
             StorageLocation = stock.Zone.Name, RackShelf = $"{stock.Rack} · {stock.Bin}",
@@ -415,11 +469,12 @@ public sealed class WarehouseWorkflowService(
     }
 
     public async Task UpdatePickingTaskAsync(
-        string taskCode, string action, string? staffName, int? pickedQty, string? note, string actor, CancellationToken ct)
+        string taskCode, string action, string? staffName, int? pickedQty, string? note, string actor, CancellationToken ct, string role, string? barcode = null)
     {
         var task = await db.WarehousePickingTasks
             .SingleOrDefaultAsync(t => t.WarehouseCode == DefaultWarehouseCode && t.TaskCode == taskCode, ct)
             ?? throw new WarehouseNotFoundException($"Picking task '{taskCode}' was not found.");
+        await EnsureAssignedAsync(task.AssignedStaff, actor, role, ct);
 
         var allowed = action switch
         {
@@ -436,13 +491,15 @@ public sealed class WarehouseWorkflowService(
         switch (action)
         {
             case "assign":
-                await ValidateAssigneeAsync(staffName, ct);
-                task.AssignedStaff = staffName!.Trim();
+                task.AssignedStaff = await ResolveAssigneeAsync(staffName!, ct);
                 break;
             case "start":
                 task.Status = "In Progress";
                 break;
             case "confirm_qty":
+                if (role == "WarehouseStaff" || barcode is not null)
+                    RequireState(!string.IsNullOrWhiteSpace(task.Barcode) && barcode?.Trim() == task.Barcode,
+                        "Scan the barcode assigned to this picking task.");
                 var q = pickedQty ?? 0;
                 RequireState(q > task.PickedQty && q <= task.ApprovedQty, "Check the remaining quantity before confirming.");
                 RequireState(!DateOnly.TryParse(task.ExpiryDate, out var expiry) || expiry >= DateOnly.FromDateTime(DateTime.UtcNow),
@@ -494,35 +551,37 @@ public sealed class WarehouseWorkflowService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task ConfirmRelocationAsync(string taskCode, string actor, CancellationToken ct)
+    public async Task ConfirmRelocationAsync(string taskCode, string actor, CancellationToken ct, string role)
     {
         var task = await db.WarehouseRelocationTasks
             .SingleOrDefaultAsync(t => t.WarehouseCode == DefaultWarehouseCode && t.TaskCode == taskCode, ct)
             ?? throw new WarehouseNotFoundException($"Relocation task '{taskCode}' was not found.");
+        await EnsureAssignedAsync(task.AssignedStaff, actor, role, ct);
+        RequireState(task.Status is "Relocation requested" or "Putaway assigned", "This move is already complete.");
+
+        var stock = await db.WarehouseStockItems
+            .SingleOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.Sku == task.Sku, ct)
+            ?? throw new WarehouseNotFoundException("The stock item for this move was not found.");
+        var parts = task.DestLocation.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        RequireState(parts.Length >= 2 && task.Quantity > 0 && task.Quantity <= stock.StockQty &&
+            (string.IsNullOrWhiteSpace(task.BatchNumber) || task.BatchNumber == stock.BatchNumber),
+            "Check the move destination, available quantity and batch with your manager.");
 
         task.Status = "Completed";
         task.Version++;
-
-        var stock = await db.WarehouseStockItems
-            .Include(s => s.Zone)
-            .SingleOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.Sku == task.Sku, ct);
-        if (stock is not null)
-        {
-            var parts = task.DestLocation.Split('/', StringSplitOptions.TrimEntries);
-            if (parts.Length >= 2)
-                stock.Bin = parts[^1];
-            stock.StaffStorageStatus = "Stored";
-            stock.UpdatedAtUtc = DateTimeOffset.UtcNow;
-            stock.Version++;
-        }
-
         AddAudit("Relocation", taskCode, $"Confirmed physical move of {task.Quantity}x {task.Sku} to {task.DestLocation}.", actor, task.DestLocation);
-        await db.SaveChangesAsync(ct);
+        // Same scoped context. Save the task, stock, shelves and audit trail together.
+        await workspaceService.UpdateStockAsync(task.Sku, new UpdateWarehouseStockRequest
+        {
+            StockQty = stock.StockQty, Version = stock.Version, Bin = parts[^1], ZoneCode = parts[0],
+            StaffStorageStatus = "Stored", Reason = $"Confirmed move {taskCode}",
+        }, actor, ct, staffOperation: true);
     }
 
-    public async Task ToggleStaffTaskAsync(string taskCode, string actor, CancellationToken ct)
+    public async Task ToggleStaffTaskAsync(string taskCode, string actor, CancellationToken ct, string role)
     {
-        var task = await db.WarehouseStaffTasks
+        var manager = role == "WarehouseManager";
+        var task = await VisibleStaffTasks(manager, manager ? [] : await AssignmentKeysAsync(actor, ct))
             .SingleOrDefaultAsync(t => t.WarehouseCode == DefaultWarehouseCode && t.TaskCode == taskCode, ct)
             ?? throw new WarehouseNotFoundException($"Staff task '{taskCode}' was not found.");
 
@@ -607,6 +666,15 @@ public sealed class WarehouseWorkflowService(
 
     public async Task<ExceptionRecordDto> CreateExceptionAsync(CreateWarehouseExceptionInput input, string actor, CancellationToken ct)
     {
+        if (string.Equals(input.Source?.Trim(), "Stored stock", StringComparison.OrdinalIgnoreCase))
+        {
+            var sku = input.Sku.Trim().ToUpperInvariant();
+            var stock = await db.WarehouseStockItems.AsNoTracking()
+                .SingleOrDefaultAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == sku, ct)
+                ?? throw new WarehouseValidationException("sku", "Select an existing stock item.");
+            input.Product = stock.Name;
+            input.Sku = stock.Sku;
+        }
         var code = $"EXC-{Guid.NewGuid().ToString("N")[..16]}";
         var entity = new WarehouseExceptionRecord
         {
@@ -674,16 +742,19 @@ public sealed class WarehouseWorkflowService(
         var inst = await db.WarehouseManagerInstructions
             .SingleOrDefaultAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.InstructionCode == code, ct)
             ?? throw new WarehouseNotFoundException($"Instruction '{code}' was not found.");
+        RequireState(!inst.Acknowledged, "This instruction was already acknowledged.");
         inst.Acknowledged = true;
         AddAudit("Exception", code, $"Staff acknowledged manager instruction: {inst.Title}", actor, "Central Warehouse");
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task SubmitSopEvidenceAsync(string findingCode, string evidenceNote, string actor, CancellationToken ct)
+    public async Task SubmitSopEvidenceAsync(string findingCode, string evidenceNote, string actor, CancellationToken ct, string role)
     {
         var finding = await db.WarehouseSopFindings
             .SingleOrDefaultAsync(f => f.WarehouseCode == DefaultWarehouseCode && f.FindingCode == findingCode, ct)
             ?? throw new WarehouseNotFoundException($"SOP finding '{findingCode}' was not found.");
+        await EnsureAssignedAsync(finding.AssignedStaff, actor, role, ct);
+        RequireState(finding.StaffStatus is "Assigned" or "Critical" or "Warning", "Evidence is already under review or verified.");
 
         finding.EvidenceNote = evidenceNote.Trim();
         finding.EvidenceSubmittedAt = DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM, HH:mm");
@@ -732,11 +803,13 @@ public sealed class WarehouseWorkflowService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task AcknowledgeSopFindingAsync(string findingCode, string actor, CancellationToken ct)
+    public async Task AcknowledgeSopFindingAsync(string findingCode, string actor, CancellationToken ct, string role)
     {
         var finding = await db.WarehouseSopFindings
             .SingleOrDefaultAsync(f => f.WarehouseCode == DefaultWarehouseCode && f.FindingCode == findingCode, ct)
             ?? throw new WarehouseNotFoundException($"SOP finding '{findingCode}' was not found.");
+        await EnsureAssignedAsync(finding.AssignedStaff, actor, role, ct);
+        RequireState(finding.StaffStatus is "Critical" or "Warning", "This finding has already been acknowledged.");
 
         if (finding.StaffStatus is "Critical" or "Warning")
         {
@@ -1338,7 +1411,7 @@ public sealed class WarehouseWorkflowService(
         if (!ValidPhoto(input.Photo))
             throw new WarehouseValidationException(nameof(input.Photo), "Profile photo must be a PNG or JPEG image up to 5 MB.");
         var (user, entity) = await AccountAsync(username, role, true, ct);
-        if (role == "WarehouseManager" && !string.IsNullOrEmpty(input.Email) &&
+        if (!string.IsNullOrEmpty(input.Email) &&
             !string.Equals(input.Email.Trim(), user.Email, StringComparison.OrdinalIgnoreCase))
             throw new WarehouseValidationException(nameof(input.Email), "Manage your registered email in Email & Security.");
 
@@ -1356,8 +1429,6 @@ public sealed class WarehouseWorkflowService(
             entity.Gender = input.Gender.Trim();
             entity.HomeTown = input.HomeTown.Trim();
             entity.Age = input.Age.Trim();
-            // The existing staff contact field has no authority over Identity.
-            entity.Email = input.Email.Trim();
         }
         if (name.Length is 0 or > 120)
             throw new WarehouseValidationException(nameof(input.DisplayName), "Enter a full name of up to 120 characters.");
@@ -1395,21 +1466,25 @@ public sealed class WarehouseWorkflowService(
     {
         var site = await (from assignment in db.UserLocationAssignments.AsNoTracking()
                           join location in db.Locations on assignment.LocationId equals location.Id
-                          where assignment.UserId == user.Id && location.Type == "Warehouse" && location.Status == "Active"
+                          where assignment.UserId == user.Id && (location.Type == "Warehouse" || location.Type == "Storage") && location.Status == "Active"
                           select new { location.Name, location.Code }).SingleOrDefaultAsync(ct);
+        var records = role == "WarehouseStaff" ? await db.WarehouseStaffMembers.AsNoTracking()
+            .Where(m => m.WarehouseCode == DefaultWarehouseCode && (m.Username == user.UserName || m.Username == "@" + user.UserName))
+            .Take(2).ToListAsync(ct) : [];
+        var staff = records.Count == 1 ? records[0] : null;
         // Suppress the exact legacy seed signature without deleting stored data.
         var placeholder = (entity.EmployeeId is "EMP-WHM-002" or "EMP-WHS-011") && entity.JoinedDate == "15 August 2021";
         var display = string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName;
         return new UserProfileDto(
             user.UserName!, role, entity.FirstName, entity.MiddleName, entity.LastName,
-            display, placeholder ? "" : entity.EmployeeId, site?.Name ?? (placeholder ? "" : entity.Facility),
+            display, staff?.EmployeeCode ?? (placeholder ? "" : entity.EmployeeId), site?.Name ?? (placeholder ? "" : entity.Facility),
             site?.Code ?? (placeholder ? "" : entity.FacilityCode),
-            role == "WarehouseStaff" && !placeholder && entity.Email.Length > 0 ? entity.Email : user.Email ?? "",
+            user.Email ?? "",
             placeholder && entity.Phone == "011 555 0198" ? user.PhoneNumber ?? "" : entity.Phone,
             placeholder && entity.Address == "Central Warehouse, Colombo" ? "" : entity.Address,
             placeholder ? "" : entity.City, placeholder ? "" : entity.Province,
             entity.BirthDate, entity.Nic, entity.Gender, entity.HomeTown, entity.Age,
-            placeholder ? "" : entity.ShiftHours, placeholder ? "" : entity.AssignedZones,
+            staff?.Shift ?? (placeholder ? "" : entity.ShiftHours), staff?.Zone ?? (placeholder ? "" : entity.AssignedZones),
             placeholder ? "" : entity.JoinedDate, entity.PhotoDataUrl, entity.ThemePreference, entity.NotificationsEnabled)
             { IsActive = user.IsActive };
     }

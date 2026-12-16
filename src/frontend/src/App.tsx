@@ -271,13 +271,13 @@ function App() {
 
 // Warehouse Staff operates in both demo and real PostgreSQL modes.
 if (session && session.user.roles.includes('WarehouseStaff')) {
-  return (
-    <WarehouseStaffModule
+    return withSettings(
+      <WarehouseStaffModule key={session.user.id}
       session={session}
       theme={theme}
       onThemeChange={setTheme}
       onLogout={() => { void signOut() }}
-      onExpired={() => endSessionLocally(session)}
+        onExpired={() => endSessionLocally(session, 'Session expired. Please sign in again.')}
       onPasswordChanged={() => {
         endSessionLocally(session)
         setNotice('Password changed. Sign in with your new password.')

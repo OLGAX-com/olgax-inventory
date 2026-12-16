@@ -184,6 +184,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     })) : []
     return {
       username, isRealMode: true, realSummary: overview.summary, syncLoading: false, syncError,
+      assignableStaff: workspace.assignableStaff ?? [],
       products: mapOverviewToProducts(overview), zones: mapOverviewToZones(overview),
       shelfLocations: mapOverviewToShelves(overview), logs: mapOverviewToLogs(overview),
       requests: workspace.requests, pickingTasks: workspace.pickingTasks, adjustments: workspace.adjustments,

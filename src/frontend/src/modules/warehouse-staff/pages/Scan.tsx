@@ -6,15 +6,20 @@ import {
 } from '../components/WarehouseStaffChrome'
 import { ManualSkuModal, WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
+import { identifyProduct } from '../data/stockLookup'
+import { AdjustmentPanel, PickingPanel, ReceivingPanel } from '../components/StaffOperations'
+import type { WarehouseProduct } from '../data/warehouseStaffStore'
 
-export function Scan() {
-  const { products, activities, exceptions, updateStock, addException, shelfLocations, isRealMode } = useWarehouseStaff()
-
-  const [selectedSku, setSelectedSku] = useState('SKU-R25')
+export function Scan({ initialSku = '' }: { initialSku?: string }) {
+  const { products, activities, exceptions, updateStock, addException, shelfLocations, isRealMode, live } = useWarehouseStaff()
+  const initial = products.find(item => item.sku === initialSku)
+  const [selectedSku, setSelectedSku] = useState(initial?.sku ?? (isRealMode ? '' : 'SKU-R25'))
+  const [snapshot, setSnapshot] = useState<WarehouseProduct | undefined>(initial)
   const [barcodeInput, setBarcodeInput] = useState('')
-  const [quantityInput, setQuantityInput] = useState('80')
-  const [expiryInput, setExpiryInput] = useState('2027-02-28')
-  const [destBin, setDestBin] = useState('Bin A01')
+  const [quantityInput, setQuantityInput] = useState(initial ? String(initial.stock) : isRealMode ? '' : '80')
+  const [expiryInput, setExpiryInput] = useState(initial?.expiry ?? (isRealMode ? '' : '2027-02-28'))
+  const [destBin, setDestBin] = useState(isRealMode ? '' : initial?.bin ?? 'Bin A01')
+  const [affected, setAffected] = useState('')
   const [cameraActive, setCameraActive] = useState(false)
   const [scannerMode, setScannerMode] = useState<'camera' | 'barcode'>('camera')
   const [manualSkuModalOpen, setManualSkuModalOpen] = useState(false)
@@ -29,29 +34,36 @@ export function Scan() {
   } | null>(null)
   const [errorMessage, setErrorMessage] = useState('')
 
-  const activeProduct = products.find((p) => p.sku === selectedSku) || products[0]
+  const activeProduct = isRealMode ? snapshot : products.find(p => p.sku === selectedSku) || products[0]
+  const changed = isRealMode && activeProduct && products.find(p => p.sku === activeProduct.sku)?.version !== activeProduct.version
+
+  function choose(product: WarehouseProduct) {
+    setSnapshot(product)
+    setSelectedSku(product.sku)
+    setQuantityInput(String(product.stock))
+    setExpiryInput(product.expiry)
+    setDestBin(isRealMode ? '' : product.bin)
+    setAffected('')
+    setErrorMessage('')
+    setBarcodeInput('')
+  }
 
   function handleIdentify() {
     const term = barcodeInput.trim()
     if (!term) return
-    const match = products.find(
+    const match = isRealMode ? identifyProduct(products, term) : products.find(
       (p) =>
         p.barcode === term ||
         p.sku.toLowerCase() === term.toLowerCase() ||
         p.name.toLowerCase().includes(term.toLowerCase())
     )
     if (match) {
-      setSelectedSku(match.sku)
-      setQuantityInput(String(match.stock))
-      setExpiryInput(match.expiry)
-      setDestBin(match.bin)
-      setErrorMessage('')
-      setBarcodeInput('')
+      choose(match)
       setFeedbackModal({
         title: 'Product identified successfully!',
         badgeText: 'PRODUCT VERIFIED',
         description: isRealMode
-          ? `Verified ${match.name} in Central Warehouse live catalog.`
+          ? 'Matched ' + match.name + ' in warehouse inventory.'
           : `Verified ${match.name} in Central Warehouse sample catalog.`,
         summaryTitle: 'PRODUCT SPECIFICATION',
         details: (
@@ -82,24 +94,27 @@ export function Scan() {
         tone: 'green',
       })
     } else {
-      setErrorMessage('Barcode or SKU not found in warehouse inventory.')
+      if (isRealMode) setSnapshot(undefined)
+      setErrorMessage('No unique inventory match. Check the SKU or barcode.')
     }
   }
 
-  function handleStockUpdate() {
+  async function handleStockUpdate() {
+    if (!activeProduct || changed) return
     const qty = Number(quantityInput)
-    if (isNaN(qty) || qty < 0 || !Number.isInteger(qty)) {
-      setErrorMessage('Please enter a valid positive whole number for stock quantity.')
+    if (!quantityInput.trim() || !Number.isInteger(qty) || qty < 0) {
+      setErrorMessage('Enter a stock balance of zero or more whole units.')
       return
     }
     setErrorMessage('')
-    updateStock(activeProduct.sku, qty, destBin)
+    if (await updateStock(activeProduct.sku, qty, destBin || undefined, activeProduct.version) === false) return
+    if (isRealMode) setSnapshot(undefined)
     setFeedbackModal({
-      title: 'Stock received successfully!',
-      badgeText: 'STOCK RECEIPT SAVED',
-      description:
+      title: isRealMode ? 'Stock updated' : 'Stock received successfully!',
+      badgeText: isRealMode ? 'STOCK UPDATE SAVED' : 'STOCK RECEIPT SAVED',
+      description: isRealMode ? 'The recorded stock balance has been updated.' :
         'The inbound receipt has been recorded for Central Warehouse. Verify the destination bin before putaway.',
-      summaryTitle: 'STOCK RECEIPT SUMMARY',
+      summaryTitle: isRealMode ? 'STOCK SUMMARY' : 'STOCK RECEIPT SUMMARY',
       details: (
         <>
           <div className="ws-modal-item-row">
@@ -107,7 +122,7 @@ export function Scan() {
             <strong>{activeProduct.name}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Received Stock</span>
+            <span>{isRealMode ? 'Stock balance' : 'Received Stock'}</span>
             <strong>{qty} units</strong>
           </div>
           <div className="ws-modal-item-row">
@@ -117,7 +132,7 @@ export function Scan() {
           <div className="ws-modal-item-row">
             <span style={{ color: 'var(--ws-muted)' }}>Destination Bin</span>
             <strong>
-              {activeProduct.zoneEmoji} {activeProduct.zone} / {destBin}
+              {destBin || activeProduct.bin || '—'}
             </strong>
           </div>
         </>
@@ -127,18 +142,24 @@ export function Scan() {
     })
   }
 
-  function handleReport(type: 'Damaged' | 'Expired' | 'Near Expiry') {
-    const id = addException({
+  async function handleReport(type: 'Damaged' | 'Expired' | 'Near Expiry') {
+    if (!activeProduct || changed) return
+    if (isRealMode && (!Number.isInteger(Number(affected)) || Number(affected) <= 0)) {
+      return setErrorMessage('Enter the affected quantity before reporting.')
+    }
+    const id = await addException({
       sku: activeProduct.sku,
       product: activeProduct.name,
       type,
       source: 'Stored stock',
-      qty: 2,
+      qty: isRealMode ? Number(affected) : 2,
       batch: activeProduct.batch,
       note: `Reported from Scan Products page for ${activeProduct.name}`,
       location: `${activeProduct.zone} / ${activeProduct.bin}`,
     })
-
+    if (!id) return
+    setAffected('')
+    setErrorMessage('')
     setFeedbackModal({
       title: `${type} report sent!`,
       badgeText: `${type.toUpperCase()} FLAGGED`,
@@ -177,17 +198,15 @@ export function Scan() {
       <WarehouseStaffMetrics
         cards={[
           {
-            title: 'PRODUCTS SCANNED',
+            title: isRealMode ? 'RECENT ACTIVITIES' : 'PRODUCTS SCANNED',
             value: isRealMode ? String(activities.length) : '128',
             caption: isRealMode ? 'Recorded warehouse activity logs' : 'Recorded this shift',
             accentColor: '#2563eb',
           },
           {
-            title: 'STOCK RECEIVED',
-            value: isRealMode
-              ? `${activities.filter((a) => a.status === 'Received').reduce((s, a) => s + a.qty, 0)} units`
-              : '30 units',
-            caption: isRealMode ? 'Live inbound & scan receipts' : 'Latest shipment receipt',
+            title: isRealMode ? 'RECEIPTS' : 'STOCK RECEIVED',
+            value: isRealMode ? String(live?.goodsReceipts?.length ?? 0) : '30 units',
+            caption: isRealMode ? 'Recorded inbound deliveries' : 'Latest shipment receipt',
             accentColor: '#15803d',
           },
           {
@@ -213,8 +232,9 @@ export function Scan() {
         {/* Left: Barcode Scanner Workspace (Figma 575:2549) */}
         <WarehouseStaffPanel
           title="Barcode scanner workspace"
-          description="Use your device camera or a connected handheld barcode scanner."
+          description={isRealMode ? 'Scan with a handheld reader or enter an exact SKU or barcode.' : 'Use your device camera or a connected handheld barcode scanner.'}
         >
+          {!isRealMode && <>
           <div className="ws-scanner-modes">
             <button
               type="button"
@@ -273,16 +293,16 @@ export function Scan() {
               {cameraActive ? 'Scanning active... hold barcode steady' : 'Center barcode inside the reticle'}
             </span>
           </div>
-
+          </>}
           <div className="ws-scan-actions">
-            <button
+            {!isRealMode && <button
               type="button"
               className={cameraActive ? 'ws-btn-secondary' : 'ws-btn-primary'}
               style={{ flex: 1 }}
               onClick={() => setCameraActive(!cameraActive)}
             >
               ▣ &nbsp; {cameraActive ? 'Stop Camera' : 'Start Camera'}
-            </button>
+            </button>}
             <button
               type="button"
               className="ws-btn-secondary"
@@ -296,9 +316,9 @@ export function Scan() {
           <div className="ws-barcode-input-row">
             <input
               value={barcodeInput}
-              onChange={(e) => setBarcodeInput(e.target.value)}
+            onChange={(e) => { setBarcodeInput(e.target.value); if (isRealMode) setSnapshot(undefined) }}
               onKeyDown={(e) => e.key === 'Enter' && handleIdentify()}
-              placeholder="e.g. 4790123456796 or SKU-R25"
+              placeholder={isRealMode ? 'SKU or barcode' : 'e.g. 4790123456796 or SKU-R25'}
               aria-label="Barcode input"
             />
             <button type="button" className="ws-btn-primary" onClick={handleIdentify}>
@@ -307,15 +327,16 @@ export function Scan() {
           </div>
 
           {errorMessage && (
-            <p style={{ color: 'var(--ws-red)', fontSize: '12px', margin: '8px 0 0' }}>{errorMessage}</p>
+            <p role="alert" style={{ color: 'var(--ws-red)' }}>{errorMessage}</p>
           )}
         </WarehouseStaffPanel>
 
         {/* Right: Scanned Product Details (Figma 575:2549) */}
         <WarehouseStaffPanel
           title="Scanned product details"
-          description={isRealMode ? 'Central Warehouse live catalog' : 'Central Warehouse sample catalog'}
+          description={isRealMode ? 'Warehouse catalog' : 'Central Warehouse sample catalog'}
         >
+          {!activeProduct ? <p>{products.length ? 'Identify a product to see its stock and location.' : 'No stock records available.'}</p> : <>
           <div className="ws-product-hero">
             <div className="ws-product-hero-info">
               <div className="ws-product-hero-icon">{activeProduct.zoneEmoji}</div>
@@ -367,16 +388,18 @@ export function Scan() {
               fontWeight: 600,
             }}
           >
-            ✓ &nbsp; Product verified — ready for putaway
+            {isRealMode ? activeProduct.status : '✓ Product verified — ready for putaway'}
           </div>
+          </>}
         </WarehouseStaffPanel>
       </div>
 
-      <div className="ws-grid-2">
+      {changed && <p role="alert">Stock changed. Identify the product again to review its new balance.</p>}
+      {activeProduct && !changed && <div className="ws-grid-2">
         {/* Receive & Update Stock Form */}
         <WarehouseStaffPanel
-          title="Receive & update warehouse stock"
-          description="Confirm physical stock count after scanning the shipment."
+          title={isRealMode ? 'Stock balance & putaway' : 'Receive & update warehouse stock'}
+          description={isRealMode ? 'Enter the resulting balance. Record deliveries under Receive inbound goods.' : 'Confirm physical stock count after scanning the shipment.'}
         >
           <div className="ws-form-grid">
             <label>
@@ -384,7 +407,7 @@ export function Scan() {
               <input value={`${activeProduct.stock} units`} readOnly />
             </label>
             <label>
-              RECEIVED QUANTITY
+              {isRealMode ? 'NEW STOCK BALANCE' : 'RECEIVED QUANTITY'}
               <input
                 type="number"
                 min="0"
@@ -397,15 +420,16 @@ export function Scan() {
               <input
                 type="date"
                 value={expiryInput}
-                onChange={(e) => setExpiryInput(e.target.value)}
+                readOnly={isRealMode} onChange={(e) => setExpiryInput(e.target.value)}
               />
             </label>
             <label className="ws-col-full">
               DESTINATION BIN
               <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
-                {isRealMode && shelfLocations.length > 0 ? (
-                  shelfLocations.map((s) => (
-                    <option key={s.id} value={s.bin}>
+                {isRealMode && <option value="">Keep current location</option>}
+                {isRealMode ? (
+                  shelfLocations.filter(s => s.status !== 'Unavailable / Maintenance').map((s) => (
+                    <option key={s.id} value={s.locationCode}>
                       {s.zoneName} / Rack {s.rack} / {s.bin} ({s.locationCode} · {s.status})
                     </option>
                   ))
@@ -439,9 +463,10 @@ export function Scan() {
             type="button"
             className="ws-btn-primary ws-btn-wide"
             style={{ marginTop: '16px', minHeight: '44px' }}
+            disabled={isRealMode && (activeProduct.status === 'Quarantined' || !quantityInput.trim() || (!destBin && Number(quantityInput) === activeProduct.stock))}
             onClick={handleStockUpdate}
           >
-            ✓ &nbsp; Confirm Stock Receipt
+            {isRealMode ? 'Confirm stock update' : '✓ Confirm Stock Receipt'}
           </button>
         </WarehouseStaffPanel>
 
@@ -450,6 +475,9 @@ export function Scan() {
           title="Product condition reports"
           description="Flag damaged, expired or near-expiry goods for manager action."
         >
+          {isRealMode && <div className="ws-form-grid">
+            <label>Affected units<input type="number" min="1" value={affected} onChange={e => setAffected(e.target.value)} /></label>
+          </div>}
           <div className="ws-action-list">
             <button
               type="button"
@@ -518,30 +546,36 @@ export function Scan() {
               <strong>Expiry alerts to Warehouse Manager</strong>
               <p>1. Scan product and verify batch expiry date.</p>
               <p>2. Record stock receipt with exact destination bin.</p>
-              <p>3. Automatic alerts trigger if expiration is within critical window.</p>
+              <p>{isRealMode ? '3. Report the affected quantity for manager review.' : '3. Automatic alerts trigger if expiration is within critical window.'}</p>
             </div>
           </div>
         </WarehouseStaffPanel>
-      </div>
+      </div>}
+      {isRealMode && <>
+        <AdjustmentPanel key={activeProduct?.sku} item={changed ? undefined : activeProduct} />
+        <ReceivingPanel />
+        <PickingPanel />
+      </>}
 
       {/* Recent Scans Table */}
       <WarehouseStaffPanel
-        title="Recent warehouse scans & movements"
-        description="Latest scanned items at Central Warehouse"
+        title={isRealMode ? 'Warehouse activity' : 'Recent warehouse scans & movements'}
+        description={isRealMode ? 'Your recent activity' : 'Latest scanned items at Central Warehouse'}
       >
         <div className="ws-table-container">
           <table className="ws-table">
             <thead>
               <tr>
-                <th>PRODUCT / SKU</th>
-                <th>SCAN TYPE</th>
-                <th>QUANTITY</th>
+                <th>{isRealMode ? 'DETAIL / REFERENCE' : 'PRODUCT / SKU'}</th>
+                <th>{isRealMode ? 'ACTIVITY' : 'SCAN TYPE'}</th>
+                {!isRealMode && <th>QUANTITY</th>}
                 <th>LOCATION</th>
                 <th>TIME</th>
                 <th>STATUS</th>
               </tr>
             </thead>
             <tbody>
+              {!activities.length && <tr><td colSpan={5}>No recorded movements.</td></tr>}
               {activities.map((a) => (
                 <tr key={a.id}>
                   <td>
@@ -550,7 +584,7 @@ export function Scan() {
                     </strong>
                   </td>
                   <td>{a.action}</td>
-                  <td>{a.qty} units</td>
+                  {!isRealMode && <td>{a.qty} units</td>}
                   <td>{a.location}</td>
                   <td>{a.time}</td>
                   <td>
@@ -578,10 +612,7 @@ export function Scan() {
         <ManualSkuModal
           onClose={() => setManualSkuModalOpen(false)}
           onIdentified={(prod) => {
-            setSelectedSku(prod.sku)
-            setQuantityInput(String(prod.stock))
-            setExpiryInput(prod.expiry)
-            setDestBin(prod.bin)
+            choose(prod)
             setManualSkuModalOpen(false)
           }}
         />

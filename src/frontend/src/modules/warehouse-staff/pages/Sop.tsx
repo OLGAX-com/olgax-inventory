@@ -11,7 +11,11 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 
 export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => void }) {
   void onNavigate
-  const { sopScorecards, sopFindings, sopChecklist, submitSopEvidence, acknowledgeSopFinding, toggleSopChecklist, isRealMode } = useWarehouseStaff()
+  const { sopScorecards, sopFindings, sopChecklist, submitSopEvidence, acknowledgeSopFinding, toggleSopChecklist, isRealMode, profile, zones } = useWarehouseStaff()
+  const verified = sopFindings.filter(f => f.status === 'Verified correction')
+  const warnings = sopFindings.filter(f => f.status === 'Warning' || f.status === 'Critical')
+  const pending = sopFindings.filter(f => f.status === 'Awaiting admin review')
+  const actionable = sopFindings.find(f => ['Assigned', 'Critical', 'Warning'].includes(f.status))
 
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [searchQuery, setSearchQuery] = useState('')
@@ -35,14 +39,8 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
     () => sopFindings.filter((f) => f.status === 'Assigned' || f.status === 'Critical').length,
     [sopFindings]
   )
-  const awaitingReviewCount = useMemo(
-    () => sopFindings.filter((f) => f.status === 'Awaiting admin review').length,
-    [sopFindings]
-  )
-  const warningsCount = useMemo(
-    () => sopFindings.filter((f) => f.status === 'Warning' || f.status === 'Critical').length,
-    [sopFindings]
-  )
+  const awaitingReviewCount = pending.length
+  const warningsCount = warnings.length
 
   // Filtered deductions
   const filteredFindings = useMemo(() => {
@@ -66,19 +64,19 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
 
   const handleOpenEvidence = (finding: WarehouseSopFinding) => {
     setSelectedFindingForEvidence(finding)
-    setEvidenceText(finding.evidenceNote || `Rectified on ${finding.zone}. Proper containment carried out.`)
+    setEvidenceText(isRealMode ? '' : finding.evidenceNote || 'Rectified on ' + finding.zone + '. Proper containment carried out.')
     setEvidencePhotoAttached(true)
   }
 
-  const handleSubmitEvidence = () => {
-    if (!selectedFindingForEvidence) return
-    submitSopEvidence(selectedFindingForEvidence.id, evidenceText)
+  const handleSubmitEvidence = async () => {
+    if (!selectedFindingForEvidence || !evidenceText.trim()) return
+    if (await submitSopEvidence(selectedFindingForEvidence.id, evidenceText.trim()) === false) return
     const findingName = selectedFindingForEvidence.title
     setSelectedFindingForEvidence(null)
     setSuccessModal({
       title: 'SOP Evidence Submitted',
       detail: `Evidence for "${findingName}" submitted for warehouse manager review and admin sign-off.`,
-      badge: 'Awaiting Admin Verification',
+      badge: isRealMode ? 'Awaiting review' : 'Awaiting Admin Verification',
     })
   }
 
@@ -105,10 +103,10 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
             <button
               type="button"
               className="ws-btn ws-btn--primary"
+              disabled={!actionable && isRealMode}
               onClick={() => {
-                const pending = sopFindings.find((f) => f.status === 'Assigned' || f.status === 'Critical')
-                if (pending) handleOpenEvidence(pending)
-                else handleOpenEvidence(sopFindings[0])
+                const finding = actionable ?? sopFindings[0]
+                if (finding) handleOpenEvidence(finding)
               }}
             >
               Submit evidence
@@ -120,39 +118,39 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       {/* 3. Audit Context Card */}
       <div className="ws-sop-context-card">
         <div className="ws-sop-context-head">
-          <strong>SOP-WH-019 · Admin audit · 18 Nov 2026</strong>
-          <span className="ws-sop-context-tag">{isRealMode ? 'LIVE POSTGRESQL AUDIT' : 'EXAMPLE AUDIT DATA'}</span>
+          <strong>{isRealMode ? (profile.facility || 'Warehouse') : 'SOP-WH-019 · Admin audit · 18 Nov 2026'}</strong>
+          <span className="ws-sop-context-tag">{isRealMode ? 'WAREHOUSE RECORDS' : 'EXAMPLE AUDIT DATA'}</span>
         </div>
         <p>
-          Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department
+          {isRealMode ? sopScorecards.length + ' departments · ' + zones.length + ' zones' : 'Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department'}
         </p>
       </div>
 
       {/* 4. Metric Cards */}
       <div className="ws-sop-metrics-grid">
         <div className="ws-sop-metric-card">
-          <span className="ws-sop-metric-label">Warehouse SOP score</span>
-          <strong className="ws-sop-metric-val ws-sop-metric-val--primary">80 / 100</strong>
-          <span className="ws-sop-metric-sub">Read-only · admin-published score</span>
+          <span className="ws-sop-metric-label">{isRealMode ? 'Department scorecards' : 'Warehouse SOP score'}</span>
+          <strong className="ws-sop-metric-val ws-sop-metric-val--primary">{isRealMode ? sopScorecards.length : '80 / 100'}</strong>
+          <span className="ws-sop-metric-sub">Read only</span>
         </div>
         <div className="ws-sop-metric-card">
           <span className="ws-sop-metric-label">My open actions</span>
-          <strong className="ws-sop-metric-val">0{openActionsCount}</strong>
+          <strong className="ws-sop-metric-val">{String(openActionsCount).padStart(2, '0')}</strong>
           <span className="ws-sop-metric-sub">Assigned to your warehouse shift</span>
         </div>
         <div className="ws-sop-metric-card">
           <span className="ws-sop-metric-label">Awaiting admin review</span>
           <strong className="ws-sop-metric-val ws-sop-metric-val--primary">
-            0{awaitingReviewCount}
+            {String(awaitingReviewCount).padStart(2, '0')}
           </strong>
           <span className="ws-sop-metric-sub">Evidence submitted; score unchanged</span>
         </div>
         <div className="ws-sop-metric-card">
           <span className="ws-sop-metric-label">Open warnings</span>
           <strong className="ws-sop-metric-val ws-sop-metric-val--error">
-            0{warningsCount}
+            {String(warningsCount).padStart(2, '0')}
           </strong>
-          <span className="ws-sop-metric-sub">2 critical · 1 warning</span>
+          <span className="ws-sop-metric-sub">{isRealMode ? 'Critical findings and warnings' : '2 critical · 1 warning'}</span>
         </div>
       </div>
 
@@ -174,7 +172,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
           className={`ws-sop-tab ${activeTab === 'deductions' ? 'active' : ''}`}
           onClick={() => setActiveTab('deductions')}
         >
-          Mark deductions (7)
+          Mark deductions ({isRealMode ? sopFindings.length : 7})
         </button>
         <button
           type="button"
@@ -183,7 +181,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
           className={`ws-sop-tab ${activeTab === 'improvements' ? 'active' : ''}`}
           onClick={() => setActiveTab('improvements')}
         >
-          Verified improvements (2)
+          Verified improvements ({isRealMode ? verified.length : 2})
         </button>
         <button
           type="button"
@@ -192,7 +190,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
           className={`ws-sop-tab ${activeTab === 'warnings' ? 'active' : ''}`}
           onClick={() => setActiveTab('warnings')}
         >
-          Warnings (3)
+          Warnings ({isRealMode ? warnings.length : 3})
         </button>
       </div>
 
@@ -202,10 +200,11 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
           {/* Department scorecards */}
           <div className="ws-sop-section-header">
             <h3>Warehouse department scores · read-only</h3>
-            <span>4 departments · 10 zones</span>
+            <span>{isRealMode ? 'Recorded scores' : '4 departments · 10 zones'}</span>
           </div>
 
           <div className="ws-sop-scorecards-grid">
+            {!sopScorecards.length && <p>No published department scores.</p>}
             {sopScorecards.map((card) => (
               <div key={card.department} className="ws-sop-scorecard">
                 <div className="ws-sop-scorecard-top">
@@ -230,7 +229,8 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                 </div>
 
                 <div className="ws-sop-scorecard-score-box">
-                  <div className="ws-sop-scorecard-score">{card.score}</div>
+                  <div className="ws-sop-scorecard-score">{card.score}{card.maxScore && ' / ' + card.maxScore}</div>
+                  {isRealMode && <small>{card.deductions} deducted · {card.restored} restored</small>}
                   <div className="ws-sop-scorecard-movement">{card.movement}</div>
                 </div>
 
@@ -247,8 +247,8 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
 
           {/* Priority action register */}
           <WarehouseStaffPanel
-            title="My assigned corrective actions (5)"
-            description="Kapila Gamage · Shift actions. Evidence submission does not restore marks until admin verification."
+            title={'My assigned corrective actions (' + (isRealMode ? sopFindings.length : 5) + ')'}
+            description={isRealMode ? profile.displayName + ' · Evidence requires review.' : 'Kapila Gamage · Shift actions. Evidence submission does not restore marks until admin verification.'}
           >
             <div className="ws-sop-table-wrap">
               <div className="ws-sop-table-header">
@@ -260,7 +260,8 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               </div>
 
               <div className="ws-sop-rows-list">
-                {sopFindings.slice(0, 5).map((finding) => (
+                {!sopFindings.length && <p>No findings assigned.</p>}
+                {(isRealMode ? sopFindings : sopFindings.slice(0, 5)).map((finding) => (
                   <div key={finding.id} className="ws-sop-finding-row">
                     <div className="ws-sop-col-main">
                       <strong>{finding.title}</strong>
@@ -339,12 +340,13 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               <ol>
                 <li>Acknowledge the assigned finding.</li>
                 <li>Contain unsafe or expired stock immediately.</li>
-                <li>Correct the issue and attach clear evidence photos.</li>
+                <li>{isRealMode ? 'Describe the corrective action in your evidence note.' : 'Correct the issue and attach clear evidence photos.'}</li>
                 <li>Submit for manager follow-up and admin verification.</li>
               </ol>
             </div>
             <div className="ws-sop-followup-card">
               <h4>Your pending review</h4>
+              {isRealMode ? (pending.length ? pending.map(f => <p key={f.id}>{f.title} · {f.evidenceSubmittedAt}</p>) : <p>No pending reviews.</p>) : <>
               <p>
                 <strong>Freezer-log correction · Zone E</strong>
               </p>
@@ -353,20 +355,20 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                 Status: <span className="ws-sop-status-tag">Awaiting admin verification</span>
               </p>
               <small>Score impact: No restoration until admin audits</small>
+              </>}
             </div>
           </div>
 
           {/* Authority warning */}
           <div className="ws-sop-authority-box">
-            <strong>Score changes are admin-controlled</strong>
+            <strong>{isRealMode ? 'Score changes require review' : 'Score changes are admin-controlled'}</strong>
             <p>
-              You can acknowledge a finding, carry out a correction and submit evidence. Only admin
-              can deduct, award or restore SOP marks.
+              You can acknowledge a finding, carry out a correction and submit evidence. Staff cannot modify scores.
             </p>
-            <small>
+            {!isRealMode && <small>
               Example score: 100 base − 25 deducted + 5 verified restoration = 80 / 100. Warnings do
               not create a second deduction.
-            </small>
+            </small>}
           </div>
         </div>
       )}
@@ -397,10 +399,12 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                 aria-label="Filter by department"
               >
                 <option value="All">All departments ▾</option>
+                  {isRealMode ? [...new Set(sopFindings.map(f => f.department))].map(dept => <option key={dept}>{dept}</option>) : <>
                 <option value="Vegetable & Fresh Foods">Vegetable & Fresh Foods</option>
                 <option value="Dry department">Dry department</option>
                 <option value="Meat & Seafood">Meat & Seafood</option>
                 <option value="Hot Kitchen">Hot Kitchen</option>
+                  </>}
               </select>
 
               <select
@@ -429,6 +433,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               </div>
 
               <div className="ws-sop-rows-list">
+                {!filteredFindings.length && <p>No matching findings.</p>}
                 {filteredFindings.map((finding) => (
                   <div key={finding.id} className="ws-sop-finding-row">
                     <div className="ws-sop-col-main">
@@ -508,10 +513,15 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       {activeTab === 'improvements' && (
         <div className="ws-sop-improvements-content ws-fade-in">
           <WarehouseStaffPanel
-            title="Verified restorations & recovered marks (+5 pts)"
+            title={isRealMode ? 'Verified corrections' : 'Verified restorations & recovered marks (+5 pts)'}
             description="Marks restored after corrective evidence was audited and verified by central operations."
           >
             <div className="ws-sop-improvements-list">
+              {isRealMode ? (verified.length ? verified.map(f =>
+                <div key={f.id} className="ws-sop-improvement-card">
+                  <h4>{f.title}</h4><p>{f.department} · {f.zone}</p><p>{f.evidenceNote}</p>
+                  <button className="ws-btn ws-btn--outline" onClick={() => setSelectedFindingForReview(f)}>View verification</button>
+                </div>) : <p>No verified corrections.</p>) : <>
               <div className="ws-sop-improvement-card">
                 <div className="ws-sop-improvement-top">
                   <div>
@@ -551,6 +561,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                   <small>Verified on 17 Nov, 14:15 by Central Auditor K. Perera</small>
                 </div>
               </div>
+              </>}
             </div>
           </WarehouseStaffPanel>
         </div>
@@ -559,10 +570,17 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       {activeTab === 'warnings' && (
         <div className="ws-sop-warnings-content ws-fade-in">
           <WarehouseStaffPanel
-            title="Active SOP audit warnings (3)"
-            description="Immediate containment required. Warnings carry escalation timers to prevent penalty recurrence."
+            title={'Active SOP audit warnings (' + (isRealMode ? warnings.length : 3) + ')'}
+            description="Review warnings and record the corrective action taken."
           >
             <div className="ws-sop-warnings-list">
+              {isRealMode ? (warnings.length ? warnings.map(f =>
+                <div key={f.id} className="ws-sop-warning-card">
+                  <strong>{f.status} · {f.title}</strong>
+                  <p>{f.department} · {f.zone}</p><p>{f.containmentAction}</p>
+                  <button className="ws-btn ws-btn--outline" onClick={() => void acknowledgeSopFinding(f.id)}>Acknowledge</button>
+                  <button className="ws-btn ws-btn--primary" onClick={() => handleOpenEvidence(f)}>Submit evidence</button>
+                </div>) : <p>No active warnings.</p>) : <>
               <div className="ws-sop-warning-card ws-sop-warning-card--critical">
                 <div className="ws-sop-warning-head">
                   <span className="ws-sop-warning-badge ws-sop-warning-badge--critical">
@@ -637,6 +655,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                   </button>
                 </div>
               </div>
+              </>}
             </div>
           </WarehouseStaffPanel>
         </div>
@@ -691,13 +710,13 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                   rows={3}
                   value={evidenceText}
                   onChange={(e) => setEvidenceText(e.target.value)}
-                  placeholder="Describe containment steps taken and attach photo..."
+                  placeholder="Describe the containment steps taken"
                   className="ws-sop-textarea"
                 />
               </label>
             </div>
 
-            <div className="ws-sop-form-group">
+            {!isRealMode && <div className="ws-sop-form-group">
               <label className="ws-sop-checkbox-label">
                 <input
                   type="checkbox"
@@ -706,7 +725,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                 />
                 <span>Attach photo proof (verified from mobile handheld camera)</span>
               </label>
-            </div>
+            </div>}
 
             <div className="ws-modal-btn-row">
               <button
@@ -719,6 +738,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               <button
                 type="button"
                 className="ws-btn ws-btn--primary"
+                disabled={!evidenceText.trim()}
                 onClick={handleSubmitEvidence}
               >
                 Submit Evidence for Review
@@ -763,12 +783,11 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               </div>
               <div>
                 <strong>Submitted At:</strong>{' '}
-                {selectedFindingForReview.evidenceSubmittedAt || '18 Nov, 16:40'}
+                {selectedFindingForReview.evidenceSubmittedAt || (isRealMode ? '—' : '18 Nov, 16:40')}
               </div>
               <div>
                 <strong>Evidence Note:</strong>{' '}
-                {selectedFindingForReview.evidenceNote ||
-                  'Action performed as per standard operating protocol.'}
+                {selectedFindingForReview.evidenceNote || (isRealMode ? '—' : 'Action performed as per standard operating protocol.')}
               </div>
             </div>
 
@@ -808,7 +827,8 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
             </p>
 
             <div className="ws-sop-checklist-items">
-              {isRealMode && sopChecklist.length > 0 ? (
+              {isRealMode && !sopChecklist.length && <p>No checklist items recorded.</p>}
+              {isRealMode ? (
                 sopChecklist.map((item) => (
                   <div key={item.code} className="ws-sop-checklist-item">
                     <input
