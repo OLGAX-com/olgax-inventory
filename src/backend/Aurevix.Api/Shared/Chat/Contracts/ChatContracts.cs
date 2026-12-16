@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Aurevix.Api.Shared.Chat.Contracts;
 
-public sealed record SharedChatContactDto(string Id, string Username, string DisplayName, string Role);
+public sealed record SharedChatContactDto(string Id, string Username, string DisplayName, string Role, bool SetupPending = false);
 
 public sealed record SharedChatContactPageDto(IReadOnlyList<SharedChatContactDto> Items, int Page,
     int PageSize, int TotalCount, bool HasMore);
@@ -12,10 +12,10 @@ public sealed record SharedChatMessageDto(Guid Id, long Sequence, bool IsMine,
 
 public sealed record SharedChatConversationDto(Guid Id, string ContactId, string Username, string DisplayName,
     string Role, int UnreadCount, long LastMessageSequence, string? LastMessagePreview,
-    DateTimeOffset? LastMessageAtUtc);
+    DateTimeOffset? LastMessageAtUtc, bool SetupPending = false, bool ContactActive = true, long ClearedThroughSequence = 0);
 
 public sealed record SharedChatMessagePageDto(IReadOnlyList<SharedChatMessageDto> Messages, bool HasMore,
-    long? NextBeforeSequence);
+    long? NextBeforeSequence, long ClearedThroughSequence = 0);
 
 public sealed class SharedChatStartDirectConversationInput
 {
@@ -37,6 +37,8 @@ public sealed class SharedChatMarkReadInput
     [Range(0, long.MaxValue)]
     public long ThroughSequence { get; init; }
 }
+
+public sealed record SharedChatClearResult(long ClearedThroughSequence);
 
 public static class ChatRateLimitPolicy
 {

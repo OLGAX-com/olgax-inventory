@@ -13,7 +13,7 @@ import { Exceptions } from './pages/Exceptions'
 import { Locations } from './pages/Locations'
 import { Profile } from './pages/Profile'
 import { Settings } from './pages/Settings'
-import { SharedPrivateChatPage } from '../purchasing/chat/SharedPrivateChatPage'
+import { SharedPrivateChatPage } from '../shared/chat/SharedPrivateChatPage'
 import { Chat } from './pages/Chat'
 import './styles/warehouseStaff.css'
 

@@ -5,7 +5,7 @@ import type { PortalIconName } from '../shared/navigation/PortalIcon'
 import { useSupplier } from './services/useSupplier'
 import type { Portal } from './types/portal'
 import { dashboard } from './services/presentation'
-import { SharedPrivateChatPage } from '../purchasing/chat/SharedPrivateChatPage'
+import { SharedPrivateChatPage } from '../shared/chat/SharedPrivateChatPage'
 import { LiveAccount } from './pages/LiveAccount'
 import { LiveProposals, LiveHistory, LiveTracking } from './pages/LiveOperations'
 import './styles/supplier-live.css'
@@ -113,13 +113,13 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
             onDismiss: () => { if (live) void live.save('notifications/'+n.id+'/dismiss', {}); else setNotifications(v => v.filter(x => x.id !== n.id)) } }))}
           busy={live?.busy} onOpen={closeAccount} onChat={() => go('chat')}
           notice={live?.error || (live && !live.data.profile.notifications ? 'Supplier event notifications are turned off in Settings.' : undefined)} />} />
-      <main className="sp-main"><div className="sp-titlebar"><div><p className="sp-breadcrumb">SUPPLIER WORKSPACE&nbsp; / &nbsp;{screen==='home'?'HOME':pageName.toUpperCase()}</p><h1>{screen==='home'? live ? 'Welcome back, '+profile.name+'!' : 'Welcome back, Amaya!':({orders:'Purchase Orders',proposal:'Product Proposals',history:'History & Activity',tracking:'Order Tracking',chat:'Private Chat',profile:'My Profile',settings:'Settings'} as Record<string,string>)[screen]||pageName}</h1><p className="sp-subtitle">{screen==='home'?'Here is your purchase order, proposal and delivery overview.':screen==='orders'?'Track purchasing requests, warehouse supply and product returns in one place.':({proposal:'Introduce new products and offer competitive prices directly to Purchasing Manager.',history:'A read-only record of previous supplier orders, proposals, deliveries and warehouse returns.',tracking:'Manually report dispatch progress, review warehouse receipts and manage supplier invoices.',chat:'Contact registered AUREVIX users about purchase orders, proposals and deliveries.',profile:'Manage your supplier details, business information and contact preferences.',settings:'Manage your supplier account, appearance and password security.'} as Record<string,string>)[screen]||'Supplier workspace • fictional demonstration data'}</p></div></div>
-      {live && <div className="sp-live-status">
+      <main className="sp-main">{screen !== 'chat' && <div className="sp-titlebar"><div><p className="sp-breadcrumb">SUPPLIER WORKSPACE&nbsp; / &nbsp;{screen==='home'?'HOME':pageName.toUpperCase()}</p><h1>{screen==='home'? live ? 'Welcome back, '+profile.name+'!' : 'Welcome back, Amaya!':({orders:'Purchase Orders',proposal:'Product Proposals',history:'History & Activity',tracking:'Order Tracking',chat:'Private Chat',profile:'My Profile',settings:'Settings'} as Record<string,string>)[screen]||pageName}</h1><p className="sp-subtitle">{screen==='home'?'Here is your purchase order, proposal and delivery overview.':screen==='orders'?'Track purchasing requests, warehouse supply and product returns in one place.':({proposal:'Introduce new products and offer competitive prices directly to Purchasing Manager.',history:'A read-only record of previous supplier orders, proposals, deliveries and warehouse returns.',tracking:'Manually report dispatch progress, review warehouse receipts and manage supplier invoices.',chat:'Contact registered AUREVIX users about purchase orders, proposals and deliveries.',profile:'Manage your supplier details, business information and contact preferences.',settings:'Manage your supplier account, appearance and password security.'} as Record<string,string>)[screen]||'Supplier workspace • fictional demonstration data'}</p></div></div>}
+      {screen !== 'chat' && live && <div className="sp-live-status">
         {live.error && <span role="alert">{live.error}</span>}
         {live.busy && <span role="status">Saving…</span>}
         <button type="button" disabled={live.busy} onClick={live.reload}>Refresh</button>
       </div>}
-      {notice&&<div className="sp-notice" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
+      {screen !== 'chat' && notice&&<div className="sp-notice" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
       {screen==='home'&&<>
         <div className="sp-figma-demo">{live ? profile.company || profile.name : 'LankaTrade Distributors'}</div>
         <section className="sp-focus" aria-label="Priority alert">

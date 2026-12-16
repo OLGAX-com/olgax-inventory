@@ -1,3 +1,4 @@
+export { SharedPrivateChatPage } from './chat/SharedPrivateChatPage'
 export { ChatPage } from './chat/ChatPage'
 export type { ChatPageProps } from './chat/ChatPage'
 export { sharedChatRoleOptions } from './chat/types'

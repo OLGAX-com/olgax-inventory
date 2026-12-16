@@ -1,5 +1,5 @@
 import type { Session } from '../../../services/auth'
-import { SharedPrivateChatPage } from '../../purchasing/chat/SharedPrivateChatPage'
+import { SharedPrivateChatPage } from '../../shared/chat/SharedPrivateChatPage'
 import { useWarehouse } from '../data/warehouseStore'
 import { ChatPage as SharedChatPage } from '../../shared'
 

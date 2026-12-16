@@ -11,6 +11,8 @@ export type SharedChatContact = {
   username: string
   role: string
   initials: string
+  setupPending?: boolean
+  active?: boolean
 }
 
 export type SharedChatContactPage = {
@@ -47,4 +49,5 @@ export type SharedChatService = {
   addContact?: (contact: SharedChatContact) => void | Promise<void>
   searchContacts?: (username: string, page: number, role?: SharedChatRole, signal?: AbortSignal) => Promise<SharedChatContactPage>
   loadOlder?: (contactId: string) => void | Promise<void>
+  clearConversation?: (contactId: string) => Promise<void>
 }
