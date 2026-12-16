@@ -53,7 +53,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   const [initialTheme] = useState(theme)
   const settingsService = useMemo(() => createAdminSettingsService(session, initialTheme), [session, initialTheme])
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
-  const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange)
+  const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange, session.mode, session.user.id)
   const locationService = useMemo(() => createAdminLocationService(session, endCurrentSession), [session, endCurrentSession])
   const reportService = useMemo(() => createAdminReportService(session, locationService), [session, locationService])
   const [reportFilters, setReportFilters] = useState({ ...emptyReportFilters })

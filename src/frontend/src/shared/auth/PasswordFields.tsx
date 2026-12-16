@@ -2,16 +2,19 @@ import { useId, useState } from 'react'
 
 type InputProps = { value: string; onChange: (value: string) => void }
 
-export function PasswordField({ label, current, value, onChange }: InputProps & { label: string; current?: boolean }) {
+export function PasswordField({ label, current, value, onChange, name, disabled = false, invalid, fieldClassName, inputClassName = 'av-secret-input' }: InputProps & {
+  label: string; current?: boolean; name?: string; disabled?: boolean; invalid?: boolean; fieldClassName?: string; inputClassName?: string
+}) {
   const id = useId()
   const [visible, setVisible] = useState(false)
-  return <div>
+  return <div className={fieldClassName}>
     <label htmlFor={id}>{label}</label>
-    <div className="av-secret-input">
-      <input id={id} required maxLength={1024} type={visible ? 'text' : 'password'}
+    <div className={inputClassName}>
+      <input id={id} name={name} required maxLength={1024} disabled={disabled} aria-invalid={invalid}
+        type={visible ? 'text' : 'password'}
         value={value} autoComplete={current ? 'current-password' : 'new-password'}
         onChange={event => onChange(event.target.value)} />
-      <button type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+      <button type="button" disabled={disabled} aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
         aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
     </div>
   </div>
