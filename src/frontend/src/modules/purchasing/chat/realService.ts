@@ -3,17 +3,17 @@ import type { ChatContact, ChatConversation, ChatMessage, ChatServiceOptions, Ch
 import type { SharedChatRole } from '../../shared/chat/types.ts'
 import { MAX_CHAT_MESSAGE_LENGTH } from './limits.ts'
 
-type ContactDto = { id: string; username: string; displayName: string; role: string }
+type ContactDto = { id: string; username: string; displayName: string; role: string; setupPending?: boolean; contactActive?: boolean }
 type ContactPageDto = { items: ContactDto[]; page: number; pageSize: number; totalCount: number; hasMore: boolean }
 type ConversationDto = {
   id: string; contactId: string; username: string; displayName: string; role: string
-  unreadCount: number; lastMessageSequence: number; lastMessagePreview: string | null; lastMessageAtUtc: string | null
+  unreadCount: number; lastMessageSequence: number; lastMessagePreview: string | null; lastMessageAtUtc: string | null; setupPending?: boolean; contactActive?: boolean; clearedThroughSequence?: number
 }
 type MessageDto = {
   id: string; sequence: number; isMine: boolean; body: string
   createdAtUtc: string; clientMessageId: string
 }
-type MessagePageDto = { messages: MessageDto[]; hasMore: boolean; nextBeforeSequence: number | null }
+type MessagePageDto = { messages: MessageDto[]; hasMore: boolean; nextBeforeSequence: number | null; clearedThroughSequence?: number }
 
 export class ChatApiError extends Error {
   readonly status: number
@@ -36,6 +36,7 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
   const conversationIds = new Map<string, string>()
   const messageCache = new Map<string, ChatMessage[]>()
   const lastSequences = new Map<string, number>()
+  const clearedSequences = new Map<string, number>()
   const pendingMessageIds = new Map<string, { body: string; id: string }>()
   const olderMessagesAvailable = new Map<string, boolean>()
   let conversations: ConversationDto[] = []
@@ -43,7 +44,7 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
   let listVersion = 0
 
   const contactFromDto = (dto: ContactDto): ChatContact => {
-    const contact = { id: dto.id, username: dto.username, name: dto.displayName, role: dto.role, initials: initials(dto.displayName) }
+    const contact = { id: dto.id, username: dto.username, name: dto.displayName, role: dto.role, initials: initials(dto.displayName), setupPending: dto.setupPending, active: dto.contactActive }
     people.set(contact.id, contact)
     return contact
   }
@@ -80,16 +81,28 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
     return await response.json() as T
   }
 
+  function applyClearCursor(contactId: string, through: number) {
+    if (through <= (clearedSequences.get(contactId) ?? 0)) return
+    clearedSequences.set(contactId, through)
+    const remaining = (messageCache.get(contactId) ?? []).filter(message => (message.sequence ?? 0) > through)
+    messageCache.set(contactId, remaining)
+    lastSequences.set(contactId, Math.max(lastSequences.get(contactId) ?? 0, through))
+    // A fresh page may establish more history after the clear, never before it.
+    olderMessagesAvailable.set(contactId, remaining.length > 0 && (remaining[0].sequence ?? 0) > through + 1)
+  }
+
   function conversationFromDto(dto: ConversationDto): ChatConversation {
-    const person = contactFromDto({ id: dto.contactId, username: dto.username, displayName: dto.displayName, role: dto.role })
+    const person = contactFromDto({ id: dto.contactId, username: dto.username, displayName: dto.displayName, role: dto.role, setupPending: dto.setupPending, contactActive: dto.contactActive })
     conversationIds.set(person.id, dto.id)
+    applyClearCursor(person.id, dto.clearedThroughSequence ?? 0)
+    const clearedAll = dto.lastMessageSequence <= (clearedSequences.get(person.id) ?? 0)
     return {
       contactId: person.id,
       conversationId: dto.id,
-      unread: dto.unreadCount,
+      unread: clearedAll ? 0 : dto.unreadCount,
       messages: messageCache.get(person.id) ?? [],
       lastSequence: dto.lastMessageSequence,
-      preview: dto.lastMessagePreview,
+      preview: clearedAll ? null : dto.lastMessagePreview,
       hasOlderMessages: olderMessagesAvailable.get(person.id) ?? false,
     }
   }
@@ -100,7 +113,7 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
     if (signal?.aborted) throw new DOMException('Chat refresh cancelled.', 'AbortError')
     if (version !== listVersion) return
     conversations = result
-    conversations.forEach(dto => { contactFromDto({ id: dto.contactId, username: dto.username, displayName: dto.displayName, role: dto.role }); conversationIds.set(dto.contactId, dto.id) })
+    conversations.forEach(dto => { contactFromDto({ id: dto.contactId, username: dto.username, displayName: dto.displayName, role: dto.role, setupPending: dto.setupPending, contactActive: dto.contactActive }); conversationIds.set(dto.contactId, dto.id); applyClearCursor(dto.contactId, dto.clearedThroughSequence ?? 0) })
   }
 
   async function readMessages(contactId: string, options: { afterSequence?: number; beforeSequence?: number; signal?: AbortSignal } = {}): Promise<MessagePageDto> {
@@ -110,9 +123,12 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
     if (options.afterSequence !== undefined) query.set('afterSequence', String(options.afterSequence))
     if (options.beforeSequence !== undefined) query.set('beforeSequence', String(options.beforeSequence))
     const page = await request<MessagePageDto>(`/conversations/${encodeURIComponent(conversationId)}/messages?${query}`, { signal: options.signal })
+    if (options.signal?.aborted) throw new DOMException('Chat refresh cancelled.', 'AbortError')
+    applyClearCursor(contactId, page.clearedThroughSequence ?? 0)
+    const cursor = clearedSequences.get(contactId) ?? 0
     const existing = messageCache.get(contactId) ?? []
     const byId = new Map(existing.map(message => [message.id, message]))
-    for (const dto of page.messages) byId.set(dto.id, {
+    for (const dto of page.messages) if (dto.sequence > cursor) byId.set(dto.id, {
       id: dto.id, sequence: dto.sequence, sender: dto.isMine ? 'self' : 'contact', text: dto.body,
       at: dto.createdAtUtc, origin: 'real', clientMessageId: dto.clientMessageId,
     })
@@ -139,40 +155,40 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
   })
 
   async function searchContactPage(username: string, page: number, role?: SharedChatRole, signal?: AbortSignal) {
-    const query = username.trim().replace(/^@/, '')
+    const query = username.trim().replace(/^@+/, '').trim()
     const parameters = new URLSearchParams({ username: query, page: String(page), pageSize: '20' })
     if (role) parameters.set('role', role)
     const results = await request<ContactPageDto>(`/contacts?${parameters}`, { signal })
     return { ...results, items: results.items.map(contactFromDto) }
   }
 
-  async function open(contactId: string): Promise<ChatSnapshot> {
+  async function open(contactId: string, signal?: AbortSignal): Promise<ChatSnapshot> {
     if (!people.has(contactId)) throw new ChatApiError('Choose an authorized contact from the active user directory.', 403)
     let conversationId = conversationIds.get(contactId)
     if (!conversationId) {
       const created = await request<ConversationDto>('/conversations', {
-        method: 'POST', body: JSON.stringify({ contactId }),
+        method: 'POST', body: JSON.stringify({ contactId }), signal,
       })
       conversationFromDto(created)
       conversationId = created.id
-      await refreshList()
+      await refreshList(signal)
     }
-      await readMessages(contactId)
-    await markConversationRead(conversationId, contactId)
-    await refreshList()
+    await readMessages(contactId, { signal })
+    await markConversationRead(conversationId, contactId, signal)
+    await refreshList(signal)
     return snapshot()
   }
 
   return {
-    async load() {
-      await refreshList()
+    async load(signal) {
+      await refreshList(signal)
       const first = conversations[0]
       if (first) {
-        await readMessages(first.contactId)
-        await markConversationRead(first.id, first.contactId)
-        await refreshList()
+        await readMessages(first.contactId, { signal })
+        await markConversationRead(first.id, first.contactId, signal)
+        await refreshList(signal)
       }
-      return snapshot()
+      return { ...snapshot(), selectedContactId: first?.contactId }
     },
     async searchContacts(username, role, signal) {
       return (await searchContactPage(username, 1, role, signal)).items
@@ -191,6 +207,7 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
       if (!text || body.length > MAX_CHAT_MESSAGE_LENGTH) throw new ChatApiError('Enter a message of 1–2,000 characters.', 400)
       const conversationId = conversationIds.get(contactId)
       if (!conversationId) throw new ChatApiError('Open the conversation before sending a message.', 404)
+      if (people.get(contactId)?.active === false) throw new ChatApiError('This account is inactive.', 403)
       let pending = pendingMessageIds.get(contactId)
       if (!pending || pending.body !== text) {
         pending = { body: text, id: crypto.randomUUID() }
@@ -227,6 +244,17 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
           await refreshList(signal)
         }
       }
+      return snapshot()
+    },
+    async clear(contactId) {
+      const conversationId = conversationIds.get(contactId)
+      if (!conversationId) throw new ChatApiError('Open the conversation before clearing it.', 404)
+      const result = await request<{ clearedThroughSequence: number }>(`/conversations/${encodeURIComponent(conversationId)}/clear`, { method: 'POST' })
+      applyClearCursor(contactId, result.clearedThroughSequence)
+      pendingMessageIds.delete(contactId)
+      await refreshList()
+      // Messages sent after the server's clear cursor may already be available.
+      await readMessages(contactId)
       return snapshot()
     },
     async loadOlder(contactId) {

@@ -78,7 +78,7 @@ assert.equal(await evaluate("!!document.querySelector('.aurevix-admin')"),false)
 await fill('test-only-input')
 await waitFor(role === 'Admin' ? "!!document.querySelector('.av-admin-access--settings')" : "!!document.querySelector('.aurevix-profile-card')")
 await evaluate(role === 'Admin'
- ? "document.querySelector('.av-admin-account summary').click();document.querySelector('.av-admin-account-menu button').click()"
+ ? "document.querySelector('.av-admin-account summary').click();document.querySelector('.av-admin-account-menu button:last-child').click()"
  : "document.querySelector('.aurevix-dashboard-header button').click()")
 await waitFor("!!document.querySelector('#username')")
 assert.equal(api.filter(url=>url.endsWith('/logout')).length,1)

@@ -96,15 +96,10 @@ try {
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".av-admin-nav button:not(:disabled)")].map(button => button.textContent.trim())'), ['Dashboard', 'Products', 'Users & Roles', 'Branches', 'Reports', 'Settings', 'Chat'])
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-chart-bar").length'), 12)
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-seller-list li").length'), 3)
-  // Keep the sidebar explanation accessible without adding a visible layout row.
-  assert.deepEqual(await evaluate(`(() => {
-    const note = document.getElementById('admin-navigation-note')
-    return [getComputedStyle(note).position, note.offsetWidth, note.offsetHeight]
-  })()`), ['absolute', 1, 1])
-  assert.equal(await evaluate('document.querySelector(".av-admin-search input").disabled'), true)
-  assert.equal(await evaluate('document.querySelector(".av-admin-notifications").disabled'), true)
-  assert.match(await evaluate('document.querySelector(".av-admin-search").title'), /not available in this demo/)
-  assert.match(await evaluate('document.querySelector(".av-admin-notifications").getAttribute("aria-label")'), /unavailable in this demo/)
+  assert.equal(await evaluate('document.querySelector(".portal-sidebar").getAttribute("aria-label")'), 'Admin workspace sidebar')
+  assert.equal(await evaluate('document.querySelector(".av-admin-search input").disabled'), false)
+  assert.equal(await evaluate('document.querySelector(".av-admin-notifications").disabled'), false)
+  assert.match(await evaluate('document.querySelector(".av-admin-notifications").getAttribute("aria-label")'), /Notifications/i)
   assert.match(await evaluate('document.querySelector(".av-admin-period").title'), /selection is unavailable in this demo/)
   assert.equal(await evaluate('document.querySelector(".av-admin-period").tabIndex'), -1)
   assert.equal(await evaluate('document.querySelectorAll(".av-admin-period select, .av-admin-period button").length'), 0)
@@ -142,7 +137,7 @@ try {
   await evaluate(`history.replaceState(null, '', location.pathname + location.search + ${JSON.stringify(initialDashboardHash)})`)
   const originalHash = await evaluate('location.hash')
   await evaluate(`(() => {
-    for (const button of document.querySelectorAll('.av-admin-quick-action-grid button:disabled, .av-admin-nav button:disabled, .av-admin-notifications')) button.click()
+    for (const button of document.querySelectorAll('.av-admin-quick-action-grid button:disabled, .av-admin-nav button:disabled')) button.click()
     document.querySelector('.av-admin-period').click()
   })()`)
   assert.equal(await evaluate('location.hash'), originalHash)
@@ -152,7 +147,7 @@ try {
   await evaluate('document.querySelector(".av-admin-theme").focus()')
   await pressKey('Enter', 'Enter', 13)
   await waitFor('!!document.querySelector(".av-dashboard-layout--dark")')
-  assert.equal(await evaluate('document.activeElement.className'), 'av-admin-theme')
+  assert.equal(await evaluate('document.activeElement.classList.contains("av-admin-theme")'), true)
   assert.equal(await evaluate('document.querySelector(".av-admin-theme").getAttribute("aria-label")'), 'Switch to light theme')
   await pressKey(' ', 'Space', 32)
   await waitFor('!!document.querySelector(".av-dashboard-layout--light")')
@@ -162,13 +157,6 @@ try {
   await mkdir(folder, { recursive: true })
   const seenAssets = new Set()
   const themeColors = {}
-  // Read only the SVG's stroke-color metadata; never substitute or redraw it.
-  const themeIconInk = await evaluate(`(async () => {
-    const svg = await (await fetch(document.querySelector('.av-admin-theme img').src)).text()
-    const documentSvg = new DOMParser().parseFromString(svg, 'image/svg+xml')
-    return documentSvg.querySelector('[stroke]').getAttribute('stroke').match(/#[0-9a-f]{6}/i)[0]
-  })()`)
-  const themeIconChannels = [1, 3, 5].map(index => parseInt(themeIconInk.slice(index, index + 2), 16))
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await evaluate('document.querySelector(".av-admin-theme").click()')
     await waitFor(`!!document.querySelector('.av-dashboard-layout--${theme}')`)
@@ -177,15 +165,16 @@ try {
       return { color: style.color, background: style.backgroundColor, scheme: style.colorScheme, toggleBackground: getComputedStyle(document.querySelector('.av-admin-theme')).backgroundColor }
     })()`)
     assert.equal(themeColors[theme].scheme, theme)
+    const themeIconChannels = (await evaluate('getComputedStyle(document.querySelector(".av-admin-theme svg")).color')).match(/[\d.]+/g).slice(0, 3).map(Number)
     const toggleChannels = themeColors[theme].toggleBackground.match(/[\d.]+/g).slice(0, 3).map(Number)
     assert.ok(contrastRatio(themeIconChannels, toggleChannels) >= 3, `${theme}: theme icon is difficult to distinguish`)
     for (const width of [320, 390, 600, 768, 900, 901, 1024, 1280, 1440]) {
       await call('Emulation.setDeviceMetricsOverride', { width, height: width <= 900 ? 900 : 1510, deviceScaleFactor: 1, mobile: width <= 900 })
       await pause(100)
       assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), `${theme}: horizontal overflow at ${width}`)
-      assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-nav")).display !== "none"'), width > 900, `Sidebar breakpoint at ${width}`)
-      assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-search")).display !== "none"'), width > 1100, `Search breakpoint at ${width}`)
-      assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-notifications")).display !== "none"'), width > 600, `Notifications breakpoint at ${width}`)
+      assert.equal(await evaluate('document.querySelector(".portal-sidebar").getBoundingClientRect().width > 0'), width > 900, `Sidebar breakpoint at ${width}`)
+      assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-search")).display !== "none"'), true, `Search breakpoint at ${width}`)
+      assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-notifications")).display !== "none"'), true, `Notifications breakpoint at ${width}`)
       assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-kpis")).gridTemplateColumns.split(" ").length'), width > 1350 ? 5 : width > 600 ? 3 : 2, `KPI columns at ${width}`)
       await waitFor('[...document.querySelectorAll(".aurevix-admin img")].every(image => image.complete && image.naturalWidth > 0)')
       const geometry = await evaluate(`(() => {
@@ -206,10 +195,10 @@ try {
   }
   assert.notEqual(themeColors.light.color, themeColors.dark.color)
   assert.notEqual(themeColors.light.background, themeColors.dark.background)
-  assert.equal(seenAssets.size, 35, 'Every approved SVG slot must render')
+  assert.equal(seenAssets.size, 23, 'Every approved dashboard-content SVG slot must render')
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'), 'admin-must-preserve')
   // Check the desktop logout separately from the mobile account-menu logout.
-  await evaluate('document.querySelector(".av-admin-sidebar-footer button").click()')
+  await evaluate('document.querySelector(".portal-logout").click()')
   await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('document.querySelector("#password").value'), '')
   assert.equal(await evaluate('!!document.querySelector(".aurevix-auth--dark")'), true)
@@ -221,7 +210,7 @@ try {
     await pressKey('Enter', 'Enter', 13)
     await waitFor('document.querySelector(".av-admin-menu-toggle").getAttribute("aria-expanded") === "true"')
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), `Open menu overflow at ${width}`)
-    assert.equal(await evaluate('getComputedStyle(document.querySelector(".av-admin-nav")).display !== "none"'), true)
+    assert.equal(await evaluate('document.querySelector(".portal-sidebar").getBoundingClientRect().width > 0'), true)
     await evaluate('document.querySelector(".av-admin-nav button[aria-current]").click()')
     assert.equal(await evaluate('document.activeElement.id'), 'admin-dashboard-content')
     assert.equal(await evaluate('document.querySelector(".av-admin-menu-toggle").getAttribute("aria-expanded")'), 'false')
@@ -231,7 +220,7 @@ try {
   await evaluate('document.querySelector(".av-admin-account summary").focus()')
   await pressKey('Enter', 'Enter', 13)
   await waitFor('!!document.querySelector(".av-admin-account[open]")')
-  await evaluate('document.querySelector(".av-admin-account-menu button").click()')
+  await evaluate('document.querySelector(".av-admin-account-menu button:last-child").click()')
   await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('localStorage.getItem("admin-regression-sentinel")'), 'preserve')
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'), 'admin-must-preserve')

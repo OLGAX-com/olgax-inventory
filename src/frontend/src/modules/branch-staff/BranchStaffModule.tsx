@@ -36,8 +36,8 @@ function DemoBranchStaffModule({session,theme,onThemeChange,onLogout}:{session:S
    onLogout();
  };
  const [page,setPage]=useState<StaffPage>('home');const [mobile,setMobile]=useState(false);
- return <StaffProvider username={session.user.username}><div className={`bs-shell bs-shell--${staffTheme}`}>
- <StaffSidebar page={page} setPage={setPage} onLogout={handleStaffLogout} mobileOpen={mobile} setMobileOpen={setMobile}/><div className="bs-workspace"><StaffHeader username={session.user.username} theme={staffTheme} onThemeChange={changeStaffTheme} onLogout={handleStaffLogout} onNavigate={setPage} onMenu={()=>setMobile(true)}/><main className="bs-content">
+ return <StaffProvider username={session.user.username}><div className={`portal-chrome portal-chrome--${staffTheme} bs-shell bs-shell--${staffTheme}`}>
+ <StaffSidebar page={page} setPage={setPage} onLogout={handleStaffLogout} mobileOpen={mobile} setMobileOpen={setMobile}/><div className="bs-workspace"><StaffHeader username={session.user.username} theme={staffTheme} onThemeChange={changeStaffTheme} onLogout={handleStaffLogout} onNavigate={setPage} mobileOpen={mobile} onMenu={()=>setMobile(true)}/><main className="bs-content">
  {page==='home'?<Home navigate={setPage}/>:page==='scan'?<Scan/>:page==='requests'?<Requests/>:page==='exceptions'?<Exceptions/>:page==='profile'?<Profile username={session.user.username}/>:page==='settings'?<Settings username={session.user.username} theme={staffTheme} onThemeChange={changeStaffTheme}/>:<Chat/>}
  </main></div></div></StaffProvider>
 }

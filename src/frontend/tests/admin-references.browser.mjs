@@ -186,7 +186,7 @@ try {
     await close()
   }
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'), 'a08-preserve-purchasing')
-  await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('location.hash'), '')
   await login(); await waitFor('!!document.querySelector(".av-admin-nav")'); await catalog(); await references()
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".av-reference-list")].map(list=>list.querySelectorAll("[data-reference-id]").length)'), [5, 6, 5])

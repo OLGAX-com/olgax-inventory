@@ -1,78 +1,64 @@
-import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
-import { useState } from 'react'
 import type { User } from '../../../services/auth'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import { AdminIcon } from './AdminIcon'
-import type { AdminIconName } from '../assets/assets'
+import { SharedSidebar, type PortalNavigationItem } from '../../shared/navigation/SharedSidebar'
+import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
+import { usePortalPageSearch } from '../../shared/navigation/usePortalPageSearch'
+import { SharedNotifications, type PortalNotification } from '../../shared/navigation/SharedNotifications'
+import type { AdminDashboardData } from '../types/types'
 import type { AdminPage } from '../types/accessTypes'
 
-const navigation: { label: string; icon: AdminIconName }[] = [
-  { label: 'Dashboard', icon: 'dashboard' },
-  { label: 'Products', icon: 'products' },
-  { label: 'Users & Roles', icon: 'users' },
-  { label: 'Branches', icon: 'branches' },
-  { label: 'Reports', icon: 'reports' },
-  { label: 'Settings', icon: 'settings' },
-  { label: 'Chat', icon: 'chat' },
+const navigation: readonly PortalNavigationItem<AdminPage>[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: 'home' },
+  { id: 'products', label: 'Products', icon: 'inventory' },
+  { id: 'users', label: 'Users & Roles', icon: 'staff' },
+  { id: 'branches', label: 'Branches', icon: 'inventory' },
+  { id: 'reports', label: 'Reports', icon: 'reports' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+  { id: 'chat', label: 'Chat', icon: 'chat' },
 ]
+const parentPage: Partial<Record<AdminPage, AdminPage>> = { references: 'products', roles: 'users', 'audit-logs': 'reports' }
 
-export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, assetTheme }: {
+export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, mobileOpen = false, onMobileClose = () => {} }: {
   onLogout: () => void; activePage?: AdminPage; onNavigate?: (page: AdminPage) => void; assetTheme?: DashboardTheme
+  mobileOpen?: boolean; onMobileClose?: () => void
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const productsActive = activePage === 'products' || activePage === 'references'
-  const reportsActive = activePage === 'reports' || activePage === 'audit-logs'
   const navigate = (page: AdminPage) => {
-    if (page !== activePage) { onNavigate?.(page); setMenuOpen(false); return }
+    if (page !== activePage) { onNavigate?.(page); return }
     const content = document.getElementById('admin-dashboard-content')
     content?.scrollIntoView({ block: 'start' })
     content?.focus({ preventScroll: true })
-    setMenuOpen(false)
   }
-  return <>
-    <div className="av-admin-brand">
-      <img src="/figma-assets/aurevix-logo.png" width={44} height={44} alt="AUREVIX logo" />
-      <div><strong>AUREVIX</strong><span>INVENTORY CLOUD</span></div>
-      <button className="av-admin-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="admin-workspace-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? 'Close' : 'Menu'}</button>
-    </div>
-    <nav id="admin-workspace-navigation" className={`av-admin-nav${menuOpen ? ' av-admin-nav--open' : ''}`} aria-label="Admin navigation">
-      <p className="av-admin-workspace-label">WORKSPACE</p>
-      {navigation.map(({ label, icon }, index) => {
-        const target = index === 0 ? 'dashboard' : index === 1 ? 'products' : index === 2 ? 'users' : index === 3 ? 'branches' : index === 4 ? 'reports' : index === 5 ? 'settings' : index === 6 ? 'chat' : null
-        const enabled = target !== null && (target === 'dashboard' || !!onNavigate)
-        const active = target === 'products' ? productsActive : target === 'users' ? activePage === 'users' || activePage === 'roles' : target === 'reports' ? reportsActive : target !== null && target === activePage
-        return <button key={label} type="button" aria-current={active ? 'page' : undefined} disabled={!enabled}
-          aria-describedby={enabled ? undefined : 'admin-navigation-note'} title={enabled ? undefined : `${label} is not available in this demo`} onClick={target ? () => navigate(target) : undefined}>
-          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : activePage === 'settings' && index === 5 ? 'settingsActive' : productsActive && index === 1 ? 'productsActive' : (productsActive || activePage === 'settings' || activePage === 'branches' || reportsActive || activePage === 'chat') && index === 2 ? 'usersInactive' : assetTheme && index === 2 ? 'usersActive' : reportsActive && index === 4 ? 'reportsActive' : activePage === 'branches' && index === 3 ? 'locationBranch' : icon} theme={assetTheme} /><span>{label}</span>{target === 'chat' && <ChatUnreadBadge />}
-        </button>
-      })}
-      <p id="admin-navigation-note" className="av-dashboard-sr-only">Additional screens are not available in this demo.</p>
-    </nav>
-    <div className="av-admin-sidebar-footer"><button type="button" onClick={onLogout}><AdminIcon name="logout" theme={assetTheme} />Logout</button></div>
-  </>
+  return <SharedSidebar role="Admin" items={navigation.map(item => ({ ...item, disabled: !onNavigate && item.id !== 'dashboard' }))}
+    activePage={parentPage[activePage] ?? activePage} onNavigate={navigate} onLogout={onLogout}
+    mobileOpen={mobileOpen} onMobileClose={onMobileClose} navClassName="av-admin-nav" />
 }
 
-export function AdminHeader({ user, isDemo = true, theme, onThemeChange, onLogout, assetTheme }: {
-  user: User
-  isDemo?: boolean
-  theme: DashboardTheme
-  onThemeChange: (theme: DashboardTheme) => void
-  onLogout: () => void
-  assetTheme?: DashboardTheme
+export function AdminHeader({ user, isDemo = true, theme, onThemeChange, onLogout, onNavigate, mobileOpen, onMenuClick = () => {}, dashboard, dashboardError = false }: {
+  user: User; isDemo?: boolean; theme: DashboardTheme; onThemeChange: (theme: DashboardTheme) => void
+  onLogout: () => void; assetTheme?: DashboardTheme; onNavigate?: (page: AdminPage) => void
+  mobileOpen?: boolean; onMenuClick?: () => void; dashboard?: AdminDashboardData; dashboardError?: boolean
 }) {
-  return <>
-    <div className="av-admin-header-title"><span>Administration</span><strong>Admin Workspace</strong></div>
-    <label className="av-admin-search" title="Global search is not available in this demo">
-      <AdminIcon name="search" theme={assetTheme} /><span className="av-dashboard-sr-only">Global search unavailable in this demo</span>
-      <input type="search" placeholder="Search everything..." disabled />
-    </label>
-    <div className="av-admin-header-actions">
-      <button className="av-admin-notifications" type="button" disabled aria-label="Notifications unavailable in this demo" title="Notifications are not available in this demo"><AdminIcon name="notifications" theme={assetTheme} /></button>
-      <button className="av-admin-theme" type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}><AdminIcon name="theme" theme={assetTheme} /></button>
-      <details className="av-admin-account">
-        <summary aria-label="Admin account menu"><span className="av-admin-avatar">AD</span><span className="av-admin-account-label"><strong>Admin</strong><span>AUREVIX HQ</span></span><AdminIcon name="accountChevron" theme={assetTheme} /></summary>
-        <div className="av-admin-account-menu"><strong>{user.username}</strong><p>{isDemo ? 'Demo Admin account' : 'Admin account'}</p><button type="button" onClick={onLogout}>Logout</button></div>
-      </details>
-    </div>
-  </>
+  const pageSearch = usePortalPageSearch(navigation, page => onNavigate?.(page), 'Search admin pages')
+  const items: PortalNotification[] = []
+  const locations = dashboard?.lowStock.available ? dashboard.lowStock.value ?? [] : []
+  for (const location of locations.filter(entry => entry.items > 0)) {
+    items.push({ id: 'low-' + location.id, title: 'Low stock · ' + location.location,
+      detail: location.items + ' items require attention.', active: true, icon: 'inventory',
+      onOpen: onNavigate ? () => onNavigate('dashboard') : undefined })
+  }
+  if (!items.length && dashboard?.lowStockItems.available && (dashboard.lowStockItems.value ?? 0) > 0) {
+    items.push({ id: 'low-summary', title: 'Low stock', detail: dashboard.lowStockItems.value + ' items require attention.',
+      active: true, icon: 'inventory', onOpen: onNavigate ? () => onNavigate('dashboard') : undefined })
+  }
+  return <SharedTopbar title="Admin Workspace" subtitle="Administration · AUREVIX HQ" role="Admin"
+    username={user.username} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout}
+    onMenuClick={onMenuClick} mobileOpen={mobileOpen}
+    search={{ ...pageSearch, disabled: !onNavigate, className: 'av-admin-search' }}
+    notifications={({ closeAccount }) => <SharedNotifications items={items} buttonClassName="av-admin-notifications"
+      subtitle={isDemo ? 'Demo · Inventory overview' : 'Inventory overview and private chat'} onOpen={closeAccount}
+      onChat={onNavigate ? () => onNavigate('chat') : undefined}
+      notice={!dashboard ? (dashboardError ? 'Inventory overview could not be loaded.' : 'Inventory overview is loading.') : !dashboard.lowStock.available && !dashboard.lowStockItems.available ? 'Inventory alerts are not available from the dashboard service.' : undefined} />}
+    accountActions={onNavigate ? [{ label: 'View Profile', onClick: () => onNavigate('settings') }, { label: 'Settings', onClick: () => onNavigate('settings') }, { label: 'Private Chat', onClick: () => onNavigate('chat') }] : []}
+    menuClassName="av-admin-menu-toggle" themeClassName="av-admin-theme" accountClassName="av-admin-account" accountMenuClassName="av-admin-account-menu"
+    accountLabel="Admin account menu" />
 }

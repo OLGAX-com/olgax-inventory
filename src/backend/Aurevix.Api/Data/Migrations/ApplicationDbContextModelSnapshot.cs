@@ -3535,6 +3535,9 @@ namespace Aurevix.Api.Data.Migrations
                     b.Property<DateTimeOffset>("JoinedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long>("ClearedThroughSequence")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("LastReadSequence")
                         .HasColumnType("bigint");
 
