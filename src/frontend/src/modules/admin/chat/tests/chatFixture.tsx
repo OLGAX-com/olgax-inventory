@@ -38,10 +38,11 @@ const service: AdminPrivateChatService = {
 }
 export function ChatFixture() {
   const [theme, setTheme] = useState<DashboardTheme>('light')
+  const [mobileOpen, setMobileOpen] = useState(false)
   const [view, setView] = useState<AdminChatView>({ selectedId: 'demo-BranchStaff', search: '', drafts: {} })
-  return <DashboardLayout theme={theme} className="aurevix-admin av-admin-access av-admin-access--chat" contentId="admin-dashboard-content" onSkipToContent={() => document.getElementById('admin-dashboard-content')?.focus()}
-    sidebar={<AdminSidebar activePage="chat" assetTheme={theme} onNavigate={() => {}} onLogout={() => {}} />}
-    header={<AdminHeader user={user} theme={theme} assetTheme={theme} onThemeChange={setTheme} onLogout={() => {}} />}>
+  return <DashboardLayout sharedChrome theme={theme} className="aurevix-admin av-admin-access av-admin-access--chat" contentId="admin-dashboard-content" onSkipToContent={() => document.getElementById('admin-dashboard-content')?.focus()}
+    sidebar={<AdminSidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} activePage="chat" assetTheme={theme} onNavigate={() => {}} onLogout={() => {}} />}
+    header={<AdminHeader mobileOpen={mobileOpen} onMenuClick={() => setMobileOpen(value => !value)} user={user} theme={theme} assetTheme={theme} onThemeChange={setTheme} onLogout={() => {}} />}>
     <AdminPrivateChat service={service} view={view} onViewChange={setView} />
   </DashboardLayout>
 }

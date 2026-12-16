@@ -153,7 +153,7 @@ try {
   }
   await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1070,deviceScaleFactor:1,mobile:false})
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'),'a10-preserve-purchasing')
-  await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await login(); await waitFor('!!document.querySelector(".av-admin-nav")'); await reports()
+  await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await login(); await waitFor('!!document.querySelector(".av-admin-nav")'); await reports()
   assert.deepEqual(await kpis(),['1,284','38','12']); assert.doesNotMatch(await evaluate('document.querySelector(".av-report-low-stock-list").textContent'),/Fictional Report Branch/)
   await call('Page.reload'); await login(); await waitFor('!!document.querySelector(".av-report-charts")'); assert.deepEqual(await kpis(),['1,284','38','12'])
   assert.equal(api.length,0); assert.deepEqual(errors,[])

@@ -160,7 +160,7 @@ try {
     await saveDirtyName(); await screenshot('saved-responsive-' + width + '.png', false); await close()
   }
   await choose('Light')
-  await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('location.hash'), '')
   await login(); await waitFor('!!document.querySelector(".av-admin-nav")'); await openSettings()
   assert.deepEqual(await profileValues(), ['Demo Administrator', 'admin@example.test', '']); assert.deepEqual(await switchValues(), ['true', 'true', 'true', 'false'])

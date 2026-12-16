@@ -64,7 +64,7 @@ export function WarehouseStaffModule({
       onExpired={onExpired}
       onPasswordChanged={onPasswordChanged}
     >
-      <div className={`ws-shell ws-shell--${staffTheme}`}>
+      <div className={`portal-chrome portal-chrome--${staffTheme} ws-shell ws-shell--${staffTheme}`}>
         <WarehouseStaffSidebar
           page={currentPage}
           setPage={setCurrentPage}
@@ -80,7 +80,8 @@ export function WarehouseStaffModule({
             onThemeChange={changeThemeFromHeader}
             onLogout={onLogout}
             onNavigate={setCurrentPage}
-            onMenu={() => setMobileDrawerOpen(true)}
+            onMenu={() => setMobileDrawerOpen(value => !value)}
+            mobileOpen={mobileDrawerOpen}
           />
 
           <main className="ws-content">

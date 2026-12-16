@@ -8,7 +8,6 @@ import { StaffHomeView } from '../../branch-staff/pages/Home'
 import type { StaffPage } from '../../branch-staff/types/staffTypes'
 import { branchApi, SessionExpired, type Workspace } from './branchApi'
 import { BranchWorkflow } from './BranchWorkflow'
-import { BranchIcon } from '../components/BranchIcon'
 import { ManagerNotifications } from './ManagerNotifications'
 import { SharedPrivateChatPage } from '../../purchasing/chat/SharedPrivateChatPage'
 import { PasswordSettings } from './PasswordSettings'
@@ -34,8 +33,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
   const [data, setData] = useState<Workspace>(),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false),
-    [alerts, setAlerts] = useState(false)
+  const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const expired = useRef(onExpired)
   useEffect(() => {
@@ -94,7 +92,6 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
     setPage(p)
     setError('')
     setNotice('')
-    setAlerts(false)
   }
   const header = {
     username: session.user.username,
@@ -105,6 +102,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
     onLogout,
     onNavigate: nav,
     onMenuClick: () => setMobile(true),
+    mobileOpen: mobile,
     branchName: data?.member.name ?? 'Branch workspace',
   }
   const issues =
@@ -116,39 +114,9 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
           (e.reviewedUtc ?? e.createdUtc) > data.member.notificationsReadUtc)
     ) ?? []
   const low = data?.stocks.filter((s) => s.quantity <= s.threshold) ?? []
-  const notifications = (
-    <div className="bm-action-anchor">
-      <button
-        aria-label="Branch notifications"
-        aria-expanded={alerts}
-        onClick={() => setAlerts(!alerts)}
-      >
-        <BranchIcon name="bell" />
-        {issues.length + low.length}
-      </button>
-      {alerts && (
-        <section className="bm-popover branch-alerts">
-          <strong>Notifications</strong>
-          {issues.length > 0 && (
-            <button onClick={() => void save('notifications/read', 'PUT', {})}>
-              Mark activity read
-            </button>
-          )}
-          {!issues.length && !low.length && <p>No pending alerts.</p>}
-          {issues.map((e) => (
-            <p key={e.id}>
-              {e.kind} · {e.note}
-            </p>
-          ))}
-          {low.map((s) => (
-            <p key={s.skuId}>
-              {data?.catalog.find((i) => i.id === s.skuId)?.name} · {s.quantity} on hand
-            </p>
-          ))}
-        </section>
-      )}
-    </div>
-  )
+  const notifications = <ManagerNotifications key={page} data={data} issues={issues} low={low} busy={busy}
+    read={() => void save('notifications/read', 'PUT', {})} onChat={() => nav('chat')}
+    deliveryPreview={manager && data && Preview ? <Suspense fallback={null}><Preview page="notifications"/></Suspense> : null} />
   const today = new Date().toISOString().slice(0, 10)
   const mine =
     data?.entries.filter((e) => e.actorId === session.user.id && e.createdUtc.startsWith(today)) ??
@@ -240,7 +208,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
     </>
   )
   return manager ? (
-    <div className={'bm-shell bm-real-manager bm-shell--' + theme}>
+    <div className={`portal-chrome portal-chrome--${theme} bm-shell bm-real-manager bm-shell--${theme}`}>
       <BranchSidebar
         activePage={page}
         onNavigate={nav}
@@ -249,14 +217,12 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
         onMobileClose={() => setMobile(false)}
       />
       <div className="bm-workspace">
-        <BranchHeader {...header} notifications={<ManagerNotifications key={page} data={data} issues={issues} low={low} theme={theme} busy={busy}
-          deliveryPreview={data && Preview ? <Suspense fallback={null}><Preview page="notifications"/></Suspense> : null}
-          read={()=>void save('notifications/read','PUT',{})}/>}/>
+        <BranchHeader {...header} notifications={notifications}/>
         <main className="bm-main">{content}</main>
       </div>
     </div>
   ) : (
-    <div className={'bs-shell bs-shell--' + theme}>
+    <div className={`portal-chrome portal-chrome--${theme} bs-shell bs-shell--${theme}`}>
       <StaffSidebar
         page={page as StaffPage}
         setPage={nav}

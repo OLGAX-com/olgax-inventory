@@ -6,6 +6,7 @@ The public entry point is `src/frontend/src/modules/shared/index.ts`. Shared pag
 
 ```text
 src/frontend/src/modules/shared/
+  navigation/ SharedSidebar.tsx, SharedTopbar.tsx, SharedNotifications.tsx, SharedSupport.tsx, PortalIcon.tsx, usePortalPageSearch.ts, navigation.css
   chat/       ChatPage.tsx, types.ts, chat.css
   profile/    ProfilePage.tsx, ReadOnlyDetailsGrid.tsx, types.ts
   settings/   SettingsPage.tsx, ChangePassword.tsx, AppearanceOptions.tsx, types.ts
@@ -13,7 +14,63 @@ src/frontend/src/modules/shared/
   index.ts
 ```
 
-Use existing role shell/navigation and shared pages inside its content area. Shared styling maps the existing Branch, Branch Staff, Warehouse, Warehouse Staff, Purchasing, Supplier and Admin theme tokens at the page root. It does not change their business dashboards.
+Use the shared navigation components within the existing role shell and shared pages inside its content area. Shared styling maps existing role theme tokens at the page root. Business dashboard pages remain role-owned.
+
+## Shared sidebar and topbar
+
+Admin, Branch Manager, Branch Staff, Warehouse Manager, Warehouse Staff, Supplier and Purchasing Manager now use the same `SharedSidebar`, `SharedTopbar`, `SharedNotifications` and `SharedSupport` in their existing Demo and Real workspaces. The existing route and permission adapters remain responsible for which screens are exposed; loading/error states remain role-owned. Warehouse Staff retains all nine existing pages and its existing warehouse service.
+
+The shared navigation establishes a 248px desktop sidebar, common branding, active-page styling, responsive drawer at 900px and below, theme controls, account menu, logout and shared chat unread badge. The topbar uses caller-provided search and notification adapters. All seven roles support page search. Warehouse Manager and Warehouse Staff retain their authorized inventory lookup; Purchasing and Supplier page suggestions supplement their existing business-list search behavior. Purchasing uses page-only search on screens without list filtering. The shared header displays the signed-in username and role; a saved display name and avatar remain available without overriding the login identity. Admin now displays active low-stock alerts from its authorized dashboard summary and unread private chat messages. Purchasing uses its existing authorized Supplier portal inbox and unread private chat messages in Real Mode; its Demo inbox stays fictional. Purchasing uses the shared drawer instead of its previous mobile bottom navigation.
+
+For another role, supply its own typed menu items and callbacks, rather than modifying the shared components to hard-code role-specific pages:
+
+```tsx
+import { SharedSidebar, SharedTopbar, usePortalPageSearch } from '../shared'
+import type { PortalNavigationItem } from '../shared'
+
+// Within the existing role shell:
+const items: PortalNavigationItem<Page>[] = [
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+]
+const search = usePortalPageSearch(items, navigate, 'Search pages')
+
+return <div className={`portal-chrome portal-chrome--${theme}`}>
+  <SharedSidebar role={roleLabel} items={items} activePage={page}
+    onNavigate={navigate} onLogout={logout}
+    mobileOpen={menuOpen} onMobileClose={() => setMenuOpen(false)} />
+  <div className="portal-main">
+    <SharedTopbar title={roleLabel} role={roleLabel} username={username}
+      theme={theme} onThemeChange={changeTheme} search={search}
+      onMenuClick={() => setMenuOpen(true)} mobileOpen={menuOpen}
+      onLogout={logout} />
+    {/* Existing role-specific screens */}
+  </div>
+</div>
+```
+
+Pass a `SharedNotifications` adapter through `notifications`, identity-derived account information through `username` / `displayName`, and supported profile/settings actions through `accountActions`. The shared chrome grants no permissions and makes no new API requests of its own; the Purchasing role adapter reads its existing authorized Supplier portal endpoint, and the shared chat provider supplies the existing unread count. It requires no schema migration or new credentials.
+
+To run the seven-role navigation regression, start the frontend in Demo Mode and then run from `src/frontend`:
+
+```sh
+# Terminal 1
+VITE_APP_MODE=demo npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+# Terminal 2 (requires Playwright-compatible Chromium)
+node tests/shared-navigation.browser.mjs
+```
+
+Optionally set `AUREVIX_BROWSER_PATH` to a compatible Chromium executable and `AUREVIX_SCREENSHOT_DIR` to an output directory. The test checks all 57 role navigation entries, responsive sidebar, theme, account/logout, page-search, notifications, working support dialogs and profile-menu navigation for each role, and asserts that Demo Mode does not call the backend.
+
+
+### Shared controls follow-up
+
+- `SharedNotifications` owns the uniform red badge, accessible popover, empty/loading messages, theme colors and mobile sizing. It distinguishes unread records, active operational alerts and read-only updates in the footer; the badge also includes unread private chat messages. It does not invent a read/dismiss API.
+- Branch Manager and Branch Staff reuse the existing activity read endpoint in Real Mode; unresolved stock alerts remain active. Their demo read and dismissal state stays browser-local. Warehouse uses its current provider read/dismiss callbacks. Supplier uses its existing event dismissal endpoint and event read flags, retaining its notification preference. Purchasing demo inbox remains read-only. Admin Real Mode shows active low-stock alerts. Purchasing Real Mode shows incoming non-dismissed Supplier portal events as read-only updates (no buyer read/dismiss endpoint exists); the data refreshes on opening the bell. Neither fabricates a persisted notification inbox.
+- The bell includes private chat unread counts from the existing authenticated chat provider. Open Chat navigates to the authorized role's chat page, which updates the read cursor through the existing API.
+- `SharedSupport` opens a native help dialog and offers Open Chat when the role already has an enabled chat route. It creates no helpdesk ticket, exposes no invented contact details, and works in Demo Mode without API access.
+- Each role's account dropdown displays the authenticated username and role and links to View Profile, Settings, Private Chat and Logout where those routes are available. Admin uses the existing combined profile/settings page. Purchasing Real Mode uses its existing P10 combined preferences/read-only identity route; no identity editing or password API is added. Demo reset remains a Purchasing-only action. No action is exposed when the corresponding route is unavailable.
+- Existing business permission checks, notification preferences, schemas, routes and API authentication are unchanged. Unavailable feeds explicitly report their status instead of supplying fictional data.
 
 ## Actual route integration
 
@@ -33,12 +90,12 @@ Use existing role shell/navigation and shared pages inside its content area. Sha
 
 | Role | Chat | Profile | Settings | Password | Outstanding |
 |---|---|---|---|---|---|
-| Admin | Demo UI; shared REST API available but not wired to Admin route | Existing account settings service (combined) | Existing account service; Real notifications unavailable | Existing Admin service/dialog | Owner-coordinated shared chat UI adapter and notification preferences |
+| Admin | Demo UI; shared REST API available but not wired to Admin route | Existing account settings service (combined) | Existing account service; persisted Real notification preferences unavailable | Existing Admin service/dialog | Owner-coordinated shared chat UI adapter and notification preferences |
 | Branch Manager | Branch workspace messages | Personal details and manager-only employment | Branch settings | `/api/branch/me/change-password` | HR record population and live end-to-end regression |
 | Branch Staff | Branch workspace messages | Branch personal details | Branch settings | `/api/auth/change-password` | Live end-to-end regression |
 | Warehouse Manager | Shared private API | Identity and warehouse profile | Account preferences and email verification | Shared auth | Per-user notification receipts require a persistence decision |
 | Warehouse Staff | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
-| Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
+| Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences and read-only signed-in identity; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
 | Supplier | REAL order messages and local Demo messages | Identity-linked Supplier profile | Supplier portal settings | Shared account security | Shared private-chat UI adapter |
 
 The shared chat REST API enforces active-user eligibility and conversation membership on the server. It uses Identity display names for directory results. Supplier profiles link to Identity, and Supplier order messages remain in the Supplier portal.

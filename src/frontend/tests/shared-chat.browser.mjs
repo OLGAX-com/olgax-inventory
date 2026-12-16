@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 const roles = ['Admin', 'Supplier', 'BranchManager', 'BranchStaff', 'WarehouseManager', 'WarehouseStaff', 'PurchasingManager']
 const browser = await chromium.launch({
   headless: true,
+  ...(process.env.AUREVIX_BROWSER_ARGS ? { args: JSON.parse(process.env.AUREVIX_BROWSER_ARGS) } : {}),
   ...(process.env.AUREVIX_BROWSER_PATH ? { executablePath: process.env.AUREVIX_BROWSER_PATH } : {}),
 })
 
@@ -72,6 +73,16 @@ async function checkPortal(role) {
         }
         return route.fulfill({ json: { messages: sent ? [incoming, { ...incoming, id: 'reply', sequence: 2, isMine: true, body: sent }] : [incoming], hasMore: false } })
       }
+      if (path === '/api/purchasing/supplier-portal') {
+        assert.equal(request.headers().authorization, 'Bearer browser-fixture-token')
+        return route.fulfill({ json: {
+          profile, orders: [], proposals: [], contacts: [], drafts: [],
+          events: [{ id: 'supplier-response', incoming: true, dismissed: false, read: false,
+            kind: 'Purchase order', reference: 'PO-FIXTURE', status: 'Accepted', text: 'Supplier accepted the order', at: '2026-12-16T10:00:00Z' },
+            { id: 'outgoing', incoming: false, dismissed: false, read: false,
+              kind: 'Purchase order', reference: 'OUTGOING-FIXTURE', status: 'Issued', text: 'Outgoing update', at: '2026-12-16T10:00:00Z' }],
+        } })
+      }
       if (path === '/api/supplier/workspace') return route.fulfill({ json: {
         profile, orders: [], proposals: [], contacts: [], events: [], drafts: null,
       } })
@@ -89,11 +100,34 @@ async function checkPortal(role) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     const nav = page.getByRole('navigation').getByRole('button', { name: /^Chat(?:\s|$)/ }).filter({ visible: true })
     await nav.locator('.sp-chat-nav-unread').waitFor()
-    await nav.click()
+    if (role !== 'WarehouseStaff') {
+      const bell = page.locator('.portal-bell')
+      await bell.locator('.portal-bell-count').waitFor()
+      await bell.click()
+      const panel = page.locator('.portal-notification-panel')
+      await panel.getByText('Unread chat messages', { exact: true }).waitFor()
+      assert.match(await panel.innerText(), /1 unread message/)
+      if (role === 'PurchasingManager') {
+        await panel.getByText('Purchase order PO-FIXTURE', { exact: true }).waitFor()
+        assert.equal(await panel.getByText('Purchase order OUTGOING-FIXTURE', { exact: true }).count(), 0)
+        assert.equal(await panel.locator('.portal-notification-dismiss').count(), 0)
+      }
+      await panel.getByRole('button', { name: 'Open Chat' }).click()
+      await panel.waitFor({ state: 'hidden' })
+    } else await nav.click()
     const chat = page.getByRole('region', { name: 'Private chat' })
     await chat.locator('.sp-chat-history').getByText(message, { exact: true }).waitFor()
     assert.equal(read, true)
     await nav.locator('.sp-chat-nav-unread').waitFor({ state: 'detached' })
+    if (role !== 'WarehouseStaff') {
+      await page.locator('.portal-bell').click()
+      const panel = page.locator('.portal-notification-panel')
+      await panel.waitFor()
+      assert.equal(await panel.getByText('Unread chat messages', { exact: true }).count(), 0)
+      await page.keyboard.press('Escape')
+      await panel.waitFor({ state: 'hidden' })
+    }
+
     await chat.getByRole('button', { name: /New Private Chat/ }).click()
     const dialog = chat.getByRole('dialog')
     await dialog.getByPlaceholder('Search username or display name...').fill('Private Peer')
@@ -188,7 +222,10 @@ try {
   if (process.env.AUREVIX_CHAT_TEST_API) {
     await checkLiveExchange()
   } else {
-    const results = await Promise.allSettled(roles.map(checkPortal))
+    const results = []
+    if (process.env.AUREVIX_BROWSER_SEQUENTIAL === '1') {
+      for (const role of roles) results.push((await Promise.allSettled([checkPortal(role)]))[0])
+    } else results.push(...await Promise.allSettled(roles.map(checkPortal)))
     const failures = results.flatMap((result, index) => result.status === 'rejected'
       ? [roles[index] + ' ' + String(result.reason).split('\n').slice(0, 6).join('\n')] : [])
     if (failures.length) throw new AggregateError(failures)
