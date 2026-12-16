@@ -104,7 +104,7 @@ export function deriveStaffKpiInputs(
   const availableSkus = products.filter((p) => p.stock > 0 && p.status !== 'Quarantined').length
   const totalUnits = products.reduce((acc, p) => acc + p.stock, 0)
 
-  const scannedQty = activities.reduce((acc, a) => acc + a.qty, 0)
+  const scannedQty = activities.reduce((acc, a) => acc + (a.qty ?? 0), 0)
   const totalCountedItems = Math.max(100, totalUnits + scannedQty)
   const flaggedUnits = exceptions.reduce((acc, e) => acc + e.qty, 0)
   const accuratelyCountedItems = Math.max(0, totalCountedItems - Math.round(flaggedUnits * 0.5))

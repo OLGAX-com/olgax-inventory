@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { WarehouseStaffContext } from './warehouseStaffStore'
 import {
-  warehouseService,
   type SopChecklistItemApi,
   type WarehouseFullWorkspaceApi,
-  type WarehouseOverviewApi,
+  type warehouseService,
   type WarehouseShelfLocationApi,
   type WarehouseSummaryApi,
   type WarehouseZoneApi,
@@ -30,6 +29,9 @@ export type WarehouseSopDepartmentScore = {
   department: string
   symbol: string
   score: string
+  maxScore?: string
+  deductions?: number
+  restored?: number
   status: string
   movement: string
   zones: string
@@ -37,6 +39,8 @@ export type WarehouseSopDepartmentScore = {
 }
 
 export type WarehouseProduct = {
+  version?: number
+  zoneCode?: string
   sku: string
   name: string
   category: string
@@ -67,23 +71,24 @@ export type WarehouseActivity = {
   product: string
   sku: string
   action: string
-  qty: number
+  qty?: number
   location: string
   time: string
-  status: 'Scanned' | 'Put Away' | 'Flagged' | 'Verified' | 'Received'
+  status: 'Scanned' | 'Put Away' | 'Flagged' | 'Verified' | 'Received' | 'Recorded'
 }
 
 export type WarehouseException = {
   id: string
   sku: string
   product: string
-  type: 'Damaged' | 'Expired' | 'Near Expiry'
+  type: string
   source: 'Supplier arrival' | 'Stored stock'
   qty: number
   batch: string
   date: string
   status: 'Pending Review' | 'Task Issued' | 'Awaiting Action' | 'Resolved'
   note: string
+  actionRequired?: string
   supplier?: string
   expiryDate?: string
   location?: string
@@ -852,7 +857,22 @@ function loadStorage<T>(key: string, fallback: T): T {
   return fallback
 }
 
+type WarehouseApi = typeof warehouseService
+
+export type StaffOperations = Pick<WarehouseFullWorkspaceApi,
+  'pickingTasks' | 'adjustments' | 'goodsReceipts' | 'replenishments' | 'inboundPurchaseOrders'> & {
+  startPicking: (code: string) => Promise<boolean>
+  confirmPicked: (code: string, qty: number, barcode: string) => Promise<boolean>
+  discrepancy: (code: string, note: string) => Promise<boolean>
+  startPacking: (code: string) => Promise<boolean>
+  completePacking: (code: string) => Promise<boolean>
+  adjust: (input: Parameters<WarehouseApi['createAdjustment']>[1]) => Promise<boolean>
+  receive: (input: Parameters<WarehouseApi['receiveInboundGoods']>[1]) => Promise<boolean>
+}
+
 export type WarehouseStaffStore = {
+  live?: StaffOperations
+  accountActive?: boolean
   products: WarehouseProduct[]
   zones: WarehouseZoneApi[]
   shelfLocations: WarehouseShelfLocationApi[]
@@ -875,318 +895,71 @@ export type WarehouseStaffStore = {
   sopFindings: WarehouseSopFinding[]
   sopChecklist: SopChecklistItemApi[]
   refreshStaffWarehouse: () => Promise<void>
-  markNotificationsAllRead: () => Promise<void>
-  dismissNotification: (id: string) => Promise<void>
-  updateStock: (sku: string, newQty: number, destBin?: string) => Promise<void> | void
-  toggleTask: (id: string) => void
-  acknowledgeInstruction: (id: string) => void
-  confirmRelocation: (id: string) => void
-  addException: (ex: Omit<WarehouseException, 'id' | 'date' | 'status'>) => string
+  markNotificationsAllRead: () => void | Promise<boolean>
+  dismissNotification: (id: string) => void | Promise<boolean>
+  updateStock: (sku: string, newQty: number, destBin?: string, version?: number) => Promise<boolean | void> | void
+  toggleTask: (id: string) => void | Promise<boolean>
+  acknowledgeInstruction: (id: string) => void | Promise<boolean>
+  confirmRelocation: (id: string) => void | Promise<boolean>
+  addException: (ex: Omit<WarehouseException, 'id' | 'date' | 'status'>) => string | Promise<string>
   updateProfile: (draft: WarehouseStaffProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   sendChatMessage: (chatId: string, body: string) => void
   startNewChat: (name: string, username: string, role: string) => string
-  submitSopEvidence: (findingId: string, note: string) => void
-  acknowledgeSopFinding: (findingId: string) => void
-  toggleSopChecklist: (code: string) => Promise<void>
+  submitSopEvidence: (findingId: string, note: string) => void | Promise<boolean>
+  acknowledgeSopFinding: (findingId: string) => void | Promise<boolean>
+  toggleSopChecklist: (code: string) => Promise<boolean | void>
 }
 
 
 
-function mapStaffProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
-  return overview.inventory.map((i) => ({
-    sku: i.sku,
-    name: i.name,
-    category: i.category,
-    barcode: i.barcode,
-    supplier: i.supplier,
-    stock: i.stockQty,
-    batch: i.batchNumber,
-    expiry: i.expiryDate,
-    price: i.unitPriceFormatted,
-    zone: i.zoneName.split('·')[0].trim(),
-    rack: i.rack,
-    bin: i.bin,
-    zoneEmoji: i.zoneEmoji,
-    status: i.staffStorageStatus,
-  }))
-}
-
-function mapStaffActivities(overview: WarehouseOverviewApi): WarehouseActivity[] {
-  return overview.recentLogs.map((l) => ({
-    id: l.id,
-    product: l.detail,
-    sku: l.reference,
-    action: l.type,
-    qty: 1,
-    location: l.location,
-    time: new Date(l.createdAtUtc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    status:
-      l.type === 'Exception'
-        ? 'Flagged'
-        : l.type === 'Relocation'
-        ? 'Put Away'
-        : 'Received',
-  }))
-}
-
-export function WarehouseStaffProvider({
-  username,
-  authToken,
-  onThemeSync,
-  onPasswordChanged,
-  onExpired,
-  children,
-}: {
-  username: string
-  authToken?: string
-  onThemeSync?: (theme: 'light' | 'dark') => void
-  onPasswordChanged?: () => void
-  onExpired?: () => void
-  children: ReactNode
-}) {
-  const isRealMode = Boolean(authToken)
+export function WarehouseStaffProvider({ username, children }: { username: string; children: ReactNode }) {
+  const isRealMode = false
   const prefix = `aurevix-warehouse-staff-v1-${username}-`
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
 
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'products', initialProducts)
+    loadStorage(prefix + 'products', initialProducts)
   )
-  const [zones, setZones] = useState<WarehouseZoneApi[]>([])
-  const [shelfLocations, setShelfLocations] = useState<WarehouseShelfLocationApi[]>([])
-  const [realSummary, setRealSummary] = useState<WarehouseSummaryApi | null>(null)
-  const [syncLoading, setSyncLoading] = useState<boolean>(isRealMode)
-  const [syncError, setSyncError] = useState<string>('')
+  const [zones] = useState<WarehouseZoneApi[]>([])
+  const [shelfLocations] = useState<WarehouseShelfLocationApi[]>([])
+  const [realSummary] = useState<WarehouseSummaryApi | null>(null)
+  const [syncLoading] = useState<boolean>(isRealMode)
+  const [syncError] = useState<string>('')
   const [tasks, setTasks] = useState<WarehouseTask[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'tasks', initialTasks)
+    loadStorage(prefix + 'tasks', initialTasks)
   )
   const [activities, setActivities] = useState<WarehouseActivity[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'activities', initialActivities)
+    loadStorage(prefix + 'activities', initialActivities)
   )
   const [managerInstructions, setManagerInstructions] = useState<ManagerInstruction[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'instructions', initialManagerInstructions)
+    loadStorage(prefix + 'instructions', initialManagerInstructions)
   )
   const [relocationTasks, setRelocationTasks] = useState<RelocationTask[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'relocations', initialRelocationTasks)
+    loadStorage(prefix + 'relocations', initialRelocationTasks)
   )
   const [exceptions, setExceptions] = useState<WarehouseException[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'exceptions', initialExceptions)
+    loadStorage(prefix + 'exceptions', initialExceptions)
   )
   const [chats, setChats] = useState<WarehouseChat[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'chats', initialChats)
+    loadStorage(prefix + 'chats', initialChats)
   )
-  const [profile, setProfile] = useState<WarehouseStaffProfile>(() => {
-    if (!isRealMode) return loadStorage(prefix + 'profile', initialProfile)
-    const parts = username
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    const firstName = parts[0] || username
-    const lastName = parts.slice(1).join(' ')
-    const displayName = parts.length > 0 ? parts.join(' ') : username
-    return {
-      ...initialProfile,
-      firstName,
-      middleName: '',
-      lastName,
-      displayName,
-      email: `${username}@aurevix.com`,
-    }
-  })
+  const [profile, setProfile] = useState<WarehouseStaffProfile>(() => loadStorage(prefix + 'profile', initialProfile))
   const [notifications, setNotifications] = useState<WarehouseNotification[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'notifications', initialNotifications)
+    loadStorage(prefix + 'notifications', initialNotifications)
   )
-  const [sopScorecards, setSopScorecards] = useState<WarehouseSopDepartmentScore[]>(() =>
-    isRealMode ? [] : initialSopScorecards
+  const [sopScorecards] = useState<WarehouseSopDepartmentScore[]>(() =>
+    initialSopScorecards
   )
   const [sopFindings, setSopFindings] = useState<WarehouseSopFinding[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'sop-findings', initialSopFindings)
+    loadStorage(prefix + 'sop-findings', initialSopFindings)
   )
   const [sopChecklist, setSopChecklist] = useState<SopChecklistItemApi[]>([])
 
-  const applyStaffOverview = useCallback((overview: WarehouseOverviewApi) => {
-    setRealSummary(overview.summary)
-    setZones(overview.zones)
-    setShelfLocations(overview.shelfLocations)
-    setProducts(mapStaffProducts(overview))
-    setActivities(mapStaffActivities(overview))
-  }, [])
-
-  const applyStaffFullWorkspace = useCallback((ws: WarehouseFullWorkspaceApi) => {
-    applyStaffOverview(ws.overview)
-    setTasks(ws.staffTasks)
-    setManagerInstructions(ws.instructions)
-    setRelocationTasks(
-      ws.relocationTasks.map((r) => ({
-        id: r.id,
-        sku: r.sku,
-        product: r.product,
-        title: r.title,
-        sourceLocation: r.sourceLocation,
-        destLocation: r.destLocation,
-        qty: r.qty,
-        batch: r.batch,
-        status: r.status,
-        priorityTone: r.priorityTone,
-      }))
-    )
-    setExceptions(
-      ws.exceptions.map((e) => ({
-        id: e.id,
-        sku: e.sku,
-        product: e.product,
-        type: (e.type === 'Damaged' || e.type === 'Expired' || e.type === 'Near Expiry')
-          ? e.type
-          : e.type.toLowerCase().includes('expir')
-          ? 'Near Expiry'
-          : 'Damaged',
-        source: e.source,
-        qty: e.qty,
-        batch: e.batch,
-        date: e.reportedDate,
-        status: e.staffStatus,
-        note: e.notes,
-        supplier: e.supplier,
-        expiryDate: e.expiryDate,
-        location: e.zone,
-      }))
-    )
-    setChats(
-      ws.conversations.map((c) => ({
-        id: c.id,
-        name: c.name,
-        username: c.username,
-        role: c.role,
-        initials: c.initials,
-        snippet: c.snippet,
-        messages: c.messages.map((m) => ({
-          id: m.id,
-          from: m.from,
-          body: m.body,
-          time: m.time,
-        })),
-      }))
-    )
-    setNotifications(
-      ws.notifications.map((n) => ({
-        id: n.id,
-        title: n.title,
-        detail: n.detail,
-        time: n.time,
-        categoryAccent: n.categoryAccent,
-        symbol: n.symbol,
-        read: n.read,
-      }))
-    )
-    setSopScorecards(
-      ws.sopScorecards.map((s) => ({
-        department: s.department,
-        symbol: s.symbol,
-        score: s.score,
-        status: s.status,
-        movement: s.movement,
-        zones: s.zones,
-        focus: s.keyFocus,
-      }))
-    )
-    setSopFindings(
-      ws.sopFindings.map((f) => ({
-        id: f.id,
-        title: f.title,
-        reference: f.criterion,
-        department: f.department,
-        zone: f.zone,
-        points: f.points,
-        status: f.staffStatus,
-        actionLabel: f.actionLabel,
-        evidenceNote: f.evidenceNote,
-        evidenceSubmittedAt: f.evidenceSubmittedAt,
-        containmentAction: f.containmentAction,
-      }))
-    )
-    setSopChecklist(ws.sopChecklist ?? [])
-    setProfile({
-      firstName: ws.profile.firstName,
-      middleName: ws.profile.middleName,
-      lastName: ws.profile.lastName,
-      displayName: ws.profile.displayName,
-      birth: ws.profile.birth,
-      nic: ws.profile.nic,
-      gender: ws.profile.gender,
-      homeTown: ws.profile.homeTown,
-      age: ws.profile.age,
-      email: ws.profile.email,
-      mobile: ws.profile.phone,
-      address: ws.profile.address,
-      city: ws.profile.city,
-      province: ws.profile.province,
-      photo: ws.profile.photo,
-      employeeId: ws.profile.employeeId,
-      facility: ws.profile.facility,
-      shift: ws.profile.shiftHours,
-      assignedZones: ws.profile.assignedZones,
-      joinedDate: ws.profile.joinedDate,
-    })
-    setNotificationsEnabled(ws.profile.notificationsEnabled ?? true)
-    if (onThemeSync && (ws.profile.themePreference === 'light' || ws.profile.themePreference === 'dark')) {
-      onThemeSync(ws.profile.themePreference)
-    }
-  }, [applyStaffOverview, onThemeSync])
-
-  const refreshStaffWarehouse = useCallback(async () => {
-    if (!authToken) return
-    setSyncLoading(true)
-    setSyncError('')
-    try {
-      const ws = await warehouseService.getFullWorkspace(authToken)
-      applyStaffFullWorkspace(ws)
-    } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Unable to load warehouse staff workspace.')
-    } finally {
-      setSyncLoading(false)
-    }
-  }, [authToken, applyStaffFullWorkspace])
-
+  const refreshStaffWarehouse = useCallback(async () => {}, [])
   useEffect(() => {
-    if (!authToken) return
-    let cancelled = false
-    warehouseService
-      .getFullWorkspace(authToken)
-      .then((ws) => {
-        if (!cancelled) {
-          applyStaffFullWorkspace(ws)
-          setSyncError('')
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSyncError(err instanceof Error ? err.message : 'Unable to load warehouse staff workspace.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setSyncLoading(false)
-        }
-      })
-    const intervalId = window.setInterval(() => {
-      if (cancelled || document.visibilityState !== 'visible') return
-      void warehouseService
-        .getFullWorkspace(authToken)
-        .then((ws) => {
-          if (!cancelled) applyStaffFullWorkspace(ws)
-        })
-        .catch(() => { /* Silent background sync retry on next tick */ })
-    }, 15000)
-    return () => {
-      cancelled = true
-      window.clearInterval(intervalId)
-    }
-  }, [authToken, applyStaffFullWorkspace])
-
-  useEffect(() => {
-    if (isRealMode) return
     try {
       window.localStorage.setItem(prefix + 'products', JSON.stringify(products))
       window.localStorage.setItem(prefix + 'tasks', JSON.stringify(tasks))
@@ -1201,7 +974,7 @@ export function WarehouseStaffProvider({
     } catch {
       /* optional storage */
     }
-  }, [isRealMode, prefix, products, tasks, activities, managerInstructions, relocationTasks, exceptions, chats, profile, notifications, sopFindings])
+  }, [prefix, products, tasks, activities, managerInstructions, relocationTasks, exceptions, chats, profile, notifications, sopFindings])
 
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications])
 
@@ -1229,33 +1002,13 @@ export function WarehouseStaffProvider({
       sopFindings,
       sopChecklist,
       refreshStaffWarehouse,
-      async markNotificationsAllRead() {
-        if (authToken) {
-          await warehouseService.readAllNotifications(authToken)
-          await refreshStaffWarehouse()
-          return
-        }
+      markNotificationsAllRead() {
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
       },
-      async dismissNotification(id: string) {
-        if (authToken) {
-          await warehouseService.dismissNotification(authToken, id)
-          await refreshStaffWarehouse()
-          return
-        }
+      dismissNotification(id: string) {
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
       async updateStock(sku: string, newQty: number, destBin?: string) {
-        if (authToken) {
-          await warehouseService.updateStock(authToken, sku, {
-            stockQty: newQty,
-            bin: destBin,
-            staffStorageStatus: 'Stored',
-            reason: 'Staff scan & putaway update',
-          })
-          await refreshStaffWarehouse()
-          return
-        }
         setProducts((prev) =>
           prev.map((p) => {
             if (p.sku === sku) {
@@ -1288,10 +1041,6 @@ export function WarehouseStaffProvider({
         }
       },
       toggleTask(id: string) {
-        if (authToken) {
-          void warehouseService.toggleStaffTask(authToken, id).then(() => refreshStaffWarehouse())
-          return
-        }
         setTasks((prev) =>
           prev.map((t) => {
             if (t.id === id) {
@@ -1307,19 +1056,11 @@ export function WarehouseStaffProvider({
         )
       },
       acknowledgeInstruction(id: string) {
-        if (authToken) {
-          void warehouseService.acknowledgeInstruction(authToken, id).then(() => refreshStaffWarehouse())
-          return
-        }
         setManagerInstructions((prev) =>
           prev.map((inst) => (inst.id === id ? { ...inst, acknowledged: true } : inst))
         )
       },
       confirmRelocation(id: string) {
-        if (authToken) {
-          void warehouseService.confirmRelocation(authToken, id).then(() => refreshStaffWarehouse())
-          return
-        }
         setRelocationTasks((prev) =>
           prev.map((req) => (req.id === id ? { ...req, status: 'Completed' } : req))
         )
@@ -1351,24 +1092,6 @@ export function WarehouseStaffProvider({
           status: 'Pending Review',
         }
         setExceptions((prev) => [newRecord, ...prev])
-        if (authToken) {
-          void warehouseService
-            .createException(authToken, {
-              sku: ex.sku,
-              product: ex.product,
-              type: ex.type,
-              source: ex.source,
-              severity: ex.type === 'Expired' ? 'High' : 'Medium',
-              qty: ex.qty,
-              batch: ex.batch,
-              note: ex.note,
-              supplier: ex.supplier,
-              expiryDate: ex.expiryDate,
-              location: ex.location,
-            })
-            .then(() => refreshStaffWarehouse())
-          return id
-        }
         setActivities((prev) => [
           {
             id: `act-${Date.now()}`,
@@ -1385,56 +1108,15 @@ export function WarehouseStaffProvider({
         return id
       },
       async updateProfile(draft) {
-        if (authToken) {
-          await warehouseService.updateProfile(authToken, {
-            firstName: draft.firstName,
-            middleName: draft.middleName,
-            lastName: draft.lastName,
-            displayName: draft.displayName || `${draft.firstName} ${draft.lastName}`.trim(),
-            email: draft.email,
-            phone: draft.mobile,
-            address: draft.address,
-            city: draft.city,
-            province: draft.province,
-            birth: draft.birth,
-            nic: draft.nic,
-            gender: draft.gender,
-            homeTown: draft.homeTown,
-            age: draft.age,
-            photo: draft.photo,
-          })
-          setProfile(draft)
-          await refreshStaffWarehouse()
-          return
-        }
         setProfile(draft)
       },
       async updatePreferences(prefs) {
         if (typeof prefs.notificationsEnabled === 'boolean') {
           setNotificationsEnabled(prefs.notificationsEnabled)
         }
-        if (authToken) {
-          const updated = await warehouseService.updatePreferences(authToken, prefs)
-          setNotificationsEnabled(updated.notificationsEnabled ?? true)
-        }
       },
-      async changePassword(currentPassword, newPassword) {
-        if (!authToken) {
-          throw new Error('Demo mode cannot change login credentials. No password was verified or changed.')
-        }
-        const status = await warehouseService.changePassword(authToken, currentPassword, newPassword)
-        if (status === 'unauthorized') {
-          onExpired?.()
-          throw new Error('Your session expired. Sign in again.')
-        }
-        if (onPasswordChanged) onPasswordChanged()
-        else onExpired?.()
-      },
+      async changePassword() { throw new Error('Password changes require a real account.') },
       sendChatMessage(chatId: string, body: string) {
-        if (authToken) {
-          void warehouseService.sendChatMessage(authToken, chatId, body).then(() => refreshStaffWarehouse())
-          return
-        }
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setChats((prev) =>
           prev.map((c) => {
@@ -1460,9 +1142,6 @@ export function WarehouseStaffProvider({
         const existing = chats.find((c) => c.id === id || c.username.toLowerCase() === username.toLowerCase())
         if (existing) {
           return existing.id
-        }
-        if (authToken) {
-          void warehouseService.startChat(authToken, { name, username, role }).then(() => refreshStaffWarehouse())
         }
         const initials = name
           .split(' ')
@@ -1490,10 +1169,6 @@ export function WarehouseStaffProvider({
         return id
       },
       submitSopEvidence(findingId: string, note: string) {
-        if (authToken) {
-          void warehouseService.submitSopEvidence(authToken, findingId, note).then(() => refreshStaffWarehouse())
-          return
-        }
         const timeStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ', ' +
           new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setSopFindings((prev) =>
@@ -1528,10 +1203,6 @@ export function WarehouseStaffProvider({
         }
       },
       acknowledgeSopFinding(findingId: string) {
-        if (authToken) {
-          void warehouseService.acknowledgeSopFinding(authToken, findingId).then(() => refreshStaffWarehouse())
-          return
-        }
         setSopFindings((prev) =>
           prev.map((f) => {
             if (f.id === findingId && (f.status === 'Critical' || f.status === 'Warning')) {
@@ -1545,11 +1216,6 @@ export function WarehouseStaffProvider({
         )
       },
       async toggleSopChecklist(code: string) {
-        if (authToken) {
-          await warehouseService.toggleSopChecklist(authToken, code)
-          await refreshStaffWarehouse()
-          return
-        }
         setSopChecklist((prev) =>
           prev.map((c) => (c.code === code ? { ...c, isChecked: !c.isChecked } : c))
         )
@@ -1578,9 +1244,6 @@ export function WarehouseStaffProvider({
       sopFindings,
       sopChecklist,
       refreshStaffWarehouse,
-      authToken,
-      onPasswordChanged,
-      onExpired,
     ]
   )
 

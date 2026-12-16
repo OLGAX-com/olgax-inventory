@@ -80,11 +80,11 @@ Optionally set `AUREVIX_BROWSER_PATH` to a compatible Chromium executable and `A
 | Branch Manager | Shared Demo/Real | Shared Demo/Real; protected employment extension in Real | Shared Demo/Real; shared password form in Real | `branch/pages/ChatPage.tsx`, `branch/real/BranchChat.tsx`, `branch/pages/ProfilePage.tsx`, `branch/real/PersonalProfile.tsx`, `branch/pages/SettingsPage.tsx`, `branch/real/RealBranchSettings.tsx`, `branch/real/PasswordSettings.tsx` |
 | Branch Staff | Shared Demo/Real | Shared Demo/Real | Shared Demo/Real; shared password form in Real | `branchStaff/pages/Chat.tsx`, `branch/real/BranchChat.tsx`, `branchStaff/pages/Profile.tsx`, `branch/real/PersonalProfile.tsx`, `branchStaff/pages/Settings.tsx`, `branch/real/RealStaffSettings.tsx` |
 | Warehouse Manager | Shared Demo/Real | Shared Demo/Real with protected employment fields | Shared Demo/Real with email verification and password change in Real | `warehouse/pages/{ChatPage,ProfilePage,SettingsPage}.tsx` |
-| Warehouse Staff | Shared Demo | Shared Demo | Shared Demo | `warehouseStaff/pages/{Chat,Profile,Settings}.tsx` |
+| Warehouse Staff | Shared Demo/Real | Shared Demo/Real with protected employment fields | Shared Demo/Real with verification and password change in Real | `warehouse-staff/pages/{Chat,Profile,Settings}.tsx` and the Real `warehouse/pages/ChatPage.tsx` adapter |
 | Purchasing Manager | Shared Demo; Real uses the shared role-neutral REST API and application-wide active-user directory | Shared Demo; Real identity profile unavailable | Shared Demo; Real uses shared shell with existing revision-aware preferences form | `purchasing/chat/SharedPrivateChatPage.tsx`, `purchasing/account/{AccountPages,AccountWorkspace}.tsx`, `purchasing/pages/RealPurchasingPreferencesPage.tsx` |
 | Supplier | Shared Demo and REAL order messaging through the Supplier API | REAL Supplier profile and Demo profile | Supplier portal settings | `supplier/SupplierModule.tsx`, `supplier/pages/SupplierSharedPages.tsx` |
 
-[Warehouse Manager](warehouse-manager-real-mode.md) and Purchasing P09 use the shared private-chat API, whose directory includes eligible active Identity users from every role and whose history requires conversation membership. Admin uses one combined profile and settings route. Purchasing REAL P10 uses its preferences controls, revision checks and validation as a shared settings extension.
+[Warehouse Manager](warehouse-manager-real-mode.md), [Warehouse Staff](warehouse-staff-real-mode.md) and Purchasing P09 use the shared private-chat API, whose directory includes eligible active Identity users from every role and whose history requires conversation membership. Admin uses one combined profile and settings route. Purchasing REAL P10 uses its preferences controls, revision checks and validation as a shared settings extension.
 
 ## Backend integration (separate from UI)
 
@@ -94,8 +94,8 @@ Optionally set `AUREVIX_BROWSER_PATH` to a compatible Chromium executable and `A
 | Branch Manager | Branch workspace messages | Personal details and manager-only employment | Branch settings | `/api/branch/me/change-password` | HR record population and live end-to-end regression |
 | Branch Staff | Branch workspace messages | Branch personal details | Branch settings | `/api/auth/change-password` | Live end-to-end regression |
 | Warehouse Manager | Shared private API | Identity and warehouse profile | Account preferences and email verification | Shared auth | Per-user notification receipts require a persistence decision |
-| Warehouse Staff | Demo store | Demo store | Demo store/theme | Unavailable | Authorized Real portal and APIs |
-| Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences and read-only signed-in identity; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
+| Warehouse Staff | Shared private API | Identity and warehouse profile | Account preferences and email verification | Shared auth | Individual notification receipts and per-person shift checklists require a persistence decision |
+| Purchasing Manager | Shared Demo; shared REST API for all eligible active roles | Demo account only | Real P10 preferences; Demo account | Unavailable | Other role-owned chat UI adapters, Real identity profile/password; notification delivery |
 | Supplier | REAL order messages and local Demo messages | Identity-linked Supplier profile | Supplier portal settings | Shared account security | Shared private-chat UI adapter |
 
 The shared chat REST API enforces active-user eligibility and conversation membership on the server. It uses Identity display names for directory results. Supplier profiles link to Identity, and Supplier order messages remain in the Supplier portal.

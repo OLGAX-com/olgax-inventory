@@ -36,7 +36,7 @@ public sealed class WarehouseWorkspaceService(
         "Quarantined"
     ];
 
-    public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct)
+    public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct, string? activityOwner = null)
     {
         var zones = await db.WarehouseZones
             .AsNoTracking()
@@ -58,7 +58,7 @@ public sealed class WarehouseWorkspaceService(
 
         var logs = (await db.WarehouseAuditLogs
             .AsNoTracking()
-            .Where(l => l.WarehouseCode == DefaultWarehouseCode)
+            .Where(l => l.WarehouseCode == DefaultWarehouseCode && (activityOwner == null || l.Actor == activityOwner))
             .ToListAsync(ct))
             .OrderByDescending(l => l.CreatedAtUtc)
             .Take(50)
@@ -316,7 +316,7 @@ public sealed class WarehouseWorkspaceService(
         => (await GetOverviewAsync(ct)).Inventory;
 
     public async Task<WarehouseStockItemDto> UpdateStockAsync(
-        string sku, UpdateWarehouseStockRequest request, string actorUsername, CancellationToken ct)
+        string sku, UpdateWarehouseStockRequest request, string actorUsername, CancellationToken ct, bool staffOperation = false)
     {
         var normalizedSku = sku.Trim().ToUpperInvariant();
         var item = await db.WarehouseStockItems
@@ -330,6 +330,13 @@ public sealed class WarehouseWorkspaceService(
         if (request.Version.HasValue && item.Version != request.Version.Value)
             throw new WarehouseConflictException($"Stock record for '{sku}' changed in another session. Reload and retry.");
 
+        if (staffOperation && (request.IsQuarantined.HasValue || item.IsQuarantined || item.StaffStorageStatus == "Quarantined" ||
+            request.StaffStorageStatus is not (null or "Stored")))
+            throw new WarehouseValidationException("stock", "Handling quarantined stock requires manager review.");
+        if (staffOperation && string.IsNullOrWhiteSpace(request.Bin) &&
+            (!string.IsNullOrWhiteSpace(request.ZoneCode) || !string.IsNullOrWhiteSpace(request.Rack)))
+            throw new WarehouseValidationException("bin", "Select a recorded shelf to relocate stock.");
+        var previousShelf = item.ShelfLocation;
         var previousQty = item.StockQty;
         var previousBin = item.Bin;
 
@@ -351,22 +358,40 @@ public sealed class WarehouseWorkspaceService(
         {
             var nextBin = request.Bin.Trim();
             item.Bin = nextBin;
-            var matchingShelf = await db.WarehouseShelfLocations
-                .SingleOrDefaultAsync(s =>
-                    s.WarehouseCode == DefaultWarehouseCode &&
-                    s.ZoneId == item.ZoneId &&
-                    (s.Bin == nextBin || s.LocationCode == nextBin.ToUpperInvariant()), ct);
+            var matchingShelves = await db.WarehouseShelfLocations
+                .Where(s => s.WarehouseCode == DefaultWarehouseCode && s.ZoneId == item.ZoneId &&
+                    (s.Bin == nextBin || s.LocationCode == nextBin.ToUpperInvariant()))
+                .Take(2).ToListAsync(ct);
+            if (matchingShelves.Count > 1 || (staffOperation && matchingShelves.Count == 0))
+                throw new WarehouseValidationException("bin", "Choose an unambiguous shelf in the selected zone.");
+            var matchingShelf = matchingShelves.SingleOrDefault();
             if (matchingShelf is not null)
             {
+                if (staffOperation && matchingShelf.Status == "Unavailable / Maintenance")
+                    throw new WarehouseValidationException("bin", "This location is unavailable.");
+                if (previousShelf != null && previousShelf.Id != matchingShelf.Id &&
+                    !await db.WarehouseStockItems.AnyAsync(i => i.Id != item.Id &&
+                        i.ShelfLocationId == previousShelf.Id && i.StockQty > 0, ct))
+                {
+                    previousShelf.Status = "Available";
+                    previousShelf.Version++;
+                }
+                item.Rack = matchingShelf.Rack;
+                item.Bin = matchingShelf.Bin;
                 item.ShelfLocationId = matchingShelf.Id;
                 item.ShelfLocation = matchingShelf;
-                matchingShelf.Status = request.StockQty > 0 ? "Occupied" : "Available";
+                matchingShelf.Status = request.StockQty > 0 || await db.WarehouseStockItems.AnyAsync(i =>
+                    i.Id != item.Id && i.ShelfLocationId == matchingShelf.Id && i.StockQty > 0, ct)
+                    ? "Occupied" : "Available";
                 matchingShelf.Version++;
             }
         }
         else if (item.ShelfLocation is not null)
         {
-            item.ShelfLocation.Status = request.StockQty > 0 ? "Occupied" : "Available";
+            if (item.ShelfLocation.Status != "Unavailable / Maintenance")
+                item.ShelfLocation.Status = request.StockQty > 0 || await db.WarehouseStockItems.AnyAsync(i =>
+                    i.Id != item.Id && i.ShelfLocationId == item.ShelfLocationId && i.StockQty > 0, ct)
+                    ? "Occupied" : "Available";
             item.ShelfLocation.Version++;
         }
 

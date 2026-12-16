@@ -79,52 +79,52 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> AssignPickingStaff(
         string taskCode, [FromBody] AssignPickingStaffInput input, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "assign", input.StaffName, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "assign", input.StaffName, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/start")]
     public async Task<IActionResult> StartPickingTask(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/confirm-qty")]
     public async Task<IActionResult> ConfirmPickedQty(
         string taskCode, [FromBody] ConfirmPickedQtyInput input, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "confirm_qty", null, input.PickedQty, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "confirm_qty", null, input.PickedQty, null, CurrentUsername(), ct, CurrentRole, input.Barcode));
 
     [HttpPost("picking-tasks/{taskCode}/discrepancy")]
     public async Task<IActionResult> ReportPickingDiscrepancy(
         string taskCode, [FromBody] ReportPickingDiscrepancyInput input, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "discrepancy", null, null, input.Note, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "discrepancy", null, null, input.Note, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/verify")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> VerifyPickingTask(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "verify", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "verify", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/start-packing")]
     public async Task<IActionResult> StartPacking(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start_packing", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start_packing", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/complete-packing")]
     public async Task<IActionResult> CompletePacking(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete_packing", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete_packing", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/ready-dispatch")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> ReadyDispatch(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "ready_dispatch", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "ready_dispatch", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/complete")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> CompleteFulfillment(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("relocations/{taskCode}/confirm")]
     public async Task<IActionResult> ConfirmRelocation(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.ConfirmRelocationAsync(taskCode, CurrentUsername(), ct));
+        await RunAction(() => service.ConfirmRelocationAsync(taskCode, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("staff-tasks/{taskCode}/toggle")]
     public async Task<IActionResult> ToggleStaffTask(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.ToggleStaffTaskAsync(taskCode, CurrentUsername(), ct));
+        await RunAction(() => service.ToggleStaffTaskAsync(taskCode, CurrentUsername(), ct, CurrentRole));
 
     // --- Phase 3: Adjustments, Exceptions, Instructions & SOP ---
 
@@ -173,11 +173,11 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [HttpPost("sop/findings/{findingCode}/evidence")]
     public async Task<IActionResult> SubmitSopEvidence(
         string findingCode, [FromBody] SubmitSopEvidenceInput input, CancellationToken ct) =>
-        await RunAction(() => service.SubmitSopEvidenceAsync(findingCode, input.EvidenceNote, CurrentUsername(), ct));
+        await RunAction(() => service.SubmitSopEvidenceAsync(findingCode, input.EvidenceNote, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("sop/findings/{findingCode}/acknowledge")]
     public async Task<IActionResult> AcknowledgeSopFinding(string findingCode, CancellationToken ct) =>
-        await RunAction(() => service.AcknowledgeSopFindingAsync(findingCode, CurrentUsername(), ct));
+        await RunAction(() => service.AcknowledgeSopFindingAsync(findingCode, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("sop/findings/{findingCode}/sign-off")]
     [Authorize(Roles = "WarehouseManager")]

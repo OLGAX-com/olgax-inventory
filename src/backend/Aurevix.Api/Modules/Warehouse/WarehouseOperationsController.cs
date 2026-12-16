@@ -13,7 +13,7 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
 {
     [HttpGet("overview")]
     public async Task<ActionResult<WarehouseOverviewDto>> GetOverview(CancellationToken ct) =>
-        Ok(await service.GetOverviewAsync(ct));
+        Ok(await service.GetOverviewAsync(ct, User.IsInRole("WarehouseManager") ? null : CurrentActorName()));
 
     [HttpGet("zones")]
     public async Task<ActionResult<IReadOnlyList<WarehouseZoneDto>>> GetZones(CancellationToken ct) =>
@@ -86,7 +86,8 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     {
         try
         {
-            return Ok(await service.UpdateStockAsync(sku, request, CurrentActorName(), ct));
+            return Ok(await service.UpdateStockAsync(sku, request, CurrentActorName(), ct,
+                staffOperation: !User.IsInRole("WarehouseManager")));
         }
         catch (WarehouseNotFoundException ex)
         {
@@ -119,5 +120,5 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     private string CurrentActorName() =>
         User.FindFirstValue(ClaimTypes.Name)
         ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? "warehouse-user";
+        ?? throw new WarehouseNotFoundException("Account unavailable.");
 }

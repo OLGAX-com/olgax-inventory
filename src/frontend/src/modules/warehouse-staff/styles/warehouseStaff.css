@@ -3567,3 +3567,27 @@
     display: none;
   }
 }
+
+.ws-save-feedback {
+  position: fixed;
+  z-index: 10001;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  background: #163763;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 10px;
+  box-shadow: 0 4px 24px #0003;
+}
+.ws-save-feedback[role="alert"] { background: #92233b; }
+.ws-save-feedback button { margin-left: 12px; color: inherit; background: none; border: 1px solid; border-radius: 6px; cursor: pointer; }
+.ws-shell .ws-demo-label { font-size: 12px; color: var(--ws-muted); padding: 4px 0 12px; }
+.ws-zone-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+.ws-operation { padding: 16px 0; border-top: 1px solid var(--ws-border); overflow-wrap: anywhere; }
+.ws-operation-caption { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.ws-operation small, .ws-operation p { color: var(--ws-muted); }
+.ws-operation .ws-form-grid { align-items: end; margin: 12px 0; }
+.ws-shell button:disabled { opacity: 0.58; cursor: not-allowed; }

@@ -1251,6 +1251,7 @@ export type WarehouseStore = {
   exceptions: WarehouseException[]
   sopScorecards: ManagerSopScorecard[]
   sopDeductions: ManagerSopDeduction[]
+  assignableStaff?: { username: string; displayName: string }[]
   staff: WarehouseStaffMember[]
   logs: WarehouseAuditLog[]
   notifications: WarehouseNotification[]

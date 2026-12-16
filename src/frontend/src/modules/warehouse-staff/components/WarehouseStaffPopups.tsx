@@ -1,6 +1,7 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
 import type { WarehouseProduct } from '../data/warehouseStaffStore'
+import { identifyProduct } from '../data/stockLookup'
 
 // 1. Manual SKU / Barcode Identification Modal (Figma 1912:3763)
 export function ManualSkuModal({
@@ -10,9 +11,9 @@ export function ManualSkuModal({
   onClose: () => void
   onIdentified: (product: WarehouseProduct) => void
 }) {
-  const { products } = useWarehouseStaff()
-  const [query, setQuery] = useState('SKU-R25')
-  const matched =
+  const { products, isRealMode } = useWarehouseStaff()
+  const [query, setQuery] = useState(isRealMode ? '' : 'SKU-R25')
+  const matched = isRealMode ? identifyProduct(products, query) :
     products.find(
       (p) =>
         p.sku.toLowerCase() === query.trim().toLowerCase() ||
@@ -44,7 +45,7 @@ export function ManualSkuModal({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. SKU-R25 or 4790123456796"
+            placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
               style={{
                 padding: '10px 14px',
                 borderRadius: '8px',
@@ -56,6 +57,7 @@ export function ManualSkuModal({
             />
           </label>
 
+          {isRealMode && query.trim() && !matched && <p role="status">Enter a unique exact SKU or barcode.</p>}
           {matched && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -84,6 +86,7 @@ export function ManualSkuModal({
               Cancel
             </button>
             <button
+              disabled={!matched}
               type="button"
               className="ws-btn-primary"
               style={{ flex: 1.5 }}
@@ -191,7 +194,11 @@ export function ZoneFilterModal({
   onSelectZone: (zone: string) => void
   onClose: () => void
 }) {
-  const zones = [
+  const { zones: recorded, isRealMode } = useWarehouseStaff()
+  const zones = isRealMode ? [
+    { id: 'All', name: 'All warehouse zones', desc: 'Display all storage locations', emoji: '', bins: '' },
+    ...recorded.map(z => ({ id: z.code, name: z.name, desc: z.description, emoji: z.emoji, bins: z.totalShelves + ' shelves' })),
+  ] : [
     { id: 'All', name: 'All Warehouse Zones', desc: 'Display all storage locations and bins across 10 departments', emoji: '🏢', bins: '60 Bins' },
     { id: 'Zone A', name: 'Zone A · Fruits & Vegetables', desc: 'Fresh Produce (Aisle 01–02)', emoji: '🍎', bins: '6 Bins' },
     { id: 'Zone B', name: 'Zone B · Meat & Seafood', desc: 'Cold Storage (Aisle 03–04)', emoji: '🥩', bins: '6 Bins' },

@@ -287,6 +287,8 @@ public sealed class PrivateChatTests
     [InlineData("Admin", "Supplier")]
     [InlineData("Supplier", "Admin")]
     [InlineData("Supplier", "PurchasingManager")]
+    [InlineData("WarehouseManager", "WarehouseStaff")]
+    [InlineData("WarehouseStaff", "WarehouseManager")]
     [InlineData("PurchasingManager", "WarehouseStaff")]
     [InlineData("BranchStaff", "WarehouseManager")]
     [InlineData("WarehouseManager", "BranchManager")]

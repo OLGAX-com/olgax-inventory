@@ -201,4 +201,4 @@ Use an approved, dedicated test account and a mailbox you control. These checks 
 python3 "$HOME/Documents/ChatGPT/OLGAX IMS/aurevix-account-security/check-account.py"
 ```
 
-Existing Real Mode routes are preserved. [Warehouse Manager](warehouse-manager-real-mode.md) uses the shared Settings verification panel and account password service after login. Warehouse Staff and Supplier have separate portal routes. The Admin inventory overview still depends on its separate data service. Account management is available directly at [Users & Roles](http://127.0.0.1:5173/#/admin/users).
+Existing Real Mode routes are preserved. [Warehouse Manager](warehouse-manager-real-mode.md) and [Warehouse Staff](warehouse-staff-real-mode.md) use the shared Settings verification panel and account password service after login. Supplier has a separate portal route. The Admin inventory overview still depends on its separate data service. Account management is available directly at [Users & Roles](http://127.0.0.1:5173/#/admin/users).
