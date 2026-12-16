@@ -1,3 +1,4 @@
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
 import { BranchIcon } from './BranchIcon'
 import { branchNavigation, type BranchPage } from './branchNavigation'
 
@@ -22,7 +23,7 @@ export function BranchSidebar({ activePage, onNavigate, onLogout, mobileOpen, on
         {branchNavigation.map(({ id, label, icon }) => (
           <button key={id} type="button" className={`bm-nav-item${activePage === id ? ' bm-nav-item--active' : ''}`}
             aria-current={activePage === id ? 'page' : undefined} onClick={() => { onNavigate(id); onMobileClose() }}>
-            <BranchIcon name={icon} size={20}/><span>{label}</span>
+            <BranchIcon name={icon} size={20}/><span>{label}</span>{id === 'chat' && <ChatUnreadBadge />}
           </button>
         ))}
       </nav>

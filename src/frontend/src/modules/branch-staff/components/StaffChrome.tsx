@@ -1,3 +1,4 @@
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BranchIcon, type BranchIconName } from '../../branch/components/BranchIcon'
 import { useStaff } from '../data/staffStore'
@@ -10,7 +11,7 @@ export function StaffSidebar({page,setPage,onLogout,mobileOpen,setMobileOpen}:{p
  {mobileOpen&&<button className="bs-sidebar-backdrop" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}/>}
  <aside className={`bs-sidebar ${mobileOpen?'bs-sidebar-open':''}`}>
  <div className="bs-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX logo"/><div><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT</small></div><button type="button" className="bs-close-mobile" onClick={()=>setMobileOpen(false)} aria-label="Close menu">×</button></div>
- <nav aria-label="Branch Staff navigation" className="bs-nav">{menu.map(item=><button key={item.id} type="button" aria-current={page===item.id?'page':undefined} className={`bs-nav-link ${page===item.id?'active':''}`} onClick={()=>{setPage(item.id);setMobileOpen(false)}}><BranchIcon name={item.icon} size={20}/>{item.label}</button>)}</nav>
+ <nav aria-label="Branch Staff navigation" className="bs-nav">{menu.map(item=><button key={item.id} type="button" aria-current={page===item.id?'page':undefined} className={`bs-nav-link ${page===item.id?'active':''}`} onClick={()=>{setPage(item.id);setMobileOpen(false)}}><BranchIcon name={item.icon} size={20}/>{item.label}{item.id === 'chat' && <ChatUnreadBadge />}</button>)}</nav>
  <div className="bs-sidebar-bottom"><div className="bs-help"><strong><BranchIcon name="help" size={20}/> Need Help?</strong><p>Check our documentation or contact support.</p><button type="button" disabled title="Support integration is not connected">Get Support</button></div><button className="bs-logout" onClick={onLogout} type="button"><BranchIcon name="logout" size={21}/>Logout</button></div>
  </aside></>}
 type HeaderProps = {username:string;theme:'light'|'dark';onThemeChange:(v:'light'|'dark')=>void;onLogout:()=>void;onNavigate:(p:StaffPage)=>void;onMenu:()=>void}

@@ -28,11 +28,11 @@ test('REAL chat uses bearer API, server-authorized username search, and no brows
   })
   const loaded = await service.load()
   assert.deepEqual(loaded.conversations, [])
-  const contacts = await service.searchContactPage!('purchaser.b', 1)
+  const contacts = await service.searchContactPage!('purchaser.b', 1, 'WarehouseStaff')
   assert.equal(contacts.items[0].id, 'purchaser-b')
   assert.equal(contacts.items[0].role, 'WarehouseStaff')
   assert.equal(calls[0].url, '/api/chat/conversations')
-  assert.match(calls[1].url, /\/api\/chat\/contacts\?username=purchaser\.b&page=1&pageSize=20/)
+  assert.match(calls[1].url, /\/api\/chat\/contacts\?username=purchaser\.b&page=1&pageSize=20&role=WarehouseStaff/)
   assert.equal(new Headers(calls[0].init?.headers).get('Authorization'), 'Bearer test-only-token')
 })
 
@@ -94,6 +94,22 @@ test('401 notifies the existing reauthentication flow and never falls back to de
   })
   await assert.rejects(service.load(), (error: unknown) => error instanceof ChatApiError && error.status === 401)
   assert.equal(expired, 1)
+})
+
+test('navigation refresh reads summaries only and quiet open chats skip message polling', async () => {
+  const requests: string[] = []
+  const service = createPrivateChatService({ session, fetcher: async input => {
+    const url = String(input)
+    requests.push(url)
+    if (url.endsWith('/read')) return new Response(null, { status: 204 })
+    if (url.includes('/messages?')) return messagePage()
+    return Response.json([{ ...conversation, unreadCount: 0, lastMessageSequence: 0 }])
+  } })
+  await service.load()
+  requests.length = 0
+  await service.refresh!('')
+  await service.refresh!(conversation.contactId)
+  assert.deepEqual(requests, ['/api/chat/conversations', '/api/chat/conversations'])
 })
 
 test('chat polling pauses while hidden, runs once when visible, and stops cleanly', async () => {

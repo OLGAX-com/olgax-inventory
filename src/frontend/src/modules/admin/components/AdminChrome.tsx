@@ -1,3 +1,4 @@
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
 import { useState } from 'react'
 import type { User } from '../../../services/auth'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
@@ -42,7 +43,7 @@ export function AdminSidebar({ onLogout, activePage = 'dashboard', onNavigate, a
         const active = target === 'products' ? productsActive : target === 'users' ? activePage === 'users' || activePage === 'roles' : target === 'reports' ? reportsActive : target !== null && target === activePage
         return <button key={label} type="button" aria-current={active ? 'page' : undefined} disabled={!enabled}
           aria-describedby={enabled ? undefined : 'admin-navigation-note'} title={enabled ? undefined : `${label} is not available in this demo`} onClick={target ? () => navigate(target) : undefined}>
-          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : activePage === 'settings' && index === 5 ? 'settingsActive' : productsActive && index === 1 ? 'productsActive' : (productsActive || activePage === 'settings' || activePage === 'branches' || reportsActive || activePage === 'chat') && index === 2 ? 'usersInactive' : assetTheme && index === 2 ? 'usersActive' : reportsActive && index === 4 ? 'reportsActive' : activePage === 'branches' && index === 3 ? 'locationBranch' : icon} theme={assetTheme} /><span>{label}</span>
+          <AdminIcon name={assetTheme && index === 0 ? 'dashboardInactive' : activePage === 'settings' && index === 5 ? 'settingsActive' : productsActive && index === 1 ? 'productsActive' : (productsActive || activePage === 'settings' || activePage === 'branches' || reportsActive || activePage === 'chat') && index === 2 ? 'usersInactive' : assetTheme && index === 2 ? 'usersActive' : reportsActive && index === 4 ? 'reportsActive' : activePage === 'branches' && index === 3 ? 'locationBranch' : icon} theme={assetTheme} /><span>{label}</span>{target === 'chat' && <ChatUnreadBadge />}
         </button>
       })}
       <p id="admin-navigation-note" className="av-dashboard-sr-only">Additional screens are not available in this demo.</p>

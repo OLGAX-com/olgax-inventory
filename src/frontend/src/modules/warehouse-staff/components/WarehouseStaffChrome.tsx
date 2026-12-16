@@ -1,3 +1,4 @@
+import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { WarehouseIcon, type WarehouseIconName } from './WarehouseStaffIcons'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
@@ -74,7 +75,7 @@ export function WarehouseStaffSidebar({
               >
                 {isActive && <div className="ws-active-rail" />}
                 <WarehouseIcon name={item.icon} size={19} />
-                <span>{item.label}</span>
+                <span>{item.label}</span>{item.id === 'chat' && <ChatUnreadBadge />}
               </button>
             )
           })}

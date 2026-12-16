@@ -1,6 +1,7 @@
 export { ChatPage } from './chat/ChatPage'
 export type { ChatPageProps } from './chat/ChatPage'
-export type { SharedChatContact, SharedChatConversation, SharedChatMessage, SharedChatService } from './chat/types'
+export { sharedChatRoleOptions } from './chat/types'
+export type { SharedChatContact, SharedChatConversation, SharedChatMessage, SharedChatRole, SharedChatService } from './chat/types'
 export { ReadOnlyDetailsGrid } from './profile/ReadOnlyDetailsGrid'
 export type { ReadOnlyDetail } from './profile/ReadOnlyDetailsGrid'
 export { AppearanceOptions } from './settings/AppearanceOptions'
