@@ -47,7 +47,7 @@ export function createAdminSettingsService(session: Session, initialTheme: Dashb
       if (session.mode === 'real') {
         authorize()
         const profile = await realProfile(session)
-        return { profile: { fullName: profile.fullName, email: profile.email, phone: profile.phoneNumber }, notifications: { lowStock: false, purchaseOrders: false, userRoles: false, email: false }, appearance: initialTheme }
+        return { profile: { fullName: profile.fullName, username: profile.username, email: profile.email, phone: profile.phoneNumber }, notifications: { lowStock: false, purchaseOrders: false, userRoles: false, email: false }, appearance: initialTheme }
       }
       demoOnly()
       saved ??= { ...structuredClone(demoSettings), appearance: initialTheme }
