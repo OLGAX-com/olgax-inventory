@@ -693,6 +693,10 @@ export const warehouseService = {
     })
   },
 
+  initializeSopAudit(accessToken: string): Promise<void> {
+    return apiRequest('/api/warehouse/sop/initialize', accessToken, { method: 'POST' }, 'Failed to initialize SOP audit data.')
+  },
+
   requestSopFollowUp(accessToken: string): Promise<void> {
     return apiRequest('/api/warehouse/sop/follow-up', accessToken, { method: 'POST' })
   },

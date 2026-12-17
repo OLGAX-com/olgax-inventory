@@ -822,6 +822,15 @@ public sealed class WarehouseWorkflowService(
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task InitializeSopAuditAsync(string actor, CancellationToken ct)
+    {
+        if (await WarehouseWorkflowSeeder.SeedSopDataAsync(db, ct))
+        {
+            AddAudit("SOP", "SOP-INIT", "Initialized warehouse department SOP scorecards and audit findings.", actor, "Central Warehouse");
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
     public async Task RequestSopFollowUpAsync(string actor, CancellationToken ct)
     {
         AddAudit("SOP", "SOP", "Warehouse Manager requested Central Operations Admin SOP restoration follow-up review.", actor, "Central Warehouse");

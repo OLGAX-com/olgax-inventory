@@ -361,5 +361,17 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal(10, workspace.Overview.Zones.Count);
         Assert.Empty(workspace.Overview.Inventory);
         Assert.Empty(workspace.Overview.ShelfLocations);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync(Root + "sop/initialize", null)).StatusCode);
+        (await manager.PostAsync(Root + "sop/initialize", null)).EnsureSuccessStatusCode();
+        (await manager.PostAsync(Root + "sop/initialize", null)).EnsureSuccessStatusCode();
+
+        var afterSop = await Load(manager);
+        Assert.Equal(4, afterSop.SopScorecards.Count);
+        Assert.Equal(7, afterSop.SopFindings.Count);
+        Assert.Contains(afterSop.SopScorecards, s => s.Department == "Vegetable & Fresh Foods" && s.Score == "19");
+        Assert.Contains(afterSop.SopScorecards, s => s.Department == "Dry department" && s.Score == "22");
+        Assert.Contains(afterSop.SopScorecards, s => s.Department == "Meat & Seafood" && s.Score == "18");
+        Assert.Contains(afterSop.SopScorecards, s => s.Department == "Hot Kitchen" && s.Score == "21");
     }
 }

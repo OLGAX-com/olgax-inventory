@@ -156,7 +156,7 @@ export type ManagerSopScorecard = {
   symbol: string
   score: string
   maxScore: string
-  status: 'Needs attention' | 'Improving' | 'Critical findings' | 'Compliant'
+  status: 'Needs attention' | 'Improving' | 'Critical findings' | 'Compliant' | 'Needs action'
   deductions: number
   restored: number
   zones: string
@@ -895,8 +895,8 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Needs attention',
     deductions: 9,
     restored: 3,
-    zones: 'Zone A · Fruits & Vegetables / Zone D · Dairy & Chilled Products',
-    keyFocus: 'Bulk-bin cleanliness, freshness rotation, and chiller condensation checks.',
+    zones: 'Zone A · Fruits & Vegetables\nZone D · Dairy & Chilled Products',
+    keyFocus: 'Bulk-bin cleanliness, freshness and expiry checks.',
   },
   {
     department: 'Dry department',
@@ -906,8 +906,8 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Improving',
     deductions: 5,
     restored: 2,
-    zones: 'Zone C, G, H, I, J',
-    keyFocus: 'Thermal date tagging, pest inspection logs, and non-food chemical isolation.',
+    zones: 'Zone C · Grocery & Dry Products\nZone G · Beverages\nZone H · Personal Care & Health\nZone I · Household Products\nZone J · Other Products',
+    keyFocus: 'Date labels, pest checks and food/non-food separation.',
   },
   {
     department: 'Meat & Seafood',
@@ -917,71 +917,89 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Critical findings',
     deductions: 7,
     restored: 0,
-    zones: 'Zone B · Meat & Seafood / Zone E · Frozen Products',
-    keyFocus: 'Drip tray overflow traps, temperature logbooks, and poultry segregation.',
+    zones: 'Zone B · Meat & Seafood\nZone E · Frozen Products',
+    keyFocus: 'Raw-product segregation, leakage and freezer records.',
   },
   {
-    department: 'Hot Kitchen & Bakery',
+    department: 'Hot Kitchen',
     symbol: '🥐',
     score: '21',
     maxScore: '25',
-    status: 'Compliant',
+    status: 'Needs action',
     deductions: 4,
     restored: 0,
     zones: 'Zone F · Bakery & Prepared Food',
-    keyFocus: 'Staff entrance sanitising registries, allergen bins, and batch seals.',
+    keyFocus: 'Preparation-area hygiene and completed shift checks.',
   },
 ]
 
 const initialSopDeductions: ManagerSopDeduction[] = [
   {
-    id: 'SOP-DED-01',
-    criterion: 'SOP-02 · Expiry monitoring in bulk bins',
+    id: 'SOP-F-01',
+    criterion: 'Expired produce in bulk bin (SOP-02 · Expiry control)',
     department: 'Vegetable & Fresh Foods',
-    zone: 'Zone A · Bin A04',
+    zone: 'Zone A · Fruits & Vegetables',
     marksDeducted: -5,
-    status: 'Warning',
+    status: 'Pending Action',
     assignedStaff: 'Kapila Gamage',
-    evidenceNote: 'Quarantine bin transfer carried out. Awaiting manager review.',
   },
   {
-    id: 'SOP-DED-02',
-    criterion: 'SOP-05 · Raw protein drip-tray containment',
+    id: 'SOP-F-02',
+    criterion: 'Raw seafood leakage risk (SOP-05 · Safe separation)',
     department: 'Meat & Seafood',
-    zone: 'Zone B · Meat Chiller',
+    zone: 'Zone B · Meat & Seafood',
     marksDeducted: -4,
     status: 'Pending Action',
     assignedStaff: 'Samantha Fernando',
   },
   {
-    id: 'SOP-DED-03',
-    criterion: 'SOP-06 · Freezer -18°C temperature log record',
+    id: 'SOP-F-03',
+    criterion: 'Freezer -18°C temperature log record (SOP-06 · Freezer records)',
     department: 'Meat & Seafood',
-    zone: 'Zone E · Frozen',
+    zone: 'Zone E · Frozen Products',
     marksDeducted: -3,
     status: 'Restoration Requested',
     assignedStaff: 'Sunil Fernando',
     evidenceNote: 'Digital datalogger recalibrated and morning/evening records signed.',
   },
   {
-    id: 'SOP-DED-04',
-    criterion: 'SOP-01 · Bulk produce crates pressure wash',
+    id: 'SOP-F-04',
+    criterion: 'Handwashing check not recorded (SOP-07 · Prep-area hygiene)',
+    department: 'Hot Kitchen',
+    zone: 'Zone F · Bakery & Prepared Food',
+    marksDeducted: -4,
+    status: 'Warning',
+    assignedStaff: 'Mahesh Bandara',
+  },
+  {
+    id: 'SOP-F-05',
+    criterion: 'Date labels missing on bulk rice cartons (SOP-03 · Date identification)',
+    department: 'Dry department',
+    zone: 'Zone C · Grocery & Dry Products',
+    marksDeducted: -3,
+    status: 'Restoration Requested',
+    assignedStaff: 'Roshan Silva',
+    evidenceNote: '40 bulk cartons retagged with thermal expiry labels.',
+  },
+  {
+    id: 'SOP-F-06',
+    criterion: 'Chiller seal replacement & bin cleaning (SOP-01 · Bulk cleanliness & seal)',
     department: 'Vegetable & Fresh Foods',
-    zone: 'Zone A · Produce Bay',
+    zone: 'Zone D · Dairy & Chilled Products',
     marksDeducted: -4,
     status: 'Verified & Restored',
     assignedStaff: 'Nuwan Kumara',
-    evidenceNote: 'All 60 crates sanitised with food-grade spray and re-lined.',
+    evidenceNote: '+3 pts restored after chiller seal replacement and bulk bin sanitization.',
   },
   {
-    id: 'SOP-DED-05',
-    criterion: 'SOP-03 · Date thermal tags affixed to carton faces',
+    id: 'SOP-F-07',
+    criterion: 'Pallet spacing & pest trap audit (SOP-04 · Pest & non-food separation)',
     department: 'Dry department',
-    zone: 'Zone C · Dry Grocery',
+    zone: 'Zone I · Household Products',
     marksDeducted: -2,
     status: 'Verified & Restored',
-    assignedStaff: 'Roshan Silva',
-    evidenceNote: '40 cartons retagged with high-contrast expiry labels.',
+    assignedStaff: 'Dileep Madushan',
+    evidenceNote: '+2 pts restored after pallet spacing and chemical isolation audit.',
   },
 ]
 
@@ -1315,6 +1333,7 @@ export type WarehouseStore = {
   receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
   createKpiRevisionRequest: (payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }) => Promise<void>
   createSupplyAdjustment: (payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }) => Promise<void>
+  initializeSopAudit: () => Promise<void>
   requestSopFollowUp: () => Promise<void>
 }
 
@@ -1858,6 +1877,7 @@ export function WarehouseProvider({
         ])
       },
 
+      async initializeSopAudit() {},
       async requestSopFollowUp() {},
     }),
     [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]

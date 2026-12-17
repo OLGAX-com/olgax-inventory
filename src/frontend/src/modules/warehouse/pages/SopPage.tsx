@@ -6,18 +6,40 @@ import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function SopPage() {
-  const { sopScorecards, sopDeductions, submitSopRestorationSignoff, requestSopFollowUp, isRealMode } = useWarehouse()
+  const { sopScorecards, sopDeductions, submitSopRestorationSignoff, initializeSopAudit, requestSopFollowUp, isRealMode } = useWarehouse()
 
   const totalScore = sopScorecards.reduce((sum, c) => sum + Number(c.score || 0), 0)
   const totalMaxScore = sopScorecards.reduce((sum, c) => sum + Number(c.maxScore), 0) || (isRealMode ? 0 : 100)
   const totalDeducted = sopScorecards.reduce((sum, c) => sum + c.deductions, 0)
   const totalRestored = sopScorecards.reduce((sum, c) => sum + c.restored, 0)
-  const openWarningsCount = sopDeductions.filter((d) => d.status !== 'Verified & Restored').length
-
   const restored = sopDeductions.filter(item => item.status === 'Verified & Restored')
+  const warningFindings = sopDeductions.filter(d => d.status === 'Pending Action' || d.status === 'Warning')
+  const criticalCount = warningFindings.filter(d => d.status === 'Pending Action').length
+  const warningCount = warningFindings.filter(d => d.status === 'Warning').length
+  const openWarningsCount = warningFindings.length
+  const priorityFindings = warningFindings.length > 0
+    ? warningFindings
+    : sopDeductions.filter(d => d.status !== 'Verified & Restored')
+
   const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
   const [selectedDeduction, setSelectedDeduction] = useState<ManagerSopDeduction | null>(null)
+  const [initializingSop, setInitializingSop] = useState(false)
   const [confirmNotice, setConfirmNotice] = useState<{ title: string; desc: string } | null>(null)
+
+  const handleInitializeSop = async () => {
+    setInitializingSop(true)
+    try {
+      await initializeSopAudit()
+      setConfirmNotice({
+        title: 'SOP Audit Initialized',
+        desc: 'Loaded the 4 department SOP scorecards (10 zones) and audit findings into PostgreSQL.',
+      })
+    } catch {
+      // Provider reports the error.
+    } finally {
+      setInitializingSop(false)
+    }
+  }
 
   const handleApproveRestoration = async (ded: ManagerSopDeduction) => {
     if (await submitSopRestorationSignoff(ded.id) === false) return
@@ -26,6 +48,19 @@ export function SopPage() {
       title: 'Restoration Signed Off',
       desc: `Manager sign-off completed for ${ded.criterion}.`,
     })
+  }
+
+  const splitZones = (zonesText: string) =>
+    zonesText
+      .split(/\n|\s\/\s/)
+      .map(s => s.trim())
+      .filter(Boolean)
+
+  const renderFindingPill = (status: ManagerSopDeduction['status']) => {
+    if (status === 'Verified & Restored') return <span className="wm-status-pill wm-status-pill--approved">Restored</span>
+    if (status === 'Restoration Requested') return <span className="wm-status-pill wm-status-pill--blue">Pending Sign-off</span>
+    if (status === 'Warning') return <span className="wm-status-pill wm-status-pill--warning">Warning</span>
+    return <span className="wm-status-pill wm-status-pill--error">Critical</span>
   }
 
   return (
@@ -75,10 +110,12 @@ export function SopPage() {
       <div className="wm-notice-strip wm-notice-strip--blue" style={{ justifyContent: 'space-between' }}>
         <div>
           <strong className="wm-d-block" style={{ color: 'var(--wm-text)' }}>
-            {isRealMode ? 'SOP compliance' : 'SOP-WH-019 · Admin audit · 18 Nov 2026'}
+            SOP-WH-019 · Admin audit · 18 Nov 2026
           </strong>
           <small className="wm-td-muted">
-            {isRealMode ? `${sopScorecards.length} department scorecards` : 'Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department'}
+            {isRealMode && !sopScorecards.length
+              ? 'No department scorecards recorded yet · Initialize SOP audit baseline'
+              : `Central Warehouse · ${sopScorecards.length || 4} departments · 10 zones · Example rubric: 25 marks per department`}
           </small>
         </div>
         <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>
@@ -86,7 +123,25 @@ export function SopPage() {
         </span>
       </div>
 
-      {isRealMode && !sopScorecards.length && <p className="wm-notice-strip">No department scorecards are available.</p>}
+      {isRealMode && !sopScorecards.length && (
+        <div className="wm-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <strong>No department SOP scorecards recorded in PostgreSQL yet</strong>
+            <p className="wm-td-muted" style={{ margin: '4px 0 0' }}>
+              Initialize the 4 department scorecards (Vegetable &amp; Fresh Foods, Dry department, Meat &amp; Seafood, Hot Kitchen) across all 10 zones.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="wm-btn wm-btn--primary"
+            disabled={initializingSop}
+            onClick={() => { void handleInitializeSop() }}
+          >
+            {initializingSop ? 'Initializing…' : 'Initialize SOP Audit'}
+          </button>
+        </div>
+      )}
+
       {/* 4 KPI Cards (Figma 1923:4070) */}
       <div className="wm-metrics-grid">
         <div className="wm-metric-card wm-metric-card--blue">
@@ -96,8 +151,8 @@ export function SopPage() {
               <WarehouseIcon name="sop" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `${totalScore} / ${totalMaxScore}` : '80 / 100'}</span></div>
-          <span className="wm-metric-foot">{isRealMode ? 'Recorded scorecards' : 'Admin-published · Example target 85'}</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{`${totalScore} / ${totalMaxScore}`}</span></div>
+          <span className="wm-metric-foot">Admin-published · Example target 85</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
@@ -106,7 +161,7 @@ export function SopPage() {
               <WarehouseIcon name="alert" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `-${totalDeducted}` : '-25'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{`-${totalDeducted}`}</span></div>
           <span className="wm-metric-foot">{sopDeductions.length} recorded audit findings</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
@@ -116,8 +171,8 @@ export function SopPage() {
               <WarehouseIcon name="check" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? `+${totalRestored}` : '+5'}</span></div>
-          <span className="wm-metric-foot">Verified improvements</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{`+${totalRestored}`}</span></div>
+          <span className="wm-metric-foot">{restored.length} admin-verified improvements</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
@@ -126,8 +181,10 @@ export function SopPage() {
               <WarehouseIcon name="bell" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(openWarningsCount).padStart(2, '0') : '03'}</span></div>
-          <span className="wm-metric-foot">{isRealMode ? 'Unresolved findings' : '2 critical · 1 warning'}</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(openWarningsCount).padStart(2, '0')}</span></div>
+          <span className="wm-metric-foot">
+            {openWarningsCount > 0 ? `${criticalCount} critical · ${warningCount} warning` : 'No open warnings'}
+          </span>
         </div>
       </div>
 
@@ -152,14 +209,14 @@ export function SopPage() {
           className={`wm-sop-tab-btn ${activeTab === 'improvements' ? 'active' : ''}`}
           onClick={() => setActiveTab('improvements')}
         >
-          Verified improvements ({isRealMode ? restored.length : 2})
+          Verified improvements ({restored.length})
         </button>
         <button
           type="button"
           className={`wm-sop-tab-btn ${activeTab === 'warnings' ? 'active' : ''}`}
           onClick={() => setActiveTab('warnings')}
         >
-          Warnings ({isRealMode ? openWarningsCount : 3})
+          Warnings ({openWarningsCount})
         </button>
       </div>
 
@@ -168,7 +225,7 @@ export function SopPage() {
           <div>
             <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
               <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Department SOP scores</h3>
-              <span className="wm-td-muted">{sopScorecards.length} departments</span>
+              <span className="wm-td-muted">{sopScorecards.length} departments · 10 zones</span>
             </div>
 
             <div className="wm-sop-scorecards-grid">
@@ -184,13 +241,19 @@ export function SopPage() {
                   <div className="wm-text-primary" style={{ fontSize: '22px', fontWeight: 700 }}>
                     {card.score} / {card.maxScore}
                   </div>
-                  <p className="wm-td-muted">{card.zones}</p>
-                  <p className="wm-td-muted">
-                    {card.maxScore} base − {card.deductions} deductions + {card.restored} restored
-                  </p>
-                  <p style={{ fontSize: '11.5px', color: 'var(--wm-text-secondary)' }}>
-                    Focus: {card.keyFocus}
-                  </p>
+                  <div className="wm-sop-zones-list">
+                    {splitZones(card.zones).map((zoneLine) => (
+                      <span key={zoneLine}>{zoneLine}</span>
+                    ))}
+                  </div>
+                  <div className="wm-sop-scorecard-meta">
+                    <p className="wm-td-muted">
+                      {card.maxScore} base − {card.deductions} deductions + {card.restored} restored
+                    </p>
+                    <p style={{ fontSize: '11.5px', color: 'var(--wm-text-secondary)' }}>
+                      Focus: {card.keyFocus}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -198,12 +261,15 @@ export function SopPage() {
 
           <section className="wm-card">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Priority audit findings ({sopDeductions.length})</h3>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Priority audit findings ({priorityFindings.length})</h3>
               <p>Critical findings need containment now. Warnings are linked to existing deductions, not extra penalties.</p>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {sopDeductions.map((ded) => (
+              {priorityFindings.length === 0 && (
+                <p className="wm-td-muted" style={{ margin: 0 }}>No open priority findings.</p>
+              )}
+              {priorityFindings.map((ded) => (
                 <div key={ded.id} className="wm-sop-finding-row">
                   <div>
                     <strong>{ded.criterion}</strong>
@@ -214,17 +280,7 @@ export function SopPage() {
                     <small className="wm-d-block wm-td-muted">{ded.zone}</small>
                   </div>
                   <strong className="wm-text-red">{ded.marksDeducted}</strong>
-                  <span
-                    className={`wm-status-pill ${
-                      ded.status === 'Verified & Restored'
-                        ? 'wm-status-pill--approved'
-                        : ded.status === 'Restoration Requested'
-                        ? 'wm-status-pill--blue'
-                        : 'wm-status-pill--error'
-                    }`}
-                  >
-                    {ded.status === 'Verified & Restored' ? 'Restored' : ded.status === 'Restoration Requested' ? 'Pending Sign-off' : 'Critical'}
-                  </span>
+                  {renderFindingPill(ded.status)}
                   <button
                     type="button"
                     className="wm-link-btn"
@@ -257,13 +313,13 @@ export function SopPage() {
               </thead>
               <tbody>
                 {sopDeductions.map((d) => (
-                  <tr key={d.id}>
+                  <tr key={d.id} onClick={() => setSelectedDeduction(d)} style={{ cursor: 'pointer' }}>
                     <td><strong>{d.id}</strong></td>
                     <td>{d.criterion}</td>
                     <td>{d.department}</td>
                     <td className="wm-td-muted">{d.zone}</td>
                     <td><strong className="wm-text-red">{d.marksDeducted}</strong></td>
-                    <td><span className="wm-status-pill wm-status-pill--pending">{d.status}</span></td>
+                    <td>{renderFindingPill(d.status)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -272,60 +328,63 @@ export function SopPage() {
         </section>
       )}
 
-      {isRealMode && (activeTab === 'improvements' || activeTab === 'warnings') && (
+      {activeTab === 'improvements' && (
         <section className="wm-card">
-          <h3>{activeTab === 'improvements' ? 'Verified improvements' : 'Open findings'}</h3>
-          {sopDeductions.filter(item => (item.status === 'Verified & Restored') === (activeTab === 'improvements')).map(item =>
-            <div className="wm-callout-row" key={item.id}>
-              <span>{item.zone} · {item.criterion}</span>
-              <button type="button" className="wm-btn wm-btn--outline" onClick={() => setSelectedDeduction(item)}>{item.status}</button>
-            </div>
-          )}
-          {(activeTab === 'improvements' ? restored.length : openWarningsCount) === 0 && <p>No matching findings.</p>}
-        </section>
-      )}
-      {!isRealMode && activeTab === 'improvements' && (
-        <section className="wm-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Verified Improvements (+5 pts)</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Verified Improvements (+{totalRestored} pts)</h3>
           <p>Improvements verified by Operations Admin after containment evidence was reviewed.</p>
           <div className="wm-callout-box">
-            <div className="wm-callout-row"><span>Zone D · Chiller Seal Replacement</span><strong className="wm-text-green">+3 pts restored</strong></div>
-            <div className="wm-callout-row"><span>Zone C · Pallet Spacing & Pest Trap Audit</span><strong className="wm-text-green">+2 pts restored</strong></div>
+            {restored.length === 0 && <p className="wm-td-muted" style={{ margin: 0 }}>No verified improvements recorded yet.</p>}
+            {restored.map((item) => (
+              <div className="wm-callout-row" key={item.id}>
+                <span>{item.zone} · {item.criterion}</span>
+                <button type="button" className="wm-link-btn" onClick={() => setSelectedDeduction(item)}>
+                  <strong className="wm-text-green">{item.evidenceNote?.match(/\+\d+\s*pts?/)?.[0] || `+${Math.abs(item.marksDeducted)} pts`} restored</strong>
+                </button>
+              </div>
+            ))}
           </div>
         </section>
       )}
 
-      {!isRealMode && activeTab === 'warnings' && (
+      {activeTab === 'warnings' && (
         <section className="wm-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Open Compliance Warnings ({isRealMode ? openWarningsCount : 3})</h3>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Open Compliance Warnings ({openWarningsCount})</h3>
           <div className="wm-callout-box">
-            <div className="wm-callout-row"><span>Expired produce in bulk bin (Zone A)</span><strong className="wm-text-red">Critical</strong></div>
-            <div className="wm-callout-row"><span>Raw seafood leakage risk (Zone B)</span><strong className="wm-text-red">Critical</strong></div>
-            <div className="wm-callout-row"><span>Handwashing check not recorded (Zone F)</span><strong className="wm-text-amber">Warning</strong></div>
+            {warningFindings.length === 0 && <p className="wm-td-muted" style={{ margin: 0 }}>No open compliance warnings.</p>}
+            {warningFindings.map((item) => (
+              <div className="wm-callout-row" key={item.id}>
+                <span>{item.criterion} ({item.zone})</span>
+                <button type="button" className="wm-link-btn" onClick={() => setSelectedDeduction(item)}>
+                  {renderFindingPill(item.status)}
+                </button>
+              </div>
+            ))}
           </div>
         </section>
       )}
 
-      {!isRealMode && <div className="wm-two-col">
-        <div className="wm-card">
-          <h4 style={{ fontSize: '14px', fontWeight: 700 }}>How the score is calculated</h4>
-          <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
-            100 base marks<br />
-            −25 admin-recorded deductions<br />
-            +5 admin-verified restoration<br />
-            <strong>= 80 / 100 current warehouse score</strong>
-          </p>
+      {sopScorecards.length > 0 && (
+        <div className="wm-two-col">
+          <div className="wm-card">
+            <h4 style={{ fontSize: '14px', fontWeight: 700 }}>How the score is calculated</h4>
+            <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
+              {totalMaxScore} base marks<br />
+              −{totalDeducted} admin-recorded deductions<br />
+              +{totalRestored} admin-verified restoration<br />
+              <strong>= {totalScore} / {totalMaxScore} current warehouse score</strong>
+            </p>
+          </div>
+          <div className="wm-card">
+            <h4 style={{ fontSize: '14px', fontWeight: 700 }}>Next audit follow-up</h4>
+            <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
+              Last audit: Admin · 18 Nov 2026<br />
+              Follow-up due: 20 Nov 2026<br />
+              Pending evidence: Freezer inspection log<br />
+              Score authority: Admin only
+            </p>
+          </div>
         </div>
-        <div className="wm-card">
-          <h4 style={{ fontSize: '14px', fontWeight: 700 }}>Next audit follow-up</h4>
-          <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
-            Last audit: Admin · 18 Nov 2026<br />
-            Follow-up due: 20 Nov 2026<br />
-            Pending evidence: Freezer inspection log<br />
-            Score authority: Admin only
-          </p>
-        </div>
-      </div>}
+      )}
 
       {selectedDeduction && (
         <div

@@ -222,12 +222,25 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
 
         {selectedZone && (
           <div className="wm-dept-active-strip wm-fade-in">
-            <div className="wm-dept-active-main">
-              <span className="wm-dept-zone-badge">{selectedZone.code}</span>
-              <div>
-                <strong>{selectedZone.name}</strong>
-                <small>{selectedZone.description}</small>
+            <div className="wm-dept-active-head">
+              <div className="wm-dept-active-main">
+                <span className="wm-dept-zone-badge">{selectedZone.code}</span>
+                <div className="wm-dept-active-copy">
+                  <strong>{selectedZone.emoji ? `${selectedZone.emoji} ` : ''}{selectedZone.name}</strong>
+                  <small>{selectedZone.description}</small>
+                </div>
               </div>
+              <span
+                className={`wm-status-pill ${
+                  selectedZone.status === 'Critical'
+                    ? 'wm-status-pill--error'
+                    : selectedZone.status === 'Near Capacity'
+                    ? 'wm-status-pill--warning'
+                    : 'wm-status-pill--active'
+                }`}
+              >
+                {selectedZone.status}
+              </span>
             </div>
             <div className="wm-dept-active-stats">
               <div className="wm-dept-stat-item">
@@ -248,17 +261,14 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
                 <span>Aisles</span>
                 <strong>{selectedZone.aisles}</strong>
               </div>
-              <span
-                className={`wm-status-pill ${
-                  selectedZone.status === 'Critical'
-                    ? 'wm-status-pill--error'
-                    : selectedZone.status === 'Near Capacity'
-                    ? 'wm-status-pill--warning'
-                    : 'wm-status-pill--active'
-                }`}
-              >
-                {selectedZone.status}
-              </span>
+              {selectedZone.totalShelves !== undefined && (
+                <div className="wm-dept-stat-item">
+                  <span>Shelves</span>
+                  <strong>
+                    {selectedZone.occupiedShelves ?? 0} / {selectedZone.totalShelves} occupied
+                  </strong>
+                </div>
+              )}
             </div>
           </div>
         )}
