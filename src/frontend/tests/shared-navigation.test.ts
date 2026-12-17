@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { tsImport } from 'tsx/esm/api'
+import { register, tsImport } from 'tsx/esm/api'
 import { registerSsrHooks } from './ssr-load-hook.ts'
 
 test('shared sidebar renders only role-supplied navigation and active state', async t => {
@@ -80,16 +80,40 @@ test('shared support has a real action only when an authorized chat route is pro
 test('Warehouse Staff uses the common shell and keeps its role-specific routes in both modes', async t => {
   const css = registerSsrHooks()
   t.after(() => css.deregister())
-  const { WarehouseStaffModule } = await tsImport('../src/modules/warehouse-staff/WarehouseStaffModule.tsx', { parentURL: import.meta.url, tsconfig: './tsconfig.app.json' })
+  // Load the shell and providers in the same module namespace so they share the same React contexts.
+  const loader = register({ namespace: 'warehouse-staff-shell', tsconfig: './tsconfig.app.json' })
+  t.after(() => loader.unregister())
+  const { WarehouseStaffModule, WarehouseStaffShell } = await loader.import('../src/modules/warehouse-staff/WarehouseStaffModule.tsx', import.meta.url)
+  const { WarehouseStaffContext } = await loader.import('../src/modules/warehouse-staff/data/warehouseStaffStore.ts', import.meta.url)
+  const { ChatUnreadContext } = await loader.import('../src/modules/shared/chat/chatSessionContext.ts', import.meta.url)
   const noop = () => {}
   const user = { id: 'test-staff', username: 'staff-test', roles: ['WarehouseStaff'] }
-  for (const session of [
-    { mode: 'demo' as const, user },
-    { mode: 'real' as const, user, accessToken: 'test-fixture-token', expiresAtUtc: '2099-01-01T00:00:00Z' },
+  const props = { theme: 'light', onThemeChange: noop, onLogout: noop }
+  const session = { mode: 'real', user, accessToken: 'test-fixture-token', expiresAtUtc: '2099-01-01T00:00:00Z' }
+  for (const invalid of [
+    { ...session, accessToken: '' },
+    { ...session, user: { ...user, roles: ['WarehouseManager'] } },
+    { ...session, setupStep: 'email' },
   ]) {
-    const html = renderToStaticMarkup(createElement(WarehouseStaffModule, {
-      session, theme: 'light', onThemeChange: noop, onLogout: noop,
-    }))
+    const denied = renderToStaticMarkup(createElement(WarehouseStaffModule, { ...props, session: invalid }))
+    assert.match(denied, /role="alert"/)
+    assert.doesNotMatch(denied, /portal-sidebar|sp-chat-page|ws-shell/)
+  }
+  const loading = renderToStaticMarkup(createElement(WarehouseStaffModule, { ...props, session }))
+  assert.match(loading, /Loading your warehouse/)
+  assert.doesNotMatch(loading, /ws-shell|Simulated warehouse activity/)
+  const store = {
+    username: user.username, isRealMode: true, notificationsEnabled: true,
+    profile: { facility: 'Test facility', displayName: 'Staff Member' },
+    products: [], tasks: [], activities: [], exceptions: [], notifications: [],
+  }
+  const renderReal = (currentPage: string, unread = 0) => renderToStaticMarkup(
+    createElement(ChatUnreadContext.Provider, { value: unread },
+      createElement(WarehouseStaffContext.Provider, { value: store },
+        createElement(WarehouseStaffShell, { ...props, session, currentPage, setCurrentPage: noop }))))
+  const demo = renderToStaticMarkup(createElement(WarehouseStaffModule, { ...props, session: { mode: 'demo', user } }))
+  const real = renderReal('home')
+  for (const html of [demo, real]) {
     assert.match(html, /portal-chrome portal-chrome--light ws-shell/)
     assert.equal((html.match(/class="portal-sidebar "/g) ?? []).length, 1)
     assert.equal((html.match(/class="portal-topbar "/g) ?? []).length, 1)
@@ -102,9 +126,18 @@ test('Warehouse Staff uses the common shell and keeps its role-specific routes i
     assert.match(html, /Private Chat<\/button>/)
     assert.match(html, /Get Support<\/button>/)
     assert.doesNotMatch(html, /class="ws-sidebar|class="ws-header"/)
-    // A Real shell may load asynchronously, but must not invent notification counts.
-    if (session.mode === 'real') assert.match(html, /Notifications \(0 updates\)/)
+    assert.match(html, /class="ws-facility-banner"/)
+    assert.match(html, /aria-label="Global search"/)
   }
+  assert.match(real, /Test facility/)
+  assert.match(real, /Notifications \(0 updates\)/)
+  assert.doesNotMatch(real, /Simulated warehouse activity/)
+  const chat = renderReal('chat', 2)
+  assert.match(chat, /Notifications \(2 updates\)/)
+  assert.match(chat, /sp-chat-nav-unread/)
+  assert.match(chat, /<main class="ws-content"><div class="sp-chat-workspace">/)
+  assert.equal((chat.match(/<h1>Private Chat<\/h1>/g) ?? []).length, 1)
+  assert.doesNotMatch(chat, /ws-facility-banner|ws-priority-banner|Simulated warehouse activity/)
 })
 
 test('the six existing role adapters retain the same common controls and their own menus', async t => {

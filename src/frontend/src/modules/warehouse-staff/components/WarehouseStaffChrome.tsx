@@ -1,21 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChatUnreadBadge } from '../../shared/chat/ChatUnreadBadge'
-import { WarehouseIcon, type WarehouseIconName } from './WarehouseStaffIcons'
+import { useState, type ReactNode } from 'react'
+import { SharedNotifications } from '../../shared/navigation/SharedNotifications'
+import { SharedSidebar, type PortalNavigationItem } from '../../shared/navigation/SharedSidebar'
+import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
+import { WarehouseIcon } from './WarehouseStaffIcons'
 import { useWarehouseStaff, type WarehouseStaffPage } from '../data/warehouseStaffStore'
-import { SupportInfoModal, ZoneFilterModal } from './WarehouseStaffPopups'
+import { ZoneFilterModal } from './WarehouseStaffPopups'
 
-type WarehouseStaffNavigationItem = {
-  id: WarehouseStaffPage
-  label: string
-  icon: WarehouseIconName
-}
-
-const navigationMenu: readonly WarehouseStaffNavigationItem[] = [
+const navigationMenu: readonly PortalNavigationItem<WarehouseStaffPage>[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'scan', label: 'Scan Product', icon: 'scan' },
-  { id: 'sop', label: 'SOP Audits', icon: 'sop' },
-  { id: 'kpi', label: 'KPI', icon: 'kpi' },
-  { id: 'locations', label: 'Locations', icon: 'locations' },
+  { id: 'sop', label: 'SOP Audits', icon: 'requests' },
+  { id: 'kpi', label: 'KPI', icon: 'reports' },
+  { id: 'locations', label: 'Locations', icon: 'inventory' },
   { id: 'exceptions', label: 'Exceptions', icon: 'exceptions' },
   { id: 'profile', label: 'Profile', icon: 'profile' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -23,361 +19,97 @@ const navigationMenu: readonly WarehouseStaffNavigationItem[] = [
 ]
 
 export function WarehouseStaffSidebar({
-  page, setPage, onLogout, mobileOpen, setMobileOpen,
+  page, setPage, onLogout, mobileOpen, onMobileClose,
 }: {
   page: WarehouseStaffPage
-  setPage: (p: WarehouseStaffPage) => void
+  setPage: (page: WarehouseStaffPage) => void
   onLogout: () => void
   mobileOpen: boolean
-  setMobileOpen: (v: boolean) => void
+  onMobileClose: () => void
 }) {
-  const { isRealMode } = useWarehouseStaff()
-  const [supportOpen, setSupportOpen] = useState(false)
-
-  return (
-    <>
-      {mobileOpen && (
-        <button
-          className="ws-sidebar-backdrop"
-          aria-label="Close sidebar"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-      <aside className={`ws-sidebar ${mobileOpen ? 'open' : ''}`}>
-        <div className="ws-brand">
-          <img className="ws-brand-logo" src="/figma-assets/aurevix-logo.png" alt="AUREVIX logo" />
-          <div className="ws-brand-copy">
-            <strong>AUREVIX</strong>
-            <small>INVENTORY MANAGEMENT</small>
-          </div>
-          <button
-            type="button"
-            className="ws-close-mobile"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close menu"
-          >
-            ×
-          </button>
-        </div>
-
-        <nav aria-label="Warehouse Staff navigation" className="ws-nav">
-          {navigationMenu.map((item) => {
-            const isActive = page === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                className={`ws-nav-link ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  setPage(item.id)
-                  setMobileOpen(false)
-                }}
-              >
-                {isActive && <div className="ws-active-rail" />}
-                <WarehouseIcon name={item.icon} size={19} />
-                <span>{item.label}</span>{item.id === 'chat' && <ChatUnreadBadge />}
-              </button>
-            )
-          })}
-        </nav>
-
-        <div className="ws-sidebar-bottom">
-          <div className="ws-support-card">
-            <div className="ws-support-card-head">
-              <WarehouseIcon name="help" size={18} />
-              <span>Need Help?</span>
-            </div>
-            <p>{isRealMode ? 'Contact a manager in private chat.' : 'Check our documentation or contact support.'}</p>
-            <button type="button" onClick={() => {
-              if (isRealMode) { setPage('chat'); setMobileOpen(false) }
-              else setSupportOpen(true)
-            }}>
-              {isRealMode ? 'Open chat' : 'Get Support'}
-            </button>
-          </div>
-
-          <button className="ws-logout-btn" onClick={onLogout} type="button">
-            <WarehouseIcon name="logout" size={19} />
-            <span>Logout</span>
-          </button>
-        </div>
-
-        {supportOpen && <SupportInfoModal onClose={() => setSupportOpen(false)} />}
-      </aside>
-    </>
-  )
+  return <SharedSidebar role="Warehouse Staff" items={navigationMenu} activePage={page}
+    onNavigate={setPage} onLogout={onLogout} mobileOpen={mobileOpen} onMobileClose={onMobileClose} />
 }
 
 export function WarehouseStaffHeader({
-  username,
-  theme,
-  onThemeChange,
-  onLogout,
-  onNavigate,
-  onProduct,
-  onMenu,
+  username, theme, onThemeChange, onLogout, onNavigate, onProduct, onMenu, mobileOpen,
 }: {
   username: string
   theme: 'light' | 'dark'
-  onThemeChange: (v: 'light' | 'dark') => void
+  onThemeChange: (theme: 'light' | 'dark') => void
   onLogout: () => void
-  onNavigate: (p: WarehouseStaffPage) => void
+  onNavigate: (page: WarehouseStaffPage) => void
   onProduct: (sku: string) => void
   onMenu: () => void
+  mobileOpen: boolean
 }) {
-  const { profile, products, notifications, unreadCount, markNotificationsAllRead, dismissNotification, isRealMode, notificationsEnabled } =
-    useWarehouseStaff()
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const [notifOpen, setNotifOpen] = useState(false)
+  const { profile, products, notifications, markNotificationsAllRead, dismissNotification,
+    isRealMode, notificationsEnabled, syncError } = useWarehouseStaff()
   const [search, setSearch] = useState('')
-  const searchInputRef = useRef<HTMLInputElement>(null)
+  const [notificationBusy, setNotificationBusy] = useState(false)
+  const [notificationError, setNotificationError] = useState('')
 
-  useEffect(() => {
-    const handleShortcut = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'k')) {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-      }
+  async function updateNotifications(update: () => void | Promise<boolean>) {
+    const failure = 'Unable to update notifications. Please try again.'
+    setNotificationBusy(true)
+    setNotificationError('')
+    try {
+      if (await update() === false) setNotificationError(failure)
+    } catch {
+      setNotificationError(failure)
+    } finally {
+      setNotificationBusy(false)
     }
-    window.addEventListener('keydown', handleShortcut)
-    return () => window.removeEventListener('keydown', handleShortcut)
-  }, [])
+  }
 
-  const q = search.trim().toLowerCase()
-  const suggestions = q
-    ? navigationMenu.filter((x) => x.label.toLowerCase().includes(q)).slice(0, 4)
-    : []
-  const skuMatches = q
-    ? products
-        .filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q))
-        .slice(0, 3)
-    : []
+  const term = search.trim().toLowerCase()
+  const pages = term ? navigationMenu.filter(item => item.label.toLowerCase().includes(term)).slice(0, 4) : []
+  const matches = term ? products.filter(product =>
+    [product.name, product.sku, product.barcode].some(value => value?.toLowerCase().includes(term))
+  ).slice(0, 3) : []
+  const navigate = (page: WarehouseStaffPage) => {
+    setSearch('')
+    onNavigate(page)
+  }
 
-  return (
-    <header className="ws-header">
-      <button className="ws-menu-btn" type="button" aria-label="Open navigation" onClick={onMenu}>
-        <WarehouseIcon name="menu" size={22} />
-      </button>
-
-      <div className="ws-header-title">
-        <strong>{isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}</strong>
-        <span>Multi-branch inventory management</span>
-      </div>
-
-      <div className="ws-search-bar">
-        <WarehouseIcon name="search" size={18} />
-        <input
-          ref={searchInputRef}
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search products or pages…"
-          aria-label="Global search"
-        />
-        <kbd>Ctrl+S</kbd>
-
-        {(suggestions.length > 0 || skuMatches.length > 0) && (
-          <div className="ws-search-dropdown">
-            {suggestions.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                onClick={() => {
-                  onNavigate(item.id)
-                  setSearch('')
-                }}
-              >
-                <span>{item.label}</span>
-                <small style={{ color: 'var(--ws-muted)' }}>Warehouse Page</small>
-              </button>
-            ))}
-            {skuMatches.map((sku) => (
-              <button
-                type="button"
-                key={sku.sku}
-                onClick={() => {
-                  onProduct(sku.sku)
-                  setSearch('')
-                }}
-              >
-                <span>{sku.name} ({sku.sku})</span>
-                <small style={{ color: 'var(--ws-muted)' }}>{sku.stock} units · Scan</small>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="ws-header-actions">
-        {/* Notifications Button & Dropdown */}
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            className="ws-icon-btn"
-            onClick={() => {
-              setNotifOpen(!notifOpen)
-              setUserMenuOpen(false)
-            }}
-            aria-label="Open notifications"
-            aria-expanded={notifOpen}
-          >
-            <WarehouseIcon name="bell" size={21} />
-            {unreadCount > 0 && <span className="ws-badge-indicator">{unreadCount}</span>}
-          </button>
-
-          {notifOpen && (
-            <div className="ws-notifications-flyout">
-              <div className="ws-notif-header">
-                <div className="ws-notif-title-group">
-                  <strong>Notifications</strong>
-                  <span className="ws-notif-count-pill">{unreadCount} new</span>
-                </div>
-                <button
-                  type="button"
-                  className="ws-notif-close-btn"
-                  onClick={() => setNotifOpen(false)}
-                  aria-label="Close notifications"
-                >
-                  ×
-                </button>
-              </div>
-
-              <div className="ws-notif-subtitle">
-                Updates for {isRealMode ? profile.displayName : profile.firstName} · {isRealMode ? profile.facility : 'Central Warehouse'}
-              </div>
-
-              <div className="ws-notif-divider" />
-
-              {notifications.length === 0 ? (
-                <div className="ws-notif-empty">{notificationsEnabled ? 'No notifications at this time.' : 'Warehouse notifications are turned off in Settings.'}</div>
-              ) : (
-                <div className="ws-notif-items">
-                  {notifications.map((n) => (
-                    <article key={n.id} className={`ws-notif-item ${n.read ? 'read' : ''}`}>
-                      <div
-                        className="ws-notif-accent-strip"
-                        style={{ backgroundColor: n.categoryAccent }}
-                      />
-                      <div className="ws-notif-symbol" style={{ color: n.categoryAccent }}>
-                        {n.symbol}
-                      </div>
-                      <div className="ws-notif-body">
-                        <strong>{n.title}</strong>
-                        <p>{n.detail}</p>
-                        <time>{n.time}</time>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => dismissNotification(n.id)}
-                        style={{
-                          background: 'transparent',
-                          border: 0,
-                          color: 'var(--ws-muted)',
-                          fontSize: '16px',
-                          cursor: 'pointer',
-                        }}
-                        aria-label="Dismiss"
-                      >
-                        ×
-                      </button>
-                    </article>
-                  ))}
-                </div>
-              )}
-
-              <div className="ws-notif-footer">
-                <span>
-                  {unreadCount === 0
-                    ? 'All caught up'
-                    : `You have ${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`}
-                </span>
-                {unreadCount > 0 && (
-                  <button type="button" disabled={isRealMode && !unreadCount} onClick={markNotificationsAllRead}>
-                    Mark all as read
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Theme Toggle Button */}
-        <button
-          type="button"
-          className="ws-icon-btn"
-          onClick={() => onThemeChange(theme === 'light' ? 'dark' : 'light')}
-          aria-label="Toggle dark theme"
-          title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} mode`}
-        >
-          <WarehouseIcon name={theme === 'light' ? 'sun' : 'moon'} size={21} />
-        </button>
-
-        {/* User Profile Menu */}
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            className="ws-user-trigger"
-            onClick={() => {
-              setUserMenuOpen(!userMenuOpen)
-              setNotifOpen(false)
-            }}
-            aria-expanded={userMenuOpen}
-          >
-            <span className="ws-avatar-circle">
-              {profile.photo ? (
-                <img src={profile.photo} alt={profile.displayName} />
-              ) : (
-                `${profile.firstName?.[0] ?? ''}${profile.lastName?.[0] ?? ''}`.toUpperCase() || 'WS'
-              )}
-            </span>
-            <span className="ws-user-info">
-              <strong>{profile.displayName}</strong>
-              <small>Warehouse Staff</small>
-            </span>
-            <WarehouseIcon name="chevron" size={16} />
-          </button>
-
-          {userMenuOpen && (
-            <div className="ws-user-popover">
-              <div className="ws-user-popover-meta">
-                <strong>{profile.displayName}</strong>
-                <small>Signed in as {username}</small>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigate('profile')
-                  setUserMenuOpen(false)
-                }}
-              >
-                View Profile
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigate('settings')
-                  setUserMenuOpen(false)
-                }}
-              >
-                Account Settings
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUserMenuOpen(false)
-                  onLogout()
-                }}
-                style={{ color: '#ef4444' }}
-              >
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </header>
-  )
+  return <SharedTopbar
+    title={isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}
+    subtitle="Multi-branch inventory management"
+    role="Warehouse Staff" username={username} displayName={profile.displayName} avatarUrl={profile.photo}
+    theme={theme} onThemeChange={onThemeChange} onLogout={onLogout}
+    onMenuClick={onMenu} mobileOpen={mobileOpen}
+    search={{
+      value: search, onChange: setSearch, label: 'Global search', shortcut: 's',
+      results: [
+        ...pages.map(page => ({
+          id: 'page-' + page.id, label: page.label, detail: 'Page', onSelect: () => navigate(page.id),
+        })),
+        ...matches.map(product => ({
+          id: 'sku-' + product.sku, label: product.name + ' (' + product.sku + ')',
+          detail: product.stock + ' units · Scan Product',
+          onSelect: () => { setSearch(''); onProduct(product.sku) },
+        })),
+      ],
+      emptyMessage: 'No matching pages or products.',
+    }}
+    notifications={({ closeAccount }) => <SharedNotifications
+      subtitle={isRealMode ? 'Warehouse updates and alerts' : 'Demo · Warehouse updates and alerts'}
+      items={notifications.map(item => ({
+        id: item.id, title: item.title, detail: item.detail, time: item.time, read: item.read,
+        icon: 'bell', onDismiss: () => { void updateNotifications(() => dismissNotification(item.id)) },
+      }))}
+      notice={notificationError || (syncError ? 'Warehouse updates could not be refreshed.'
+        : !notificationsEnabled ? 'Warehouse notifications are turned off in Settings.' : undefined)}
+      busy={notificationBusy} onOpen={closeAccount}
+      onMarkAllRead={() => { void updateNotifications(markNotificationsAllRead) }}
+      onChat={() => navigate('chat')}
+    />}
+    accountActions={[
+      { label: 'View Profile', onClick: () => navigate('profile') },
+      { label: 'Settings', onClick: () => navigate('settings') },
+      { label: 'Private Chat', onClick: () => navigate('chat') },
+    ]}
+  />
 }
 
 export function WarehouseStaffTitle({
@@ -483,81 +215,40 @@ export function WarehouseStaffPanel({
 export function WarehouseStaffFacilityBanner() {
   const { profile, isRealMode, username } = useWarehouseStaff()
 
+  const details = [
+    ...(!isRealMode ? [{ icon: 'locations', label: 'Primary Location', value: 'No78/2/B, Wellawaththa, Colombo' } as const] : []),
+    { icon: 'clock', label: 'Operational Shift', value: profile.shift },
+    { icon: 'pin', label: 'Assigned Zones', value: profile.assignedZones },
+    { icon: 'user', label: isRealMode ? 'Username' : 'Shift Supervisor', value: isRealMode ? username : 'Sahiru Sheyan (Manager)' },
+    { icon: 'calendar', label: isRealMode ? 'Employee ID' : 'Facility Hours', value: isRealMode ? profile.employeeId : '8.00A.M - 8.00P.M' },
+  ] as const
+
   return (
     <section className="ws-facility-banner" aria-label="Warehouse staff facility overview">
       <div className="ws-facility-shield" aria-hidden="true">
         <img src="/figma-assets/warehouse/banner-shield.svg" alt="" width={13} height={16} />
       </div>
-
-      {!isRealMode && <div className="ws-facility-photo-box">
-        <img
-          src="/figma-assets/warehouse/central-warehouse.png"
-          alt="Central Warehouse Facility"
-          className="ws-facility-img"
-        />
+      <div className="ws-facility-photo-box">
+        <img src="/figma-assets/warehouse/central-warehouse.png" alt="" className="ws-facility-img" />
       </div>
-      }
       <div className="ws-facility-body">
         <div className="ws-facility-head-row">
           <div className="ws-facility-title-line">
             <h2 className="ws-facility-name">{isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}</h2>
             <span className="ws-facility-active-pill">{isRealMode ? 'Warehouse Staff' : 'Active Shift'}</span>
           </div>
-          <span className="ws-facility-id">
-            {isRealMode ? profile.displayName : <>Warehouse ID: WH_001 · {profile.displayName} ({profile.employeeId})</>}
-          </span>
+          {!isRealMode && <span className="ws-facility-id">Warehouse ID: WH_001 · {profile.displayName} ({profile.employeeId})</span>}
         </div>
-
         <div className="ws-facility-grid">
-          <div className="ws-facility-stat-col">
-            <div className="ws-stat-icon-wrap">
-              <WarehouseIcon name="locations" size={22} />
+          {details.map(({ icon, label, value }) => (
+            <div className="ws-facility-stat-col" key={label}>
+              <div className="ws-stat-icon-wrap"><WarehouseIcon name={icon} size={22} /></div>
+              <div className="ws-stat-copy">
+                <span className="ws-stat-label">{label}</span>
+                <span className="ws-stat-value">{value || '—'}</span>
+              </div>
             </div>
-            <div className="ws-stat-copy">
-              <span className="ws-stat-label">Primary Location</span>
-            <span className="ws-stat-value">{isRealMode ? profile.facility || '—' : 'No78/2/B, Wellawaththa, Colombo'}</span>
-            </div>
-          </div>
-
-          <div className="ws-facility-stat-col">
-            <div className="ws-stat-icon-wrap">
-              <WarehouseIcon name="clock" size={21} />
-            </div>
-            <div className="ws-stat-copy">
-              <span className="ws-stat-label">Operational Shift</span>
-            <span className="ws-stat-value">{profile.shift || '—'}</span>
-            </div>
-          </div>
-
-          <div className="ws-facility-stat-col">
-            <div className="ws-stat-icon-wrap">
-              <WarehouseIcon name="pin" size={21} />
-            </div>
-            <div className="ws-stat-copy">
-              <span className="ws-stat-label">Assigned Zones</span>
-            <span className="ws-stat-value">{profile.assignedZones || '—'}</span>
-            </div>
-          </div>
-
-          <div className="ws-facility-stat-col">
-            <div className="ws-stat-icon-wrap">
-              <WarehouseIcon name="user" size={21} />
-            </div>
-            <div className="ws-stat-copy">
-            <span className="ws-stat-label">{isRealMode ? 'Username' : 'Shift Supervisor'}</span>
-            <span className="ws-stat-value">{isRealMode ? username : 'Sahiru Sheyan (Manager)'}</span>
-            </div>
-          </div>
-
-          <div className="ws-facility-stat-col">
-            <div className="ws-stat-icon-wrap">
-              <WarehouseIcon name="calendar" size={21} />
-            </div>
-            <div className="ws-stat-copy">
-            <span className="ws-stat-label">{isRealMode ? 'Employee ID' : 'Facility Hours'}</span>
-            <span className="ws-stat-value">{isRealMode ? profile.employeeId || '—' : '8.00A.M - 8.00P.M'}</span>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </section>
