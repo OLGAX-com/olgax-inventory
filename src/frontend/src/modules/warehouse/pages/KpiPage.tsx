@@ -327,7 +327,7 @@ export function KpiPage({
             </span>
           </div>
 
-          <div className="wm-dept-pills-row">
+          <div className="wm-dept-kpi-pills-row">
             <button
               type="button"
               className={`wm-dept-pill ${selectedDepartment === 'All' ? 'active' : ''}`}
@@ -349,12 +349,25 @@ export function KpiPage({
 
           {selectedZone && (
             <div className="wm-dept-active-strip wm-fade-in" style={{ marginTop: '12px' }}>
-              <div className="wm-dept-active-main">
-                <span className="wm-dept-zone-badge">{selectedZone.code}</span>
-                <div>
-                  <strong>{selectedZone.name} — Department Performance Scorecard</strong>
-                  <small>{selectedZone.description} · Category: {selectedZone.category}</small>
+              <div className="wm-dept-active-head">
+                <div className="wm-dept-active-main">
+                  <span className="wm-dept-zone-badge">{selectedZone.code}</span>
+                  <div className="wm-dept-active-copy">
+                    <strong>{selectedZone.emoji ? `${selectedZone.emoji} ` : ''}{selectedZone.name} — Department Performance Scorecard</strong>
+                    <small>{selectedZone.description} · Category: {selectedZone.category}</small>
+                  </div>
                 </div>
+                <span
+                  className={`wm-status-pill ${
+                    selectedZone.status === 'Critical'
+                      ? 'wm-status-pill--error'
+                      : selectedZone.status === 'Near Capacity'
+                      ? 'wm-status-pill--warning'
+                      : 'wm-status-pill--active'
+                  }`}
+                >
+                  {selectedZone.status}
+                </span>
               </div>
               <div className="wm-dept-active-stats">
                 <div className="wm-dept-stat-item">
@@ -375,17 +388,6 @@ export function KpiPage({
                   <span>Aisles</span>
                   <strong>{selectedZone.aisles}</strong>
                 </div>
-                <span
-                  className={`wm-status-pill ${
-                    selectedZone.status === 'Critical'
-                      ? 'wm-status-pill--error'
-                      : selectedZone.status === 'Near Capacity'
-                      ? 'wm-status-pill--warning'
-                      : 'wm-status-pill--active'
-                  }`}
-                >
-                  {selectedZone.status}
-                </span>
               </div>
             </div>
           )}
