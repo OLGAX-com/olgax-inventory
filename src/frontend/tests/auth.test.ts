@@ -123,3 +123,60 @@ test('Logout calls the revocation endpoint with the bearer token and reports unc
     await assert.rejects(realAuthService.logout(session), /server could not confirm revocation/)
   } finally { globalThis.fetch = originalFetch }
 })
+
+test('Admin restoration uses the HttpOnly cookie then revalidates identity and AdminAccess', async () => {
+  const calls: { url: string; init?: RequestInit }[] = []
+  const controller = new AbortController()
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init })
+    if (String(url) === '/api/auth/admin-session') return reply({ accessToken: token, expiresAtUtc, user: admin })
+    if (String(url) === '/api/auth/me') return reply(admin)
+    if (String(url) === '/api/admin/access') return new Response(null, { status: 204 })
+    throw new Error('Unexpected endpoint')
+  }
+  try {
+    const session = await realAuthService.restoreAdminSession(admin.username, controller.signal)
+    assert.deepEqual(session, { mode: 'real', accessToken: token, expiresAtUtc, user: admin })
+    assert.deepEqual(calls.map(call => call.url), ['/api/auth/admin-session', '/api/auth/me', '/api/admin/access'])
+    assert.equal(calls[0].init?.method, 'POST')
+    assert.equal(calls[0].init?.credentials, 'same-origin')
+    assert.equal(calls[0].init?.signal, controller.signal)
+    assert.deepEqual(calls[0].init?.headers, { 'X-Aurevix-Restore': '1' })
+    assert.deepEqual(calls[1].init?.headers, { Authorization: `Bearer ${token}` })
+    assert.deepEqual(calls[2].init?.headers, { Authorization: `Bearer ${token}` })
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('Admin restoration rejects missing, revoked, wrong-user and non-Admin sessions', async () => {
+  const controller = new AbortController()
+  try {
+    globalThis.fetch = async () => new Response(null, { status: 401 })
+    assert.equal(await realAuthService.restoreAdminSession(admin.username, controller.signal), null)
+
+    globalThis.fetch = async () => new Response(null, { status: 403 })
+    await assert.rejects(realAuthService.restoreAdminSession(admin.username, controller.signal),
+      error => error instanceof AuthServiceError && error.kind === 'authorization')
+
+    globalThis.fetch = async url => String(url) === '/api/auth/admin-session'
+      ? reply({ accessToken: token, expiresAtUtc })
+      : String(url) === '/api/auth/me'
+        ? reply(buyer)
+        : new Response(null, { status: 204 })
+    await assert.rejects(realAuthService.restoreAdminSession(admin.username, controller.signal),
+      error => error instanceof AuthServiceError && error.kind === 'authorization')
+
+    globalThis.fetch = async () => { throw new Error('offline') }
+    await assert.rejects(realAuthService.restoreAdminSession(admin.username, controller.signal),
+      error => error instanceof AuthServiceError && error.kind === 'service')
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('Demo session restoration never calls the Real Mode backend', async () => {
+  let requests = 0
+  const controller = new AbortController()
+  globalThis.fetch = async () => { requests++; throw new Error('Network forbidden') }
+  try {
+    assert.equal(await mockAuthService.restoreAdminSession('demo-admin', controller.signal), null)
+    assert.equal(requests, 0)
+  } finally { globalThis.fetch = originalFetch }
+})

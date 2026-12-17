@@ -12,6 +12,9 @@ export const mockAuthService: AuthService = {
       user: { id: `demo-${identity.role}`, username: identity.username, roles: [identity.role] },
     }
   },
+  async restoreAdminSession() {
+    return null
+  },
   async verify(session) {
     if (session.mode !== 'demo') throw new Error('A demo session is required.')
     return session.user
