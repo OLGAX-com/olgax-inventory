@@ -25,16 +25,20 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         if (query.Length >= 2)
             eligibleUsers = eligibleUsers.Where(user =>
                 (user.NormalizedUserName != null && user.NormalizedUserName.Contains(normalized)) ||
-                (user.FullName != null && user.FullName.ToUpper().Contains(normalized)));
+                (user.FullName != null && user.FullName.ToUpper().Contains(normalized)) ||
+                db.SupplierProfiles.Any(profile => profile.UserId == user.Id &&
+                    profile.Company.ToUpper().Contains(normalized)));
 
         var totalCount = await eligibleUsers.CountAsync(cancellationToken);
         var users = await eligibleUsers.OrderBy(user => user.NormalizedUserName).ThenBy(user => user.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(user => new { user.Id, user.UserName, user.FullName })
             .ToListAsync(cancellationToken);
-        var roleLabels = await GetRoleLabelsAsync(users.Select(user => user.Id).ToArray(), cancellationToken);
+        var userIds = users.Select(user => user.Id).ToArray();
+        var roleLabels = await GetRoleLabelsAsync(userIds, cancellationToken);
+        var supplierNames = await GetSupplierDisplayNamesAsync(userIds, cancellationToken);
         var contacts = users.Select(user => new SharedChatContactDto(user.Id, user.UserName!,
-            string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName,
+            DisplayName(user.Id, user.UserName, user.FullName, supplierNames),
             roleLabels.GetValueOrDefault(user.Id, string.Empty))).ToArray();
         return new SharedChatContactPageDto(contacts, page, pageSize, totalCount,
             (long)page * pageSize < totalCount);
@@ -60,7 +64,9 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         var peers = await db.ChatParticipants.AsNoTracking().Where(item => conversationIds.Contains(item.ConversationId) && item.UserId != userId)
             .Select(item => new { item.ConversationId, item.UserId, item.User.UserName, item.User.FullName })
             .ToListAsync(cancellationToken);
-        var roleLabels = await GetRoleLabelsAsync(peers.Select(peer => peer.UserId).Distinct().ToArray(), cancellationToken);
+        var peerIds = peers.Select(peer => peer.UserId).Distinct().ToArray();
+        var roleLabels = await GetRoleLabelsAsync(peerIds, cancellationToken);
+        var supplierNames = await GetSupplierDisplayNamesAsync(peerIds, cancellationToken);
         var unread = await (
             from message in db.ChatMessages.AsNoTracking()
             join participant in db.ChatParticipants.AsNoTracking() on message.ConversationId equals participant.ConversationId
@@ -85,7 +91,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         {
             var peer = peerByConversation[item.ConversationId];
             return new SharedChatConversationDto(item.ConversationId, peer.UserId, peer.UserName!,
-                string.IsNullOrWhiteSpace(peer.FullName) ? peer.UserName! : peer.FullName,
+                DisplayName(peer.UserId, peer.UserName, peer.FullName, supplierNames),
                 roleLabels.GetValueOrDefault(peer.UserId, string.Empty),
                 unreadByConversation.GetValueOrDefault(item.ConversationId), item.LastMessageSequence,
                 previewByConversation.GetValueOrDefault(item.ConversationId), item.LastMessageAtUtc);
@@ -93,12 +99,20 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             participantRows.Single(row => row.ConversationId == item.Id).CreatedAtUtc).ToArray();
     }
 
-    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(string userId, string contactId,
+    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(string userId, string contactReference,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(contactId) || contactId == userId ||
-            !await IsActiveApplicationUserAsync(userId, cancellationToken) ||
-            !await IsActiveApplicationUserAsync(contactId, cancellationToken)) return (null, false);
+        if (string.IsNullOrWhiteSpace(contactReference) ||
+            !await IsActiveApplicationUserAsync(userId, cancellationToken)) return (null, false);
+
+        var reference = contactReference.Trim();
+        var normalizedUsername = reference.ToUpperInvariant();
+        var contactId = await EligibleUsers()
+            .Where(user => user.Id == reference || user.NormalizedUserName == normalizedUsername)
+            .OrderByDescending(user => user.Id == reference)
+            .Select(user => user.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (contactId is null || contactId == userId) return (null, false);
 
         var key = CreateDirectConversationKey(userId, contactId);
         for (var attempt = 0; attempt < 3; attempt++)
@@ -184,7 +198,12 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             var existing = await db.ChatMessages.AsNoTracking().SingleOrDefaultAsync(message =>
                 message.ConversationId == conversationId && message.SenderUserId == userId &&
                 message.ClientMessageId == clientMessageId, cancellationToken);
-            if (existing is not null) return (ToDto(existing, userId), false);
+            if (existing is not null)
+            {
+                if (!string.Equals(existing.Body, text, StringComparison.Ordinal))
+                    throw new InvalidOperationException("The client message identifier was already used for a different message.");
+                return (ToDto(existing, userId), false);
+            }
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             var conversation = await db.ChatConversations.SingleOrDefaultAsync(item => item.Id == conversationId,
@@ -253,6 +272,27 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             group => string.Join(", ", group.Select(row => row.Name).Distinct()));
     }
 
+    private async Task<Dictionary<string, string>> GetSupplierDisplayNamesAsync(string[] userIds,
+        CancellationToken cancellationToken)
+    {
+        if (userIds.Length == 0) return [];
+        var rows = await (from profile in db.SupplierProfiles.AsNoTracking()
+                          join link in db.UserRoles.AsNoTracking() on profile.UserId equals link.UserId
+                          join role in db.Roles.AsNoTracking() on link.RoleId equals role.Id
+                          where userIds.Contains(profile.UserId) && role.Name == "Supplier"
+                          select new { profile.UserId, profile.Company })
+            .ToListAsync(cancellationToken);
+        return rows.Where(row => !string.IsNullOrWhiteSpace(row.Company))
+            .GroupBy(row => row.UserId)
+            .ToDictionary(group => group.Key, group => group.First().Company.Trim());
+    }
+
+    private static string DisplayName(string userId, string? username, string? fullName,
+        IReadOnlyDictionary<string, string> supplierNames) =>
+        supplierNames.TryGetValue(userId, out var company)
+            ? company
+            : string.IsNullOrWhiteSpace(fullName) ? username! : fullName;
+
     private Task<bool> IsParticipantAsync(Guid conversationId, string userId, CancellationToken cancellationToken) =>
         db.ChatParticipants.AsNoTracking().AnyAsync(item => item.ConversationId == conversationId && item.UserId == userId,
             cancellationToken);
@@ -267,7 +307,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
                 item.ConversationId,
                 ContactId = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.UserId).First(),
                 Username = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.UserName!).First(),
-                DisplayName = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.FullName ?? peer.User.UserName!).First(),
+                FullName = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.FullName).First(),
                 UnreadCount = item.Conversation.Messages.Count(message => message.Sequence > item.LastReadSequence && message.SenderUserId != userId),
                 item.Conversation.LastMessageSequence,
                 LastMessagePreview = item.Conversation.Messages.OrderByDescending(message => message.Sequence)
@@ -276,8 +316,10 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             }).SingleOrDefaultAsync(cancellationToken);
         if (row is null) return null;
         var roleLabels = await GetRoleLabelsAsync([row.ContactId], cancellationToken);
+        var supplierNames = await GetSupplierDisplayNamesAsync([row.ContactId], cancellationToken);
         return new SharedChatConversationDto(row.ConversationId, row.ContactId, row.Username,
-            row.DisplayName, roleLabels.GetValueOrDefault(row.ContactId, string.Empty), row.UnreadCount,
+            DisplayName(row.ContactId, row.Username, row.FullName, supplierNames),
+            roleLabels.GetValueOrDefault(row.ContactId, string.Empty), row.UnreadCount,
             row.LastMessageSequence, row.LastMessagePreview, row.LastMessageAtUtc);
     }
 

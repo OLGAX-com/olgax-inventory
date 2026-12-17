@@ -51,3 +51,5 @@
 .sp-chat-page :is(.sp-chat-search,.sp-chat-composer,.sp-chat-dialog) input{font-size:14px;line-height:1.4}
 .sp-chat-page .sp-chat-primary{font-size:14px;line-height:1.4}
 .sp-chat-page .sp-chat-dialog header button{font-size:22px;line-height:1}
+
+.sp-chat-nav-unread{display:inline-flex;align-items:center;justify-content:center;min-width:1.4em;min-height:1.4em;padding:0 .25em;margin-inline-start:.35em;border-radius:99px;background:#1d4ed8;color:white;font-size:.75em;font-weight:700}

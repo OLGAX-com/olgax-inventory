@@ -1,10 +1,16 @@
 using System.Net;
+using System.Diagnostics;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
+using Aurevix.Api.Modules.Supplier;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +21,63 @@ namespace Aurevix.Api.Tests;
 
 public sealed class PrivateChatTests
 {
+    [ChatBrowserFact]
+    public async Task Admin_and_supplier_exchange_persisted_messages_in_separate_browser_sessions()
+    {
+        using var factory = new AuthenticationFactory();
+        factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        var sender = await CreateUserAsync(factory, "browser.admin", "Admin");
+        var recipient = await CreateUserAsync(factory, "browser.supplier", "Supplier");
+        var addresses = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
+        var start = new ProcessStartInfo("node")
+        {
+            WorkingDirectory = Environment.GetEnvironmentVariable("AUREVIX_CHAT_BROWSER_DIRECTORY")!,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add("tests/shared-chat.browser.mjs");
+        start.Environment["AUREVIX_CHAT_TEST_API"] = addresses.Addresses.Single();
+        start.Environment["AUREVIX_CHAT_TEST_SENDER"] = sender.UserName;
+        start.Environment["AUREVIX_CHAT_TEST_RECIPIENT"] = recipient.UserName;
+        start.Environment["AUREVIX_CHAT_TEST_PASSWORD"] = factory.Password;
+        using var process = Process.Start(start)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        var output = (await stdout + await stderr).Replace(factory.Password, "[redacted]", StringComparison.Ordinal);
+        Assert.True(process.ExitCode == 0, output);
+        Assert.Contains("Live Admin and Supplier exchange", output);
+    }
+
+    [Fact]
+    public async Task Contact_directory_throttles_per_account_and_does_not_allow_caching()
+    {
+        using var factory = new AuthenticationFactory();
+        using var supplier = await LoginClientAsync(factory, await CreateUserAsync(factory, "rate.supplier", "Supplier"));
+        using var admin = await LoginClientAsync(factory, await CreateUserAsync(factory, "rate.admin", "Admin"));
+        for (var request = 0; request < 30; request++)
+        {
+            using var response = await supplier.GetAsync("/api/chat/contacts");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+        }
+        using var limited = await supplier.GetAsync("/api/chat/contacts");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.NotNull(limited.Headers.RetryAfter);
+        using var otherAccount = await admin.GetAsync("/api/chat/contacts");
+        Assert.Equal(HttpStatusCode.OK, otherAccount.StatusCode);
+    }
+
     [Fact]
     public async Task Purchasing_manager_chat_is_private_idempotent_and_tracks_unread_messages()
     {
@@ -33,6 +96,7 @@ public sealed class PrivateChatTests
         var contacts = contactPage!.Items;
         Assert.Single(contacts);
         Assert.Equal(bob.Id, contacts[0].Id);
+        Assert.DoesNotContain(contacts, contact => contact.Id == alice.Id);
         Assert.Equal("PurchasingManager", contacts[0].Role);
         Assert.Equal(1, contactPage.TotalCount);
         Assert.DoesNotContain(contacts, item => item.Id == alice.Id);
@@ -43,7 +107,7 @@ public sealed class PrivateChatTests
         Assert.NotNull(conversation);
         Assert.Equal(bob.Id, conversation.ContactId);
 
-        using var reverse = await bobClient.PostAsJsonAsync("/api/chat/conversations", new SharedChatStartDirectConversationInput { ContactId = alice.Id });
+        using var reverse = await bobClient.PostAsJsonAsync("/api/chat/conversations", new SharedChatStartDirectConversationInput { ContactId = alice.UserName! });
         var sameConversation = await reverse.Content.ReadFromJsonAsync<SharedChatConversationDto>();
         Assert.Equal(conversation.Id, sameConversation!.Id);
 
@@ -62,6 +126,9 @@ public sealed class PrivateChatTests
             new { clientMessageId, body = "Please review the supplier quotation.", senderUserId = carol.Id });
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         Assert.Equal(message.Id, (await retried.Content.ReadFromJsonAsync<SharedChatMessageDto>())!.Id);
+        using var mismatchedRetry = await aliceClient.PostAsJsonAsync($"/api/chat/conversations/{conversation.Id}/messages",
+            new { clientMessageId, body = "A different message using the same id." });
+        Assert.Equal(HttpStatusCode.Conflict, mismatchedRetry.StatusCode);
 
         var bobConversations = await bobClient.GetFromJsonAsync<SharedChatConversationDto[]>("/api/chat/conversations");
         Assert.Single(bobConversations!);
@@ -145,6 +212,8 @@ public sealed class PrivateChatTests
     [InlineData("WarehouseManager", "BranchManager")]
     [InlineData("BranchManager", "BranchStaff")]
     [InlineData("Supplier", "Supplier")]
+    [InlineData("BranchManager", "Supplier")]
+    [InlineData("WarehouseStaff", "Admin")]
     public async Task Any_active_role_can_start_and_reply_to_cross_role_private_chat(string senderRole, string recipientRole)
     {
         using var factory = new AuthenticationFactory();
@@ -228,6 +297,48 @@ public sealed class PrivateChatTests
         using var selfConversation = await client.PostAsJsonAsync("/api/chat/conversations",
             new SharedChatStartDirectConversationInput { ContactId = current.Id });
         Assert.Equal(HttpStatusCode.NotFound, selfConversation.StatusCode);
+    }
+
+    [Fact]
+    public async Task Supplier_directory_uses_linked_company_name_without_exposing_private_identity_fields()
+    {
+        using var factory = new AuthenticationFactory();
+        var buyer = await CreateUserAsync(factory, "directory-buyer", "PurchasingManager");
+        var supplier = await CreateUserAsync(factory, "directory-supplier", "Supplier");
+        await factory.MutateAsync(async (database, users) =>
+        {
+            var persisted = await users.FindByIdAsync(supplier.Id);
+            Assert.NotNull(persisted);
+            persisted.Email = "private-supplier@example.test";
+            persisted.FullName = "Supplier Contact";
+            Assert.True((await users.UpdateAsync(persisted)).Succeeded);
+            database.SupplierProfiles.Add(new SupplierProfile
+            {
+                UserId = supplier.Id,
+                Company = "Aurevix Trading Ltd.",
+            });
+            await database.SaveChangesAsync();
+        });
+
+        using var client = await LoginClientAsync(factory, buyer);
+        using var response = await client.GetAsync(
+            $"/api/chat/contacts?username={Uri.EscapeDataString("Aurevix Trading")}&page=1&pageSize=20");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        var page = System.Text.Json.JsonSerializer.Deserialize<SharedChatContactPageDto>(body,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        var contact = Assert.Single(page!.Items);
+        Assert.Equal(supplier.Id, contact.Id);
+        Assert.Equal(supplier.UserName, contact.Username);
+        Assert.Equal("Aurevix Trading Ltd.", contact.DisplayName);
+        Assert.Contains("Supplier", contact.Role);
+        Assert.DoesNotContain("private-supplier@example.test", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SecurityStamp", body, StringComparison.OrdinalIgnoreCase);
+
+        using var started = await client.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = contact.Id });
+        var conversation = await started.Content.ReadFromJsonAsync<SharedChatConversationDto>();
+        Assert.Equal("Aurevix Trading Ltd.", conversation!.DisplayName);
     }
 
     [Fact]
@@ -332,5 +443,14 @@ public sealed class PrivateChatTests
         var session = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         return client;
+    }
+}
+
+public sealed class ChatBrowserFactAttribute : FactAttribute
+{
+    public ChatBrowserFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUREVIX_CHAT_BROWSER_DIRECTORY")))
+            Skip = "Set the isolated built REAL frontend directory to run chat browser verification.";
     }
 }

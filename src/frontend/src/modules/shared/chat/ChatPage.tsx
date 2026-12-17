@@ -152,13 +152,17 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
   }
 
   const selectConversation = async (contactId: string) => {
-    if (sending || blocked) return
+    if (sending || opening || blocked) return
     if (contactId !== conversation?.id) setDraft('')
-    setSelectedId(contactId)
+    setOpening(true)
     setFeedback('')
     setSendError('')
-    try { await service.selectConversation?.(contactId) }
+    try {
+      await service.selectConversation?.(contactId)
+      setSelectedId(contactId)
+    }
     catch (reason) { setSendError(reason instanceof Error ? reason.message : 'Could not open this conversation.') }
+    finally { setOpening(false) }
   }
 
   return <section className="sp-chat-page" aria-label="Private chat">
@@ -173,7 +177,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
     {sendError && <p className="sp-chat-error" role="alert">{sendError}</p>}
     {feedback && <p className="sp-chat-feedback" role="status">{feedback}</p>}
     {loading ? <div className="sp-chat-state" role="status">Loading conversations...</div> : error ? null : conversations.length === 0 ?
-      <div className="sp-chat-state" role="status">No other active contacts are available.</div> :
+      <div className="sp-chat-state" role="status">{service.searchContacts ? 'No conversations yet. Start a private chat to send a message.' : 'No other active contacts are available.'}</div> :
       <div className="sp-chat-layout">
         <aside className="sp-chat-directory" aria-label="Conversations">
           <div className="sp-chat-directory-title"><strong>Messages</strong><span>{conversations.length} chats</span></div>

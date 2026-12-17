@@ -15,6 +15,7 @@ import { AdminDashboard } from './modules/admin'
 import { BranchManagerModule } from './modules/branch'
 import { BranchStaffModule } from './modules/branch-staff'
 import { WarehouseStaffModule } from './modules/warehouse-staff'
+import { ChatSession } from './modules/shared/chat/ChatSession'
 import { SupplierModule } from './modules/supplier'
 const accountSecurity = createAccountSecurityService(appMode)
 const isDemo = appMode === 'demo'
@@ -236,8 +237,11 @@ function App() {
     }
   }, [session, verifyAccess])
 
-  const withSettings = (dashboard: ReactElement) => (
-    <SettingsAccess session={session} replace={acceptSession} end={endSessionLocally}>{dashboard}</SettingsAccess>
+  const withChat = (dashboard: ReactElement) =>
+    session?.mode === 'real' ? <ChatSession session={session}>{dashboard}</ChatSession> : dashboard
+
+  const withSettings = (dashboard: ReactElement) => withChat(
+    <SettingsAccess session={session} replace={acceptSession} end={endSessionLocally}>{dashboard}</SettingsAccess>,
   )
 
   if (session?.mode === 'real' && session.setupStep) {
@@ -271,7 +275,7 @@ function App() {
 
 // Warehouse Staff operates in both demo and real PostgreSQL modes.
 if (session && session.user.roles.includes('WarehouseStaff')) {
-  return (
+  return withChat(
     <WarehouseStaffModule
       session={session}
       theme={theme}

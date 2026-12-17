@@ -34,7 +34,7 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
         CancellationToken cancellationToken)
     {
         var (conversation, created) = await chatService.StartDirectConversationAsync(CurrentUserId(), input.ContactId, cancellationToken);
-        if (conversation is null) return NotFound(new { message = "An authorized Purchasing Manager contact was not found." });
+        if (conversation is null) return NotFound(new { message = "An eligible chat contact was not found." });
         if (!created) return Ok(conversation);
         return CreatedAtAction(nameof(GetMessages), new { conversationId = conversation.Id }, conversation);
     }

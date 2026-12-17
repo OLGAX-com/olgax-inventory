@@ -39,6 +39,7 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
   const olderMessagesAvailable = new Map<string, boolean>()
   let conversations: ConversationDto[] = []
   let expiredNotified = false
+  let listVersion = 0
 
   const contactFromDto = (dto: ContactDto): ChatContact => {
     const contact = { id: dto.id, username: dto.username, name: dto.displayName, role: dto.role, initials: initials(dto.displayName) }
@@ -93,7 +94,11 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
   }
 
   async function refreshList(signal?: AbortSignal): Promise<void> {
-    conversations = await request<ConversationDto[]>('/conversations', { signal })
+    const version = ++listVersion
+    const result = await request<ConversationDto[]>('/conversations', { signal })
+    if (signal?.aborted) throw new DOMException('Chat refresh cancelled.', 'AbortError')
+    if (version !== listVersion) return
+    conversations = result
     conversations.forEach(dto => { contactFromDto({ id: dto.contactId, username: dto.username, displayName: dto.displayName, role: dto.role }); conversationIds.set(dto.contactId, dto.id) })
   }
 
@@ -206,7 +211,7 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
     async refresh(contactId, signal) {
       await refreshList(signal)
       const conversation = conversations.find(item => item.contactId === contactId)
-      if (conversation) {
+      if (conversation && (conversation.lastMessageSequence > (lastSequences.get(contactId) ?? 0) || conversation.unreadCount > 0)) {
         let page = await readMessages(contactId, { afterSequence: lastSequences.get(contactId) ?? 0, signal })
         let pages = 0
         while (page.hasMore && pages < 10) {
@@ -214,8 +219,10 @@ export function createRealPrivateChatService({ session, onSessionExpired, fetche
           pages++
         }
         if (page.hasMore) return snapshot()
-        await markConversationRead(conversation.id, contactId, signal)
-        await refreshList(signal)
+        if (conversation.unreadCount > 0) {
+          await markConversationRead(conversation.id, contactId, signal)
+          await refreshList(signal)
+        }
       }
       return snapshot()
     },

@@ -96,6 +96,22 @@ test('401 notifies the existing reauthentication flow and never falls back to de
   assert.equal(expired, 1)
 })
 
+test('navigation refresh reads summaries only and quiet open chats skip message polling', async () => {
+  const requests: string[] = []
+  const service = createPrivateChatService({ session, fetcher: async input => {
+    const url = String(input)
+    requests.push(url)
+    if (url.endsWith('/read')) return new Response(null, { status: 204 })
+    if (url.includes('/messages?')) return messagePage()
+    return Response.json([{ ...conversation, unreadCount: 0, lastMessageSequence: 0 }])
+  } })
+  await service.load()
+  requests.length = 0
+  await service.refresh!('')
+  await service.refresh!(conversation.contactId)
+  assert.deepEqual(requests, ['/api/chat/conversations', '/api/chat/conversations'])
+})
+
 test('chat polling pauses while hidden, runs once when visible, and stops cleanly', async () => {
   const queued: { callback: () => void; delay: number; cancelled: boolean }[] = []
   let visible = false
