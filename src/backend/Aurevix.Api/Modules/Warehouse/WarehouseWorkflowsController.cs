@@ -184,6 +184,14 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     public async Task<IActionResult> SignOffSop(string findingCode, CancellationToken ct) =>
         await RunAction(() => service.SignOffSopRestorationAsync(findingCode, CurrentUsername(), ct));
 
+    [HttpPost("sop/initialize")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> InitializeSopAudit(CancellationToken ct)
+    {
+        await service.InitializeSopAuditAsync(CurrentUsername(), ct);
+        return NoContent();
+    }
+
     [HttpPost("sop/follow-up")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> RequestSopFollowUp(CancellationToken ct) =>

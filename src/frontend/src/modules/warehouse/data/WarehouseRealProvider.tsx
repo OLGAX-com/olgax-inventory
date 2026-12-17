@@ -247,6 +247,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       receiveInboundGoods: input => save(() => api.receiveInboundGoods(token, input)),
       createKpiRevisionRequest: input => save(() => api.createKpiRevisionRequest(token, input)),
       createSupplyAdjustment: input => save(() => api.createSupplyAdjustment(token, input)),
+      initializeSopAudit: () => save(() => api.initializeSopAudit(token)),
       requestSopFollowUp: () => save(() => api.requestSopFollowUp(token)),
     }
   }, [workspace, username, syncError, reload, fetchReports, save, token, onThemeSync, onExpired, onPasswordChanged, command])
