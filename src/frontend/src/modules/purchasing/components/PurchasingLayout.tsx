@@ -37,7 +37,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
       logoutClassName="p01-logout" />
     <div className="p01-workspace">
       <SharedTopbar title={realPilot ? 'Purchasing workspace' : 'Colombo Purchasing Center'}
-        subtitle={realPilot ? 'Draft workflow pilot' : 'Multi-branch inventory management'}
+        subtitle="Multi-branch inventory management"
         role="Purchasing Manager" username={user.username} theme={theme} onThemeChange={onThemeChange}
         onLogout={onLogout} onMenuClick={() => setMobileOpen(value => !value)} mobileOpen={mobileOpen}
         search={{ value: searchValue, onChange: searchEnabled ? onSearch : setPageSearch, label: 'Search current Purchasing list',
@@ -52,7 +52,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
         accountActions={[
           ...(onNavigate && navigation.some(item => item.target === 'P10Settings') ? [
             { label: 'View Profile', onClick: () => onNavigate({ screen: 'P10Settings', section: 'profile' }) },
-            { label: 'Settings', onClick: () => onNavigate({ screen: 'P10Settings', section: realPilot ? 'profile' : 'security' }) },
+            { label: 'Settings', onClick: () => onNavigate({ screen: 'P10Settings', section: 'security' }) },
           ] : []),
           ...(onNavigate && navigation.some(item => item.target === 'P09') ? [{ label: 'Private Chat', onClick: () => navigate('P09') }] : []),
           ...(onReset ? [{ label: 'Reset Demo Data', onClick: onReset }] : []),

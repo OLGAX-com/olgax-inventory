@@ -1,8 +1,11 @@
 /* P10 desktop frames 1383:3575, 3844, 4113, 4368. Scoped to Purchasing. */
 .p10-desktop { display:none; }
-.p10-mobile-notice { padding:24px; border:1px solid var(--p-border); border-radius:12px; background:var(--p-card); }
+@media(max-width:900px) {
+  .p10-sections { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .p01 .p10-sections button { display:flex; align-items:center; gap:6px; padding:6px 10px; min-height:44px; }
+  .p01 .p10-sections button[aria-current] { background:var(--p-tint); color:var(--p-primary); }
+}
 @media(min-width:901px) {
-  .p10-mobile-notice { display:none; }
   .p10-desktop { display:block; }
   .p10-account { display:grid; gap:24px; margin-top:28px; }
   .p10-panel { padding:22px; background:var(--p-surface); border:1px solid var(--p-border); border-radius:14px; min-width:0; }
@@ -73,8 +76,8 @@
   .p01 .p10-sections button { display:flex; position:relative; align-items:center; gap:13px; width:224px; height:44px; padding:0 15px; background:var(--p-surface); color:var(--p-copy); border:0; border-radius:10px; font-weight:600; font-size:12px; text-align:left; }
   .p01 .p10-sections button:last-child { width:236px; }
   .p01 .p10-sections button[aria-current] { background:var(--p-tint); color:var(--p-primary); }
-  .p10-sections button[aria-current]:before { content:''; position:absolute; left:0; top:10px; width:3px; height:24px; background:var(--p-primary); border-radius:2px; }
-  .p10-account-badge { position:absolute; right:30px; top:44px; padding:7px 12px; min-width:167px; background:var(--p-tint); color:var(--p-primary); font-size:10px; border-radius:7px; text-align:center; }
+  .p01 .p10-sections button[aria-current]:before { content:''; position:absolute; left:0; top:10px; width:3px; height:24px; background:var(--p-primary); border-radius:2px; }
+  .p10-account-badge { width:fit-content; margin:8px 0; padding:7px 12px; min-width:167px; background:var(--p-tint); color:var(--p-primary); font-size:10px; border-radius:7px; text-align:center; }
   .p-screen-P10Settings[data-settings-section="profile"] .p10-account-badge { min-width:205px; }
   .p10-reset { margin-top:18px; }
   .p01--dark .p10-settings .p10-panel { background:#25344b; border-color:#94a3b8; }

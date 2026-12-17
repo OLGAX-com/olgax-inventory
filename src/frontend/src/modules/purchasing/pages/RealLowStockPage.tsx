@@ -9,7 +9,7 @@ type LoadState =
   | StockPositionLoadFailure
   | { status: 'ready'; positions: PurchasingStockPosition[] }
 
-const unavailableMessage = 'The Warehouse owner has not connected the approved, read-only Purchasing stock feed. Existing Warehouse routes are not used because they are role-restricted and may seed Development data.'
+const unavailableMessage = 'Warehouse stock levels are unavailable to Purchasing. Contact your warehouse manager for current quantities.'
 
 function displayTimestamp(value: string): string {
   const date = new Date(value)
@@ -45,9 +45,9 @@ export function RealLowStockPage({ service, search, onReauthenticate, onBack }: 
   const lowCount = state.status === 'ready' ? state.positions.filter(isWarehouseLowStock).length : 0
 
   return <>
-    <Information title="Warehouse-owned stock data">
-      <p>This page displays physical quantities and the stock status returned by Warehouse. It does not calculate available stock, replenishment quantities, or purchase requests. TBD-11 remains unresolved.</p>
-    </Information>
+    {state.status === 'ready' && <Information title="Warehouse stock">
+      <p>This page displays physical quantities and the stock status returned by Warehouse.</p>
+    </Information>}
     {state.status === 'loading' && <Panel title="Warehouse stock positions"><p role="status">Loading stock positions…</p></Panel>}
     {state.status === 'unavailable' && <Panel title="Stock visibility is not connected"><p role="alert">{state.message}</p><button type="button" onClick={onBack}>Return to Purchasing dashboard</button></Panel>}
     {state.status === 'unauthorized' && <Panel title="Warehouse stock access unavailable"><p role="alert">{state.message}</p>{state.code === 401

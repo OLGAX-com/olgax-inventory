@@ -243,7 +243,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
       <div className="sp-chat-state" role="status">{service.searchContacts ? 'No conversations yet. Start a private chat to send a message.' : 'No other active contacts are available.'}</div> :
       <div className="sp-chat-layout">
         <aside className="sp-chat-directory" aria-label="Conversations">
-          <div className="sp-chat-directory-title"><strong>Messages</strong><span>{conversations.length} chats</span></div>
+          <div className="sp-chat-directory-title"><strong>Messages</strong><span>{conversations.length} {conversations.length === 1 ? 'chat' : 'chats'}</span></div>
           <label className="sp-chat-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search @username..." aria-label="Search conversations" /></label>
           <p className="sp-chat-help">{branchName ? 'Find a branch member' : 'Find a conversation'}</p>
           <div className="sp-chat-contacts">

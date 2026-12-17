@@ -1,54 +1,5 @@
-import { ChatPage, ProfilePage, SettingsPage } from '../../shared'
+import { ProfilePage, SettingsPage } from '../../shared'
 import type { Portal } from '../types/portal'
-
-export function PortalChat({
-  portal,
-  search = '',
-  buyer = false,
-}: {
-  portal: Portal
-  search?: string
-  buyer?: boolean
-}) {
-  const contacts = portal.data.contacts.map((c) => ({
-    ...c,
-    role: buyer ? 'Supplier' : 'Purchasing Manager',
-    initials: c.name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase(),
-  }))
-  const conversations = contacts.map((c) => {
-    const thread = portal.data.events.filter((e) => e.kind === 'Chat' && e.contactId === c.id).reverse()
-    return {
-      ...c,
-      unread: thread.filter((e) => e.incoming && !e.read).length,
-      messages: thread.map((e) => ({
-        id: e.id,
-        from: e.incoming ? ('them' as const) : ('me' as const),
-        text: e.text,
-        time: new Date(e.at).toLocaleString(),
-      })),
-    }
-  })
-  return (
-    <ChatPage
-      conversations={conversations}
-      contacts={contacts}
-      deliveryMode="live"
-      initialSearch={search}
-      service={{
-        sendMessage: (contactId, text) => portal.save('messages', { contactId, text }),
-        selectConversation: async (id) => {
-          if (!buyer && conversations.some((c) => c.id === id && c.unread))
-            await portal.save('messages/' + id + '/read', {})
-        },
-      }}
-    />
-  )
-}
 
 export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' | 'settings' }) {
   const p = portal.data.profile

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { Theme } from '../types/types'
 import type { FormEvent } from 'react'
 import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../types/domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
-import { SettingsPage } from '../../shared'
+import { ProfilePage, SettingsPage } from '../../shared'
 import { PurchasingApiError } from '../services/realPurchasingService'
 import type { RealSession } from '../../../services/auth'
 import { AuthServiceError } from '../../../services/auth'
@@ -23,7 +24,10 @@ const defaults: PurchasingPreferencesDraft = {
 }
 const realAccountSecurity = createAccountSecurityService('real')
 
-export function RealPurchasingPreferencesPage({ session, service, onPreferencesChange, onExpired, onPasswordChanged }: {
+export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, session, service, onPreferencesChange, onExpired, onPasswordChanged }: {
+  theme: Theme
+  onThemeChange: (theme: Theme) => void
+  profile?: boolean
   session: RealSession
   service: PurchasingWorkspaceService
   onPreferencesChange: (preferences: PurchasingPreferences) => void
@@ -55,7 +59,9 @@ export function RealPurchasingPreferencesPage({ session, service, onPreferencesC
     }
   }, [service, onPreferencesChange])
 
-  useEffect(() => { void Promise.resolve().then(load) }, [load])
+  useEffect(() => {
+    if (!profile) void Promise.resolve().then(load)
+  }, [load, profile])
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -80,12 +86,21 @@ export function RealPurchasingPreferencesPage({ session, service, onPreferencesC
   const checkbox = (key: 'notifyOnSupplierResponses' | 'notifyOnDeliveryUpdates' | 'notifyOnInvoiceUpdates', label: string) =>
     <label className="p-pref-check"><input type="checkbox" checked={draft[key]} onChange={event => update(key, event.target.checked)} />{label}</label>
 
+  if (profile) return <ProfilePage description="Your signed-in Purchasing account. Contact Administration to update your details." adapter={{
+    state: 'ready',
+    account: { name: session.user.username, username: session.user.username, role: 'Purchasing Manager' },
+    sections: [{ id: 'account', title: 'Account details', fields: [
+      { key: 'username', label: 'Username', value: session.user.username, readOnly: true },
+      { key: 'role', label: 'Role', value: 'Purchasing Manager', readOnly: true },
+    ] }],
+  }} />
+
   const preferences = <>
     {loadState === 'loading' && <Panel title="Purchasing preferences"><p role="status">Loading preferences from your authenticated account…</p></Panel>}
     {loadState === 'error' && <Panel title="Purchasing preferences unavailable"><p role="alert">{error}</p><button type="button" onClick={() => void load()}>Retry</button></Panel>}
     {loadState === 'ready' && saved && <form className="p-pref-form" onSubmit={event => void save(event)}>
       {error && <p role="alert">{error}</p>}
-      <Panel title="Purchasing workspace" subtitle="These settings belong to your Purchasing account. Identity, profile, access and password settings remain Administration-owned.">
+      <Panel title="Purchasing workspace" subtitle="Choose how your purchasing workspace opens and displays records.">
         <div className="p-quotation-fields">
           <label className="p-form-label" htmlFor="purchasing-default-screen">Preferred Purchasing screen<select id="purchasing-default-screen" value={draft.defaultScreen} onChange={event => update('defaultScreen', event.target.value as PurchasingPreferences['defaultScreen'])}>{screenOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           <label className="p-form-label" htmlFor="purchasing-display-density">Display density<select id="purchasing-display-density" value={draft.displayDensity} onChange={event => update('displayDensity', event.target.value as PurchasingPreferences['displayDensity'])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
@@ -96,7 +111,7 @@ export function RealPurchasingPreferencesPage({ session, service, onPreferencesC
       </Panel>
       <Panel title="Notification preferences" subtitle="Choose which Purchasing events you would want notifications for.">
         <div className="p-pref-checks">{checkbox('notifyOnSupplierResponses', 'Supplier response updates')}{checkbox('notifyOnDeliveryUpdates', 'Delivery updates')}{checkbox('notifyOnInvoiceUpdates', 'Invoice updates')}</div>
-        <Information title="Notification delivery is not connected"><p>These choices are stored with your account. They do not enable delivery or create notifications while Supplier, Warehouse and notification APIs are unavailable.</p></Information>
+        <Information title="Email notifications"><p>Save your preferences to receive selected updates at your verified email address when email delivery is enabled.</p></Information>
       </Panel>
       <ActionBar title="Your Purchasing preferences" note={`Saved for your authenticated account${saved.updatedAtUtc ? ` · updated ${new Date(saved.updatedAtUtc).toLocaleString()}` : ' · defaults not yet saved'} · revision ${saved.revision}`}>
         <button type="button" disabled={saving} onClick={() => setDraft({ ...defaults, revision: saved.revision })}>Restore defaults</button>
@@ -104,7 +119,9 @@ export function RealPurchasingPreferencesPage({ session, service, onPreferencesC
       </ActionBar>
     </form>}
   </>
-  return <SettingsPage adapter={{ account: [
+  return <SettingsPage adapter={{
+    theme: { value: theme, options: ['light', 'dark'], supported: true, onChange: value => onThemeChange(value as Theme) },
+    account: [
     { key: 'username', label: 'Username', value: session.user.username, readOnly: true },
     { key: 'role', label: 'Role', value: 'Purchasing Manager', readOnly: true },
   ], accountTitle: 'Your profile', accountDescription: 'Signed-in account. Identity changes are managed by Administration.', password: {

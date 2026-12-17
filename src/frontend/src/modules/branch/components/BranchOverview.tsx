@@ -40,7 +40,7 @@ export function BranchOverview({workspace, summary=true}:{workspace?:Workspace; 
         </div>:<div className="bm-branch-photo bm-company-photo"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX"/></div>}
       </div>
       <div className="bm-branch-banner-detail">
-        <div className="bm-branch-title"><h1>{name}</h1><span className="bm-branch-active">Active</span>{!workspace && <span className="bm-branch-sample">DEMO DATA</span>}</div>
+        <div className="bm-branch-title">{summary ? <h1>{name}</h1> : <h2>{name}</h2>}<span className="bm-branch-active">Active</span>{!workspace && <span className="bm-branch-sample">DEMO DATA</span>}</div>
         <div className="bm-branch-id">Branch ID: {code}</div>
         <div className="bm-branch-attributes">
           {liveFields.map(field => <div className="bm-branch-attribute" key={field.label}>

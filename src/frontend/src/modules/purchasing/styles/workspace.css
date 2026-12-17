@@ -36,7 +36,7 @@
 .p01 .p-inline-actions,.p01 .p-restricted>div { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
 .p01 .p-restricted { margin:22px 0; line-height:1.65; color:var(--p-muted); }
 .p01 button:disabled { opacity:.58; }
-.p01 .p-table-wrap { overflow:auto; max-width:100%; margin:20px 0; }
+.p01 .p-table-wrap { position:relative; overflow:auto; max-width:100%; margin:20px 0; }
 .p01 .p-table { border-collapse:collapse; width:100%; font-size:12px; text-align:left; line-height:1.6; }
 .p01 .p-table th { background:var(--p-subtle); color:var(--p-muted); font-weight:500; white-space:nowrap; }
 .p01 .p-table th,.p01 .p-table td { border-bottom:1px solid var(--p-border); padding:14px 12px; }
@@ -139,3 +139,8 @@
   .p01 .p-dialog { padding:38px 18px 24px; }
   .p01 .p01-bottom-nav details>div { max-height:70dvh; overflow:auto; }
 }
+
+.p-history-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.p-screen-P08 .p-stat-record { padding:14px; background:var(--p-field); border:1px solid var(--p-border); border-radius:10px; overflow-wrap:anywhere; }
+.p-screen-P08 .p-record-list + .p-information { margin-top:20px; }
+.p-screen-P08 .p-two-column > .p-panel > .p01-primary { width:100%; }

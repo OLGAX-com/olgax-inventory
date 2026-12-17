@@ -40,7 +40,7 @@ export function RealDraftDashboard({ data, search, supplierId, onSupplierChange,
       <SelectField label="Activity month" value={month} onChange={setMonth}
         options={months.map(value => ({ value, label: value }))} />
     </div>
-    <Panel title="Your Draft purchase orders" subtitle="Only Drafts returned for your authenticated account are shown. Approval, dispatch, receipt, and financial totals are not part of the current REAL API contract.">
+    <Panel title="Your Draft purchase orders" subtitle="Review your saved drafts. Open Order Management to issue an eligible order or check supplier responses.">
       {drafts.length === 0 ? <p className="p01-empty" role="status">{data.orders.length ? 'No Drafts match this search and filter.' : 'You have no saved Drafts yet.'}</p> :
         <div className="p-table-wrap p-real-draft-table-wrap"><table className="p-table">
           <caption className="p01-sr-only">Saved Draft purchase orders</caption>
