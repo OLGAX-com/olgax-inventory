@@ -12,8 +12,9 @@ const session: RealSession = {
   mode: 'real', accessToken: 'original', user: { id: 'self', username: 'existing', roles: ['BranchManager'] },
 }
 const security = createAccountSecurityService('real')
-const initial = { maskedEmail: 'e***@example.test', emailConfirmed: false, codePending: false, resendCooldownSeconds: 0, emailRegistered: true }
+const initial = { maskedEmail: 'e***@example.test', emailConfirmed: false, codePending: false, resendCooldownSeconds: 0, emailRegistered: true, verifiedEmail: null }
 const pending = { ...initial, codePending: true, resendCooldownSeconds: 35 }
+const verified = { ...initial, emailConfirmed: true, verifiedEmail: 'account@example.test' }
 const renewed = { accessToken: 'replacement', expiresAtUtc: '2031-01-01T00:00:00Z' }
 const endpoint = '/api/auth/email-verification/me'
 const options = { parentURL: import.meta.url, tsconfig: './tsconfig.app.json' }
@@ -31,6 +32,7 @@ test('Settings submits no account or address and adopts a validated same-user se
       assert.equal(replacements.length, 0)
       return Response.json(session.user)
     }
+    if (path === endpoint && auth === 'Bearer replacement') return Response.json(verified)
     assert.equal(auth, 'Bearer original')
     assert.equal(init.cache, 'no-store')
     if (path === endpoint) {
@@ -51,8 +53,8 @@ test('Settings submits no account or address and adopts a validated same-user se
   assert.deepEqual(await adapter.status(signal), pending)
   assert.deepEqual(await adapter.send(), { maskedEmail: initial.maskedEmail, resendCooldownSeconds: 60 })
   for (const code of ['12345', '12a456', '1234567', ' 12345']) await assert.rejects(adapter.verify(code), /six digits/)
-  await adapter.verify('012345')
-  assert.deepEqual(requests, [endpoint, endpoint + '/send', endpoint + '/verify', '/api/auth/me'])
+  assert.deepEqual(await adapter.verify('012345'), verified)
+  assert.deepEqual(requests, [endpoint, endpoint + '/send', endpoint + '/verify', '/api/auth/me', endpoint])
   assert.equal(replacements.length, 1)
   assert.equal(replacements[0].accessToken, renewed.accessToken)
 })
@@ -63,10 +65,13 @@ test('existing accounts without email can register an address and verify only th
   t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit = {}) => {
     const body = init.body ? JSON.parse(String(init.body)) : undefined
     requests.push({ path, body })
+    if (path === endpoint && new Headers(init.headers).get('Authorization') === 'Bearer replacement') {
+      return Response.json({ ...verified, maskedEmail: 'n***@example.test', emailRegistered: true })
+    }
     if (path === endpoint) {
       assert.equal(init.method, 'GET')
       return Response.json({ maskedEmail: null, emailConfirmed: false, codePending: false,
-        resendCooldownSeconds: 0, emailRegistered: false })
+        resendCooldownSeconds: 0, emailRegistered: false, verifiedEmail: null })
     }
     if (path === endpoint + '/send') {
       assert.deepEqual(body, { email: 'New.User@example.test' })
@@ -90,10 +95,10 @@ test('existing accounts without email can register an address and verify only th
   assert.deepEqual(await adapter.send('New.User@example.test'), {
     maskedEmail: 'n***@example.test', resendCooldownSeconds: 60,
   })
-  await adapter.verify('012345', 'New.User@example.test')
+  assert.equal((await adapter.verify('012345', 'New.User@example.test')).verifiedEmail, 'account@example.test')
   assert.equal(replacements.length, 1)
   assert.deepEqual(requests.map(item => item.path), [
-    endpoint, endpoint + '/send', endpoint + '/verify', '/api/auth/me',
+    endpoint, endpoint + '/send', endpoint + '/verify', '/api/auth/me', endpoint,
   ])
 })
 
@@ -134,7 +139,7 @@ test('Settings rejects identity changes and expires unauthorized sessions', asyn
 test('retry handles offline and malformed status without leaking server errors', async t => {
   const adapter = security.forSettings(session, () => assert.fail('Unexpected session replacement'), assert.fail)!
   const status = () => adapter.status(new AbortController().signal)
-  const responses = [null, Response.json({ ...initial, maskedEmail: 'full@example.test' }),
+  const responses = [null,   Response.json({ ...initial, maskedEmail: 'full@example.test' }),
     Response.json({ message: 'private server details' }, { status: 500 }),
     new Response(null, { status: 429 }), Response.json(initial)]
   t.mock.method(globalThis, 'fetch', async () => {
@@ -227,9 +232,9 @@ test('security panel renders accessible verification, cooldown, retry, and succe
   for (const error of ['Incorrect code', 'Expired code']) {
     assert.match(render({ status: pending, error }), new RegExp('role="alert">' + error + '.*Refresh status'))
   }
-  const verified = render({ status: { ...initial, emailConfirmed: true } })
-  assert.match(verified, /Email Verified.*Forgot Password/)
-  assert.doesNotMatch(verified, /<form|<input|Send Verification Code/)
+  const verifiedView = render({ status: verified })
+  assert.match(verifiedView, /Email Verified.*Verified work email.*account@example\.test.*Forgot Password/)
+  assert.doesNotMatch(verifiedView, /<form|<input|Send Verification Code/)
 })
 
 test('narrow Settings layouts stack verification controls and wrap long addresses', async () => {

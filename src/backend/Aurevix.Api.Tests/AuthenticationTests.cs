@@ -350,7 +350,8 @@ public class AuthenticationTests
             "20261212081220_AddWarehouseSupplyAdjustmentsAndSopChecklist",
             "20261213154758_IntegrateAdminUsersAndRolePermissions",
             "20261215114805_PurchasingSharedPrivateChat",
-            "20261215122902_AddSupplierPortal"
+            "20261215122902_AddSupplierPortal",
+            "20261216110108_AddPurchasingEmailOutbox"
         }, database.Database.GetMigrations());
     }
 

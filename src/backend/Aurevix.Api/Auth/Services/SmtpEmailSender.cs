@@ -112,14 +112,39 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
             // Never log exception text, SMTP replies, addresses, credentials or message content.
             logger.LogError("SMTP failed during {Stage} (Gmail={Gmail}, port={Port}, STARTTLS={Tls}). {Reason}",
                 stage, gmail, settings.Port, settings.UseSsl, DescribeFailure(error));
-            throw new InvalidOperationException("Email delivery failed.");
+            throw new EmailDeliveryException(FailureCode(error), IsTransientFailure(error));
         }
     }
 
-    private InvalidOperationException ConfigurationError(string detail)
+    private EmailDeliveryException ConfigurationError(string detail)
     {
         logger.LogError("SMTP configuration error. {Detail}", detail);
-        return new InvalidOperationException("Email delivery is not configured.");
+        return new EmailDeliveryException("configuration", false);
+    }
+
+    internal static bool IsTransientFailure(Exception error)
+    {
+        for (Exception? cause = error; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is SocketException or OperationCanceledException or TimeoutException)
+                return true;
+            if (cause is SmtpException smtp && (int)smtp.StatusCode is >= 400 and < 500)
+                return true;
+        }
+        return false;
+    }
+
+    private static string FailureCode(Exception error)
+    {
+        for (Exception? cause = error; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is SocketException) return "network";
+            if (cause is OperationCanceledException or TimeoutException) return "timeout";
+            if (cause is AuthenticationException) return "tls";
+            if (cause is SmtpException smtp)
+                return (int)smtp.StatusCode is >= 400 and < 500 ? "smtp-temporary" : "smtp-rejected";
+        }
+        return "smtp-error";
     }
 
     internal static string DescribeFailure(Exception error)

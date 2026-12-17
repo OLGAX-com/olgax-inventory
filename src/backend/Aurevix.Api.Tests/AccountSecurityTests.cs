@@ -584,7 +584,7 @@ public sealed class AccountSecurityTests
         Assert.Equal(role, Assert.Single(verified.User.Roles));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(MyStatus)).StatusCode);
         Use(client, verified);
-        Assert.Equal(new EmailVerificationStatus("a***@example.test", true),
+        Assert.Equal(new EmailVerificationStatus("a***@example.test", true, VerifiedEmail: Email),
             await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MyVerify, new { code })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MySend, new { })).StatusCode);
@@ -632,7 +632,8 @@ public sealed class AccountSecurityTests
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Contains(EmailVerificationService.EmailMismatch, await bad.Content.ReadAsStringAsync());
         Use(client, await Continue(await client.PostAsJsonAsync(MyVerify, new { email = address.ToLowerInvariant(), code })));
-        Assert.Equal(new EmailVerificationStatus(mask, true), await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
+        Assert.Equal(new EmailVerificationStatus(mask, true, VerifiedEmail: address),
+            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
         using var db = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.Equal(address, (await db.Users.SingleAsync(u => u.Id == user.Id)).Email);
     }
@@ -653,7 +654,7 @@ public sealed class AccountSecurityTests
         Assert.True(pending.CodePending);
         Assert.Equal("d***@example.test", pending.MaskedEmail);
         Use(client, await Continue(await client.PostAsJsonAsync(MyVerify, new { email, code = Assert.Single(inbox.Codes) })));
-        Assert.Equal(new EmailVerificationStatus("D***@Example.test", true),
+        Assert.Equal(new EmailVerificationStatus("D***@Example.test", true, VerifiedEmail: email),
             await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
     }
 
@@ -674,6 +675,27 @@ public sealed class AccountSecurityTests
         Assert.Equal(HttpStatusCode.BadRequest, verify.StatusCode);
         (await client.PostAsJsonAsync(Request, new { email = Email })).EnsureSuccessStatusCode();
         Assert.Single(inbox.Codes);
+    }
+
+    [Fact]
+    public async Task Missing_OTP_secret_returns_unavailable_before_smtp_or_challenge_creation()
+    {
+        var inbox = new Inbox();
+        using var factory = new AuthenticationFactory { Mailbox = inbox, OmitOtpHmacSecret = true };
+        using var client = factory.NewClient();
+        var user = await Seed(factory, email: null);
+        Use(client, await factory.LoginAsync(client, user));
+
+        var response = await client.PostAsJsonAsync(MySend, new { email = Email });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("Email delivery is temporarily unavailable.", await response.Content.ReadAsStringAsync());
+        Assert.Empty(inbox.Codes);
+        using var db = new ApplicationDbContext(factory.DatabaseOptions);
+        Assert.Empty(await db.VerificationChallenges.ToListAsync());
+        var stored = await db.Users.SingleAsync(item => item.Id == user.Id);
+        Assert.Null(stored.Email);
+        Assert.False(stored.EmailConfirmed);
     }
 
     [Fact]

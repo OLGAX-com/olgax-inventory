@@ -14,6 +14,13 @@ public interface IAurevixEmailSender
         SendAsync(recipientEmail, recipientName, subject, textBody, cancellationToken);
 }
 
+public sealed class EmailDeliveryException(string failureCode, bool isTransient)
+    : InvalidOperationException("Email delivery failed.")
+{
+    public string FailureCode { get; } = failureCode;
+    public bool IsTransient { get; } = isTransient;
+}
+
 public sealed class EmailSettings
 {
     public string Host { get; set; } = "";
@@ -78,5 +85,6 @@ public sealed class VerifyMyEmailRequest
 }
 
 public sealed record EmailVerificationStatus(string? MaskedEmail, bool EmailConfirmed,
-    bool CodePending = false, int ResendCooldownSeconds = 0, bool EmailRegistered = true);
+    bool CodePending = false, int ResendCooldownSeconds = 0, bool EmailRegistered = true,
+    string? VerifiedEmail = null);
 public sealed record EmailVerificationCodeResponse(string Message, int ResendCooldownSeconds, string MaskedEmail);

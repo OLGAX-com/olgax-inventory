@@ -44,6 +44,7 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     public const string Audience = "aurevix-test-client";
     public string Password { get; } = "Aa9!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     public IAurevixEmailSender? Mailbox { get; init; }
+    public bool OmitOtpHmacSecret { get; init; }
     public bool FailDatabaseReads { get; set; }
     public bool FailAuditWrites { get; set; }
     public DbContextOptions<ApplicationDbContext> DatabaseOptions { get; }
@@ -82,7 +83,8 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=localhost;Database=unused_test_placeholder");
         builder.UseSetting("Jwt:Key", SigningKey);
-        builder.UseSetting("Security:OtpHmacSecret", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        if (!OmitOtpHmacSecret)
+            builder.UseSetting("Security:OtpHmacSecret", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Jwt:Issuer", Issuer);
         builder.UseSetting("Jwt:Audience", Audience);
         builder.UseSetting("Logging:LogLevel:Default", "None");

@@ -36,11 +36,12 @@ export type EmailVerificationStatus = {
   codePending: boolean
   resendCooldownSeconds: number
   emailRegistered: boolean
+  verifiedEmail: string | null
 }
 
 export type EmailVerificationAdapter = {
   accountId: string
   status: (signal: AbortSignal) => Promise<EmailVerificationStatus>
   send: (email?: string) => Promise<{ maskedEmail: string; resendCooldownSeconds: number }>
-  verify: (code: string, email?: string) => Promise<void>
+  verify: (code: string, email?: string) => Promise<EmailVerificationStatus>
 }

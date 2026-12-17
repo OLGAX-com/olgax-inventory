@@ -24,11 +24,45 @@ The OTP itself is stored only as a keyed digest. The digest binds the random cha
 
 The full-session Settings endpoints support legacy accounts whose Identity `Email` is null or invalid:
 
-- `GET /api/auth/email-verification/me` returns `emailRegistered: false` and a null `maskedEmail` until an OTP challenge has been issued. After issuance it returns the masked challenge address and `codePending`.
+- `GET /api/auth/email-verification/me` returns `emailRegistered: false` and a null `maskedEmail` until an OTP challenge has been issued. After issuance it returns the masked challenge address and `codePending`. It returns `verifiedEmail` only after Identity confirms the address; that full address is available only to the authenticated account owner.
 - `POST /api/auth/email-verification/me/send` accepts `{}` for an existing unconfirmed Identity email, or `{ "email": "person@example.com" }` when the account has no valid registered email.
 - `POST /api/auth/email-verification/me/verify` accepts `{ "code": "012345" }` for an existing registered address, or `{ "email": "person@example.com", "code": "012345" }` for self-service registration. The supplied address must normalize to the address on the current user's latest challenge.
 - The pending address is not written to `AspNetUsers.Email` or `NormalizedEmail` when the code is sent. Successful OTP validation assigns it through ASP.NET Identity, confirms it, invalidates the previous session and returns a replacement session.
 - After a refresh, a user registering a new address must re-enter the same address before resend or verification. A verified email cannot be changed through this endpoint.
+
+## REAL-mode email configuration
+
+The checked-in `appsettings.json` intentionally leaves the OTP HMAC secret and SMTP credentials empty. In REAL mode, an empty or shorter-than-32-byte `Security:OtpHmacSecret` makes code issuance return HTTP 503 before SMTP is contacted. After setting that key, Gmail delivery also requires `Email:Smtp:Host=smtp.gmail.com`, port `587`, `UseSsl=true`, the Gmail account as both `Username` and `FromAddress`, and that account's Google app password as `Password`. Missing or rejected SMTP settings also return a generic 503; sanitized server logs distinguish OTP configuration failure from SMTP transport failure without recording addresses, credentials or codes.
+
+For local development, set these values with .NET User Secrets or environment variables; never commit them or paste them into source control. Example non-secret settings:
+
+```powershell
+dotnet user-secrets set "Email:Smtp:Host" "smtp.gmail.com" --project .\src\backend\Aurevix.Api
+dotnet user-secrets set "Email:Smtp:Port" "587" --project .\src\backend\Aurevix.Api
+dotnet user-secrets set "Email:Smtp:UseSsl" "true" --project .\src\backend\Aurevix.Api
+dotnet user-secrets set "Email:Smtp:Username" "<your Gmail account>" --project .\src\backend\Aurevix.Api
+dotnet user-secrets set "Email:Smtp:FromAddress" "<the same Gmail account>" --project .\src\backend\Aurevix.Api
+dotnet user-secrets set "Email:Smtp:Password" "<that account's Google app password>" --project .\src\backend\Aurevix.Api
+```
+
+Generate and store a private OTP key locally rather than using a checked-in or shared value:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $rng.GetBytes($bytes)
+    $otpSecret = [Convert]::ToBase64String($bytes)
+    dotnet user-secrets set "Security:OtpHmacSecret" $otpSecret --project .\src\backend\Aurevix.Api
+}
+finally {
+    $rng.Dispose()
+    [Array]::Clear($bytes, 0, $bytes.Length)
+    Remove-Variable otpSecret, bytes, rng -ErrorAction SilentlyContinue
+}
+```
+
+Email verification codes use the existing SMTP sender synchronously, and are marked usable only after SMTP accepts the message. The Purchasing event outbox stores event metadata rather than message bodies; putting a verification code in that outbox would persist the plaintext secret, so it is intentionally not used for OTP delivery. No additional database migration is required for verification.
 
 ## HTTP contracts
 
