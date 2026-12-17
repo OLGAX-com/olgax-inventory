@@ -203,12 +203,12 @@ export function ZoneFilterModal({
     { id: 'Zone A', name: 'Zone A · Fruits & Vegetables', desc: 'Fresh Produce (Aisle 01–02)', emoji: '🍎', bins: '6 Bins' },
     { id: 'Zone B', name: 'Zone B · Meat & Seafood', desc: 'Cold Storage (Aisle 03–04)', emoji: '🥩', bins: '6 Bins' },
     { id: 'Zone C', name: 'Zone C · Grocery & Dry Products', desc: 'Dry Storage (Aisle 05–07)', emoji: '🌾', bins: '8 Bins' },
-    { id: 'Zone D', name: 'Zone D · Dairy & Chilled', desc: 'Chilled Storage (Aisle 08–09)', emoji: '🥛', bins: '6 Bins' },
-    { id: 'Zone E', name: 'Zone E · Frozen Products', desc: 'Freezer Storage (-18°C) (Aisle 10)', emoji: '❄️', bins: '6 Bins' },
-    { id: 'Zone F', name: 'Zone F · Bakery', desc: 'Bakery Storage & Prepared Food (Aisle 11)', emoji: '🥖', bins: '6 Bins' },
+    { id: 'Zone D', name: 'Zone D · Dairy & Chilled Products', desc: 'Chilled Storage (Aisle 08–09)', emoji: '🥛', bins: '6 Bins' },
+    { id: 'Zone E', name: 'Zone E · Frozen Products', desc: 'Freezer (-18°C) (Aisle 10)', emoji: '🧊', bins: '6 Bins' },
+    { id: 'Zone F', name: 'Zone F · Bakery & Prepared Food', desc: 'Bakery Storage (Aisle 11)', emoji: '🥖', bins: '6 Bins' },
     { id: 'Zone G', name: 'Zone G · Beverages', desc: 'Dry / Chilled Beverages (Aisle 12–13)', emoji: '🧃', bins: '6 Bins' },
     { id: 'Zone H', name: 'Zone H · Personal Care & Health', desc: 'General Storage (Aisle 14)', emoji: '🧴', bins: '6 Bins' },
-    { id: 'Zone I', name: 'Zone I · Household', desc: 'General Storage (Aisle 15)', emoji: '🧼', bins: '6 Bins' },
+    { id: 'Zone I', name: 'Zone I · Household Products', desc: 'General Storage (Aisle 15)', emoji: '🧼', bins: '6 Bins' },
     { id: 'Zone J', name: 'Zone J · Other Products', desc: 'General Storage (Aisle 16)', emoji: '📦', bins: '4 Bins' },
   ]
 

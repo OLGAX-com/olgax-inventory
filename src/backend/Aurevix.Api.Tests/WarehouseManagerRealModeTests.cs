@@ -331,4 +331,35 @@ public sealed class WarehouseManagerRealModeTests
         using var fresh = factory.NewClient();
         (await fresh.PostAsJsonAsync("/api/auth/login", new { username = owner.UserName, password = next })).EnsureSuccessStatusCode();
     }
+
+    [Fact]
+    public async Task ManagerCanInitializeStandardZonesIdempotentlyWithoutCreatingFakeStock()
+    {
+        using var factory = new AuthenticationFactory();
+        var managerUser = await factory.CreateUserAsync("WarehouseManager");
+        var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        using var manager = await Login(factory, managerUser);
+        using var staff = await Login(factory, staffUser);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync(Root + "zones/initialize", null)).StatusCode);
+
+        var first = await manager.PostAsync(Root + "zones/initialize", null);
+        first.EnsureSuccessStatusCode();
+        var zones = await first.Content.ReadFromJsonAsync<List<WarehouseZoneDto>>();
+        Assert.NotNull(zones);
+        Assert.Equal(10, zones.Count);
+        Assert.Contains(zones, z => z.Code == "ZONE-B" && z.Name == "Zone B · Meat & Seafood");
+        Assert.Contains(zones, z => z.Code == "ZONE-J" && z.Name == "Zone J · Other Products");
+        Assert.All(zones, z => Assert.Equal(0, z.OccupiedPallets));
+
+        var second = await manager.PostAsync(Root + "zones/initialize", null);
+        second.EnsureSuccessStatusCode();
+        var repeated = await second.Content.ReadFromJsonAsync<List<WarehouseZoneDto>>();
+        Assert.Equal(10, repeated!.Count);
+
+        var workspace = await Load(manager);
+        Assert.Equal(10, workspace.Overview.Zones.Count);
+        Assert.Empty(workspace.Overview.Inventory);
+        Assert.Empty(workspace.Overview.ShelfLocations);
+    }
 }

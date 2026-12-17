@@ -70,16 +70,16 @@ export function RequestFulfillmentManagement() {
   // Departments list for filter
   const departments = isRealMode ? ['All', ...new Set(pickingTasks.map(t => t.department).filter(Boolean))] : [
     'All',
-    'Zone A · Vegetables & Produce',
-    'Zone B · Meat & Poultry',
-    'Zone C · Grocery & Dry Foods',
-    'Zone D · Dairy & Chilled',
+    'Zone A · Fruits & Vegetables',
+    'Zone B · Meat & Seafood',
+    'Zone C · Grocery & Dry Products',
+    'Zone D · Dairy & Chilled Products',
     'Zone E · Frozen Products',
-    'Zone F · Bakery & Kitchen',
-    'Zone G · Beverages & Juices',
-    'Zone H · Personal Care',
-    'Zone I · Household Chemicals',
-    'Zone J · Staging & Receiving',
+    'Zone F · Bakery & Prepared Food',
+    'Zone G · Beverages',
+    'Zone H · Personal Care & Health',
+    'Zone I · Household Products',
+    'Zone J · Other Products',
   ]
 
   // Filtered picking tasks
