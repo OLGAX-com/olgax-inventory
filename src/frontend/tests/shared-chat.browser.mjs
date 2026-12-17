@@ -262,6 +262,7 @@ async function checkLiveExchange() {
   const recipient = await signIn(to)
   await recipient.chat.locator('.sp-chat-history').getByText('Hello from the isolated Admin account', { exact: true }).waitFor()
   await send(recipient.chat, 'Reply from the isolated Supplier account')
+  await sender.chat.locator('.sp-chat-history').getByText('Reply from the isolated Supplier account', { exact: true }).waitFor()
   await recipient.page.close()
   await sender.page.close()
 
