@@ -202,6 +202,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       inboundPurchaseOrders: workspace.inboundPurchaseOrders ?? [],
       kpiRevisionRequests: workspace.kpiRevisionRequests ?? [], supplyAdjustments: workspace.supplyAdjustments ?? [],
       refreshWarehouse: () => reload(), fetchReports,
+      initializeZones: () => save(() => api.initializeZones(token)),
       addShelfLocation: input => save(() => api.createShelfLocation(token, input)),
       updateProfile: draft => save(() => api.updateProfile(token, {
         displayName: draft.displayName.trim(), phone: draft.phone.trim(), address: draft.address.trim(), photo: draft.photo,

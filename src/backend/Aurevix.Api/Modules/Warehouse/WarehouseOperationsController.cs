@@ -108,6 +108,11 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
         }
     }
 
+    [HttpPost("zones/initialize")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<IReadOnlyList<WarehouseZoneDto>>> InitializeZones(CancellationToken ct) =>
+        Ok(await service.InitializeStandardZonesAsync(CurrentActorName(), ct));
+
     [HttpPost("bootstrap-baseline")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> BootstrapBaseline(CancellationToken ct)

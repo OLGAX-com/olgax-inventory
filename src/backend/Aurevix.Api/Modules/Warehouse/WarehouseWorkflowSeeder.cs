@@ -28,11 +28,11 @@ public static class WarehouseWorkflowSeeder
         if (!await db.WarehousePickingTasks.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
         {
             db.WarehousePickingTasks.AddRange(
-                Pick("PKL-1047-01", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone B · Meat & Poultry", "Samantha Fernando", "Chicken Breast Fillet 1kg", "SKU-CHK", "890103022341", "BATCH-2026-11-CH", "2026-12-05", "Zone B · Chiller B1", "Rack B01 · Shelf 2", 25, 25, "Ready for Dispatch", 100, "PSL-1047-B"),
-                Pick("PKL-1047-02", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone C · Grocery & Dry Foods", "Roshan Silva", "Prima Superior Wheat Flour 1kg", "SKU-FLR", "890103066542", "BATCH-2026-10-FL", "2027-04-10", "Zone C · Rack 05", "Rack C03 · Shelf 1", 45, 40, "In Progress", 89, null),
-                Pick("PKL-1045-01", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone D · Dairy & Chilled", "Kapila Gamage", "Rich Life Fresh Milk 1L", "SKU-M01", "890103055412", "BATCH-2026-11-BT", "2027-01-20", "Zone D · Bin D01", "Rack D03 · Shelf 2", 40, 40, "Packed", 100, "PSL-1045-A"),
-                Pick("PKL-1045-02", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone C · Grocery & Dry Foods", "Dileep Madushan", "Keeri Samba Rice 5kg", "SKU-R25", "890103078914", "BATCH-2026-11-RC", "2027-05-30", "Zone C · Rack 04", "Rack C01 · Shelf 2", 45, 0, "Pending", 0, null),
-                Pick("PKL-1046-01", "BREQ-1046", "Galle Fort Branch", "BR_003", "Zone C · Grocery & Dry Foods", "Roshan Silva", "Fortune Cooking Oil 1L Bottle", "SKU-OIL", "890103099120", "BATCH-2026-10-OL", "2027-08-15", "Zone C · Bin C03", "Rack C04 · Shelf 1", 30, 30, "Completed", 100, "PSL-1046-A")
+                Pick("PKL-1047-01", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone B · Meat & Seafood", "Samantha Fernando", "Chicken Breast Fillet 1kg", "SKU-CHK", "890103022341", "BATCH-2026-11-CH", "2026-12-05", "Zone B · Chiller B1", "Rack B01 · Shelf 2", 25, 25, "Ready for Dispatch", 100, "PSL-1047-B"),
+                Pick("PKL-1047-02", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone C · Grocery & Dry Products", "Roshan Silva", "Prima Superior Wheat Flour 1kg", "SKU-FLR", "890103066542", "BATCH-2026-10-FL", "2027-04-10", "Zone C · Rack 05", "Rack C03 · Shelf 1", 45, 40, "In Progress", 89, null),
+                Pick("PKL-1045-01", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone D · Dairy & Chilled Products", "Kapila Gamage", "Rich Life Fresh Milk 1L", "SKU-M01", "890103055412", "BATCH-2026-11-BT", "2027-01-20", "Zone D · Bin D01", "Rack D03 · Shelf 2", 40, 40, "Packed", 100, "PSL-1045-A"),
+                Pick("PKL-1045-02", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone C · Grocery & Dry Products", "Dileep Madushan", "Keeri Samba Rice 5kg", "SKU-R25", "890103078914", "BATCH-2026-11-RC", "2027-05-30", "Zone C · Rack 04", "Rack C01 · Shelf 2", 45, 0, "Pending", 0, null),
+                Pick("PKL-1046-01", "BREQ-1046", "Galle Fort Branch", "BR_003", "Zone C · Grocery & Dry Products", "Roshan Silva", "Fortune Cooking Oil 1L Bottle", "SKU-OIL", "890103099120", "BATCH-2026-10-OL", "2027-08-15", "Zone C · Bin C03", "Rack C04 · Shelf 1", 30, 30, "Completed", 100, "PSL-1046-A")
             );
         }
 
@@ -85,10 +85,10 @@ public static class WarehouseWorkflowSeeder
         if (!await db.WarehouseSopScorecards.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
         {
             db.WarehouseSopScorecards.AddRange(
-                Scorecard("Vegetable & Fresh Foods", "🍎", "19", "25", "Needs attention", 9, 3, "↑ +3 restored", "Zone A · Fruits & Vegetables / Zone D · Dairy", "Bulk-bin cleanliness, freshness rotation, and chiller condensation checks.", 1),
+                Scorecard("Vegetable & Fresh Foods", "🍎", "19", "25", "Needs attention", 9, 3, "↑ +3 restored", "Zone A · Fruits & Vegetables / Zone D · Dairy & Chilled Products", "Bulk-bin cleanliness, freshness rotation, and chiller condensation checks.", 1),
                 Scorecard("Dry department", "🌾", "22", "25", "Improving", 5, 2, "↑ +2 restored", "Zone C, G, H, I, J", "Thermal date tagging, pest inspection logs, and non-food chemical isolation.", 2),
-                Scorecard("Meat & Seafood", "🥩", "18", "25", "Critical findings", 7, 0, "Needs action", "Zone B · Meat & Poultry / Zone E · Deep Cold", "Drip tray overflow traps, temperature logbooks, and poultry segregation.", 3),
-                Scorecard("Hot Kitchen & Bakery", "🥐", "21", "25", "Compliant", 4, 0, "Stable", "Zone F · Bakery Ingredients", "Staff entrance sanitising registries, allergen bins, and batch seals.", 4)
+                Scorecard("Meat & Seafood", "🥩", "18", "25", "Critical findings", 7, 0, "Needs action", "Zone B · Meat & Seafood / Zone E · Frozen Products", "Drip tray overflow traps, temperature logbooks, and poultry segregation.", 3),
+                Scorecard("Hot Kitchen & Bakery", "🥖", "21", "25", "Compliant", 4, 0, "Stable", "Zone F · Bakery & Prepared Food", "Staff entrance sanitising registries, allergen bins, and batch seals.", 4)
             );
         }
 
@@ -107,7 +107,7 @@ public static class WarehouseWorkflowSeeder
             db.WarehouseStaffMembers.AddRange(
                 StaffMember("EMP-WH-011", "Kapila Gamage", "kapila.gamage", "Inventory Auditor", "Zone A & Zone D", "Day Shift", "On Duty", "077 451 2201", "kapila.gamage@aurevix.com", 42, 1),
                 StaffMember("EMP-WH-012", "Samantha Fernando", "samantha.fernando", "Quality Checker", "Zone B · Meat & Seafood", "Day Shift", "On Duty", "077 451 2202", "samantha.fernando@aurevix.com", 38, 2),
-                StaffMember("EMP-WH-013", "Roshan Silva", "roshan.silva", "Dispatch Coordinator", "Zone C · Grocery & Dry", "Day Shift", "On Duty", "077 451 2203", "roshan.silva@aurevix.com", 51, 3),
+                StaffMember("EMP-WH-013", "Roshan Silva", "roshan.silva", "Dispatch Coordinator", "Zone C · Grocery & Dry Products", "Day Shift", "On Duty", "077 451 2203", "roshan.silva@aurevix.com", 51, 3),
                 StaffMember("EMP-WH-014", "Dileep Madushan", "dileep.madushan", "Forklift Operator", "Zone C & Zone G", "Day Shift", "Break", "077 451 2204", "dileep.madushan@aurevix.com", 34, 4),
                 StaffMember("EMP-WH-015", "Sunil Fernando", "sunil.fernando", "Inbound Receiver", "Zone E & Zone J", "Night Shift", "Off Duty", "077 451 2205", "sunil.fernando@aurevix.com", 29, 5)
             );

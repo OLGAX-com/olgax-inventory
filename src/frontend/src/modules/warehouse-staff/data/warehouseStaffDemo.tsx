@@ -285,7 +285,7 @@ const initialProducts: WarehouseProduct[] = [
   {
     sku: 'SKU-M01',
     name: 'Rich Life Fresh Milk',
-    category: 'Dairy & Chilled',
+    category: 'Dairy & Chilled Products',
     barcode: '4790123456789',
     supplier: 'Lanka Dairy Co.',
     stock: 24,
@@ -301,7 +301,7 @@ const initialProducts: WarehouseProduct[] = [
   {
     sku: 'SKU-Y12',
     name: 'Yoghurt Cups (Multipack)',
-    category: 'Dairy & Chilled',
+    category: 'Dairy & Chilled Products',
     barcode: '4790123456819',
     supplier: 'Lanka Dairy Co.',
     stock: 38,
@@ -327,13 +327,13 @@ const initialProducts: WarehouseProduct[] = [
     zone: 'Zone E',
     rack: 'Rack 01',
     bin: 'Bin E01',
-    zoneEmoji: '❄️',
+    zoneEmoji: '🧊',
     status: 'Stored',
   },
   {
     sku: 'SKU-BK01',
     name: 'Artisan Whole Wheat Bread 450g',
-    category: 'Bakery',
+    category: 'Bakery & Prepared Food',
     barcode: '4790123456905',
     supplier: 'Ceylon Bakery Co.',
     stock: 28,
@@ -381,7 +381,7 @@ const initialProducts: WarehouseProduct[] = [
   {
     sku: 'SKU-CL04',
     name: 'Bio Clean Cleaning Liquid',
-    category: 'Household',
+    category: 'Household Products',
     barcode: '4790123456826',
     supplier: 'Clean Lanka Chemicals',
     stock: 12,
