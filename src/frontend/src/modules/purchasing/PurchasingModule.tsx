@@ -35,8 +35,8 @@ import './styles/real.css'
 
 
 type LoadState = ({ status: 'loading' } | { status: 'error' } | { status: 'ready'; snapshot: WorkspaceSnapshot }) & { mode: Session['mode'] }
-export function PurchasingModule({ session, theme, onThemeChange, onLogout, service, pilotOnly = false }: {
-  session: Session; theme: Theme; onThemeChange: (theme: Theme) => void; onLogout: () => void; service?: PurchasingWorkspaceService; pilotOnly?: boolean
+export function PurchasingModule({ session, theme, onThemeChange, onLogout, onExpired, onPasswordChanged, service, pilotOnly = false }: {
+  session: Session; theme: Theme; onThemeChange: (theme: Theme) => void; onLogout: () => void; onExpired?: () => void; onPasswordChanged?: () => void; service?: PurchasingWorkspaceService; pilotOnly?: boolean
 }) {
   const adapter = useMemo(() => service ?? createWorkspaceService(session.mode), [service, session.mode])
   const [state, setState] = useState<LoadState>({ status: 'loading', mode: session.mode })
@@ -170,7 +170,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, serv
       {ready && route.screen === 'P06' && session.mode === 'demo' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && session.mode === 'demo' && <ProposalsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && session.mode === 'real' && <SupplierInbox onRelease={refresh} session={session} onExpired={onLogout} search={search} />}
-      {ready && route.screen === 'P10Settings' && session.mode === 'real' && <RealPurchasingPreferencesPage key={routeHash(route)} user={session.user} service={adapter} onPreferencesChange={onPreferencesChange} />}
+      {ready && route.screen === 'P10Settings' && session.mode === 'real' && <RealPurchasingPreferencesPage key={routeHash(route)} session={session} service={adapter} onPreferencesChange={onPreferencesChange} onExpired={onExpired ?? onLogout} onPasswordChanged={onPasswordChanged ?? onLogout} />}
       {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onReauthenticate={onLogout} />}
       {ready && route.screen === 'P08' && session.mode === 'demo' && <HistoryPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P11' && session.mode === 'demo' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}

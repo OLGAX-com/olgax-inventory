@@ -1,8 +1,9 @@
 import { PasswordStrengthIndicator } from '../../../shared/auth/PasswordStrengthIndicator'
 import { PasswordField } from '../../../shared/auth/PasswordFields'
-import { passwordConfirmationError, passwordRules as defaultRules, passwordStrength as defaultStrength } from '../../../shared/auth/passwordPolicy'
+import { passwordRules as defaultRules, passwordStrength as defaultStrength } from '../../../shared/auth/passwordPolicy'
 import { useState, type FormEvent } from 'react'
 import type { SharedPasswordAdapter } from './types'
+import { validatePasswordChange } from './passwordValidation'
 
 export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) {
   const [error, setError] = useState('')
@@ -24,9 +25,8 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
     const current = String(fields.get('current') ?? '')
     const next = String(fields.get('new') ?? '')
     const confirmation = String(fields.get('confirm') ?? '')
-    if (!rules.every(rule => rule.test(next))) { setInvalidField('new'); setError('New password does not meet all listed requirements.'); return }
-    const confirmationError = passwordConfirmationError(next, confirmation)
-    if (confirmationError) { setInvalidField('confirm'); setError(confirmationError); return }
+    const validation = validatePasswordChange(current, next, confirmation, rules)
+    if (validation) { setInvalidField(validation.field); setError(validation.message); return }
     const adapterError = adapter.validate?.(current, next, confirmation)
     if (adapterError) { setInvalidField('new'); setError(adapterError); return }
     setBusy(true); setError(''); setInvalidField(''); setSuccess('')

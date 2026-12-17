@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { User } from '../../../services/auth'
 import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../types/domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
 import { SettingsPage } from '../../shared'
 import { PurchasingApiError } from '../services/realPurchasingService'
+import type { RealSession } from '../../../services/auth'
+import { AuthServiceError } from '../../../services/auth'
+import { createAccountSecurityService } from '../../../services/passwordRecoveryService'
 
 type LoadState = 'loading' | 'ready' | 'error'
 
@@ -19,9 +21,14 @@ const defaults: PurchasingPreferencesDraft = {
   defaultScreen: 'P01', displayDensity: 'comfortable', defaultSearchText: '', defaultReportPeriodDays: 90,
   notifyOnSupplierResponses: false, notifyOnDeliveryUpdates: false, notifyOnInvoiceUpdates: false, revision: 0,
 }
+const realAccountSecurity = createAccountSecurityService('real')
 
-export function RealPurchasingPreferencesPage({ service, onPreferencesChange, user }: {
-  user: User; service: PurchasingWorkspaceService; onPreferencesChange: (preferences: PurchasingPreferences) => void
+export function RealPurchasingPreferencesPage({ session, service, onPreferencesChange, onExpired, onPasswordChanged }: {
+  session: RealSession
+  service: PurchasingWorkspaceService
+  onPreferencesChange: (preferences: PurchasingPreferences) => void
+  onExpired: () => void
+  onPasswordChanged: () => void
 }) {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [saved, setSaved] = useState<PurchasingPreferences | null>(null)
@@ -98,7 +105,19 @@ export function RealPurchasingPreferencesPage({ service, onPreferencesChange, us
     </form>}
   </>
   return <SettingsPage adapter={{ account: [
-    { key: 'username', label: 'Username', value: user.username, readOnly: true },
+    { key: 'username', label: 'Username', value: session.user.username, readOnly: true },
     { key: 'role', label: 'Role', value: 'Purchasing Manager', readOnly: true },
-  ], accountTitle: 'Your profile', accountDescription: 'Signed-in account. Identity changes are managed by Administration.', password: { supported: false, unavailableMessage: 'Identity profile and password settings are not available through the Purchasing API.' }, extension: preferences }} title="Purchasing settings" description="Manage preferences for your authenticated Purchasing account."/>
+  ], accountTitle: 'Your profile', accountDescription: 'Signed-in account. Identity changes are managed by Administration.', password: {
+    supported: true,
+    signsOut: true,
+    changePassword: async (currentPassword, newPassword) => {
+      try {
+        await realAccountSecurity.changePassword(session, currentPassword, newPassword)
+      } catch (reason) {
+        if (reason instanceof AuthServiceError && reason.kind === 'authentication') onExpired()
+        throw reason
+      }
+      onPasswordChanged()
+    },
+  }, extension: preferences }} title="Purchasing settings" description="Manage preferences for your authenticated Purchasing account."/>
 }

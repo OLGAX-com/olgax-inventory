@@ -78,6 +78,10 @@ public sealed class AdminAccountSettingsTests
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         var weak = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = factory.Password, newPassword = "weak" });
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        var same = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = factory.Password, newPassword = factory.Password });
+        Assert.Equal(HttpStatusCode.BadRequest, same.StatusCode);
+        Assert.Equal(VerificationCodeService.PasswordPolicy,
+            (await same.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
         using (var database = new ApplicationDbContext(factory.DatabaseOptions))
             Assert.All(await database.AuthenticationSessions.ToListAsync(), session => Assert.Null(session.RevokedAtUtc));
 
@@ -94,6 +98,45 @@ public sealed class AdminAccountSettingsTests
         using var fresh = factory.NewClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await fresh.PostAsJsonAsync("/api/auth/login", new { username = supplier.UserName, password = factory.Password })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await fresh.PostAsJsonAsync("/api/auth/login", new { username = supplier.UserName, password = newPassword })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Purchasing_manager_can_change_only_their_own_password_and_must_sign_in_again()
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        var purchasingManager = await factory.CreateUserAsync("PurchasingManager");
+        var otherUser = await factory.CreateUserAsync("Supplier");
+        var login = await factory.LoginAsync(client, purchasingManager);
+        Authenticate(client, login.AccessToken);
+        var originalPasswordHash = purchasingManager.PasswordHash;
+
+        var crossUser = await client.PostAsJsonAsync("/api/auth/change-password", new {
+            currentPassword = factory.Password, newPassword = "NewAa1!" + Guid.NewGuid().ToString("N"), userId = otherUser.Id,
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, crossUser.StatusCode);
+
+        var nextPassword = "NewAa1!" + Guid.NewGuid().ToString("N");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/change-password", new {
+            currentPassword = factory.Password, newPassword = nextPassword,
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+
+        using var fresh = factory.NewClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await fresh.PostAsJsonAsync("/api/auth/login", new {
+            username = purchasingManager.UserName, password = factory.Password,
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await fresh.PostAsJsonAsync("/api/auth/login", new {
+            username = purchasingManager.UserName, password = nextPassword,
+        })).StatusCode);
+        using var database = new ApplicationDbContext(factory.DatabaseOptions);
+        var updatedUser = await database.Users.SingleAsync(user => user.Id == purchasingManager.Id);
+        Assert.NotEqual(originalPasswordHash, updatedUser.PasswordHash);
+        Assert.True(await database.Users.AnyAsync(user => user.Id == otherUser.Id));
+        using var otherAccount = factory.NewClient();
+        Assert.Equal(HttpStatusCode.OK, (await otherAccount.PostAsJsonAsync("/api/auth/login", new {
+            username = otherUser.UserName, password = factory.Password,
+        })).StatusCode);
     }
 
     [Fact]
