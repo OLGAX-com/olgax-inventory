@@ -6,7 +6,9 @@ using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
+using Aurevix.Api.Modules.Purchasing.Notifications;
 using Aurevix.Api.Modules.Admin.Dashboard;
+using Aurevix.Api.Shared.Email;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Aurevix.Api.Shared.Chat.Services;
 
@@ -229,6 +231,8 @@ public partial class Program
         builder.Services.AddScoped<WarehouseWorkflowService>();
         builder.Services.AddScoped<WarehouseLiveKpiService>();
         builder.Services.AddScoped<SupplierDirectory>();
+        builder.Services.AddScoped<PurchasingEmailOutboxService>();
+        builder.Services.AddScoped<EmailOutboxDeliveryService>();
         builder.Services.AddScoped<SupplierPortalService>();
         builder.Services.AddScoped<PurchaseOrderService>();
         builder.Services.AddScoped<PurchasingWarehouseReceiptService>();
@@ -236,6 +240,8 @@ public partial class Program
         builder.Services.AddScoped<PurchasingPreferenceService>();
         builder.Services.AddScoped<AdminDashboardService>();
         builder.Services.AddScoped<ChatService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<EmailOutboxDeliveryWorker>();
         if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddScoped<IPurchasingReferenceCatalog, SupplierPurchasingCatalog>();
         else

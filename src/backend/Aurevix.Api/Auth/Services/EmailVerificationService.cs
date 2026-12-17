@@ -40,7 +40,7 @@ public sealed class EmailVerificationService(ApplicationDbContext database, User
         if (HasRegisteredEmail(user))
         {
             var masked = Mask(user.Email);
-            if (user.EmailConfirmed) return new(masked, true, false, 0, true);
+            if (user.EmailConfirmed) return new(masked, true, false, 0, true, user.Email);
             var (_, pending, cooldown) = await codes.EmailStatusAsync(user, ct, user.NormalizedEmail);
             return new(masked, false, pending, cooldown, true);
         }

@@ -59,8 +59,8 @@ export function EmailVerificationContent({
     </header>
     {!status && !error && <p role="status">Loading email verification status…</p>}
     {status && <div className="sp-email-address">
-      <span>{status.emailRegistered ? 'Registered email' : 'Email to verify'}</span>
-      <strong>{status.maskedEmail ?? 'Not provided'}</strong>
+      <span>{verified ? 'Verified work email' : status.emailRegistered ? 'Registered email' : 'Email to verify'}</span>
+      <strong>{verified ? status.verifiedEmail ?? status.maskedEmail : status.maskedEmail ?? 'Not provided'}</strong>
     </div>}
     {verified && <p className="sp-email-note">You can now use Forgot Password on the sign-in page.</p>}
     {status && !verified && <>
@@ -156,8 +156,7 @@ export function EmailVerificationPanel({ adapter }: { adapter: EmailVerification
         setStatus({ ...status, maskedEmail: result.maskedEmail, codePending: true,
           resendCooldownSeconds: result.resendCooldownSeconds })
       } else {
-        await adapter.verify(code, address)
-        setStatus({ ...status, emailRegistered: true, emailConfirmed: true, codePending: false, resendCooldownSeconds: 0 })
+        setStatus(await adapter.verify(code, address))
         setEmail('')
       }
       setCode('')

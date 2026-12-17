@@ -88,6 +88,7 @@ try {
     if (path === '/api/auth/email-verification/me') return route.fulfill({ json: {
       maskedEmail: 'm***@example.test', emailRegistered: true, emailConfirmed,
       codePending: false, resendCooldownSeconds: 0,
+      verifiedEmail: emailConfirmed ? profile.email : null,
     } })
     if (path === '/api/auth/email-verification/me/send') return route.fulfill({ json: {
       maskedEmail: 'm***@example.test', resendCooldownSeconds: 60,
@@ -150,6 +151,7 @@ try {
     await page.getByRole('button', { name: 'Verify Email' }).click()
     assert.ok((await refreshed).ok())
     await page.locator('.sp-email-badge.is-verified').waitFor()
+    assert.equal(await page.locator('.sp-email-address strong').textContent(), profile.email)
     const toggle = page.locator('.sp-notification-settings [role=switch]')
     await toggle.click()
     await page.getByText('Preference conflict', { exact: false }).first().waitFor()

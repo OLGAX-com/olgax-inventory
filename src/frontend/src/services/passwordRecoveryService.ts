@@ -1,4 +1,4 @@
-import type { EmailVerificationAdapter } from '../modules/shared/settings/types'
+import type { EmailVerificationAdapter, EmailVerificationStatus } from '../modules/shared/settings/types'
 import type { AppMode } from '../app/config.ts'
 import { readLoginSession } from './api/authService.ts'
 import { AuthServiceError, type RealSession, type Session } from './auth.ts'
@@ -19,6 +19,31 @@ type PasswordPair = { newPassword: string; confirmPassword: string }
 type CodeRequest = { email: string; code: string }
 type Reply = Parameters<typeof readLoginSession>[0] & {
   resendCooldownSeconds?: number; emailConfirmed?: unknown; codePending?: unknown; emailRegistered?: unknown
+  verifiedEmail?: unknown
+}
+
+function readEmailVerificationStatus(result: Reply): EmailVerificationStatus {
+  const { maskedEmail, emailConfirmed, codePending, resendCooldownSeconds, emailRegistered, verifiedEmail } = result
+  const parsedVerifiedEmail = typeof verifiedEmail === 'string' && verifiedEmail.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifiedEmail) ? verifiedEmail : null
+  if ((maskedEmail !== null && (typeof maskedEmail !== 'string' || !maskedEmail.includes('***@'))) ||
+    typeof emailConfirmed !== 'boolean' || typeof codePending !== 'boolean' ||
+    typeof emailRegistered !== 'boolean' ||
+    typeof resendCooldownSeconds !== 'number' || !Number.isInteger(resendCooldownSeconds) ||
+    resendCooldownSeconds < 0 || resendCooldownSeconds > 60 ||
+    (emailConfirmed && (!emailRegistered || parsedVerifiedEmail === null)) ||
+    (!emailConfirmed && verifiedEmail !== null) ||
+    (maskedEmail !== null && typeof maskedEmail !== 'string')) {
+    throw new AuthServiceError('Unable to read your verification status. Please retry.', 'service')
+  }
+  return {
+    maskedEmail: typeof maskedEmail === 'string' ? maskedEmail : null,
+    emailConfirmed,
+    codePending,
+    resendCooldownSeconds,
+    emailRegistered,
+    verifiedEmail: parsedVerifiedEmail,
+  }
 }
 
 export function createAccountSecurityService(mode: AppMode) {
@@ -98,15 +123,7 @@ export function createAccountSecurityService(mode: AppMode) {
         accountId: session.user.id,
         status: signal => authorized(async () => {
           const result = await requestJson(path, undefined, session, signal)
-          const { maskedEmail, emailConfirmed, codePending, resendCooldownSeconds, emailRegistered } = result
-          if ((maskedEmail !== null && (typeof maskedEmail !== 'string' || !maskedEmail.includes('***@'))) ||
-            typeof emailConfirmed !== 'boolean' || typeof codePending !== 'boolean' ||
-            typeof emailRegistered !== 'boolean' ||
-            typeof resendCooldownSeconds !== 'number' || !Number.isInteger(resendCooldownSeconds) ||
-            resendCooldownSeconds < 0 || resendCooldownSeconds > 60) {
-            throw new AuthServiceError('Unable to read your verification status. Please retry.', 'service')
-          }
-          return { maskedEmail, emailConfirmed, codePending, resendCooldownSeconds, emailRegistered }
+          return readEmailVerificationStatus(result)
         }),
         send: email => authorized(async () => {
           const body = email === undefined ? {} : { email: email.trim() }
@@ -124,6 +141,7 @@ export function createAccountSecurityService(mode: AppMode) {
           if (next.setupStep || next.user.id !== session.user.id)
             throw new AuthServiceError('Please sign in again.', 'authentication')
           replace(next)
+          return readEmailVerificationStatus(await requestJson(path, undefined, next))
         }),
       }
     },

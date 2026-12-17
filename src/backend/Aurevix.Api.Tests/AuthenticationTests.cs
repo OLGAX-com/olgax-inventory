@@ -351,7 +351,8 @@ public class AuthenticationTests
             "20261213154758_IntegrateAdminUsersAndRolePermissions",
             "20261215114805_PurchasingSharedPrivateChat",
             "20261215122902_AddSupplierPortal",
-	    "20261217021000_AddSharedChatClearCursor"
+            "20261216110108_AddPurchasingEmailOutbox",
+            "20261217021000_AddSharedChatClearCursor"
         }, database.Database.GetMigrations());
     }
 
