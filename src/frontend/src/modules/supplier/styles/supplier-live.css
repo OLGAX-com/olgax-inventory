@@ -83,18 +83,16 @@
   margin: 4px 0;
   font-size: 15px;
 }
-.sup-inbox {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
 .sup-inbox > section {
-  padding: 20px;
-  border-radius: 14px;
-  background: var(--p-surface);
-  border: 1px solid var(--p-border);
   overflow-wrap: anywhere;
   min-width: 0;
+}
+.sup-inbox article {
+  border-top: 1px solid var(--p-border);
+  padding-block: 12px;
+}
+.sup-inbox article p {
+  margin-top: 6px;
 }
 .sup-inbox summary {
   cursor: pointer;

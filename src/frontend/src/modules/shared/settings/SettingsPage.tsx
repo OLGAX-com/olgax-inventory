@@ -40,7 +40,7 @@ export function SettingsPage({ adapter, title = 'Settings', description = 'Manag
     finally { setSaving(false) }
   }
 
-  return <main className="sp-settings-page">
+  return <section className="sp-settings-page">
     <header className="sp-page-heading"><div><h1>{title}</h1><p>{description}</p></div></header>
     {adapter.state === 'loading' && <p className="sp-page-state" role="status">Loading settings…</p>}
     {adapter.state === 'error' && <div className="sp-page-state sp-page-error" role="alert">{adapter.message ?? 'Settings are unavailable.'}{adapter.onRetry && <button type="button" onClick={adapter.onRetry}>Retry</button>}</div>}
@@ -55,5 +55,5 @@ export function SettingsPage({ adapter, title = 'Settings', description = 'Manag
       {adapter.dirtyMessage && <p className="av-settings-dirty" role="status">{adapter.dirtyMessage}</p>}
       {error && <p className="sp-profile-error" role="alert">{error}</p>}{feedback && <p className="sp-profile-feedback" role="status">{feedback}</p>}
     </>}
-  </main>
+  </section>
 }

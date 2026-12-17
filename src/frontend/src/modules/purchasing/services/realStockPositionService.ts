@@ -26,7 +26,7 @@ export function filterStockPositions(
 ): PurchasingStockPosition[] {
   const query = search.trim().toLocaleLowerCase()
   return positions.filter(position =>
-    (!warehouseId || position.warehouseId === warehouseId)
+    (!warehouseId || (position.warehouseId ?? position.warehouseName) === warehouseId)
     && (!query || `${position.productName} ${position.sku} ${position.warehouseName}`.toLocaleLowerCase().includes(query)),
   )
 }

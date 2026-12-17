@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PurchaseOrderRevision, PurchasingData, PurchasingQuotation, PurchasingQuotationHistory, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
 import type { DialogContent } from '../components/FeedbackDialog'
-import { ActionBar, Information, Panel, SelectField } from '../components/WorkspaceUI'
-import { dateLabel, downloadCsv } from '../utils/workspace'
+import { ActionBar, Information, Metrics, Panel, RecordButton, RecordList, SearchField, SelectField } from '../components/WorkspaceUI'
+import { dateLabel, downloadCsv, supplierName } from '../utils/workspace'
 import { draftHistoryCsvRows, getDraftHistory } from '../utils/draftHistory'
 import { filterQuotationActivity, quotationSupplierOptions } from '../utils/quotationActivity'
 import { useRealQuotations } from '../hooks/useRealQuotations'
@@ -10,9 +10,10 @@ import { PurchasingApiError } from '../services/realPurchasingService'
 
 type HistoryState = 'idle' | 'loading' | 'ready' | 'error'
 
-export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, notify, routeOrderId, routeQuotationId, service }: {
+export function RealDraftHistoryPage({ data, search, onSearch, navigate, notify, routeOrderId, routeQuotationId, service }: {
   data: PurchasingData
   search: string
+  onSearch: (value: string) => void
   navigate: (route: PurchasingRoute) => void
   notify: (content: DialogContent) => void
   routeOrderId?: string
@@ -21,7 +22,6 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
 }) {
   const [month, setMonth] = useState('')
   const [supplierId, setSupplierId] = useState('')
-  const [search, setSearch] = useState('')
   const [selectedOrderId, setSelectedOrderId] = useState(routeOrderId ?? '')
   const [revisions, setRevisions] = useState<PurchaseOrderRevision[]>([])
   const [historyState, setHistoryState] = useState<HistoryState>('idle')
@@ -36,8 +36,8 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
   const [olderQuotationRevision, setOlderQuotationRevision] = useState('')
   const [newerQuotationRevision, setNewerQuotationRevision] = useState('')
   const quotationHistoryRequest = useRef(0)
-  const records = getDraftHistory(data, { month, supplierId, search: search || workspaceSearch })
-  const quotations = quotationState.status === 'ready' ? filterQuotationActivity(quotationState.quotations, { month, supplierId, search: search || workspaceSearch }) : []
+  const records = getDraftHistory(data, { month, supplierId, search })
+  const quotations = quotationState.status === 'ready' ? filterQuotationActivity(quotationState.quotations, { month, supplierId, search }) : []
   const suppliers = quotationSupplierOptions(quotationState.status === 'ready' ? quotationState.quotations : [], data)
   const months = [...new Set([
     ...data.orders.filter(order => order.status === 'Draft').map(order => order.createdOn.slice(0, 7)),
@@ -100,21 +100,35 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
     }
   }, [routeQuotationId, quotationState, loadQuotationHistory])
 
+  const selected = records.find(order => order.id === selectedOrderId) ?? records[0]
+  const supplierCounts = new Map<string, number>()
+  for (const order of records) {
+    supplierCounts.set(order.supplierId, (supplierCounts.get(order.supplierId) ?? 0) + 1)
+  }
+  const issuedHistory = routeOrderId === selectedOrderId && !data.orders.some(order => order.id === selectedOrderId)
+  const showingTimeline = !!selectedOrderId && (selected?.id === selectedOrderId || issuedHistory)
+  const visibleRevisions = showingTimeline ? revisions : []
+  useEffect(() => {
+    if (routeOrderId && showingTimeline && historyState === 'ready')
+      document.getElementById('p-revisions')?.scrollIntoView({ block: 'start' })
+  }, [historyState, routeOrderId, showingTimeline])
+  const selectedQuotation = quotations.find(item => item.id === selectedQuotationId)
+  const visibleQuotationHistory = selectedQuotation ? quotationHistory : []
   const exportCsv = () => {
     try {
       downloadCsv('aurevix-real-purchasing-history.csv', [
-        ...draftHistoryCsvRows(records, data, revisions),
+        ...draftHistoryCsvRows(records, data, visibleRevisions),
         ['Quotation history snapshots'],
         ['Quotation reference', 'Revision', 'Supplier snapshot', 'External reference', 'Actor', 'Changed at UTC', 'Date', 'Valid from', 'Valid until', 'Currency', 'Notes', 'Line number', 'Product', 'Product code', 'Unit', 'Quoted quantity', 'Quoted unit price', 'Available quantity'],
-        ...quotationHistory.flatMap(snapshot => snapshot.lines.map((line, index) => [
-          quotations.find(item => item.id === selectedQuotationId)?.reference ?? '', snapshot.revision,
+        ...visibleQuotationHistory.flatMap(snapshot => snapshot.lines.map((line, index) => [
+          selectedQuotation?.reference ?? '', snapshot.revision,
           snapshot.supplierNameSnapshot, snapshot.externalQuotationReference, snapshot.changedByUsername, snapshot.changedAtUtc,
           snapshot.quotationDate, snapshot.validFrom, snapshot.validUntil, snapshot.currencyCode, snapshot.notes,
           index + 1, line.productNameSnapshot, line.productCodeSnapshot, line.unitSnapshot, line.quotedQuantity,
           line.unitPrice, line.availableQuantity,
         ])),
       ])
-      notify({ kind: 'success', title: 'Purchasing history exported', message: `${records.length} Drafts, ${revisions.length} Draft revisions, and ${quotationHistory.length} loaded quotation revisions were included. No financial metrics were calculated.` })
+      notify({ kind: 'success', title: 'Purchasing history exported', message: `${records.length} Drafts, ${visibleRevisions.length} Draft revisions, and ${visibleQuotationHistory.length} loaded quotation revisions were included. No financial metrics were calculated.` })
     } catch {
       notify({ kind: 'error', title: 'Draft history export failed', message: 'The browser could not prepare the CSV download.' })
     }
@@ -128,27 +142,41 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
   const newerQuotation = quotationHistory.find(item => String(item.revision) === newerQuotationRevision)
 
   return <>
+    <Metrics items={[
+      { label: 'Saved drafts', value: records.length, note: 'Matching purchase orders' },
+      { label: 'Suppliers in records', value: supplierCounts.size, note: 'Distinct suppliers in these drafts' },
+      { label: 'On-time delivery rate', value: '—', note: 'Requires confirmed delivery dates' },
+    ]} />
     <div className="p-filter-bar">
-      <label className="p-filter-field"><span className="p01-sr-only">Search saved Draft history</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search reference, supplier, warehouse, or notes" /></label>
-      <SelectField label="Created month" value={month} onChange={setMonth} options={months.map(value => ({ value, label: value }))} />
+      <SearchField label="Search saved Draft history" value={search} onChange={onSearch} placeholder="Search PO / supplier..." />
       <SelectField label="Supplier" value={supplierId} onChange={setSupplierId} options={suppliers.map(([value, label]) => ({ value, label }))} />
+      <SelectField label="Created month" value={month} onChange={setMonth} options={months.map(value => ({ value, label: value }))} />
     </div>
-    <Panel title="Persisted Draft history" subtitle="Records are loaded from the Purchasing API for your authenticated account. Choose a Draft to inspect its immutable saved revisions.">
-      {records.length === 0 ? <p className="p01-empty" role="status">{data.orders.some(order => order.status === 'Draft') ? 'No saved Drafts match these filters.' : 'No saved Draft history is available yet.'}</p> :
-        <div className="p-table-wrap"><table className="p-table">
-          <caption className="p01-sr-only">Persisted Draft history for the authenticated account</caption>
-          <thead><tr><th scope="col">PO reference</th><th scope="col">Supplier</th><th scope="col">Warehouse</th><th scope="col">Created UTC</th><th scope="col">Last saved UTC</th><th scope="col">Revision</th><th scope="col">Lines</th><th scope="col">Status</th><th scope="col">History</th></tr></thead>
-          <tbody>{records.map(order => <tr key={order.id}>
-            <th scope="row"><button className="p-order-link" onClick={() => navigate({ screen: 'P05', orderId: order.id })}>{order.reference}</button></th>
-            <td>{data.suppliers.find(item => item.id === order.supplierId)?.name ?? 'Saved supplier snapshot'}</td>
-            <td>{order.warehouse}</td><td>{dateLabel(order.createdOn)}</td>
-            <td>{dateLabel(order.updatedAtUtc?.slice(0, 10) ?? order.createdOn)}</td><td>{order.revision ?? 1}</td>
-            <td>{order.lines.length}</td><td><span className="p01-status p01-status-draft">Draft</span></td>
-            <td><button type="button" onClick={() => void loadHistory(order.id)} aria-pressed={selectedOrderId === order.id}>View revisions</button></td>
-          </tr>)}</tbody>
-        </table></div>}
-    </Panel>
-    <Panel title="Persisted quotation history" subtitle="Quotation revisions are loaded from the authenticated history API. Each snapshot retains the recorded supplier data, actor, timestamp, lines, and quoted values.">
+    <div className="p01-columns p-two-column">
+      <Panel title="Purchase order history" subtitle="Select a saved draft to review its revisions.">
+        <RecordList key={[search, supplierId, month].join('|')} records={records}
+          empty={data.orders.length ? 'No saved drafts match these filters.' : 'No saved drafts yet.'}
+          render={order => <RecordButton selected={order.id === selected?.id}
+            title={order.reference + ' - ' + supplierName(data, order.supplierId)}
+            note={[order.warehouse, dateLabel(order.createdOn), 'Revision ' + (order.revision ?? 1)].join(' / ')}
+            status={order.status} onClick={() => void loadHistory(order.id)} />} />
+        {selected && <Information title={'Selected record - ' + selected.reference}>
+          <p>{selected.lines.length} {selected.lines.length === 1 ? 'line' : 'lines'}. Last saved {dateLabel(selected.updatedAtUtc?.slice(0, 10) ?? selected.createdOn)}.</p>
+          <button type="button" onClick={() => navigate({ screen: 'P05', orderId: selected.id })}>View PO details</button>
+          <button type="button" onClick={() => void loadHistory(selected.id)}>View revisions</button>
+        </Information>}
+      </Panel>
+      <Panel title="Supplier performance" subtitle="Drafts grouped by supplier">
+        {!supplierCounts.size && <p>No suppliers in the matching drafts.</p>}
+        <ul className="p-record-list">{Array.from(supplierCounts, ([id, count]) =>
+          <li className="p-stat-record" key={id}><strong>{supplierName(data, id)}</strong>
+            <p>{count} {count === 1 ? 'draft' : 'drafts'}</p>
+          </li>)}</ul>
+        <Information title="Delivery performance"><p>Measuring reliability requires agreed delivery dates and confirmed receipts for completed orders.</p></Information>
+        <button type="button" className="p01-primary" disabled={!records.length && !visibleQuotationHistory.length} onClick={exportCsv}>Export purchase history CSV</button>
+      </Panel>
+    </div>
+    <Panel title="Quotation history" subtitle="Review supplier quotations, prices and revisions.">
       {quotationState.status === 'loading' && <p role="status">Loading saved quotations…</p>}
       {quotationState.status === 'error' && <div role="alert"><p>{quotationState.message} No demo quotation history was substituted.</p><button type="button" onClick={retryQuotations}>Retry quotation request</button></div>}
       {quotationState.status === 'ready' && quotations.length === 0 && <p className="p01-empty" role="status">No persisted quotations match these filters.</p>}
@@ -163,7 +191,7 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
         </tr>)}</tbody>
       </table></div>}
     </Panel>
-    {selectedQuotationId && <Panel title="Quotation revision timeline" subtitle="History snapshots are immutable records returned by the Purchasing quotation history API.">
+    {selectedQuotation && <Panel title="Quotation revision timeline" subtitle="History snapshots are immutable records returned by the Purchasing quotation history API.">
       {quotationHistoryState === 'loading' && <p role="status">Loading quotation revisions…</p>}
       {quotationHistoryState === 'error' && <div role="alert"><p>{quotationHistoryError}</p><button type="button" onClick={() => {
         const quotation = quotations.find(item => item.id === selectedQuotationId)
@@ -176,6 +204,7 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
           <p>{revision.supplierNameSnapshot} · {revision.currencyCode} · {revision.lines.length} lines · dated {dateLabel(revision.quotationDate)}</p>
           <button type="button" onClick={() => { setOlderQuotationRevision(String(revision.revision)); if (quotationHistory.length > 1) setNewerQuotationRevision(String(quotationHistory[quotationHistory.length - 1].revision)) }}>Inspect snapshot</button>
         </li>)}</ol>
+        {quotationHistory.length === 1 && olderQuotation && <QuotationSnapshot revision={olderQuotation} />}
         {quotationHistory.length > 1 && <section className="p-revision-comparison" aria-label="Compare quotation revisions">
           <h3>Compare quotation revisions</h3><div className="p-filter-bar">
             <SelectField label="Revision A" value={olderQuotationRevision} onChange={setOlderQuotationRevision} options={quotationRevisionOptions} />
@@ -185,7 +214,7 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
         </section>}
       </>}
     </Panel>}
-    {selectedOrderId && <Panel title="Revision timeline" subtitle="Each snapshot records the state saved by its authenticated user at the displayed UTC timestamp.">
+    {showingTimeline && <div id="p-revisions"><Panel title={issuedHistory && revisions.length ? `Draft revisions · ${revisions[0].reference}` : 'Revision timeline'} subtitle="Each snapshot records the state saved by its authenticated user at the displayed UTC timestamp.">
       {historyState === 'idle' && <p>Choose "View revisions" for this Draft to load its persisted history.</p>}
       {historyState === 'loading' && <p role="status">Loading revision history…</p>}
       {historyState === 'error' && <div role="alert"><p>Revision history could not be loaded. No sample history was substituted.</p><button type="button" onClick={() => void loadHistory(selectedOrderId)}>Retry</button></div>}
@@ -197,6 +226,7 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
           <ul>{revision.changes.map(change => <li key={change}>{change}</li>)}</ul>
           <button type="button" onClick={() => { setOlderRevision(String(revision.revision)); if (revisions.length > 1) setNewerRevision(String(revisions[revisions.length - 1].revision)) }}>Inspect snapshot</button>
         </li>)}</ol>
+        {revisions.length === 1 && older && <RevisionSnapshot revision={older} />}
         {revisions.length > 1 && <section className="p-revision-comparison" aria-label="Compare Draft revisions">
           <h3>Compare revisions</h3>
           <div className="p-filter-bar">
@@ -206,12 +236,11 @@ export function RealDraftHistoryPage({ data, search: workspaceSearch, navigate, 
           {older && newer && <div className="p01-columns p-two-column"><RevisionSnapshot revision={older} /><RevisionSnapshot revision={newer} /></div>}
         </section>}
       </>}
-    </Panel>}
-    <Information title="History coverage"><p>Draft and quotation histories use separate authenticated APIs. Quotation history retains recorded unit prices; Draft history does not add prices, approval, dispatch, receipt, status transitions, or supplier performance. Earlier records are never reconstructed or backfilled.</p></Information>
-    <ActionBar title="Purchasing history" note="CSV contains persisted Drafts and loaded Draft/quotation revisions. No unrecorded financial or lifecycle history is inferred.">
-      <button type="button" onClick={() => navigate({ screen: 'P03' })}>View Purchasing activity report</button>
-      <button type="button" disabled={!records.length && !quotations.length} onClick={exportCsv}>Export CSV</button>
-      <button className="p01-primary" onClick={() => navigate({ screen: 'P04' })}>Create Draft</button>
+    </Panel></div>}
+    <ActionBar title="Purchase history and performance" note="Exports include filtered drafts and their loaded revisions, plus loaded quotation revisions.">
+      <button type="button" onClick={() => navigate({ screen: 'P03' })}>View purchasing reports</button>
+      <button type="button" onClick={() => navigate({ screen: 'P04' })}>Create Draft</button>
+      <button className="p01-primary" disabled={!selected} onClick={() => navigate({ screen: 'P05', orderId: selected?.id })}>Open selected order</button>
     </ActionBar>
   </>
 }

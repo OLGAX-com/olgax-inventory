@@ -11,6 +11,7 @@ using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
 using Aurevix.Api.Modules.Warehouse.Domain;
 using Aurevix.Api.Shared.Chat.Models;
+using Aurevix.Api.Shared.Email;
 
 namespace Aurevix.Api.Data;
 
@@ -49,6 +50,7 @@ public class ApplicationDbContext
     public DbSet<PurchasingQuotationHistory> PurchasingQuotationHistory => Set<PurchasingQuotationHistory>();
     public DbSet<PurchasingQuotationHistoryLine> PurchasingQuotationHistoryLines => Set<PurchasingQuotationHistoryLine>();
     public DbSet<PurchasingUserPreference> PurchasingUserPreferences => Set<PurchasingUserPreference>();
+    public DbSet<EmailOutboxMessage> EmailOutboxMessages => Set<EmailOutboxMessage>();
     public DbSet<WarehouseZone> WarehouseZones => Set<WarehouseZone>();
     public DbSet<WarehouseShelfLocation> WarehouseShelfLocations => Set<WarehouseShelfLocation>();
     public DbSet<WarehouseStockItem> WarehouseStockItems => Set<WarehouseStockItem>();
@@ -164,6 +166,7 @@ public class ApplicationDbContext
         ConfigurePurchasingQuotations(builder);
         SupplierModel.Configure(builder);
         ConfigurePurchasingPreferences(builder);
+        ConfigureEmailOutbox(builder);
         ConfigureMasterData(builder);
         ConfigureWarehouse(builder);
         ConfigureWarehouseWorkflows(builder);
@@ -217,6 +220,25 @@ public class ApplicationDbContext
             entity.HasIndex(item => item.UserId).IsUnique();
             entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureEmailOutbox(ModelBuilder builder)
+    {
+        builder.Entity<EmailOutboxMessage>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.RecipientUserId).HasMaxLength(450).IsRequired();
+            entity.Property(item => item.RecipientRole).HasConversion<string>().HasMaxLength(32).IsRequired();
+            entity.Property(item => item.Preference).HasConversion<string>().HasMaxLength(32).IsRequired();
+            entity.Property(item => item.EventType).HasConversion<string>().HasMaxLength(40).IsRequired();
+            entity.Property(item => item.Reference).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Status).HasMaxLength(48).IsRequired();
+            entity.Property(item => item.DeliveryStatus).HasConversion<string>().HasMaxLength(16).IsRequired();
+            entity.Property(item => item.LastFailureCode).HasMaxLength(40);
+            entity.Property(item => item.Version).IsConcurrencyToken();
+            entity.HasIndex(item => new { item.SupplierEventId, item.RecipientUserId }).IsUnique();
+            entity.HasIndex(item => new { item.DeliveryStatus, item.NextAttemptAtUtc });
         });
     }
 

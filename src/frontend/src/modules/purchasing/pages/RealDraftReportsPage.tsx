@@ -7,9 +7,10 @@ import { filterDraftsByDatePeriod, getDraftActivityReport } from '../utils/draft
 import { filterQuotationActivity, getCompatibleQuotationGroups, getQuotationActivityReport, purchasingActivityCsvRows, quotationSupplierOptions, sumDecimalStrings } from '../utils/quotationActivity'
 import { useRealQuotations } from '../hooks/useRealQuotations'
 
-export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, notify, defaultReportPeriodDays, service }: {
+export function RealDraftReportsPage({ data, search, onSearch: setSearch, navigate, notify, defaultReportPeriodDays, service }: {
   data: PurchasingData
   search: string
+  onSearch: (value: string) => void
   navigate: (route: PurchasingRoute) => void
   notify: (content: DialogContent) => void
   defaultReportPeriodDays: 30 | 90 | 180 | 365
@@ -17,15 +18,14 @@ export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, 
 }) {
   const [month, setMonth] = useState('')
   const [supplierId, setSupplierId] = useState('')
-  const [search, setSearch] = useState('')
   const [periodDays, setPeriodDays] = useState<number | null>(defaultReportPeriodDays)
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const { state: quotationState, retry } = useRealQuotations(service)
   const reportData = filterDraftsByDatePeriod(data, periodDays)
-  const report = getDraftActivityReport(reportData, { month, supplierId, search: search || workspaceSearch })
+  const report = getDraftActivityReport(reportData, { month, supplierId, search })
   const periodStart = periodDays === null ? undefined : new Date(Date.parse(`${today}T00:00:00Z`) - periodDays * 86_400_000).toISOString().slice(0, 10)
   const quotations = quotationState.status === 'ready'
-    ? filterQuotationActivity(quotationState.quotations, { month, supplierId, search: search || workspaceSearch, periodStart })
+    ? filterQuotationActivity(quotationState.quotations, { month, supplierId, search, periodStart })
     : []
   const quotationReport = getQuotationActivityReport(quotations)
   const compatibleGroups = getCompatibleQuotationGroups(quotations)
@@ -41,6 +41,13 @@ export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, 
     ...data.orders.filter(order => order.status === 'Draft').map(order => order.createdOn.slice(0, 7)),
     ...(quotationState.status === 'ready' ? quotationState.quotations.map(quotation => quotation.createdAtUtc.slice(0, 7)) : []),
   ])].sort().reverse()
+  const activity = new Map<string, number>()
+  for (const date of [...report.orders.map(order => order.createdOn), ...quotations.map(quote => quote.createdAtUtc)]) {
+    const key = date.slice(0, 7)
+    activity.set(key, (activity.get(key) ?? 0) + 1)
+  }
+  const bars = [...activity].sort(([a], [b]) => a.localeCompare(b)).slice(-12)
+  const peak = Math.max(1, ...bars.map(([, value]) => value))
   const exportCsv = () => {
     try {
       downloadCsv('aurevix-real-purchasing-activity.csv', purchasingActivityCsvRows(report.orders, data, quotations))
@@ -61,12 +68,23 @@ export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, 
     ]} />
     <div className="p-filter-bar">
       <label className="p-filter-field"><span className="p01-sr-only">Search saved Purchasing activity</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, quotation, supplier, product, or notes" /></label>
-      <SelectField label="Date range" value={periodDays === null ? '' : String(periodDays)} onChange={value => setPeriodDays(value ? Number(value) : null)} options={[{ value: '', label: 'All dates' }, ...[30, 90, 180, 365].map(days => ({ value: String(days), label: `Last ${days} days` }))]} />
+      <SelectField label="Date range" value={periodDays === null ? '' : String(periodDays)} onChange={value => setPeriodDays(value ? Number(value) : null)} all="All dates" options={[30, 90, 180, 365].map(days => ({ value: String(days), label: `Last ${days} days` }))} />
       <SelectField label="Activity month" value={month} onChange={setMonth} options={months.map(value => ({ value, label: value }))} />
       <SelectField label="Supplier" value={supplierId} onChange={setSupplierId} options={suppliers.map(([value, label]) => ({ value, label }))} />
     </div>
     {quotationState.status === 'loading' && <p role="status">Loading persisted quotation report data…</p>}
     {quotationState.status === 'error' && <div role="alert"><p>{quotationState.message} Quotation counts and exports are unavailable; no demo records were substituted.</p><button type="button" onClick={retry}>Retry quotation request</button></div>}
+    <div className="p01-columns p-two-column">
+      <Panel title="Purchasing activity" subtitle="Drafts and quotations created in the latest 12 active months matching your filters.">
+        {quotationState.status !== 'ready' ? <p>Chart requires both activity sources.</p> :
+          bars.length ? <ol className="p-activity-chart">{bars.map(([label, count]) =>
+            <li key={label}><strong>{count}</strong><span style={{ height: (count / peak * 135) + 'px' }} /><time dateTime={label}>{label}</time></li>
+          )}</ol> : <p>No activity in this period.</p>}
+      </Panel>
+      <Panel title="Report options and export" subtitle="Download the filtered drafts and quotations, including line quantities.">
+        <button type="button" className="p01-primary" disabled={(!report.orders.length && !quotations.length) || quotationState.status !== 'ready'} onClick={exportCsv}>Export CSV</button>
+      </Panel>
+    </div>
     <Panel title="Saved Draft activity" subtitle="This report contains only Drafts visible to your authenticated account. It does not represent approved spend or complete purchase history.">
       {report.orders.length === 0 ? <p className="p01-empty" role="status">No saved Drafts match these filters.</p> :
         <div className="p-table-wrap"><table className="p-table">
@@ -122,8 +140,7 @@ export function RealDraftReportsPage({ data, search: workspaceSearch, navigate, 
       </Panel>
       <Information title="Report limits"><p>Quotation prices are shown as recorded in their own currency and compatible product units. No expenditure, savings, taxes, freight, discounts, received quantities, or supplier performance are inferred.</p></Information>
     </div>
-    <ActionBar title="REAL Purchasing activity report" note={quotationState.status === 'ready' ? 'CSV contains filtered authenticated Draft and quotation API records.' : 'Quotation export is disabled until authenticated quotation data loads.'}>
-      <button type="button" disabled={!report.orders.length && !quotations.length || quotationState.status !== 'ready'} onClick={exportCsv}>Export CSV</button>
+    <ActionBar title="Purchasing activity report" note={quotationState.status === 'ready' ? 'CSV contains filtered authenticated Draft and quotation API records.' : 'Quotation export is disabled until authenticated quotation data loads.'}>
       <button type="button" onClick={() => navigate({ screen: 'P08' })}>Review Purchasing history</button>
       <button type="button" onClick={() => navigate({ screen: 'P06' })}>Compare quotations</button>
       <button className="p01-primary" onClick={() => navigate({ screen: 'P04' })}>Create Draft</button>

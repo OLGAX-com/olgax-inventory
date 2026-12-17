@@ -9,8 +9,14 @@ namespace Aurevix.Api.Modules.Purchasing.Orders;
 [ApiController]
 [Route("api/purchasing/purchase-orders")]
 [Authorize(Roles = "PurchasingManager")]
-public sealed class PurchaseOrdersController(PurchaseOrderService service, PurchasingWarehouseReceiptService receiptService, ILogger<PurchaseOrdersController> logger) : ControllerBase
+public sealed class PurchaseOrdersController(PurchaseOrderService service, PurchasingDemandService demand, PurchasingWarehouseReceiptService receiptService, ILogger<PurchaseOrdersController> logger) : ControllerBase
 {
+    [HttpGet("stock-positions")]
+    public Task<StockPosition[]> GetStock(CancellationToken ct) => demand.StockAsync(ct);
+
+    [HttpGet("branch-requests")]
+    public Task<BranchDemand[]> GetRequests(CancellationToken ct) => demand.RequestsAsync(ct);
+
     [HttpGet("receipts")]
     public async Task<ActionResult<IReadOnlyList<PurchasingWarehouseReceiptResponse>>> GetWarehouseReceipts(
         CancellationToken cancellationToken) =>

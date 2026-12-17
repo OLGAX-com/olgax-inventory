@@ -1,6 +1,34 @@
 # Purchasing Manager frontend (P01-P11)
 
-## Integration of main into the Purchasing feature branch
+## Current REAL workflows
+
+The [desktop](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH?node-id=42-1300) frames guide the layouts. The portal uses the shared sidebar, account controls and Private Chat. Historical implementation notes below describe earlier milestones.
+
+- P01, P03, P08 and P11 use the authenticated buyer's Supplier workspace for issued orders, responses, shipments, order value and invoice status. Warehouse receipts remain separate. The issued order export has its own stage filter and includes all issue dates. Draft and quotation reports use their own period and supplier filters.
+- P02 reads `GET /api/purchasing/purchase-orders/stock-positions`. Warehouse determines the status, including quarantine. A shortage with active catalog and warehouse links can open P04. The buyer enters the quantity. The portal does not infer an order quantity from incoming or reserved stock.
+- P04 and P05 use registered suppliers, active warehouses and catalog SKUs. The API only supplies sample options in Testing. Issuing a draft uses the existing buyer release command with its revision and line prices. Superseded drafts and issued orders cannot be reissued. P08 can display revisions after issue.
+- P06 supports manual quotation entry and catalog selection. Only matching supplier, SKU and unit identifiers enable the draft shortcut. A saved quotation records what the buyer entered. Supplier verification requires a separate contract.
+- P07 reads `GET /api/purchasing/purchase-orders/branch-requests`. It groups Branch Manager warehouse requests by request group and displays the status maintained by Warehouse. Warehouse managers retain approval and rejection authority. Supplier proposal review uses the buyer inbox. Both demand endpoints require PurchasingManager and expose cross-site operational data without staff notes.
+- P09 uses shared chat. P10 uses shared password change and versioned preferences. The browser test changes only an ephemeral account's password.
+
+The [open decisions](../../../../../docs/open-decisions.md) cover PO approval, cancellation and closure, replenishment calculations, and supplier performance measures. Adding these actions needs confirmed permissions and transition rules.
+
+### Run the browser regression
+
+From the repository root in PowerShell, with the existing npm packages, Playwright Chromium and .NET dependencies installed, run the following commands. The opt-in test uses a loopback ASP.NET Core host and isolated in-memory SQLite with separate request connections. It never requires a Neon connection.
+
+```powershell
+Push-Location src/frontend
+$env:VITE_APP_MODE = 'demo'
+npm.cmd run build -- --outDir dist/demo-review
+$env:VITE_APP_MODE = 'real'
+npm.cmd run build -- --outDir dist/real-review
+Pop-Location
+$env:AUREVIX_PURCHASING_BROWSER = '1'
+dotnet test src/backend/Aurevix.Api.Tests --filter FullyQualifiedName~PurchasingBrowserFlows
+```
+
+## Historical integration notes
 
 The pending merge combines feature commit `c8ebcec` with `origin/main` at `c2c1f27`. P09 comes from the existing main history (PR #12); it was not cherry-picked or separately merged again. Incoming Admin users/roles, product/reference management and shared-layout work are retained unchanged.
 

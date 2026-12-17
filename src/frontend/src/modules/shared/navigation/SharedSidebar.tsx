@@ -9,6 +9,9 @@ export type PortalNavigationItem<Page extends string> = {
   id: Page
   label: string
   icon: PortalIconName
+  customIcon?: ReactNode
+  shortLabel?: string
+  secondary?: boolean
   active?: boolean
   disabled?: boolean
   chat?: boolean
@@ -23,6 +26,7 @@ export type SharedSidebarProps<Page extends string> = {
   mobileOpen: boolean
   onMobileClose: () => void
   className?: string
+  brandSubtitle?: string
   navClassName?: string
   logoutClassName?: string
   itemClassName?: (active: boolean) => string
@@ -32,7 +36,7 @@ export type SharedSidebarProps<Page extends string> = {
 /** Navigation is supplied by the role; this component grants no permissions. */
 export function SharedSidebar<Page extends string>({
   role, items, activePage, onNavigate, onLogout, mobileOpen, onMobileClose,
-  className = '', navClassName = '', logoutClassName = '', itemClassName, children,
+  brandSubtitle = 'INVENTORY MANAGEMENT', className = '', navClassName = '', logoutClassName = '', itemClassName, children,
 }: SharedSidebarProps<Page>) {
   const chat = items.find(item => (item.chat || item.id === 'chat') && !item.disabled)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -75,16 +79,20 @@ export function SharedSidebar<Page extends string>({
     <aside ref={sidebarRef} id="portal-navigation" className={`portal-sidebar ${className}`} data-open={mobileOpen} aria-label={`${role} workspace sidebar`}>
       <div className="portal-brand">
         <img src="/figma-assets/aurevix-logo.png" alt="AUREVIX logo" width="42" height="42" />
-        <div><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT</small></div>
+        <div><strong>AUREVIX</strong><small>{brandSubtitle}</small></div>
         <button ref={closeRef} className="portal-close-nav" type="button" onClick={onMobileClose} aria-label="Close navigation"><PortalIcon name="close" /></button>
       </div>
       <nav className={`portal-navigation ${navClassName}`} aria-label={`${role} navigation`}>
         {items.map(item => {
           const active = item.active ?? item.id === activePage
           return <button key={item.id} type="button" className={`portal-nav-item ${itemClassName?.(active) ?? ''}`}
+            data-secondary={item.secondary || undefined}
+            aria-label={item.shortLabel ? item.shortLabel + ' (' + item.label + ')' : undefined}
             aria-current={active ? 'page' : undefined} disabled={item.disabled}
             onClick={() => { onNavigate(item.id); onMobileClose() }}>
-            <PortalIcon name={item.icon} /><span className="portal-nav-label">{item.label}</span>
+            {item.customIcon ?? <PortalIcon name={item.icon} />}
+            <span className="portal-nav-label">{item.label}</span>
+            {item.shortLabel && <span className="portal-nav-short">{item.shortLabel}</span>}
             {(item.chat || item.id === 'chat') && <ChatUnreadBadge />}
           </button>
         })}

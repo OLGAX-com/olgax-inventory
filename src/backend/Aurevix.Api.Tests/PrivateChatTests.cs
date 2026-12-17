@@ -10,6 +10,7 @@ using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
+using Aurevix.Api.Modules.Supplier;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Aurevix.Api.Shared.Chat.Models;
 using Microsoft.AspNetCore.Identity;
@@ -259,6 +260,9 @@ public sealed class PrivateChatTests
             new { clientMessageId, body = "Please review the supplier quotation.", senderUserId = carol.Id });
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         Assert.Equal(message.Id, (await retried.Content.ReadFromJsonAsync<SharedChatMessageDto>())!.Id);
+        using var mismatchedRetry = await aliceClient.PostAsJsonAsync($"/api/chat/conversations/{conversation.Id}/messages",
+            new { clientMessageId, body = "A different message using the same id." });
+        Assert.Equal(HttpStatusCode.Conflict, mismatchedRetry.StatusCode);
 
         var bobConversations = await bobClient.GetFromJsonAsync<SharedChatConversationDto[]>("/api/chat/conversations");
         Assert.Single(bobConversations!);
@@ -430,6 +434,41 @@ public sealed class PrivateChatTests
         using var selfConversation = await client.PostAsJsonAsync("/api/chat/conversations",
             new SharedChatStartDirectConversationInput { ContactId = current.UserName! });
         Assert.Equal(HttpStatusCode.NotFound, selfConversation.StatusCode);
+    }
+
+    [Fact]
+    public async Task Supplier_directory_searches_company_and_uses_company_display_name_without_identity_id()
+    {
+        using var factory = new AuthenticationFactory();
+        var buyer = await CreateUserAsync(factory, "directory-buyer", "PurchasingManager");
+        var supplier = await CreateUserAsync(factory, "directory-supplier", "Supplier");
+        await factory.MutateAsync(async (database, users) =>
+        {
+            var persisted = await users.FindByIdAsync(supplier.Id);
+            Assert.NotNull(persisted);
+            persisted.FullName = "Supplier Contact";
+            Assert.True((await users.UpdateAsync(persisted)).Succeeded);
+            database.SupplierProfiles.Add(new SupplierProfile
+            {
+                UserId = supplier.Id,
+                Company = "Aurevix Trading Ltd.",
+            });
+            await database.SaveChangesAsync();
+        });
+
+        using var client = await LoginClientAsync(factory, buyer);
+        var page = await client.GetFromJsonAsync<SharedChatContactPageDto>(
+            $"/api/chat/contacts?username={Uri.EscapeDataString("Aurevix Trading")}&page=1&pageSize=20");
+        var contact = Assert.Single(page!.Items);
+        Assert.Equal(supplier.UserName, contact.Id);
+        Assert.NotEqual(supplier.Id, contact.Id);
+        Assert.Equal("Aurevix Trading Ltd.", contact.DisplayName);
+        Assert.Contains("Supplier", contact.Role);
+
+        using var started = await client.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = contact.Id });
+        var conversation = await started.Content.ReadFromJsonAsync<SharedChatConversationDto>();
+        Assert.Equal("Aurevix Trading Ltd.", conversation!.DisplayName);
     }
 
     [Fact]

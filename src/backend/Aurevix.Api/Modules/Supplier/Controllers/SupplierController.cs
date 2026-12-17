@@ -1,5 +1,8 @@
 using System.Security.Claims;
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Purchasing.Notifications;
+using Aurevix.Api.Modules.Purchasing.Preferences;
+using Aurevix.Api.Shared.Email;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +11,11 @@ namespace Aurevix.Api.Modules.Supplier;
 
 [ApiController, Authorize, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/supplier")]
-public sealed class SupplierController(ApplicationDbContext db, SupplierDirectory directory, SupplierPortalService portal) : ControllerBase
+public sealed class SupplierController(
+    ApplicationDbContext db,
+    SupplierDirectory directory,
+    SupplierPortalService portal,
+    PurchasingEmailOutboxService emailOutbox) : ControllerBase
 {
     private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private const string Buyer = "PurchasingManager";
@@ -86,7 +93,17 @@ public sealed class SupplierController(ApplicationDbContext db, SupplierDirector
         item.Status = input.Submit ? "Pending review" : "Draft";
         item.UpdatedAt = portal.Now;
         item.Version++;
-        portal.Record(Actor, input.Submit ? item.BuyerId : null, false, "Proposal", $"PROP-{item.Id:N}"[..13], item.Status, input.Details.Name);
+        if (input.Submit)
+        {
+            var supplierEvent = portal.RecordBusinessEvent(Actor, item.BuyerId, false, "Proposal",
+                $"PROP-{item.Id:N}"[..13], item.Status, input.Details.Name);
+            await emailOutbox.EnqueuePurchasingManagerAsync(supplierEvent,
+                EmailNotificationPreference.SupplierResponses, PurchasingEmailEventType.SupplierProposalSubmitted, ct);
+        }
+        else
+        {
+            portal.Record(Actor, null, false, "Proposal", $"PROP-{item.Id:N}"[..13], item.Status, input.Details.Name);
+        }
         return await Save(ct);
     }
 
@@ -100,7 +117,9 @@ public sealed class SupplierController(ApplicationDbContext db, SupplierDirector
         item.Status = input.Status;
         item.UpdatedAt = portal.Now;
         item.Version++;
-        portal.Record(item.SupplierId, Actor, true, "Proposal", $"PROP-{id:N}"[..13], input.Status, input.Note.Trim());
+        var supplierEvent = portal.RecordBusinessEvent(item.SupplierId, Actor, true, "Proposal",
+            $"PROP-{id:N}"[..13], input.Status, input.Note.Trim());
+        await emailOutbox.EnqueueSupplierAsync(supplierEvent, PurchasingEmailEventType.SupplierProposalReviewed, ct);
         return await Save(ct);
     }
 
@@ -136,8 +155,12 @@ public sealed class SupplierController(ApplicationDbContext db, SupplierDirector
         else order.Response = input.Status;
         order.Note = input.Note.Trim();
         order.Version++;
-        portal.Record(Actor, order.BuyerId, false, shipping ? "Delivery" : "Purchase order",
-            view.Reference, input.Status, order.Note);
+        var supplierEvent = portal.RecordBusinessEvent(Actor, order.BuyerId, false,
+            shipping ? "Delivery" : "Purchase order", view.Reference, input.Status, order.Note);
+        await emailOutbox.EnqueuePurchasingManagerAsync(supplierEvent,
+            shipping ? EmailNotificationPreference.DeliveryUpdates : EmailNotificationPreference.SupplierResponses,
+            shipping ? PurchasingEmailEventType.SupplierShipmentUpdated : PurchasingEmailEventType.SupplierResponseUpdated,
+            ct);
         return await Save(ct);
     }
 
@@ -150,7 +173,10 @@ public sealed class SupplierController(ApplicationDbContext db, SupplierDirector
         if (input.Version != order.Version || !view.CanInvoice) return Stale();
         order.InvoicedAt = portal.Now;
         order.Version++;
-        portal.Record(Actor, order.BuyerId, false, "Invoice", view.Reference, "Issued", $"Invoice for {view.Reference}");
+        var supplierEvent = portal.RecordBusinessEvent(Actor, order.BuyerId, false,
+            "Invoice", view.Reference, "Issued", $"Invoice for {view.Reference}");
+        await emailOutbox.EnqueuePurchasingManagerAsync(supplierEvent,
+            EmailNotificationPreference.InvoiceUpdates, PurchasingEmailEventType.SupplierInvoiceIssued, ct);
         return await Save(ct);
     }
 
