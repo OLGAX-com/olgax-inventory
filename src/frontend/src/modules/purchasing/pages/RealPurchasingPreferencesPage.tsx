@@ -24,7 +24,8 @@ const defaults: PurchasingPreferencesDraft = {
 }
 const realAccountSecurity = createAccountSecurityService('real')
 
-export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, session, service, onPreferencesChange, onExpired, onPasswordChanged }: {
+export function RealPurchasingPreferencesPage({ onDirty, theme, onThemeChange, profile, session, service, onPreferencesChange, onExpired, onPasswordChanged }: {
+  onDirty: (dirty: boolean) => void
   theme: Theme
   onThemeChange: (theme: Theme) => void
   profile?: boolean
@@ -37,6 +38,7 @@ export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, s
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [saved, setSaved] = useState<PurchasingPreferences | null>(null)
   const [draft, setDraft] = useState<PurchasingPreferencesDraft>(defaults)
+  const [confirmed, setConfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
@@ -65,7 +67,8 @@ export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, s
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!service.savePurchasingPreferences || !saved) return
+    if (saving || !service.savePurchasingPreferences || !saved) return
+    setConfirmed(false)
     setSaving(true); setError(''); setFieldErrors({})
     try {
       const result = await service.savePurchasingPreferences({ ...draft, revision: saved.revision })
@@ -75,14 +78,18 @@ export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, s
         notifyOnSupplierResponses: result.notifyOnSupplierResponses, notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
         notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates, revision: result.revision })
       onPreferencesChange(result)
+      onDirty(false); setConfirmed(true)
     } catch (reason) {
       if (reason instanceof PurchasingApiError && Object.keys(reason.errors).length) setFieldErrors(reason.errors)
       else setError(reason instanceof Error ? reason.message : 'Purchasing preferences could not be saved.')
     } finally { setSaving(false) }
   }
 
-  const update = <K extends keyof PurchasingPreferencesDraft>(key: K, value: PurchasingPreferencesDraft[K]) =>
+  const update = <K extends keyof PurchasingPreferencesDraft>(key: K, value: PurchasingPreferencesDraft[K]) => {
+    onDirty(true)
+    setConfirmed(false)
     setDraft(current => ({ ...current, [key]: value }))
+  }
   const checkbox = (key: 'notifyOnSupplierResponses' | 'notifyOnDeliveryUpdates' | 'notifyOnInvoiceUpdates', label: string) =>
     <label className="p-pref-check"><input type="checkbox" checked={draft[key]} onChange={event => update(key, event.target.checked)} />{label}</label>
 
@@ -99,7 +106,9 @@ export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, s
     {loadState === 'loading' && <Panel title="Purchasing preferences"><p role="status">Loading preferences from your authenticated account…</p></Panel>}
     {loadState === 'error' && <Panel title="Purchasing preferences unavailable"><p role="alert">{error}</p><button type="button" onClick={() => void load()}>Retry</button></Panel>}
     {loadState === 'ready' && saved && <form className="p-pref-form" onSubmit={event => void save(event)}>
+      {confirmed && <p role="status">Purchasing preferences saved.</p>}
       {error && <p role="alert">{error}</p>}
+      <fieldset className="p-preference-fields" disabled={saving}>
       <Panel title="Purchasing workspace" subtitle="Choose how your purchasing workspace opens and displays records.">
         <div className="p-quotation-fields">
           <label className="p-form-label" htmlFor="purchasing-default-screen">Preferred Purchasing screen<select id="purchasing-default-screen" value={draft.defaultScreen} onChange={event => update('defaultScreen', event.target.value as PurchasingPreferences['defaultScreen'])}>{screenOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
@@ -113,8 +122,9 @@ export function RealPurchasingPreferencesPage({ theme, onThemeChange, profile, s
         <div className="p-pref-checks">{checkbox('notifyOnSupplierResponses', 'Supplier response updates')}{checkbox('notifyOnDeliveryUpdates', 'Delivery updates')}{checkbox('notifyOnInvoiceUpdates', 'Invoice updates')}</div>
         <Information title="Email notifications"><p>Save your preferences to receive selected updates at your verified email address when email delivery is enabled.</p></Information>
       </Panel>
+      </fieldset>
       <ActionBar title="Your Purchasing preferences" note={`Saved for your authenticated account${saved.updatedAtUtc ? ` · updated ${new Date(saved.updatedAtUtc).toLocaleString()}` : ' · defaults not yet saved'} · revision ${saved.revision}`}>
-        <button type="button" disabled={saving} onClick={() => setDraft({ ...defaults, revision: saved.revision })}>Restore defaults</button>
+        <button type="button" disabled={saving} onClick={() => { onDirty(true); setConfirmed(false); setDraft({ ...defaults, revision: saved.revision }) }}>Restore defaults</button>
         <button type="submit" className="p01-primary" disabled={saving}>{saving ? 'Saving…' : 'Save preferences'}</button>
       </ActionBar>
     </form>}

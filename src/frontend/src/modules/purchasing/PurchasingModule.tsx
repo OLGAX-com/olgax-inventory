@@ -1,3 +1,5 @@
+import { BranchRequests } from './pages/BranchRequests'
+import { IssuedOrders } from './pages/IssuedOrders'
 import { purchasingNavigation } from './components/purchasingNavigation'
 import { SupplierInbox } from '../supplier/pages/SupplierInbox'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -42,22 +44,22 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
   const adapter = useMemo(() => service ?? createWorkspaceService(session.mode), [service, session.mode])
   const [state, setState] = useState<LoadState>({ status: 'loading', mode: session.mode })
   const [attempt, setAttempt] = useState(0)
-  const [buyerUpdates, setBuyerUpdates] = useState<{ account: Session; events: SupplierWorkspace['events']; notice?: string } | null>(null)
+  const [buyerUpdates, setBuyerUpdates] = useState<{ account: Session; workspace?: SupplierWorkspace; notice?: string } | null>(null)
   const [notificationAttempt, setNotificationAttempt] = useState(0)
   useEffect(() => {
     if (session.mode !== 'real') return
     const controller = new AbortController()
     // Use the existing buyer-scoped Supplier workspace endpoint; it exposes no buyer read/dismiss command.
     void Promise.resolve().then(() => supplierApi(session, true).load(controller.signal)).then(data => {
-      if (!controller.signal.aborted) setBuyerUpdates({ account: session, events: data.events.filter(event => event.incoming && !event.dismissed) })
+      if (!controller.signal.aborted) setBuyerUpdates({ account: session, workspace: data })
     }).catch(() => {
-      if (!controller.signal.aborted) setBuyerUpdates({ account: session, events: [], notice: 'Supplier updates could not be loaded.' })
+      if (!controller.signal.aborted) setBuyerUpdates({ account: session, notice: 'Supplier updates could not be loaded.' })
     })
     return () => controller.abort()
   }, [session, notificationAttempt])
   const parseRoute = useCallback(() => parsePurchasingRoute(location.hash), [])
   const [route, setRoute] = useState(parseRoute)
-  const [search, setSearch] = useState(''), [filters, setFilters] = useState(emptyFilters)
+  const [search, setSearch] = useState(route.screen === 'P06' && session.mode === 'real' ? route.alertId ?? '' : ''), [filters, setFilters] = useState(emptyFilters)
   const [displayDensity, setDisplayDensity] = useState<'comfortable' | 'compact'>('comfortable')
   const [preferences, setPreferences] = useState<PurchasingPreferences | null>(null)
   const [preferencesUnavailable, setPreferencesUnavailable] = useState(false)
@@ -78,9 +80,10 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
       setPreferences(result)
       setPreferencesUnavailable(false)
       setDisplayDensity(result.displayDensity)
-      setSearch(result.defaultSearchText)
-      setFilters(current => ({ ...current, search: result.defaultSearchText }))
+
       if (!location.hash || location.hash === '#') {
+        setSearch(result.defaultSearchText)
+        setFilters(current => ({ ...current, search: result.defaultSearchText }))
         const preferredRoute: PurchasingRoute = { screen: result.defaultScreen }
         currentHash.current = routeHash(preferredRoute)
         history.replaceState(null, '', currentHash.current)
@@ -105,14 +108,15 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
         return
       }
       if (/^#\/purchasing\/P10(?:\?|$)/.test(location.hash)) history.replaceState(null, '', routeHash(next))
-      currentHash.current = routeHash(next); setRoute(next); setSearch(''); setFilters(emptyFilters)
+      if (session.mode === 'real' && ['P01', 'P03', 'P08', 'P11'].includes(next.screen)) setNotificationAttempt(value => value + 1)
+      currentHash.current = routeHash(next); setRoute(next); setSearch(next.screen === 'P06' && session.mode === 'real' ? next.alertId ?? '' : ''); setFilters(emptyFilters)
       window.scrollTo(0, 0)
     }
     if (/^#\/purchasing\/P10(?:\?|$)/.test(location.hash)) history.replaceState(null, '', currentHash.current)
     const unload = (event: BeforeUnloadEvent) => { if (dirty.current) { event.preventDefault(); event.returnValue = '' } }
     window.addEventListener('hashchange', change); window.addEventListener('beforeunload', unload)
     return () => { window.removeEventListener('hashchange', change); window.removeEventListener('beforeunload', unload) }
-  }, [parseRoute])
+  }, [parseRoute, session.mode])
   useEffect(() => {
     if (document.querySelector('.p-dialog[open]')) return
     const heading = document.querySelector<HTMLElement>('.p01-content h1')
@@ -139,15 +143,22 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
       id: item.id, title: item.title, detail: item.body + (item.documentReference ? ' · Sample document reference: ' + item.documentReference : ''),
       time: item.at, icon: 'requests', readOnly: true, onOpen: () => navigate({ screen: 'P05', orderId: item.orderId }),
     }))
-    : session.mode === 'real' && buyerUpdates?.account === session ? buyerUpdates.events.map(item => ({
+    : session.mode === 'real' && buyerUpdates?.account === session ? (buyerUpdates.workspace?.events ?? []).filter(event => event.incoming && !event.dismissed).map(item => ({
       id: item.id, title: [item.kind, item.reference].join(' ').trim(),
       detail: [item.status, item.text].filter(Boolean).join(' · '), time: new Date(item.at).toLocaleString(),
       read: item.read, readOnly: true, icon: item.kind === 'Chat' ? 'chat' : 'requests',
-      onOpen: () => navigate({ screen: item.kind === 'Purchase order' ? 'P05' : 'P07' }),
+      onOpen: () => {
+        const order = buyerUpdates.workspace?.orders.find(order => order.reference === item.reference)
+        navigate(order ? { screen: 'P11', deliveryId: order.id } : { screen: 'P07' })
+      },
     })) : []
   const notificationNotice = session.mode === 'real'
     ? buyerUpdates?.account !== session ? 'Loading supplier updates…' : buyerUpdates.notice
     : view.status !== 'ready' ? 'Purchasing inbox is not available yet.' : undefined
+  const supplierState = buyerUpdates?.account === session ? buyerUpdates : undefined
+  const issuedOrders = session.mode === 'real' && ['P01', 'P03', 'P08', 'P11'].includes(route.screen) &&
+    <IssuedOrders key={'issued-' + routeHash(route)} workspace={supplierState?.workspace} error={supplierState?.notice}
+      refresh={() => setNotificationAttempt(value => value + 1)} route={route} navigate={navigate} search={search} onSearch={setSearch} />
   const hasOwnHeading = route.screen === 'P09' || route.screen === 'P10Settings'
   const needsWorkspace = route.screen !== 'P09' &&
     (session.mode === 'demo' || !['P02', 'P07', 'P10Settings', 'P11'].includes(route.screen))
@@ -155,22 +166,22 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
   const ready = view.status === 'ready' ? view.snapshot : null
   const props = ready ? { data: ready.data, route, navigate, search, onSearch: setSearch, notify: setDialog, service: adapter, onChanged: refresh, onDirty: (value: boolean) => { dirty.current = value } } : null
   return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={() => guard(() => { history.replaceState(null, '', location.pathname); onLogout() })}
-    screen={route.screen} searchEnabled={(session.mode === 'real' || route.screen !== 'P05') && !['P03', 'P04', 'P10Settings'].includes(route.screen)} onNavigate={navigate} notificationItems={notificationItems} notificationNotice={notificationNotice} onNotificationsOpen={session.mode === 'real' ? () => setNotificationAttempt(value => value + 1) : undefined} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
+    screen={route.screen} searchEnabled={(session.mode === 'real' || route.screen !== 'P05') && !['P04', 'P10Settings'].includes(route.screen) && (session.mode === 'real' || route.screen !== 'P03')} onNavigate={navigate} notificationItems={notificationItems} notificationNotice={notificationNotice} onNotificationsOpen={session.mode === 'real' ? () => setNotificationAttempt(value => value + 1) : undefined} onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
     allowedScreens={pilotOnly ? ['P01', 'P02', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10Settings', 'P11'] : undefined} realPilot={pilotOnly}
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}${session.mode === 'real' && displayDensity === 'compact' ? ' p-purchasing-density-compact' : ''}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
       {!hasOwnHeading && <>
-        <p className="p01-eyebrow">PURCHASING / {route.screen === 'P08' ? 'P08' : pageLabel}</p>
-        <h1 tabIndex={-1}>{screenNames[route.screen]}</h1>
+        <p className="p01-eyebrow">PURCHASING / {pageLabel}</p>
+        <h1 tabIndex={-1}>{session.mode === 'real' && ['P05', 'P06', 'P07', 'P08'].includes(route.screen) ? pageLabel : screenNames[route.screen]}</h1>
         {route.screen === 'P01' && <p className="p01-subtitle">{session.mode === 'real'
-          ? 'Review draft purchase orders saved to your account'
+          ? 'Monitor drafts, supplier responses and warehouse receipts.'
           : 'Monitor draft, outstanding, and received purchase orders'}</p>}
         {route.screen === 'P08' && <div className="p-history-heading">
           <p className="p01-subtitle">{session.mode === 'real' ? 'Review saved drafts, suppliers and quotation revisions.' : 'Review historical orders and supplier reliability.'}</p>
           <button type="button" onClick={() => navigate({ screen: 'P11' })}>Track deliveries →</button>
         </div>}
         {route.screen === 'P11' && <p className="p01-subtitle">{session.mode === 'real'
-          ? 'Review deliveries recorded by the receiving warehouse.'
+          ? 'Follow supplier shipments, invoices and warehouse receipts.'
           : 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.'}</p>}
       </>}
       {route.screen !== 'P09' && session.mode === 'demo' && <div className="p01-demo-notice">
@@ -180,25 +191,33 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
       {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {needsWorkspace && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
       {needsWorkspace && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
+      {(route.screen === 'P01' || route.screen === 'P11') && issuedOrders}
       {ready && route.screen === 'P01' && (session.mode === 'real'
         ? <RealDraftDashboard data={ready.data} search={search} supplierId={filters.supplierId} onSupplierChange={supplierId => setFilters({ ...filters, supplierId })} navigate={navigate} service={adapter} />
         : <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />)}
-      {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage data={ready.data} search={search} navigate={navigate} notify={setDialog} defaultReportPeriodDays={preferences?.defaultReportPeriodDays ?? 90} service={adapter} />}
+      {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage key={preferences?.defaultReportPeriodDays} onSearch={setSearch} data={ready.data} search={search} navigate={navigate} notify={setDialog} defaultReportPeriodDays={preferences?.defaultReportPeriodDays ?? 90} service={adapter} />}
       {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage onSearch={setSearch} key={routeHash(route)} data={ready.data} search={search} navigate={navigate} notify={setDialog} routeOrderId={route.orderId} routeQuotationId={route.quotationId} service={adapter} />}
+      {(route.screen === 'P03' || route.screen === 'P08') && issuedOrders}
       {ready && route.screen === 'P02' && session.mode === 'demo' && <LowStockPage key={routeHash(route)} {...props!} />}
-      {route.screen === 'P02' && session.mode === 'real' && <RealLowStockPage key={routeHash(route)} service={adapter} search={search} onReauthenticate={onLogout} onBack={() => navigate({ screen: 'P01' })} />}
+      {route.screen === 'P02' && session.mode === 'real' && <RealLowStockPage navigate={navigate} key={routeHash(route)} service={adapter} search={search} onReauthenticate={onLogout} onBack={() => navigate({ screen: 'P01' })} />}
       {ready && route.screen === 'P03' && session.mode === 'demo' && <ReportsPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P04' && <PurchaseOrderEditor key={routeHash(route)} mode={session.mode} {...props!} />}
-      {ready && route.screen === 'P05' && <OrderDetailsPage key={routeHash(route)} mode={session.mode} {...props!} />}
+      {ready && route.screen === 'P05' && (session.mode === 'demo' || route.orderId) && <OrderDetailsPage key={routeHash(route)} mode={session.mode} {...props!} />}
       {ready && route.screen === 'P06' && session.mode === 'real' && <RealSupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P06' && session.mode === 'demo' && <SupplierComparisonPage key={routeHash(route)} {...props!} />}
       {ready && route.screen === 'P07' && session.mode === 'demo' && <ProposalsPage key={routeHash(route)} {...props!} />}
+      {session.mode === 'real' && route.screen === 'P07' && <BranchRequests service={adapter} search={search} />}
       {session.mode === 'real' && (route.screen === 'P07' || route.screen === 'P05') &&
         <SupplierInbox key={route.screen} session={session} onExpired={onExpired ?? onLogout} search={search}
-          onSearch={setSearch} onRelease={route.screen === 'P05' ? refresh : undefined} />}
+          onSearch={setSearch} onDraft={orderId => navigate({ screen: 'P05', orderId })}
+          onRelease={route.screen === 'P05' ? async () => {
+            setNotificationAttempt(value => value + 1)
+            if (route.orderId) navigate({ screen: 'P05' })
+            await refresh()
+          } : undefined} />}
       {route.screen === 'P10Settings' && session.mode === 'real' && <>
         <AccountSections section={route.section ?? 'security'} theme={theme} navigate={navigate} />
-        <RealPurchasingPreferencesPage theme={theme} onThemeChange={onThemeChange} profile={route.section === 'profile'} key={routeHash(route)} session={session} service={adapter} onPreferencesChange={onPreferencesChange} onExpired={onExpired ?? onLogout} onPasswordChanged={onPasswordChanged ?? onLogout} />
+        <RealPurchasingPreferencesPage onDirty={onAccountDirty} theme={theme} onThemeChange={onThemeChange} profile={route.section === 'profile'} key={routeHash(route)} session={session} service={adapter} onPreferencesChange={onPreferencesChange} onExpired={onExpired ?? onLogout} onPasswordChanged={onPasswordChanged ?? onLogout} />
       </>}
       {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onReauthenticate={onLogout} />}
       {ready && route.screen === 'P08' && session.mode === 'demo' && <HistoryPage key={routeHash(route)} {...props!} />}

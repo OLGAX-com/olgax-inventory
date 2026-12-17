@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
-import { ActionBar, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
+import { ActionBar, Panel, SelectField } from '../components/WorkspaceUI'
 import { dateLabel, supplierName, warehouseName } from '../utils/workspace'
 import { filterRealDrafts, getRealDraftMetrics } from '../utils/realDashboard'
 import { filterQuotationActivity, getQuotationActivityReport, quotationSupplierOptions } from '../utils/quotationActivity'
@@ -28,12 +28,11 @@ export function RealDraftDashboard({ data, search, supplierId, onSupplierChange,
   ])].sort().reverse()
 
   return <>
-    <Metrics items={[
-      { label: 'Saved Drafts', value: metrics.draftCount, note: 'Persisted by the authenticated Purchasing API' },
-      { label: 'Draft lines', value: metrics.lineCount, note: 'Across your saved Drafts' },
-      { label: 'Saved quotations', value: quotationState.status === 'ready' ? quotationMetrics.quotationCount : quotationState.status === 'loading' ? 'Loading…' : 'Unavailable', note: 'Purchasing records from the quotation API' },
-      { label: 'Quoted product lines', value: quotationState.status === 'ready' ? quotationMetrics.lineCount : quotationState.status === 'loading' ? 'Loading…' : 'Unavailable', note: 'No spend or payable totals calculated' },
-    ]} />
+    <div className="p-history-heading">
+      <h2>Drafts and quotations</h2>
+      <p className="p01-muted">{metrics.draftCount} drafts · {metrics.lineCount} lines
+        {quotationState.status === 'ready' && ` · ${quotationMetrics.quotationCount} quotations · ${quotationMetrics.lineCount} quoted lines`}</p>
+    </div>
     <div className="p-filter-bar">
       <SelectField label="Supplier" value={supplierId} onChange={onSupplierChange}
         options={suppliers.map(([value, label]) => ({ value, label }))} />
@@ -69,7 +68,7 @@ export function RealDraftDashboard({ data, search, supplierId, onSupplierChange,
         </tr>)}</tbody>
       </table></div>}
     </Panel>
-    <ActionBar title="Purchasing workspace" note="Dashboard records are authenticated API data. Quotation snapshots are not Supplier-verified; no expenditure is inferred.">
+    <ActionBar title="Purchasing workspace" note="Review saved activity or prepare a new order.">
       <button type="button" onClick={() => navigate({ screen: 'P03' })}>Open reports</button>
       <button type="button" onClick={() => navigate({ screen: 'P08' })}>Open history</button>
       <button type="button" onClick={() => navigate({ screen: 'P06' })}>Compare quotations</button>

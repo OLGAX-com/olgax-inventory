@@ -1,3 +1,6 @@
+using Aurevix.Api.Modules.Admin.Access;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Branch;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -85,6 +88,68 @@ public sealed class PurchasingWarehouseReceiptTests
         using var anonymous = factory.NewClient();
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await anonymous.GetAsync("/api/purchasing/purchase-orders/receipts")).StatusCode);
+    }
+
+    [Fact]
+    public async Task PurchasingReadsWarehouseStatusAndGroupedDemandWithoutReviewPrivileges()
+    {
+        using var factory = new AuthenticationFactory();
+        using var buyer = factory.NewClient();
+        using var supplier = factory.NewClient();
+        using var anonymous = factory.NewClient();
+        var user = await factory.CreateUserAsync("PurchasingManager");
+        await AuthenticateAsync(factory, buyer, user);
+        await AuthenticateAsync(factory, supplier, await factory.CreateUserAsync("Supplier"));
+        const string root = "/api/purchasing/purchase-orders/";
+        foreach (var path in new[] { "stock-positions", "branch-requests" })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(root + path)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await supplier.GetAsync(root + path)).StatusCode);
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await buyer.PostAsync(root + path, null)).StatusCode);
+        }
+
+        var site = new Location { Id = Guid.NewGuid(), Name = "Central", Code = "WH-01", Type = "Warehouse", Status = "Active" };
+        var branch = new Location { Id = Guid.NewGuid(), Name = "Branch A", NormalizedName = "BRANCH A", NormalizedCode = "BR-01", Code = "BR-01", Type = "Branch", Status = "Active" };
+        var zone = new WarehouseZone { Id = Guid.NewGuid(), WarehouseCode = site.Code, Code = "Z", NormalizedCode = "Z" };
+        var product = new Product { Id = Guid.NewGuid(), Name = "Tea",
+            Category = new Category { Id = Guid.NewGuid(), Name = "Food" },
+            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" } };
+        var group = Guid.NewGuid();
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.AddRange(site, branch, zone, product);
+            foreach (var code in new[] { "TEA1", "TEA2" })
+            {
+                var item = code == "TEA1" ? product : new Product { Id = Guid.NewGuid(), Name = "Black tea", Category = product.Category, BaseUnit = product.BaseUnit };
+                if (item != product) db.Products.Add(item);
+                var sku = new ProductSku { Id = Guid.NewGuid(), ProductId = item.Id, Sku = code, NormalizedSku = code };
+                db.AddRange(sku, new WarehouseStockItem
+                {
+                    Id = Guid.NewGuid(), WarehouseCode = site.Code, ZoneId = zone.Id, Sku = code,
+                    NormalizedSku = code, Name = item.Name, StockQty = 2, ReorderLevel = 2,
+                    IsQuarantined = code == "TEA2", MasterProductSkuId = sku.Id
+                }, new BranchEntry
+                {
+                    Id = Guid.NewGuid(), Kind = "Warehouse request", RequestGroupId = group, LocationId = branch.Id,
+                    DestinationId = site.Id, Status = "Pending", ActorId = user.Id, ProductSkuId = sku.Id,
+                    Quantity = 5, CreatedUtc = DateTime.UtcNow
+                });
+            }
+            db.WarehouseStockItems.Add(new WarehouseStockItem
+            {
+                Id = Guid.NewGuid(), WarehouseCode = site.Code, ZoneId = zone.Id, Sku = "OTHER",
+                NormalizedSku = "OTHER", Name = "Unmapped"
+            });
+            await db.SaveChangesAsync();
+        });
+        var stock = await buyer.GetFromJsonAsync<StockPosition[]>(root + "stock-positions");
+        Assert.Equal("Quarantined", stock!.Single(x => x.Sku == "TEA2").Status);
+        Assert.Equal("Low Stock", stock!.Single(x => x.Sku == "TEA1").Status);
+        Assert.Null(stock!.Single(x => x.Sku == "OTHER").ProductId);
+        var request = Assert.Single((await buyer.GetFromJsonAsync<BranchDemand[]>(root + "branch-requests"))!);
+        Assert.Equal(group, request.Id);
+        Assert.Equal(2, request.Lines.Count);
+        Assert.Equal("Pending", request.Status);
     }
 
     private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,

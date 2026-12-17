@@ -242,10 +242,8 @@ public partial class Program
         builder.Services.AddScoped<ChatService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<EmailOutboxDeliveryWorker>();
-        if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
-            builder.Services.AddScoped<IPurchasingReferenceCatalog, SupplierPurchasingCatalog>();
-        else
-            builder.Services.AddSingleton<IPurchasingReferenceCatalog, UnavailablePurchasingReferenceCatalog>();
+        builder.Services.AddScoped<IPurchasingReferenceCatalog, SupplierPurchasingCatalog>();
+        builder.Services.AddScoped<PurchasingDemandService>();
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddEndpointsApiExplorer();

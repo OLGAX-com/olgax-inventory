@@ -524,7 +524,7 @@ public sealed class WarehouseWorkspaceService(
         return trimmed;
     }
 
-    private static string ComputeManagerStatus(WarehouseStockItem item)
+    internal static string ComputeManagerStatus(WarehouseStockItem item)
     {
         if (item.IsQuarantined) return "Quarantined";
         if (item.StockQty <= 0) return "Out of Stock";

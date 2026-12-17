@@ -23,6 +23,7 @@ namespace Aurevix.Api.Tests;
 public sealed class AuthenticationFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection? sqlite;
+    private readonly bool concurrentBrowserRequests;
     private readonly string? postgresAdmin;
     private readonly string? databaseName;
     private readonly string? postgresConnection;
@@ -49,8 +50,9 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     public bool FailAuditWrites { get; set; }
     public DbContextOptions<ApplicationDbContext> DatabaseOptions { get; }
 
-    public AuthenticationFactory(bool postgres = false, bool initialMigrationOnly = false)
+    public AuthenticationFactory(bool postgres = false, bool initialMigrationOnly = false, bool concurrentBrowserRequests = false)
     {
+        this.concurrentBrowserRequests = concurrentBrowserRequests;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>();
         if (postgres)
         {
@@ -68,7 +70,10 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         }
         else
         {
-            sqlite = new SqliteConnection("Data Source=:memory:");
+            // Parallel browser requests need separate connections to the same isolated database.
+            sqlite = new SqliteConnection(concurrentBrowserRequests
+                ? $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False"
+                : "Data Source=:memory:");
             sqlite.Open();
             options.UseSqlite(sqlite);
         }
@@ -105,7 +110,9 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
             services.RemoveAll<ApplicationDbContext>();
             services.AddDbContext<ApplicationDbContext>(options =>
             {
-                if (sqlite is not null) options.UseSqlite(sqlite);
+                if (sqlite is not null && concurrentBrowserRequests)
+                    options.UseSqlite(sqlite.ConnectionString);
+                else if (sqlite is not null) options.UseSqlite(sqlite);
                 else options.UseNpgsql(postgresConnection);
                 options.AddInterceptors(new FailingReadsInterceptor(this), new FailingAuditWritesInterceptor(this));
             });

@@ -20,10 +20,9 @@ const newLine = (): QuotationLineDraft => ({
   quotedQuantity: '1', unitPrice: '', availableQuantity: '',
 })
 
-export function RealSupplierComparisonPage({ data, service, navigate, notify, search: workspaceSearch, route }: PageProps) {
+export function RealSupplierComparisonPage({ data, service, navigate, notify, search, onSearch: setSearch, onDirty, route }: PageProps) {
   const [quotations, setQuotations] = useState<PurchasingQuotation[]>([])
   const [loadState, setLoadState] = useState<LoadState>('loading')
-  const [search, setSearch] = useState(route.quotationId ? '' : workspaceSearch)
   const [supplierId, setSupplierId] = useState(route.supplierId ?? '')
   const [productId, setProductId] = useState('')
   const [currency, setCurrency] = useState('')
@@ -38,6 +37,7 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
   const [formMessage, setFormMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const requestId = useRef(0)
+  const historyRequest = useRef(0)
   const load = useCallback(async () => {
     const currentRequest = ++requestId.current
     setLoadState('loading')
@@ -74,8 +74,13 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
   const selectedComparisons = lines.filter(item => compared.includes(item.quotation.id))
 
   const beginEdit = (quotation?: PurchasingQuotation) => {
-    setFormErrors({})
-    setFormMessage('')
+    if (editing) {
+      document.querySelector<HTMLElement>('.p-quotation-form input')?.focus()
+      return
+    }
+    setFormErrors({}); setFormMessage('')
+    onDirty(true)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.p-quotation-form input')?.focus())
     setEditing(quotation ? {
       id: quotation.id,
       revision: quotation.revision,
@@ -118,8 +123,11 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
           availableQuantity: line.availableQuantity?.trim() || null,
         })),
       })
-      setEditing(null); setSelectedId(saved.id); setHistory(null); setCompareHistoryRevision(null)
-      await load()
+      historyRequest.current++; setHistoryLoading(false); setHistoryError('')
+      onDirty(false); setEditing(null); setSelectedId(saved.id); setHistory(null); setCompareHistoryRevision(null)
+      if (search || productId || supplierId || currency) {
+        setSearch(''); setProductId(''); setSupplierId(''); setCurrency('')
+      } else await load()
       notify({ kind: 'success', title: editing.id ? 'Quotation record updated' : 'Quotation recorded', message: `${saved.reference} was saved. This records the supplied quote values; it does not confirm the Supplier issued them.` })
     } catch (error) {
       if (error instanceof PurchasingApiError && Object.keys(error.errors).length) setFormErrors(error.errors)
@@ -128,12 +136,14 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
   }
 
   const openHistory = async (quotation: PurchasingQuotation) => {
+    const attempt = ++historyRequest.current
     setSelectedId(quotation.id); setHistory(null); setHistoryError(''); setHistoryLoading(true); setCompareHistoryRevision(null)
     try {
       if (!service.getQuotationHistory) throw new Error('Quotation record history is unavailable.')
-      setHistory(await service.getQuotationHistory(quotation.id))
-    } catch (error) { setHistoryError(error instanceof Error ? error.message : 'Quotation history could not be loaded.') }
-    finally { setHistoryLoading(false) }
+      const result = await service.getQuotationHistory(quotation.id)
+      if (historyRequest.current === attempt) setHistory(result)
+    } catch (error) { if (historyRequest.current === attempt) setHistoryError(error instanceof Error ? error.message : 'Quotation history could not be loaded.') }
+    finally { if (historyRequest.current === attempt) setHistoryLoading(false) }
   }
 
   const setLine = (index: number, key: keyof QuotationLineDraft, value: string) => setEditing(current => current
@@ -151,7 +161,7 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
       <SelectField label="Supplier" value={supplierId} onChange={setSupplierId} options={suppliers.map(([value, label]) => ({ value, label }))} />
       <SelectField label="Product" value={productId} onChange={setProductId} options={products.map(([value, label]) => ({ value, label }))} />
       <SelectField label="Currency" value={currency} onChange={setCurrency} options={currencies.map(value => ({ value, label: value }))} />
-      <button className="p01-primary" type="button" onClick={() => beginEdit()}>Record quotation</button>
+      <button className="p01-primary" type="button" disabled={!!editing} onClick={() => beginEdit()}>Record quotation</button>
     </div>
 
     <Panel title="Supplier quotation comparison" subtitle="Compare quoted unit prices only within their recorded currency and unit. Availability and validity are supplier-provided snapshots; no preferred Supplier is selected automatically.">
@@ -170,7 +180,7 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
           <td>{line.quotedQuantity} {line.unitSnapshot}</td>
           <td>{line.availableQuantity === null ? 'Not stated' : `${line.availableQuantity} ${line.unitSnapshot}`}</td>
           <td>{quotation.validFrom || quotation.validUntil ? `${quotation.validFrom ? dateLabel(quotation.validFrom) : 'Start not stated'} – ${quotation.validUntil ? dateLabel(quotation.validUntil) : 'End not stated'}` : 'Not stated'}</td>
-          <td><div className="p-quote-row-actions"><button type="button" onClick={() => { setSelectedId(quotation.id); setHistory(null) }}>Details</button><button type="button" onClick={() => beginEdit(quotation)}>Edit</button></div></td>
+          <td><div className="p-quote-row-actions"><button type="button" onClick={() => { historyRequest.current++; setHistoryLoading(false); setHistoryError(''); setSelectedId(quotation.id); setHistory(null) }}>Details</button><button type="button" disabled={!!editing} onClick={() => beginEdit(quotation)}>Edit</button></div></td>
         </tr>)}</tbody>
       </table></div>}
     </Panel>
@@ -196,7 +206,14 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
           ['Validity', selected.validFrom || selected.validUntil ? `${selected.validFrom ? dateLabel(selected.validFrom) : 'Start not stated'} – ${selected.validUntil ? dateLabel(selected.validUntil) : 'End not stated'}` : 'Not stated'],
           ['Currency', selected.currencyCode], ['Saved record revision', selected.revision], ['Notes', selected.notes || 'No notes recorded'],
         ]} />
-        <div className="p-inline-actions"><button type="button" onClick={() => void openHistory(selected)}>View record history</button><button type="button" onClick={() => beginEdit(selected)}>Edit quotation record</button></div>
+        {selected.lines.map(line => {
+          const product = data.products.find(item => item.id === line.productExternalId && item.sku === line.productCodeSnapshot && item.unit === line.unitSnapshot)
+          if (!product || !data.suppliers.some(item => item.id === selected.supplierExternalId)) return null
+          return <button key={line.lineNumber} type="button" onClick={() => navigate({
+            screen: 'P04', supplierId: selected.supplierExternalId, productId: product.id,
+          })}>Prepare draft for {product.sku}</button>
+        })}
+        <div className="p-inline-actions"><button type="button" onClick={() => void openHistory(selected)}>View record history</button><button type="button" disabled={!!editing} onClick={() => beginEdit(selected)}>Edit quotation record</button></div>
         <Information title="Purchase-order links"><p>Only Drafts owned by your authenticated account are checked. Supplier/product references are external snapshots; this record cannot be handed to P04 until the Purchasing reference catalog can validate the same IDs.</p>
           {data.orders.filter(order => order.supplierId === selected.supplierExternalId && order.lines.some(orderLine => selected.lines.some(quoteLine => quoteLine.productExternalId === orderLine.productId))).map(order => <p key={order.id}><button type="button" className="p-order-link" onClick={() => navigate({ screen: 'P05', orderId: order.id })}>{order.reference} · {order.supplierId}</button></p>)}
         </Information>
@@ -237,9 +254,16 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
       </Panel>
     </div>}
 
-    {editing && <Panel title={editing.id ? 'Edit quotation record' : 'Record an external quotation'} subtitle="Enter only values present on an actual supplier-provided quotation. Supplier and product master data are not copied into this module.">
+    {editing && <Panel title={editing.id ? 'Edit quotation record' : 'Record an external quotation'} subtitle="Choose catalog matches or enter external references. Check names, units and quantities against the original quotation.">
       <form className="p-quotation-form" onSubmit={event => void save(event)}>
+        <fieldset className="p-preference-fields" disabled={saving}>
         {formMessage && <p role="alert">{formMessage}</p>}
+        <SelectField label="Registered supplier" all="Enter manually" value={data.suppliers.some(item => item.id === editing.supplierExternalId) ? editing.supplierExternalId : ''}
+          options={data.suppliers.map(item => ({ value: item.id, label: item.name }))}
+          onChange={id => {
+            const supplier = data.suppliers.find(item => item.id === id)
+            setEditing({ ...editing, supplierExternalId: id, supplierNameSnapshot: supplier?.name ?? '' })
+          }} />
         <div className="p-quotation-fields">
           <TextField label="External Supplier ID" value={editing.supplierExternalId} required maxLength={128} error={formErrors.supplierExternalId} onChange={value => setEditing({ ...editing, supplierExternalId: value })} />
           <TextField label="Supplier name on quotation" value={editing.supplierNameSnapshot} required maxLength={160} error={formErrors.supplierNameSnapshot} onChange={value => setEditing({ ...editing, supplierNameSnapshot: value })} />
@@ -254,6 +278,16 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
         {formErrors.lines && <p role="alert">{formErrors.lines.join(' ')}</p>}
         {editing.lines.map((line, index) => <fieldset className="p-quotation-line" key={index}>
           <legend>Product line {index + 1}</legend>
+          <SelectField label={`Catalog product ${index + 1}`} all="Enter manually"
+            value={data.products.some(item => item.id === line.productExternalId) ? line.productExternalId : ''}
+            options={data.products.map(item => ({ value: item.id, label: item.name + ' · ' + item.sku }))}
+            onChange={id => {
+              const product = data.products.find(item => item.id === id)
+              setEditing({ ...editing, lines: editing.lines.map((current, i) => i !== index ? current : {
+                ...current, productExternalId: id, productCodeSnapshot: product?.sku ?? '',
+                productNameSnapshot: product?.name ?? '', unitSnapshot: product?.unit ?? '',
+              }) })
+            }} />
           <div className="p-quotation-fields">
             <TextField id={`quotation-line-${index}-product-id`} label="External product ID" value={line.productExternalId} required error={formErrors[`lines[${index}].productExternalId`]} onChange={value => setLine(index, 'productExternalId', value)} />
             <TextField id={`quotation-line-${index}-product-code`} label="Product code on quote" value={line.productCodeSnapshot} required error={formErrors[`lines[${index}].productCodeSnapshot`]} onChange={value => setLine(index, 'productCodeSnapshot', value)} />
@@ -266,8 +300,9 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
           {editing.lines.length > 1 && <button type="button" onClick={() => setEditing({ ...editing, lines: editing.lines.filter((_, lineIndex) => lineIndex !== index) })}>Remove line</button>}
         </fieldset>)}
         <div className="p-inline-actions"><button type="button" disabled={editing.lines.length >= 50} onClick={() => setEditing({ ...editing, lines: [...editing.lines, newLine()] })}>Add product line</button>
-          <button type="button" onClick={() => { setEditing(null); setFormErrors({}); setFormMessage('') }}>Cancel</button>
+          <button type="button" onClick={() => { onDirty(false); setEditing(null); setFormErrors({}); setFormMessage('') }}>Cancel</button>
           <button type="submit" className="p01-primary" disabled={saving}>{saving ? 'Saving…' : editing.id ? 'Save changes' : 'Save quotation'}</button></div>
+        </fieldset>
       </form>
     </Panel>}
 

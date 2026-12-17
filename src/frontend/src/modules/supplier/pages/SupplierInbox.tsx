@@ -6,8 +6,8 @@ import { OfferDetails, Invoice } from './LiveOperations'
 import { Metrics, Panel, SearchField, SelectField } from '../../purchasing/components/WorkspaceUI'
 import '../styles/supplier-live.css'
 
-type Props = { session: RealSession; onExpired: () => void; search: string; onSearch: (value: string) => void; onRelease?: () => Promise<void> }
-export function SupplierInbox({ session, onExpired, search, onSearch, onRelease }: Props) {
+type Props = { session: RealSession; onExpired: () => void; search: string; onSearch: (value: string) => void; onDraft: (id: string) => void; onRelease?: () => Promise<void> }
+export function SupplierInbox({ session, onExpired, search, onSearch, onDraft, onRelease }: Props) {
   const { portal, reload, error } = useSupplier(session, true, onExpired)
   const [status, setStatus] = useState('')
   const [notice, setNotice] = useState('')
@@ -24,7 +24,7 @@ export function SupplierInbox({ session, onExpired, search, onSearch, onRelease 
     setNotice('')
     if (await save(path, body)) {
       setNotice('Update sent to the supplier.')
-      if (path.endsWith('/release')) await onRelease?.().catch(() => undefined)
+      if (path.endsWith('/release')) await onRelease?.().catch(() => setNotice('Order issued. Refresh the dashboard to reload drafts.'))
     }
   }
   const proposals = data.proposals.filter((p) =>
@@ -45,7 +45,7 @@ export function SupplierInbox({ session, onExpired, search, onSearch, onRelease 
     <Metrics items={[
       { label: 'Supplier proposals', value: data.proposals.length, note: 'Offers sent to your account' },
       { label: 'Pending review', value: data.proposals.filter(p => p.status === 'Pending review').length, note: 'Awaiting your decision' },
-      { label: 'Branch requests', value: <span aria-label="Unavailable">—</span>, note: 'The branch request feed is not connected.' },
+      { label: 'Reviewed proposals', value: data.proposals.filter(p => p.status !== 'Pending review').length, note: 'Supplier decisions and revisions' },
     ]} />
     <div className="p-filter-bar">
       <SearchField label="Search proposals" placeholder="Search proposals or suppliers" value={search} onChange={onSearch} />
@@ -132,12 +132,13 @@ export function SupplierInbox({ session, onExpired, search, onSearch, onRelease 
           Create a draft using a registered supplier, active warehouse and catalogue SKU. Only the selected
           revision and prices are shared. Draft notes stay private.
         </p>
-        {!drafts?.length && <p>No eligible drafts.</p>}
+        {!drafts?.length && <p>No eligible drafts match this view.</p>}
         {drafts?.map((d) => (
           <details key={d.id + '-' + d.revision}>
             <summary>
               {d.reference} · Revision {d.revision} · @{d.supplier} · {d.warehouse}
             </summary>
+            <button type="button" onClick={() => onDraft(d.id)}>Review draft</button>
             <form
               onSubmit={(e) => {
                 e.preventDefault()

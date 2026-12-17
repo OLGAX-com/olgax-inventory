@@ -105,7 +105,13 @@ export function RealDraftHistoryPage({ data, search, onSearch, navigate, notify,
   for (const order of records) {
     supplierCounts.set(order.supplierId, (supplierCounts.get(order.supplierId) ?? 0) + 1)
   }
-  const visibleRevisions = selected?.id === selectedOrderId ? revisions : []
+  const issuedHistory = routeOrderId === selectedOrderId && !data.orders.some(order => order.id === selectedOrderId)
+  const showingTimeline = !!selectedOrderId && (selected?.id === selectedOrderId || issuedHistory)
+  const visibleRevisions = showingTimeline ? revisions : []
+  useEffect(() => {
+    if (routeOrderId && showingTimeline && historyState === 'ready')
+      document.getElementById('p-revisions')?.scrollIntoView({ block: 'start' })
+  }, [historyState, routeOrderId, showingTimeline])
   const selectedQuotation = quotations.find(item => item.id === selectedQuotationId)
   const visibleQuotationHistory = selectedQuotation ? quotationHistory : []
   const exportCsv = () => {
@@ -208,7 +214,7 @@ export function RealDraftHistoryPage({ data, search, onSearch, navigate, notify,
         </section>}
       </>}
     </Panel>}
-    {selectedOrderId && selected?.id === selectedOrderId && <Panel title="Revision timeline" subtitle="Each snapshot records the state saved by its authenticated user at the displayed UTC timestamp.">
+    {showingTimeline && <div id="p-revisions"><Panel title={issuedHistory && revisions.length ? `Draft revisions · ${revisions[0].reference}` : 'Revision timeline'} subtitle="Each snapshot records the state saved by its authenticated user at the displayed UTC timestamp.">
       {historyState === 'idle' && <p>Choose "View revisions" for this Draft to load its persisted history.</p>}
       {historyState === 'loading' && <p role="status">Loading revision history…</p>}
       {historyState === 'error' && <div role="alert"><p>Revision history could not be loaded. No sample history was substituted.</p><button type="button" onClick={() => void loadHistory(selectedOrderId)}>Retry</button></div>}
@@ -230,7 +236,7 @@ export function RealDraftHistoryPage({ data, search, onSearch, navigate, notify,
           {older && newer && <div className="p01-columns p-two-column"><RevisionSnapshot revision={older} /><RevisionSnapshot revision={newer} /></div>}
         </section>}
       </>}
-    </Panel>}
+    </Panel></div>}
     <ActionBar title="Purchase history and performance" note="Exports include filtered drafts and their loaded revisions, plus loaded quotation revisions.">
       <button type="button" onClick={() => navigate({ screen: 'P03' })}>View purchasing reports</button>
       <button type="button" onClick={() => navigate({ screen: 'P04' })}>Create Draft</button>
