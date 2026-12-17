@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { RealSession } from '../../../services/auth'
 import {
   warehouseService as api, WarehouseApiError,
-  type WarehouseFullWorkspaceApi, type WarehouseOverviewApi,
+  type WarehouseFullWorkspaceApi, type WarehouseOverviewApi, type WarehouseStockItemApi,
 } from '../../../services/api/warehouseService'
 import { WarehouseStaffContext, type WarehouseStaffStore, type WarehouseProduct } from './warehouseStaffStore'
 
-function mapStaffProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
-  return overview.inventory.map((i) => ({
+function toStaffProduct(i: WarehouseStockItemApi): WarehouseProduct {
+  return {
     sku: i.sku,
     name: i.name,
     category: i.category,
@@ -24,7 +24,11 @@ function mapStaffProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
     bin: i.bin,
     zoneEmoji: i.zoneEmoji,
     status: i.managerStatus === 'Quarantined' ? 'Quarantined' : i.staffStorageStatus,
-  }))
+  }
+}
+
+function mapStaffProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
+  return overview.inventory.map(toStaffProduct)
 }
 
 type Props = {
@@ -156,6 +160,13 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
           staffStorageStatus: shelf ? 'Stored' : undefined, reason: 'Staff scan and stock handling',
         })
       }),
+      async addScannedProduct(input) {
+        let created: WarehouseStockItemApi | null = null
+        await save(async () => {
+          created = await api.addScannedProduct(token, input)
+        })
+        return created ? toStaffProduct(created) : null
+      },
       async addException(input) {
         let code = ''
         await command(async () => { code = (await api.createException(token, input)).id })

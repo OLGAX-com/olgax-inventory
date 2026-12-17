@@ -121,6 +121,7 @@ export type StorageZone = {
 
 export type WarehouseShelfRow = {
   id: string
+  apiId?: string
   locationCode: string
   zoneId?: string
   zoneCode: string
@@ -178,7 +179,7 @@ export type WarehouseStaffMember = {
   username?: string
   id: string
   name: string
-  role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker'
+  role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker' | 'Warehouse Staff'
   zone: string
   shift: 'Day Shift' | 'Night Shift'
   status: 'On Duty' | 'Break' | 'Off Duty'
@@ -1524,6 +1525,10 @@ export type WarehouseStore = {
   initializeZones: () => Promise<void>
   initializeLocationCatalog: () => Promise<void>
   addShelfLocation: (input: CreateShelfLocationInput) => Promise<void>
+  updateShelfLocation: (id: string, input: { status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'; assignedStaff: string; version: number }) => Promise<void>
+  createStaffTask: (input: { title: string; detail: string; tone?: 'blue' | 'amber' | 'green' | 'red'; referenceCode?: string }) => Promise<void>
+  createRelocationTask: (input: { sku: string; destLocationCode: string; qty: number; assignedStaff: string; title?: string; priorityTone?: 'blue' | 'amber' }) => Promise<void>
+  createManagerInstruction: (input: { title: string; product: string; detail: string; tag?: string; actionLabel?: string; tone?: 'blue' | 'amber' | 'red'; note?: string }) => Promise<void>
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
@@ -1533,7 +1538,7 @@ export type WarehouseStore = {
   approveStockAdjustment: (adjId: string) => CommandResult
   rejectStockAdjustment: (adjId: string) => CommandResult
   resolveException: (excId: string, resolutionNotes: string) => CommandResult
-  addExceptionNote: (excId: string, note: string) => CommandResult
+  addExceptionNote: (excId: string, note: string, status?: string, actionRequired?: string) => CommandResult
   submitSopRestorationSignoff: (deductionId: string) => CommandResult
   sendChatMessage: (conversationId: string, text: string) => CommandResult
   startNewChat: (name: string, username: string, role: string) => string
@@ -1755,6 +1760,20 @@ export function WarehouseProvider({
         }
         setShelfLocations((prev) => [newRow, ...prev])
       },
+
+      async updateShelfLocation(id, input) {
+        setShelfLocations((prev) =>
+          prev.map((row) =>
+            row.id === id || row.apiId === id
+              ? { ...row, status: input.status, staff: input.assignedStaff, version: (row.version ?? 1) + 1 }
+              : row
+          )
+        )
+      },
+
+      async createStaffTask() {},
+      async createRelocationTask() {},
+      async createManagerInstruction() {},
 
       async updateProfile(draft) {
         setProfile(draft)
@@ -2015,9 +2034,18 @@ export function WarehouseProvider({
         )
       },
 
-      addExceptionNote(excId, note) {
+      addExceptionNote(excId, note, status, actionRequired) {
         setExceptions((prev) =>
-          prev.map((e) => (e.id === excId ? { ...e, notes: e.notes + ' | ' + note } : e))
+          prev.map((e) =>
+            e.id === excId
+              ? {
+                  ...e,
+                  notes: e.notes + ' | ' + note,
+                  ...(status === 'Open' || status === 'Investigating' ? { status } : {}),
+                  ...(actionRequired ? { actionRequired } : {}),
+                }
+              : e
+          )
         )
       },
 

@@ -4,7 +4,7 @@ import { usePersistedTheme, SharedPrivateChatPage } from '../shared'
 import { WarehouseStaffProvider } from './data/warehouseStaffDemo'
 import { useWarehouseStaff, type WarehouseStaffPage } from './data/warehouseStaffStore'
 import { WarehouseStaffRealProvider } from './data/WarehouseStaffRealProvider'
-import { WarehouseStaffSidebar, WarehouseStaffHeader } from './components/WarehouseStaffChrome'
+import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
 import { Sop } from './pages/Sop'
@@ -54,6 +54,8 @@ function DemoShell(props: ShellProps) {
   </WarehouseStaffProvider>
 }
 
+const FACILITY_BANNER_EXCLUSIONS = new Set<WarehouseStaffPage>(['profile', 'settings', 'chat'])
+
 export function WarehouseStaffShell({
   session, theme: staffTheme, onThemeChange: changeTheme, onLogout, onExpired, currentPage, setCurrentPage,
 }: ShellProps) {
@@ -99,6 +101,7 @@ export function WarehouseStaffShell({
 
         <main className="ws-content">
           {currentPage !== 'chat' && demoLabel}
+          {!FACILITY_BANNER_EXCLUSIONS.has(currentPage) && <WarehouseStaffFacilityBanner />}
           {currentPage === 'home' && <Home navigate={navigate} />}
           {currentPage === 'scan' && <Scan key={lookup.sequence} initialSku={lookup.sku} />}
           {currentPage === 'sop' && <Sop onNavigate={navigate} />}

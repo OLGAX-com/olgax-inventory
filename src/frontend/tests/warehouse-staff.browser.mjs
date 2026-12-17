@@ -194,7 +194,7 @@ try {
       await page.getByText('No checklist items recorded.').waitFor()
       await button('Done').click()
     }
-    assert.equal(await page.locator('.ws-facility-banner').count(), label === 'Home' ? 1 : 0)
+    assert.equal(await page.locator('.ws-facility-banner').count(), ['Profile', 'Settings', 'Chat'].includes(label.trim()) ? 0 : 1)
     if (label === 'Chat') {
       await page.locator('.ws-content > .sp-chat-workspace .sp-chat-page').waitFor()
       assert.equal(await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(), 1)

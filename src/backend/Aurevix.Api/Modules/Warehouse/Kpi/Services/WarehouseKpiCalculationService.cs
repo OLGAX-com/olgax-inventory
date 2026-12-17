@@ -221,12 +221,21 @@ public sealed class WarehouseKpiCalculationService
         return Math.Round(weightedSum / totalWeight, 1, MidpointRounding.AwayFromZero);
     }
 
-    public KpiDashboardResponseDto BuildRealDashboard(string warehouseId, KpiOperationalInputsDto? liveInputs = null)
+    public KpiDashboardResponseDto BuildRealDashboard(
+        string warehouseId,
+        KpiOperationalInputsDto? liveInputs = null,
+        IReadOnlyList<KpiTrendPointDto>? trends = null,
+        IReadOnlyDictionary<string, decimal>? approvedTargetOverrides = null)
     {
-        var defs = GetDefinitions(warehouseId);
+        var defs = GetDefinitions(warehouseId)
+            .Select(d => approvedTargetOverrides != null && approvedTargetOverrides.TryGetValue(d.Code, out var nextTarget)
+                ? d with { TargetValue = nextTarget }
+                : d)
+            .ToList();
         var metrics = defs.Select(d => ComputeMetric(d, liveInputs)).ToList();
         var overall = ComputeOverallScore(metrics);
         var hasSources = liveInputs is not null;
+        var alerts = hasSources ? BuildLiveAlerts(metrics) : Array.Empty<KpiAlertDto>();
 
         return new KpiDashboardResponseDto
         {
@@ -240,9 +249,38 @@ public sealed class WarehouseKpiCalculationService
             GeneratedAt = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd HH:mm 'UTC'"),
             Metrics = metrics,
             OverallScore = overall,
-            Alerts = Array.Empty<KpiAlertDto>(),
-            Trends = Array.Empty<KpiTrendPointDto>()
+            Alerts = alerts,
+            Trends = trends ?? Array.Empty<KpiTrendPointDto>()
         };
+    }
+
+    private static IReadOnlyList<KpiAlertDto> BuildLiveAlerts(IReadOnlyList<KpiComputedMetricDto> metrics)
+    {
+        var now = DateTimeOffset.UtcNow.ToString("dd MMM, HH:mm 'UTC'");
+        return metrics
+            .Where(m => m.Definition.Active && m.CurrentValue.HasValue && m.Status is "critical" or "needs_improvement")
+            .Select(m =>
+            {
+                var targetPage = m.Definition.Code switch
+                {
+                    "wastage_rate" or "shrinkage_rate" or "expiry_rate" => "exceptions",
+                    "space_utilization" or "dead_stock" => "locations",
+                    "order_fulfillment" or "picking_accuracy" or "ontime_dispatch" => "requests",
+                    _ => "inventory",
+                };
+                return new KpiAlertDto
+                {
+                    Id = $"alert-{m.Definition.Code}",
+                    KpiCode = m.Definition.Code,
+                    Title = $"{m.Definition.Name} {m.StatusLabel}",
+                    Detail = $"Current {m.CurrentValue}{m.Definition.Unit} vs target {m.Definition.TargetValue}{m.Definition.Unit}.",
+                    Severity = m.Status == "critical" ? "critical" : "warning",
+                    TriggeredAt = now,
+                    TargetPage = targetPage,
+                    Acknowledged = false,
+                };
+            })
+            .ToList();
     }
 
     private static IEnumerable<KpiDefinitionDto> CreateDefaultDefinitions()

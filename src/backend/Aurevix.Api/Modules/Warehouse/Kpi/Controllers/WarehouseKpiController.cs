@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,10 +16,32 @@ public sealed class WarehouseKpiController(
     /// </summary>
     [HttpGet("dashboard")]
     public async Task<ActionResult<KpiDashboardResponseDto>> GetDashboard(
-        [FromQuery] string warehouseId = "WH_001", CancellationToken ct = default)
+        [FromQuery] string warehouseId = "WH_001",
+        [FromQuery] string? preset = null,
+        [FromQuery] string? from = null,
+        [FromQuery] string? to = null,
+        CancellationToken ct = default)
     {
         if (warehouseId != "WH_001") return BadRequest(new { message = "Unknown warehouse." });
-        var response = await liveKpiService.BuildLiveDashboardAsync(warehouseId, ct);
+
+        DateOnly? fromDate = null;
+        DateOnly? toDate = null;
+        if (!string.IsNullOrWhiteSpace(from))
+        {
+            if (!DateOnly.TryParse(from.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedFrom))
+                return BadRequest(new { message = "Invalid 'from' date. Expected YYYY-MM-DD." });
+            fromDate = parsedFrom;
+        }
+        if (!string.IsNullOrWhiteSpace(to))
+        {
+            if (!DateOnly.TryParse(to.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedTo))
+                return BadRequest(new { message = "Invalid 'to' date. Expected YYYY-MM-DD." });
+            toDate = parsedTo;
+        }
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+            return BadRequest(new { message = "'from' date cannot be after 'to' date." });
+
+        var response = await liveKpiService.BuildLiveDashboardAsync(warehouseId, ct, preset, fromDate, toDate);
         return Ok(response);
     }
 

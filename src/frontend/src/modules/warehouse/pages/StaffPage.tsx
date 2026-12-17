@@ -11,7 +11,7 @@ export function StaffPage({
   onNavigateToChat?: (chatId: string) => void
   onNavigate?: (p: WarehousePage) => void
 }) {
-  const { staff, startNewChat, isRealMode, zones: warehouseZones, profile } = useWarehouse()
+  const { staff, startNewChat, createStaffTask, isRealMode, zones: warehouseZones, profile } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('All')
@@ -19,6 +19,13 @@ export function StaffPage({
   const [statusFilter, setStatusFilter] = useState('All')
   const [selectedStaff, setSelectedStaff] = useState<WarehouseStaffMember>(staff[0])
   const [hierarchyModalOpen, setHierarchyModalOpen] = useState(false)
+  const [taskModalOpen, setTaskModalOpen] = useState(false)
+  const [taskTitle, setTaskTitle] = useState('')
+  const [taskDetail, setTaskDetail] = useState('')
+  const [taskTone, setTaskTone] = useState<'blue' | 'amber' | 'green' | 'red'>('blue')
+  const [savingTask, setSavingTask] = useState(false)
+  const [taskError, setTaskError] = useState('')
+  const [taskNotice, setTaskNotice] = useState<string | null>(null)
 
   const roles = useMemo(() => ['All', ...Array.from(new Set(staff.map((s) => s.role)))], [staff])
   const zones = useMemo(() => ['All', ...Array.from(new Set(staff.map((s) => s.zone)))], [staff])
@@ -66,6 +73,16 @@ export function StaffPage({
           <p>Monitor warehouse personnel, job roles, storage assignments and operational activities.</p>
         </div>
         <div className="wm-page-header-actions">
+          <button
+            type="button"
+            className="wm-btn wm-btn--primary wm-btn--sm"
+            onClick={() => {
+              setTaskError('')
+              setTaskModalOpen(true)
+            }}
+          >
+            Assign Shift Task
+          </button>
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
@@ -311,6 +328,78 @@ export function StaffPage({
           badgeText={isRealMode ? `${staff.length} Active Personnel` : '30 Active Personnel'}
           backLabel="Close"
           onClose={() => setHierarchyModalOpen(false)}
+        />
+      )}
+
+      {taskModalOpen && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setTaskModalOpen(false)}
+        >
+          <div className="wm-modal-card">
+            <button type="button" className="wm-modal-close" onClick={() => setTaskModalOpen(false)}>×</button>
+            <h2>Assign Shift Task</h2>
+            <form
+              className="wm-form-vertical"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!taskTitle.trim() || !taskDetail.trim()) {
+                  setTaskError('Task title and details are required.')
+                  return
+                }
+                setTaskError('')
+                setSavingTask(true)
+                void createStaffTask({ title: taskTitle.trim(), detail: taskDetail.trim(), tone: taskTone })
+                  .then(() => {
+                    const createdTitle = taskTitle.trim()
+                    setTaskModalOpen(false)
+                    setTaskTitle('')
+                    setTaskDetail('')
+                    setTaskNotice(`Shift task "${createdTitle}" assigned to Warehouse Staff.`)
+                  })
+                  .catch((err: unknown) => {
+                    setTaskError(err instanceof Error ? err.message : 'Unable to assign shift task.')
+                  })
+                  .finally(() => setSavingTask(false))
+              }}
+            >
+              <div className="wm-field">
+                <label>Task Title</label>
+                <input className="wm-input" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} required />
+              </div>
+              <div className="wm-field">
+                <label>Priority</label>
+                <select className="wm-select" value={taskTone} onChange={(e) => setTaskTone(e.target.value as 'blue' | 'amber' | 'green' | 'red')}>
+                  <option value="blue">Standard</option>
+                  <option value="amber">Priority</option>
+                  <option value="red">Urgent</option>
+                  <option value="green">Routine</option>
+                </select>
+              </div>
+              <div className="wm-field">
+                <label>Task Details</label>
+                <textarea rows={3} className="wm-textarea" value={taskDetail} onChange={(e) => setTaskDetail(e.target.value)} required />
+              </div>
+              {taskError && <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">{taskError}</p>}
+              <div className="wm-modal-btn-row">
+                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setTaskModalOpen(false)}>Cancel</button>
+                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingTask}>
+                  {savingTask ? 'Assigning...' : 'Assign Task'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {taskNotice && (
+        <WarehouseConfirmModal
+          title="Shift Task Assigned"
+          description={taskNotice}
+          badgeText="Assigned"
+          backLabel="Done"
+          onClose={() => setTaskNotice(null)}
         />
       )}
     </div>

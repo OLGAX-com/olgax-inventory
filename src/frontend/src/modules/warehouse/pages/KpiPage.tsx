@@ -124,6 +124,9 @@ export function KpiPage({
 
   useEffect(() => {
     if (!isRealMode) return
+    if (filter.preset === 'custom' && filter.customFrom && filter.customTo && filter.customFrom > filter.customTo) {
+      return
+    }
     let cancelled = false
     fetchRealKpiDashboard(authToken || '', filter, () => { if (!cancelled) onExpired?.() })
       .then((res) => {
@@ -168,8 +171,9 @@ export function KpiPage({
     {realError || 'Warehouse KPIs are unavailable.'}
     <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button>
   </div>
-  const availableReports = isRealMode ? reportOptions.filter(option =>
-    !['stock_movement', 'wastage_and_shrinkage'].includes(option.value)) : reportOptions
+  const availableReports = !isRealMode || dashboard.trends.length > 0
+    ? reportOptions
+    : reportOptions.filter(option => !['stock_movement', 'wastage_and_shrinkage'].includes(option.value))
   const activeAlerts = dashboard.alerts.filter((a) => !acknowledgedIds.includes(a.id))
   const achievedCount = dashboard.metrics.filter((m) => m.status === 'target_achieved').length
   const attentionCount = dashboard.metrics.filter(
@@ -244,11 +248,6 @@ export function KpiPage({
         </div>
       </div>
 
-      {isRealMode ? (
-        <div className="wm-notice-strip">Current warehouse metrics · {dashboard.generatedAt}
-          <button className="wm-btn wm-btn--outline" onClick={() => setRetry(n => n + 1)}>Refresh KPIs</button>
-        </div>
-      ) : (
       <section className="wm-card" style={{ padding: '16px 20px' }}>
         <div className="wm-kpi-filter-row">
           <div className="wm-pill-tabs">
@@ -287,6 +286,12 @@ export function KpiPage({
               </>
             )}
 
+            {isRealMode && (
+              <button type="button" className="wm-btn wm-btn--outline wm-btn--sm" onClick={() => setRetry(n => n + 1)}>
+                Refresh KPIs
+              </button>
+            )}
+
             {/* Single Warehouse Indicator (Fixed Central Warehouse WH_001 - No multi-warehouse dropdown) */}
             <div
               className="wm-single-warehouse-tag"
@@ -323,7 +328,7 @@ export function KpiPage({
               </span>
             </div>
             <span style={{ fontSize: '12px', color: 'var(--wm-muted)' }}>
-              10 Warehouse Departments · Filter KPIs individually or across entire warehouse
+              {zones.length > 0 ? `${zones.length} Warehouse Departments` : '10 Warehouse Departments'} · Filter KPIs individually or across entire warehouse
             </span>
           </div>
 
@@ -393,8 +398,6 @@ export function KpiPage({
           )}
         </div>
       </section>
-
-      )}
       {isRealMode && !loading && !dashboard.dataSourceAvailable && (
         <div className="wm-notice-strip wm-notice-strip--blue">
           <WarehouseIcon name="alert" size={16} />
@@ -728,7 +731,7 @@ export function KpiPage({
                 <p>Monetary impact in LKR across reporting intervals</p>
               </div>
               <span className="wm-kpi-badge wm-kpi-badge--orange">
-                {formatLkr(inputs.wastedInventoryValueLkr)}
+                {formatLkr(inputs?.wastedInventoryValueLkr ?? dashboard.trends.reduce((s, t) => s + t.wastageLkr, 0))}
               </span>
             </div>
             <div className="wm-category-bar-list">
@@ -757,7 +760,7 @@ export function KpiPage({
                 <p>At-risk perishable stock & FEFO exposure (LKR)</p>
               </div>
               <span className="wm-kpi-badge wm-kpi-badge--red">
-                {formatLkr(inputs.expiredInventoryValueLkr)}
+                {formatLkr(inputs?.expiredInventoryValueLkr ?? dashboard.trends.reduce((s, t) => s + t.expiredLkr, 0))}
               </span>
             </div>
             <div className="wm-category-bar-list">

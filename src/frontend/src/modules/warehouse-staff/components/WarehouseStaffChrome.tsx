@@ -73,7 +73,7 @@ export function WarehouseStaffHeader({
   }
 
   return <SharedTopbar
-    title={isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}
+    title={isRealMode ? profile.facility || 'Central Warehouse' : 'Central Warehouse'}
     subtitle="Multi-branch inventory management"
     role="Warehouse Staff" username={username} displayName={profile.displayName} avatarUrl={profile.photo}
     theme={theme} onThemeChange={onThemeChange} onLogout={onLogout}
@@ -138,7 +138,7 @@ export function WarehouseStaffTitle({
       </div>
 
       {children ?? (isRealMode ? <span className="ws-location-chip">
-        <WarehouseIcon name="pin" size={16} /> {profile.facility || 'Warehouse'}
+        <WarehouseIcon name="pin" size={16} /> {profile.facility || 'Central Warehouse'}
       </span> : (
         <>
           <button
@@ -213,18 +213,22 @@ export function WarehouseStaffPanel({
 }
 
 export function WarehouseStaffFacilityBanner() {
-  const { profile, isRealMode, username } = useWarehouseStaff()
+  const { profile, zones = [], isRealMode, username } = useWarehouseStaff()
 
   const details = [
-    ...(!isRealMode ? [{ icon: 'locations', label: 'Primary Location', value: 'No78/2/B, Wellawaththa, Colombo' } as const] : []),
-    { icon: 'clock', label: 'Operational Shift', value: profile.shift },
-    { icon: 'pin', label: 'Assigned Zones', value: profile.assignedZones },
-    { icon: 'user', label: isRealMode ? 'Username' : 'Shift Supervisor', value: isRealMode ? username : 'Sahiru Sheyan (Manager)' },
-    { icon: 'calendar', label: isRealMode ? 'Employee ID' : 'Facility Hours', value: isRealMode ? profile.employeeId : '8.00A.M - 8.00P.M' },
+    { icon: 'locations', label: 'Location', value: 'No78/2/B, Wellawaththa, Colombo' },
+    { icon: 'clock', label: 'Operational Shift', value: profile.shift || '8.00A.M - 8.00P.M' },
+    {
+      icon: 'pin',
+      label: 'Assigned Zones',
+      value: profile.assignedZones || (zones.length > 0 ? `${zones.length} Zones (A–J)` : 'Zones A–J · Central Warehouse'),
+    },
+    { icon: 'user', label: isRealMode ? 'Username' : 'Shift Supervisor', value: isRealMode ? (profile.displayName || username) : 'Sahiru Sheyan (Manager)' },
+    { icon: 'calendar', label: isRealMode ? 'Employee ID' : 'Facility Hours', value: isRealMode ? (profile.employeeId || 'WH-STF-001') : '8.00A.M - 8.00P.M' },
   ] as const
 
   return (
-    <section className="ws-facility-banner" aria-label="Warehouse staff facility overview">
+    <section className="ws-facility-banner" aria-label="Central Warehouse staff facility overview">
       <div className="ws-facility-shield" aria-hidden="true">
         <img src="/figma-assets/warehouse/banner-shield.svg" alt="" width={13} height={16} />
       </div>
@@ -234,10 +238,14 @@ export function WarehouseStaffFacilityBanner() {
       <div className="ws-facility-body">
         <div className="ws-facility-head-row">
           <div className="ws-facility-title-line">
-            <h2 className="ws-facility-name">{isRealMode ? profile.facility || 'Warehouse' : 'Central Warehouse'}</h2>
+            <h2 className="ws-facility-name">{isRealMode ? profile.facility || 'Central Warehouse' : 'Central Warehouse'}</h2>
             <span className="ws-facility-active-pill">{isRealMode ? 'Warehouse Staff' : 'Active Shift'}</span>
           </div>
-          {!isRealMode && <span className="ws-facility-id">Warehouse ID: WH_001 · {profile.displayName} ({profile.employeeId})</span>}
+          <span className="ws-facility-id">
+            {isRealMode
+              ? 'Warehouse ID: WH_001 · Phone: 011 555 0198'
+              : `Warehouse ID: WH_001 · ${profile.displayName} (${profile.employeeId})`}
+          </span>
         </div>
         <div className="ws-facility-grid">
           {details.map(({ icon, label, value }) => (

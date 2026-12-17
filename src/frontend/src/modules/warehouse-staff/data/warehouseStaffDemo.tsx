@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { WarehouseStaffContext } from './warehouseStaffStore'
 import {
+  type CreateScannedStockItemInput,
   type SopChecklistItemApi,
   type WarehouseFullWorkspaceApi,
   type warehouseService,
@@ -898,6 +899,7 @@ export type WarehouseStaffStore = {
   markNotificationsAllRead: () => void | Promise<boolean>
   dismissNotification: (id: string) => void | Promise<boolean>
   updateStock: (sku: string, newQty: number, destBin?: string, version?: number) => Promise<boolean | void> | void
+  addScannedProduct: (input: CreateScannedStockItemInput) => Promise<WarehouseProduct | null>
   toggleTask: (id: string) => void | Promise<boolean>
   acknowledgeInstruction: (id: string) => void | Promise<boolean>
   confirmRelocation: (id: string) => void | Promise<boolean>
@@ -1007,6 +1009,62 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
       },
       dismissNotification(id: string) {
         setNotifications((prev) => prev.filter((n) => n.id !== id))
+      },
+      async addScannedProduct(input) {
+        const zoneLookup: Record<string, { name: string; category: string; emoji: string }> = {
+          'ZONE-A': { name: 'Zone A · Fruits & Vegetables', category: 'Fruits & Vegetables', emoji: '🍎' },
+          'ZONE-B': { name: 'Zone B · Meat & Seafood', category: 'Meat & Seafood', emoji: '🥩' },
+          'ZONE-C': { name: 'Zone C · Grocery & Dry Products', category: 'Grocery & Dry Products', emoji: '🌾' },
+          'ZONE-D': { name: 'Zone D · Dairy & Chilled Products', category: 'Dairy & Chilled Products', emoji: '🥛' },
+          'ZONE-E': { name: 'Zone E · Frozen Products', category: 'Frozen Products', emoji: '🧊' },
+          'ZONE-F': { name: 'Zone F · Bakery & Prepared Food', category: 'Bakery & Prepared Food', emoji: '🥖' },
+          'ZONE-G': { name: 'Zone G · Beverages', category: 'Beverages', emoji: '🧃' },
+          'ZONE-H': { name: 'Zone H · Personal Care & Health', category: 'Personal Care & Health', emoji: '🧼' },
+          'ZONE-I': { name: 'Zone I · Household Products', category: 'Household Products', emoji: '🧹' },
+          'ZONE-J': { name: 'Zone J · Other Products', category: 'Other Products', emoji: '📦' },
+        }
+        const skuUpper = input.sku.trim().toUpperCase()
+        const barcodeTrim = input.barcode.trim()
+        if (products.some((p) => p.sku.toUpperCase() === skuUpper)) {
+          throw new Error(`SKU '${skuUpper}' already exists in inventory.`)
+        }
+        if (products.some((p) => p.barcode === barcodeTrim)) {
+          throw new Error(`Barcode '${barcodeTrim}' is already assigned to an existing item.`)
+        }
+        const zInfo = zoneLookup[input.zoneCode] ?? { name: input.zoneCode, category: input.category || 'General Storage', emoji: '📦' }
+        const created: WarehouseProduct = {
+          sku: skuUpper,
+          name: input.name.trim(),
+          category: input.category?.trim() || zInfo.category,
+          barcode: barcodeTrim,
+          supplier: input.supplier?.trim() || 'Scanned Inbound',
+          stock: input.stockQty,
+          batch: input.batchNumber?.trim() || `SCN-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+          expiry: input.expiryDate?.trim() || '2027-12-31',
+          price: `LKR ${(input.unitPriceLkr ?? 0).toLocaleString()}`,
+          zone: zInfo.name,
+          zoneCode: input.zoneCode,
+          rack: input.locationCode ? input.locationCode.split('-')[1] || 'Rack 01' : 'Receiving',
+          bin: input.locationCode || 'Staging',
+          zoneEmoji: zInfo.emoji,
+          status: input.locationCode && input.stockQty > 0 ? 'Stored' : 'Awaiting Putaway',
+        }
+        setProducts((prev) => [created, ...prev])
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        setActivities((prev) => [
+          {
+            id: `act-${Date.now()}`,
+            product: created.name,
+            sku: created.sku,
+            action: 'Scan & Add',
+            qty: created.stock,
+            location: `${created.zone} / ${created.bin}`,
+            time,
+            status: 'Scanned',
+          },
+          ...prev,
+        ])
+        return created
       },
       async updateStock(sku: string, newQty: number, destBin?: string) {
         setProducts((prev) =>

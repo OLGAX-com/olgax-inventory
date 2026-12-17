@@ -578,6 +578,86 @@ public sealed class WarehouseWorkflowService(
         }, actor, ct, staffOperation: true);
     }
 
+    public async Task<StaffTaskDto> CreateStaffTaskAsync(
+        CreateStaffTaskInput input, string actor, CancellationToken ct)
+    {
+        var tone = input.Tone.Trim().ToLowerInvariant() is "blue" or "amber" or "green" or "red"
+            ? input.Tone.Trim().ToLowerInvariant()
+            : "blue";
+        var code = $"TSK-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var entity = new WarehouseStaffTask
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            TaskCode = code,
+            Title = Limit(input.Title.Trim(), 160),
+            Detail = Limit(input.Detail.Trim(), 500),
+            Status = "Pending",
+            Tone = tone,
+            ReferenceCode = string.IsNullOrWhiteSpace(input.ReferenceCode) ? null : Limit(input.ReferenceCode.Trim(), 64),
+            UpdatedAtUtc = DateTimeOffset.UtcNow,
+        };
+        db.WarehouseStaffTasks.Add(entity);
+        AddAudit("Task", code, $"Assigned shift task '{entity.Title}'.", actor, "Central Warehouse");
+        AddNotification("WarehouseStaff", $"New Shift Task ({code})", entity.Title, tone, "✓", "#2563eb", "home");
+        await db.SaveChangesAsync(ct);
+        return new StaffTaskDto(entity.TaskCode, entity.Title, entity.Detail, entity.Status, entity.Tone, entity.ReferenceCode);
+    }
+
+    public async Task<RelocationTaskDto> CreateRelocationTaskAsync(
+        CreateRelocationTaskInput input, string actor, CancellationToken ct)
+    {
+        var normalizedSku = input.Sku.Trim().ToUpperInvariant();
+        var stock = await db.WarehouseStockItems
+            .Include(i => i.Zone)
+            .SingleOrDefaultAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == normalizedSku, ct)
+            ?? throw new WarehouseValidationException(nameof(input.Sku), $"Warehouse SKU '{input.Sku}' was not found.");
+        RequireState(input.Qty > 0 && input.Qty <= stock.StockQty, "Relocation quantity must be between 1 and available stock.");
+
+        var locCode = input.DestLocationCode.Trim().ToUpperInvariant();
+        var shelf = await db.WarehouseShelfLocations
+            .Include(s => s.Zone)
+            .SingleOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.NormalizedLocationCode == locCode, ct)
+            ?? throw new WarehouseValidationException(nameof(input.DestLocationCode), $"Shelf location '{input.DestLocationCode}' was not found.");
+        RequireState(shelf.Status != "Unavailable / Maintenance", "Destination shelf is currently unavailable.");
+
+        var assignee = await ResolveAssigneeAsync(input.AssignedStaff, ct);
+        var tone = input.PriorityTone.Trim().ToLowerInvariant() is "amber" or "blue" ? input.PriorityTone.Trim().ToLowerInvariant() : "blue";
+        var code = $"REL-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var source = $"{stock.Zone.Code} / {stock.Bin}";
+        var dest = $"{shelf.Zone.Code} / {shelf.LocationCode}";
+        var title = string.IsNullOrWhiteSpace(input.Title)
+            ? $"Move {stock.Name} to {shelf.LocationCode}"
+            : Limit(input.Title.Trim(), 160);
+
+        var entity = new WarehouseRelocationTask
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            TaskCode = code,
+            Sku = stock.Sku,
+            ProductName = stock.Name,
+            Title = title,
+            SourceLocation = source,
+            DestLocation = dest,
+            Quantity = input.Qty,
+            BatchNumber = stock.BatchNumber,
+            Status = stock.StaffStorageStatus == "Awaiting Putaway" ? "Putaway assigned" : "Relocation requested",
+            PriorityTone = tone,
+            AssignedStaff = assignee,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
+        db.WarehouseRelocationTasks.Add(entity);
+        AddAudit("Relocation", code, $"Assigned {assignee} to move {input.Qty}x {stock.Sku} from {source} to {dest}.", actor, dest);
+        AddNotification("WarehouseStaff", $"Relocation Task ({code})", $"{stock.Name} -> {dest}", tone, "⇄", "#2563eb", "locations");
+        await db.SaveChangesAsync(ct);
+
+        return new RelocationTaskDto(
+            entity.TaskCode, entity.Sku, entity.ProductName, entity.Title,
+            entity.SourceLocation, entity.DestLocation, entity.Quantity, entity.BatchNumber,
+            entity.Status, entity.PriorityTone, entity.AssignedStaff);
+    }
+
     public async Task ToggleStaffTaskAsync(string taskCode, string actor, CancellationToken ct, string role)
     {
         var manager = role == "WarehouseManager";
@@ -707,17 +787,32 @@ public sealed class WarehouseWorkflowService(
         return new ExceptionRecordDto(entity.ExceptionCode, entity.Sku, entity.ProductName, entity.Zone, entity.ExceptionType, entity.Severity, entity.Source, entity.BatchNumber, entity.Supplier, entity.ExpiryDate, entity.Quantity, entity.ReportedDateLabel, entity.ReportedBy, entity.ManagerStatus, entity.StaffStatus, entity.Notes, entity.ActionRequired);
     }
 
-    public async Task AddExceptionNoteAsync(string code, string text, string actor, CancellationToken ct)
+    public async Task AddExceptionNoteAsync(
+        string code, string text, string actor, CancellationToken ct, string? status = null, string? actionRequired = null)
     {
         var exc = await db.WarehouseExceptionRecords
             .SingleOrDefaultAsync(e => e.WarehouseCode == DefaultWarehouseCode && e.ExceptionCode == code, ct)
             ?? throw new WarehouseNotFoundException($"Exception '{code}' was not found.");
 
-        exc.Notes = $"{exc.Notes} | {text.Trim()}";
-        exc.ManagerStatus = exc.ManagerStatus == "Resolved" ? "Resolved" : "Investigating";
-        exc.StaffStatus = exc.StaffStatus == "Resolved" ? "Resolved" : "Task Issued";
+        exc.Notes = string.IsNullOrWhiteSpace(exc.Notes) ? text.Trim() : $"{exc.Notes} | {text.Trim()}";
+        if (!string.IsNullOrWhiteSpace(actionRequired))
+            exc.ActionRequired = Limit(actionRequired.Trim(), 300);
+
+        if (exc.ManagerStatus != "Resolved")
+        {
+            var nextManagerStatus = status?.Trim() switch
+            {
+                "Open" => "Open",
+                "Investigating" => "Investigating",
+                _ => "Investigating",
+            };
+            exc.ManagerStatus = nextManagerStatus;
+            if (exc.StaffStatus != "Resolved")
+                exc.StaffStatus = nextManagerStatus == "Investigating" ? "Task Issued" : "Pending Review";
+        }
+
         exc.Version++;
-        AddAudit("Exception", code, $"Added investigation note on {code}.", actor, exc.Zone);
+        AddAudit("Exception", code, $"Updated investigation on {code} ({exc.ManagerStatus}).", actor, exc.Zone);
         await db.SaveChangesAsync(ct);
     }
 
@@ -735,6 +830,38 @@ public sealed class WarehouseWorkflowService(
         AddAudit("Exception", code, $"Resolved exception {code}: {resolutionNotes.Trim()}", actor, exc.Zone);
         AddNotification("All", $"Exception {code} Resolved", $"{actor} resolved {exc.Sku} exception.", "green", "✓", "#16a34a", "exceptions");
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<ManagerInstructionDto> CreateManagerInstructionAsync(
+        CreateManagerInstructionInput input, string actor, CancellationToken ct)
+    {
+        var tone = input.Tone.Trim().ToLowerInvariant() is "blue" or "red" or "amber"
+            ? input.Tone.Trim().ToLowerInvariant()
+            : "amber";
+        var code = $"INS-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var entity = new WarehouseManagerInstruction
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            InstructionCode = code,
+            Title = Limit(input.Title.Trim(), 160),
+            ProductName = Limit(input.Product.Trim(), 200),
+            Detail = Limit(input.Detail.Trim(), 500),
+            Tag = string.IsNullOrWhiteSpace(input.Tag) ? "Manager Directive" : Limit(input.Tag.Trim(), 64),
+            ActionLabel = string.IsNullOrWhiteSpace(input.ActionLabel) ? "Acknowledge" : Limit(input.ActionLabel.Trim(), 80),
+            Tone = tone,
+            Note = string.IsNullOrWhiteSpace(input.Note) ? $"Issued by {actor}." : Limit(input.Note.Trim(), 500),
+            Acknowledged = false,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
+        db.WarehouseManagerInstructions.Add(entity);
+        AddAudit("Exception", code, $"Issued manager instruction '{entity.Title}' for {entity.ProductName}.", actor, "Central Warehouse");
+        AddNotification("WarehouseStaff", $"New Manager Instruction ({code})", entity.Title, tone, "!", "#d97706", "exceptions");
+        await db.SaveChangesAsync(ct);
+
+        return new ManagerInstructionDto(
+            entity.InstructionCode, entity.Title, entity.ProductName, entity.Detail,
+            entity.Tag, entity.ActionLabel, entity.Tone, entity.Note, entity.Acknowledged);
     }
 
     public async Task AcknowledgeInstructionAsync(string code, string actor, CancellationToken ct)

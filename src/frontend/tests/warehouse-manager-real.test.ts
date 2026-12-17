@@ -18,6 +18,11 @@ test('Warehouse uses the current credential, preserves cancellation and encodes 
   await api.getFullWorkspace(token, signal)
   await api.initializeZones(token)
   await api.initializeLocationCatalog(token)
+  await api.updateShelfLocation(token, 'loc-1', { status: 'Available', assignedStaff: '@op', version: 1 })
+  await api.createStaffTask(token, { title: 'Cycle count', detail: 'Verify Zone A', tone: 'blue' })
+  await api.createRelocationTask(token, { sku: 'SKU-1', destLocationCode: 'A-R01-S01', qty: 4, assignedStaff: '@op' })
+  await api.createManagerInstruction(token, { title: 'Isolate batch', product: 'Milk', detail: 'Move to holding', tone: 'amber' })
+  await api.addExceptionNote(token, 'EXC-1', 'Reviewing', 'Investigating', 'Inspect batch')
   await api.initializeSopAudit(token)
   await api.approveBranchRequest(token, 'REQ/42')
   await api.dismissNotification(token, 'N 1')
@@ -26,6 +31,11 @@ test('Warehouse uses the current credential, preserves cancellation and encodes 
     'GET /api/warehouse/workspace',
     'POST /api/warehouse/zones/initialize',
     'POST /api/warehouse/locations/initialize-catalog',
+    'PATCH /api/warehouse/locations/loc-1',
+    'POST /api/warehouse/staff-tasks',
+    'POST /api/warehouse/relocations',
+    'POST /api/warehouse/instructions',
+    'POST /api/warehouse/exceptions/EXC-1/notes',
     'POST /api/warehouse/sop/initialize',
     'POST /api/warehouse/requests/REQ%2F42/approve',
     'DELETE /api/warehouse/notifications/N%201',

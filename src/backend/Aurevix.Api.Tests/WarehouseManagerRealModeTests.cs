@@ -387,5 +387,126 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal(35, afterCatalog.Overview.Summary.TotalShelves);
         Assert.Equal(25, afterCatalog.Overview.Summary.OccupiedShelves);
         Assert.Equal(10, afterCatalog.Overview.Summary.AvailableShelves);
+
+        var scanCreate = await staff.PostAsJsonAsync(Root + "inventory/scan-add", new CreateScannedStockItemRequest
+        {
+            Sku = "SKU-SCAN-901",
+            Barcode = "4790999888777",
+            Name = "Scanned Coconut Milk 400ml",
+            Category = "Grocery & Dry Products",
+            Supplier = "Lanka Produce Co.",
+            ZoneCode = "ZONE-C",
+            LocationCode = "C-R07-S11",
+            StockQty = 40,
+            ReorderLevel = 15,
+            BatchNumber = "SCN-01",
+            ExpiryDate = "2027-09-30",
+            UnitPriceLkr = 320m,
+        });
+        Assert.Equal(HttpStatusCode.Created, scanCreate.StatusCode);
+
+        var duplicateScan = await staff.PostAsJsonAsync(Root + "inventory/scan-add", new CreateScannedStockItemRequest
+        {
+            Sku = "SKU-SCAN-902",
+            Barcode = "4790999888777",
+            Name = "Duplicate Barcode Item",
+            ZoneCode = "ZONE-C",
+            StockQty = 5,
+        });
+        Assert.Equal(HttpStatusCode.Conflict, duplicateScan.StatusCode);
+
+        var afterScanAdd = await Load(manager);
+        Assert.Equal(28, afterScanAdd.Overview.Inventory.Count);
+        Assert.Contains(afterScanAdd.Overview.Inventory, i => i.Sku == "SKU-SCAN-901" && i.Barcode == "4790999888777" && i.StockQty == 40);
+        Assert.Equal(26, afterScanAdd.Overview.Summary.OccupiedShelves);
+        Assert.Equal(9, afterScanAdd.Overview.Summary.AvailableShelves);
+
+        // Manager shelf edit (PATCH /locations/{id}) + Staff Assignments (Tasks, Relocations, Instructions) + KPI date filters
+        var targetShelf = afterScanAdd.Overview.ShelfLocations.First(s => s.LocationCode == "A-R03-S02");
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PatchAsJsonAsync($"{Root}locations/{targetShelf.Id}", new UpdateShelfLocationRequest
+        {
+            Status = "Unavailable / Maintenance",
+            AssignedStaff = "Maintenance",
+            Version = targetShelf.Version,
+        })).StatusCode);
+        (await manager.PatchAsJsonAsync($"{Root}locations/{targetShelf.Id}", new UpdateShelfLocationRequest
+        {
+            Status = "Unavailable / Maintenance",
+            AssignedStaff = "Maintenance Team",
+            Version = targetShelf.Version,
+        })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Root + "staff-tasks", new CreateStaffTaskInput
+        {
+            Title = "Check Cold Room",
+            Detail = "Verify chiller logs",
+        })).StatusCode);
+        (await manager.PostAsJsonAsync(Root + "staff-tasks", new CreateStaffTaskInput
+        {
+            Title = "Check Cold Room",
+            Detail = "Verify chiller logs",
+            Tone = "amber",
+        })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Root + "instructions", new CreateManagerInstructionInput
+        {
+            Title = "Quarantine Check",
+            Product = "Keeri Samba Rice 5kg",
+            Detail = "Inspect seals in Zone C",
+        })).StatusCode);
+        (await manager.PostAsJsonAsync(Root + "instructions", new CreateManagerInstructionInput
+        {
+            Title = "Quarantine Check",
+            Product = "Keeri Samba Rice 5kg",
+            Detail = "Inspect seals in Zone C",
+            Tone = "red",
+        })).EnsureSuccessStatusCode();
+
+        var staffUser = await factory.MutateAsync(async (db, _) =>
+            db.Users.First(u => u.UserName != null && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "WarehouseStaff"))));
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Root + "relocations", new CreateRelocationTaskInput
+        {
+            Sku = "SKU-SCAN-901",
+            DestLocationCode = "B-R02-S04",
+            Qty = 10,
+            AssignedStaff = "@" + staffUser.UserName,
+        })).StatusCode);
+        (await manager.PostAsJsonAsync(Root + "relocations", new CreateRelocationTaskInput
+        {
+            Sku = "SKU-SCAN-901",
+            DestLocationCode = "B-R02-S04",
+            Qty = 10,
+            AssignedStaff = "@" + staffUser.UserName,
+        })).EnsureSuccessStatusCode();
+
+        var staffWorkspace = await Load(staff);
+        Assert.Contains(staffWorkspace.StaffTasks, t => t.Title == "Check Cold Room");
+        Assert.Contains(staffWorkspace.Instructions, i => i.Title == "Quarantine Check");
+        Assert.Contains(staffWorkspace.RelocationTasks, r => r.Sku == "SKU-SCAN-901" && r.Status == "Relocation requested");
+
+        var excResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = "SKU-SCAN-901",
+            Product = "Scanned Coconut Milk 400ml",
+            Type = "Packaging tear",
+            Qty = 2,
+            Note = "Dented tins on arrival",
+        });
+        Assert.Equal(HttpStatusCode.Created, excResp.StatusCode);
+        var createdExc = await excResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        (await manager.PostAsJsonAsync($"{Root}exceptions/{createdExc!.Id}/notes", new ExceptionTextInput
+        {
+            Text = "Inspecting lot",
+            Status = "Open",
+            ActionRequired = "Quarantine 2 units",
+        })).EnsureSuccessStatusCode();
+
+        var afterExcNote = await Load(manager);
+        var updatedExc = Assert.Single(afterExcNote.Exceptions, e => e.Id == createdExc.Id);
+        Assert.Equal("Open", updatedExc.ManagerStatus);
+        Assert.Equal("Quarantine 2 units", updatedExc.ActionRequired);
+
+        (await manager.GetAsync(Root + "kpi/dashboard?preset=weekly")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync(Root + "kpi/dashboard?preset=custom&from=2026-12-10&to=2026-12-01")).StatusCode);
     }
 }
