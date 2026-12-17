@@ -68,6 +68,11 @@ public class AuthController(
         else
             response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
 
+        if (login.SetupStep is null && login.User.Roles.Contains("Admin", StringComparer.Ordinal))
+            response.Cookies.Append(AdminCookie, login.AccessToken, AdminCookieOptions());
+        else
+            response.Cookies.Delete(AdminCookie, AdminCookieOptions());
+
         if (login.SetupStep is null && login.User.Roles is ["BranchManager" or "BranchStaff"])
         {
             response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
@@ -89,6 +94,7 @@ public class AuthController(
     internal const string BranchCookie = "aurevix-branch-session";
     internal const string SupplierCookie = "aurevix-supplier-session";
     internal const string WarehouseCookie = "aurevix-warehouse-session";
+    internal const string AdminCookie = "aurevix-admin-session";
     private static CookieOptions BranchCookieOptions() => new() {
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/branch-session"
     };
@@ -100,6 +106,10 @@ public class AuthController(
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/warehouse-session"
     };
 
+    private static CookieOptions AdminCookieOptions() => new() {
+        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/admin-session"
+    };
+
     [HttpPost("branch-session"), Authorize(Roles = "BranchManager,BranchStaff")]
     public IActionResult RestoreBranchSession() => RestoreSession(BranchCookie);
 
@@ -108,6 +118,9 @@ public class AuthController(
 
     [HttpPost("supplier-session"), Authorize(Roles = "Supplier")]
     public IActionResult RestoreSupplierSession() => RestoreSession(SupplierCookie);
+
+    [HttpPost("admin-session"), Authorize(Policy = AuthenticationPolicies.AdminAccess)]
+    public IActionResult RestoreAdminSession() => RestoreSession(AdminCookie);
 
     private IActionResult RestoreSession(string cookie)
     {
@@ -130,6 +143,7 @@ public class AuthController(
         Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
         Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
         Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
+        Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }
@@ -171,6 +185,7 @@ public class AuthController(
             }
             Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
             Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
+            Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
             return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
                 ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
         }

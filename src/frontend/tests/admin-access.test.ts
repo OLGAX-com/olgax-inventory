@@ -96,9 +96,45 @@ test('every REAL access operation rejects without network requests or mock fallb
   } finally { globalThis.fetch = original }
 })
 
+test('Real Mode maps all backend role identifiers and sends permission edits for the selected role', async () => {
+  const roleNames = ['Admin', 'BranchManager', 'BranchStaff', 'PurchasingManager', 'WarehouseManager', 'WarehouseStaff', 'Supplier']
+  const permissionKeys = ['userAccounts', 'productCatalog', 'purchaseOrders', 'branchInventory', 'stockRequests', 'stockAdjustments', 'warehouseTransfers', 'reportsAudit']
+  const calls: Array<{ url: string; method: string; body: string | null }> = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input), method = init.method ?? 'GET'
+    calls.push({ url, method, body: typeof init.body === 'string' ? init.body : null })
+    const body = url === '/api/admin/users/roles' ? roleNames.map(name => ({
+      id: `identity-${name}`, name, displayName: name, assignable: name !== 'Admin',
+      permissions: permissionKeys.map(key => ({ key, level: null, revision: 0 })),
+    })) : []
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+  try {
+    const service = createAdminAccessService({ mode: 'real', accessToken: 'test-only-token', user: { id: 'admin-id', username: 'admin', roles: ['Admin'] } })
+    const snapshot = await service.getSnapshot()
+    assert.deepEqual(snapshot.roles.map(role => role.id), roleNames)
+    assert.equal(snapshot.roles.find(role => role.id === 'Admin')?.assignable, false)
+    assert.ok(snapshot.roles.every(role => role.permissions.every(setting => setting.level === null && setting.revision === 0)))
+
+    await service.savePermissions('WarehouseManager', snapshot.roles.find(role => role.id === 'WarehouseManager')!.permissions)
+    const save = calls.find(call => call.method === 'PUT')!
+    assert.equal(save.url, '/api/admin/users/roles/WarehouseManager/permissions')
+    assert.equal(JSON.parse(save.body!).permissions.length, permissionKeys.length)
+    assert.ok(calls.every(call => call.url !== '/api/admin/users/roles/BranchStaff/permissions'))
+  } finally { globalThis.fetch = original }
+})
+
 test('Admin route parsing accepts only the known local destinations', () => {
   for (const page of ['dashboard', 'users', 'roles', 'products', 'references'] as const) assert.equal(parseAdminPage(adminPageHash(page)), page)
   for (const hash of ['', '#/admin/unknown', '#/purchasing/P01', '#/admin/users?role=Admin']) assert.equal(parseAdminPage(hash), 'dashboard')
+})
+
+test('access workspace renders the requested users or roles page in Real Mode', async () => {
+  const source = await readFile(new URL('../src/modules/admin/pages/AdminAccessWorkspace.tsx', import.meta.url), 'utf8')
+  assert.match(source, /state\.status === 'ready' && \(page === 'users' \? <UserAccountsPage/)
+  assert.match(source, /: <RolesPermissionsPage/)
+  assert.doesNotMatch(source, /page === 'users' \|\| service\.mode === 'real'/)
 })
 
 test('both theme asset sets exist and retain their native Figma SVG dimensions', async () => {

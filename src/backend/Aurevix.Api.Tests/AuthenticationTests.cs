@@ -72,6 +72,88 @@ public class AuthenticationTests
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/admin/access")).StatusCode);
     }
 
+    [Fact]
+    public async Task Admin_http_only_cookie_restores_the_current_session_and_logout_prevents_replay()
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        var user = await factory.CreateUserAsync("Admin");
+        using var loginReply = await client.PostAsJsonAsync("/api/auth/login", new { username = user.UserName, password = factory.Password });
+        Assert.Equal(HttpStatusCode.OK, loginReply.StatusCode);
+        var login = (await loginReply.Content.ReadFromJsonAsync<LoginResponse>())!;
+        var cookieHeader = loginReply.Headers.GetValues("Set-Cookie")
+            .SingleOrDefault(value => value.StartsWith("aurevix-admin-session=", StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(cookieHeader);
+        Assert.Contains("; path=/api/auth/admin-session", cookieHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; secure", cookieHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; httponly", cookieHeader, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; samesite=strict", cookieHeader, StringComparison.OrdinalIgnoreCase);
+        var cookie = cookieHeader.Split(';', 2)[0];
+        Assert.EndsWith(login.AccessToken, cookie, StringComparison.Ordinal);
+
+        using var restoreClient = factory.NewClient();
+        using var restoreRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/admin-session");
+        restoreRequest.Headers.Add("X-Aurevix-Restore", "1");
+        restoreRequest.Headers.TryAddWithoutValidation("Cookie", cookie);
+        using var restoredReply = await restoreClient.SendAsync(restoreRequest);
+        Assert.Equal(HttpStatusCode.OK, restoredReply.StatusCode);
+        var restored = (await restoredReply.Content.ReadFromJsonAsync<LoginResponse>())!;
+        Assert.Equal(login.AccessToken, restored.AccessToken);
+        Assert.Equal(user.Id, restored.User.Id);
+        Assert.Contains("Admin", restored.User.Roles);
+        Assert.True(Math.Abs((restored.ExpiresAtUtc - login.ExpiresAtUtc).TotalSeconds) < 1);
+
+        using var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        logoutRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+        using var logoutReply = await client.SendAsync(logoutRequest);
+        Assert.Equal(HttpStatusCode.NoContent, logoutReply.StatusCode);
+        Assert.Contains(logoutReply.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith("aurevix-admin-session=", StringComparison.OrdinalIgnoreCase)
+            && value.Contains("; path=/api/auth/admin-session", StringComparison.OrdinalIgnoreCase));
+
+        using var replayRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/admin-session");
+        replayRequest.Headers.Add("X-Aurevix-Restore", "1");
+        replayRequest.Headers.TryAddWithoutValidation("Cookie", cookie);
+        using var replayReply = await restoreClient.SendAsync(replayRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, replayReply.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_restore_requires_current_admin_authorization_and_a_valid_cookie_session()
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        var admin = await factory.CreateUserAsync("Admin");
+        var adminLogin = await factory.LoginAsync(client, admin);
+        using var authenticatedWithoutCookie = new HttpRequestMessage(HttpMethod.Post, "/api/auth/admin-session");
+        authenticatedWithoutCookie.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminLogin.AccessToken);
+        authenticatedWithoutCookie.Headers.Add("X-Aurevix-Restore", "1");
+        using var missingCookie = await client.SendAsync(authenticatedWithoutCookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, missingCookie.StatusCode);
+
+        using var cookieWithoutRestoreHeader = new HttpRequestMessage(HttpMethod.Post, "/api/auth/admin-session");
+        cookieWithoutRestoreHeader.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminLogin.AccessToken);
+        cookieWithoutRestoreHeader.Headers.TryAddWithoutValidation("Cookie", $"aurevix-admin-session={adminLogin.AccessToken}");
+        using var missingRestoreHeader = await client.SendAsync(cookieWithoutRestoreHeader);
+        Assert.Equal(HttpStatusCode.Unauthorized, missingRestoreHeader.StatusCode);
+
+        using var bearerAndCookie = new HttpRequestMessage(HttpMethod.Post, "/api/auth/admin-session");
+        bearerAndCookie.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminLogin.AccessToken);
+        bearerAndCookie.Headers.Add("X-Aurevix-Restore", "1");
+        bearerAndCookie.Headers.TryAddWithoutValidation("Cookie", $"aurevix-admin-session={adminLogin.AccessToken}");
+        using var authorizationHeaderRejected = await client.SendAsync(bearerAndCookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, authorizationHeaderRejected.StatusCode);
+
+        var user = await factory.CreateUserAsync("PurchasingManager");
+        var login = await factory.LoginAsync(client, user);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/admin-session");
+        request.Headers.Add("X-Aurevix-Restore", "1");
+        request.Headers.TryAddWithoutValidation("Cookie", $"aurevix-admin-session={login.AccessToken}");
+        using var denied = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    }
+
     [Theory]
     [InlineData("unknown")]
     [InlineData("wrong-password")]
