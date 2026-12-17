@@ -16,10 +16,12 @@ async function check(mode) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(5000)
   const errors = []
+  const supplierOnlyOfferCalls = []
   page.on('pageerror', error => errors.push(error.name))
   page.on('console', event => { if (event.type() === 'error') errors.push(event.type()) })
   page.on('response', response => {
     const path = new URL(response.url()).pathname
+    if (path.startsWith('/api/supplier/offers')) supplierOnlyOfferCalls.push([path, response.status()])
     if (response.status() >= 400 || (!real && path.startsWith('/api/'))) errors.push([path, response.status()])
   })
   const button = name => page.getByRole('button', { name, exact: true })
@@ -132,6 +134,7 @@ async function check(mode) {
       await button('Update password').click()
       await login(next)
     }
+    if (real) assert.deepEqual(supplierOnlyOfferCalls, [], 'PurchasingManager navigation must not call Supplier-only offer endpoints')
     if (errors.length) throw new Error('Browser errors ' + JSON.stringify(errors))
   } catch (error) {
     console.error(mode, new URL(page.url()).hash, errors, await page.locator('[role=alert]').allTextContents())

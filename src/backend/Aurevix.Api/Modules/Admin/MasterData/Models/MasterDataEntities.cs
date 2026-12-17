@@ -95,4 +95,5 @@ public sealed class ProductSku
     public Guid? VariantId { get; set; }
     public string Sku { get; set; } = "";
     public string NormalizedSku { get; set; } = "";
+    public Product Product { get; set; } = null!;
 }

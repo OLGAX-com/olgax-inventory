@@ -1510,6 +1510,141 @@ namespace Aurevix.Api.Data.Migrations
                     b.ToTable("SupplierEvents");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("AvailableQuantity")
+                        .HasPrecision(16, 3)
+                        .HasColumnType("numeric(16,3)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("ProductSkuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SupplierId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ValidUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupplierId", "ProductSkuId")
+                        .IsUnique();
+
+                    b.HasIndex("ProductSkuId", "Status", "ValidUntilUtc");
+
+                    b.ToTable("SupplierOffers", t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplierOffers_AvailableQuantity_NonNegative", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+
+                            t.HasCheckConstraint("CK_SupplierOffers_Currency_LKR", "\"CurrencyCode\" = 'LKR'");
+
+                            t.HasCheckConstraint("CK_SupplierOffers_Status", "\"Status\" IN ('Active', 'Withdrawn')");
+
+                            t.HasCheckConstraint("CK_SupplierOffers_UnitPrice_Positive", "\"UnitPrice\" > 0");
+
+                            t.HasCheckConstraint("CK_SupplierOffers_Version_Positive", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOfferRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal?>("AvailableQuantity")
+                        .HasPrecision(16, 3)
+                        .HasColumnType("numeric(16,3)");
+
+                    b.Property<DateTimeOffset>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("ProductNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("ProductSkuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SkuSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("SupplierOfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnitNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateTimeOffset?>("ValidUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("SupplierOfferId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("SupplierOfferRevisions");
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOrder", b =>
                 {
                     b.Property<Guid>("PurchaseOrderId")
@@ -3855,7 +3990,7 @@ namespace Aurevix.Api.Data.Migrations
 
             modelBuilder.Entity("Aurevix.Api.Modules.Admin.MasterData.ProductSku", b =>
                 {
-                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Product", null)
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -3866,6 +4001,8 @@ namespace Aurevix.Api.Data.Migrations
                         .HasForeignKey("VariantId", "ProductId")
                         .HasPrincipalKey("Id", "ProductId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Admin.MasterData.ProductVariant", b =>
@@ -4087,6 +4224,44 @@ namespace Aurevix.Api.Data.Migrations
                         .HasForeignKey("SupplierId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOffer", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.ProductSku", "ProductSku")
+                        .WithMany()
+                        .HasForeignKey("ProductSkuId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProductSku");
+
+                    b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOfferRevision", b =>
+                {
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Modules.Supplier.SupplierOffer", "Offer")
+                        .WithMany("Revisions")
+                        .HasForeignKey("SupplierOfferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Offer");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOrder", b =>
@@ -4358,6 +4533,11 @@ namespace Aurevix.Api.Data.Migrations
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Quotations.PurchasingQuotationHistory", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOffer", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOrder", b =>

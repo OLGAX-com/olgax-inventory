@@ -239,6 +239,7 @@ public partial class Program
         builder.Services.AddScoped<PurchasingEmailOutboxService>();
         builder.Services.AddScoped<EmailOutboxDeliveryService>();
         builder.Services.AddScoped<SupplierPortalService>();
+        builder.Services.AddScoped<SupplierOfferService>();
         builder.Services.AddScoped<PurchaseOrderService>();
         builder.Services.AddScoped<PurchasingWarehouseReceiptService>();
         builder.Services.AddScoped<PurchasingQuotationService>();

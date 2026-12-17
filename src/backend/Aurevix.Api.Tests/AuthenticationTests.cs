@@ -434,6 +434,7 @@ public class AuthenticationTests
             "20261215114805_PurchasingSharedPrivateChat",
             "20261215122902_AddSupplierPortal",
             "20261216110108_AddPurchasingEmailOutbox",
+            "20261216113624_SupplierProductOffers",
             "20261217021000_AddSharedChatClearCursor"
         }, database.Database.GetMigrations());
     }

@@ -1,4 +1,5 @@
 import type { PortalOrder, Workspace } from '../types/portal'
+import type { SupplierOffer } from '../types/portal'
 
 export const dateLabel = (value: string | null) =>
   !value
@@ -10,6 +11,17 @@ export const dateLabel = (value: string | null) =>
       })
 export const match = (query: string, ...fields: unknown[]) =>
   fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+export function filterSupplierOffers(offers: SupplierOffer[], query: string, status: 'All' | 'Active' | 'Withdrawn' | 'Expired') {
+  const normalized = query.trim().toLocaleLowerCase()
+  return offers.filter(offer => {
+    const matchesSearch = !normalized || offer.productName.toLocaleLowerCase().includes(normalized) || offer.sku.toLocaleLowerCase().includes(normalized)
+    const matchesStatus = status === 'All'
+      || status === 'Expired' && offer.status === 'Active' && offer.isExpired
+      || status === 'Active' && offer.status === 'Active' && !offer.isExpired
+      || status === 'Withdrawn' && offer.status === 'Withdrawn'
+    return matchesSearch && matchesStatus
+  })
+}
 export const product = (o: PortalOrder) => o.lines.map((l) => l.product).join(', ')
 export const quantity = (o: PortalOrder) => o.lines.reduce((sum, l) => sum + l.quantity, 0)
 export const stage = (o: PortalOrder) =>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PageProps } from './pageTypes'
 import type { FormEvent, InputHTMLAttributes } from 'react'
-import type { PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory } from '../types/domain'
+import type { PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, SupplierPublishedOffer, SupplierPublishedOfferRevision } from '../types/domain'
 import { PurchasingApiError } from '../services/realPurchasingService'
 import { ActionBar, DefinitionList, Information, Metrics, Panel, SearchField, SelectField } from '../components/WorkspaceUI'
 import { dateLabel } from '../utils/workspace'
+import { formatLocalDateTime } from '../../../utils/dateTime'
 
 type QuotationLineDraft = PurchasingQuotationDraft['lines'][number]
 type QuotationForm = Omit<PurchasingQuotationDraft, 'lines'> & { lines: QuotationLineDraft[] }
@@ -151,6 +152,7 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
     : current)
 
   return <>
+    <SupplierOfferComparison data={data} service={service}/>
     <Metrics items={[
       { label: 'Recorded quotations', value: quotations.length, note: 'Externally supplied values saved by your account' },
       { label: 'Suppliers', value: suppliers.length, note: 'External references and saved name snapshots' },
@@ -310,6 +312,49 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
       <button type="button" onClick={() => navigate({ screen: 'P07' })}>View proposals</button>
     </ActionBar>
   </>
+}
+
+function SupplierOfferComparison({data,service}:{data:PageProps['data'];service:PageProps['service']}) {
+  const [offers,setOffers]=useState<SupplierPublishedOffer[]>([]),[total,setTotal]=useState(0),[state,setState]=useState<LoadState>('loading'),[message,setMessage]=useState('')
+  const [productSkuId,setProductSkuId]=useState(''),[supplierId,setSupplierId]=useState(''),[search,setSearch]=useState(''),[availableOnly,setAvailableOnly]=useState(false)
+  const [page,setPage]=useState(1)
+  const requestSequence=useRef(0)
+  const [historyFor,setHistoryFor]=useState<SupplierPublishedOffer>(),[history,setHistory]=useState<SupplierPublishedOfferRevision[]|null>(null),[historyMessage,setHistoryMessage]=useState('')
+  const load=useCallback(async()=>{const token=++requestSequence.current;setState('loading');setMessage('');try{if(!service.getSupplierOffers)throw new Error('Supplier offer feed is unavailable.')
+    const result=await service.getSupplierOffers({productSkuId:productSkuId||undefined,supplierId:supplierId||undefined,search:search.trim()||undefined,availableOnly,page,pageSize:25})
+    if(requestSequence.current!==token)return
+    const pageCount=Math.max(1,Math.ceil(result.total/25))
+    if(page>pageCount){setPage(pageCount);return}
+    setOffers(result.items);setTotal(result.total);setState('ready')}catch(error){if(requestSequence.current!==token)return;setMessage(error instanceof Error?error.message:'Supplier offers could not be loaded.');setState('error')}},[service,productSkuId,supplierId,search,availableOnly,page])
+  useEffect(()=>{const timer=window.setTimeout(()=>void load(),search?250:0);return()=>{window.clearTimeout(timer);requestSequence.current++}},[load,search])
+  const changeFilter=(change:()=>void)=>{setPage(1);change()}
+  const suppliers=useMemo(()=>[...new Map(offers.map(o=>[o.supplierId,o.supplierName])).entries()].sort((a,b)=>a[1].localeCompare(b[1])),[offers])
+  const products=useMemo(()=>{const all=new Map(data.products.map(p=>[p.id,p]));for(const offer of offers)if(!all.has(offer.productSkuId))all.set(offer.productSkuId,{id:offer.productSkuId,sku:offer.sku,name:offer.productName,unit:offer.unitName,category:''});return [...all.values()].sort((a,b)=>a.name.localeCompare(b.name))},[data.products,offers])
+  const openHistory=async(offer:SupplierPublishedOffer)=>{setHistoryFor(offer);setHistory(null);setHistoryMessage('');try{if(!service.getSupplierOfferHistory)throw new Error('Supplier offer history is unavailable.')
+    setHistory(await service.getSupplierOfferHistory(offer.id))}catch(error){setHistoryMessage(error instanceof Error?error.message:'Offer history could not be loaded.')}}
+  const sorted=[...offers].sort((a,b)=>a.productName.localeCompare(b.productName)||a.unitPrice-b.unitPrice||a.supplierName.localeCompare(b.supplierName))
+  return <Panel title="Supplier-published offers" subtitle="Authenticated Supplier offers for active product SKUs. External quotations below remain separately sourced buyer records.">
+    <div className="p-quotation-fields">
+      <label className="p-form-label">Product / SKU<select value={productSkuId} onChange={e=>changeFilter(()=>setProductSkuId(e.target.value))}><option value="">All offered products</option>{products.map(p=><option key={p.id} value={p.id}>{p.sku} · {p.name}</option>)}</select></label>
+      <label className="p-form-label">Supplier<select value={supplierId} onChange={e=>changeFilter(()=>setSupplierId(e.target.value))}><option value="">All suppliers</option>{suppliers.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
+      <SearchField label="Search supplier offers" placeholder="Supplier, SKU, or product" value={search} onChange={value=>changeFilter(()=>setSearch(value))}/>
+      <label className="p-form-label p-offer-available-filter"><input type="checkbox" checked={availableOnly} onChange={e=>changeFilter(()=>setAvailableOnly(e.target.checked))}/> Available quantity is stated and greater than zero</label>
+    </div>
+    {state==='loading'&&<p role="status">Loading Supplier-authored offers…</p>}
+    {state==='error'&&<div role="alert"><p>{message}. No external quote or demo values were substituted.</p><button type="button" onClick={()=>void load()}>Retry Supplier offers</button></div>}
+    {state==='ready'&&!sorted.length&&<p className="p01-empty" role="status">No active, unexpired Supplier offers match these filters.</p>}
+    {state==='ready'&&sorted.length>0&&<><p className="p-supplier-offers-page-info" role="status">Showing {(page-1)*25+1}–{Math.min(page*25,total)} of {total} offers</p><div className="p-table-wrap p-supplier-offers-table-wrap"><table className="p-table p-supplier-offers-table"><caption className="p01-sr-only">Supplier-authored active product offers, ordered by product and price</caption>
+      <thead><tr><th scope="col">Product / SKU</th><th scope="col">Supplier</th><th scope="col">Price / unit</th><th scope="col">Reported availability</th><th scope="col">Valid until</th><th scope="col">Source</th><th scope="col">Details</th></tr></thead>
+      <tbody>{sorted.map(o=><tr key={o.id}><th scope="row">{o.productName}<small>{o.sku}</small></th><td>{o.supplierName}</td><td>{o.currencyCode} {o.unitPrice.toFixed(2)}<small>per {o.unitName}</small></td><td>{o.availableQuantity==null?'Not stated':`${o.availableQuantity} ${o.unitCode}`}</td><td>{o.validUntilUtc?formatLocalDateTime(o.validUntilUtc):'No expiry'}</td><td><span className="p-source-label">Supplier-published · rev {o.revision}</span></td><td><button type="button" onClick={()=>void openHistory(o)}>Offer history</button></td></tr>)}</tbody>
+    </table></div><nav className="p-supplier-offers-pagination" aria-label="Supplier offer pages"><button type="button" disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/25))}</span><button type="button" disabled={page>=Math.ceil(total/25)} onClick={()=>setPage(value=>value+1)}>Next</button></nav></>}
+    <p className="p-caution">Only identical Admin SKU, LKR currency, and canonical unit values are compared. Supplier availability is not warehouse stock. No supplier is selected automatically.</p>
+    {historyFor&&<Panel title={`Supplier offer history — ${historyFor.sku}`} subtitle={`${historyFor.supplierName} · ${historyFor.productName}`}>
+      {historyMessage&&<div role="alert"><p>{historyMessage}</p><button type="button" onClick={()=>void openHistory(historyFor)}>Retry history</button></div>}
+      {history===null&&!historyMessage&&<p role="status">Loading offer history…</p>}
+      {history?.length===0&&<p className="p01-empty">No offer history is available.</p>}
+      {history&&history.length>0&&<ol className="p-revision-timeline">{history.map(revision=><li key={revision.revision}><h3>Revision {revision.revision} · {revision.status}</h3><p>{revision.currencyCode} {revision.unitPrice.toFixed(2)} per {revision.unitName} · Availability {revision.availableQuantity??'not stated'} · Expiry {revision.validUntilUtc?formatLocalDateTime(revision.validUntilUtc):'none'}</p><small>{revision.actorName} · {formatLocalDateTime(revision.changedAtUtc)}</small></li>)}</ol>}
+    </Panel>}
+  </Panel>
 }
 
 function TextField({ id: suppliedId, label, value, onChange, type = 'text', error, ...inputProps }: {

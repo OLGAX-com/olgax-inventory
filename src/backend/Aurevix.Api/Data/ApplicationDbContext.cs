@@ -24,6 +24,8 @@ public class ApplicationDbContext
     public DbSet<SupplierEvent> SupplierEvents => Set<SupplierEvent>();
     public DbSet<SupplierProposal> SupplierProposals => Set<SupplierProposal>();
     public DbSet<SupplierReturn> SupplierReturns => Set<SupplierReturn>();
+    public DbSet<SupplierOffer> SupplierOffers => Set<SupplierOffer>();
+    public DbSet<SupplierOfferRevision> SupplierOfferRevisions => Set<SupplierOfferRevision>();
     public DbSet<AuthenticationSession> AuthenticationSessions => Set<AuthenticationSession>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<VerificationChallenge> VerificationChallenges => Set<VerificationChallenge>();
@@ -474,7 +476,7 @@ public class ApplicationDbContext
             entity.HasIndex(item => item.NormalizedSku).IsUnique();
             entity.HasIndex(item => item.ProductId).IsUnique().HasFilter("\"VariantId\" IS NULL");
             entity.HasIndex(item => item.VariantId).IsUnique().HasFilter("\"VariantId\" IS NOT NULL");
-            entity.HasOne<Product>().WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.Product).WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<ProductVariant>().WithMany().HasForeignKey(item => new { item.VariantId, item.ProductId })
                 .HasPrincipalKey(item => new { item.Id, item.ProductId }).OnDelete(DeleteBehavior.Cascade);
         });

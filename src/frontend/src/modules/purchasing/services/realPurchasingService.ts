@@ -1,4 +1,4 @@
-import type { BranchDemand, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService } from '../types/domain.ts'
+import type { BranchDemand, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService, SupplierPublishedOfferPage, SupplierPublishedOfferRevision } from '../types/domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -66,6 +66,8 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   getQuotation(id: string): Promise<PurchasingQuotation>
   getQuotationHistory(id: string): Promise<PurchasingQuotationHistory[]>
   saveQuotation(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
+  getSupplierOffers(filters?: { productSkuId?: string; supplierId?: string; search?: string; availableOnly?: boolean; minPrice?: number; maxPrice?: number; page?: number; pageSize?: number }): Promise<SupplierPublishedOfferPage>
+  getSupplierOfferHistory(id: string): Promise<SupplierPublishedOfferRevision[]>
   getPurchasingPreferences(): Promise<PurchasingPreferences>
   savePurchasingPreferences(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
 } {
@@ -90,6 +92,19 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     },
     async getQuotation(id) { return apiAt<PurchasingQuotation>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}`) },
     async getQuotationHistory(id) { return apiAt<PurchasingQuotationHistory[]>(token, '/api/purchasing/quotations', `/${encodeURIComponent(id)}/history`) },
+    async getSupplierOffers(filters = {}) {
+      const query = new URLSearchParams()
+      if (filters.productSkuId) query.set('productSkuId', filters.productSkuId)
+      if (filters.supplierId) query.set('supplierId', filters.supplierId)
+      if (filters.search?.trim()) query.set('search', filters.search.trim())
+      if (filters.availableOnly) query.set('availableOnly', 'true')
+      if (filters.minPrice != null) query.set('minPrice', String(filters.minPrice))
+      if (filters.maxPrice != null) query.set('maxPrice', String(filters.maxPrice))
+      query.set('page', String(filters.page ?? 1))
+      query.set('pageSize', String(filters.pageSize ?? 25))
+      return apiAt<SupplierPublishedOfferPage>(token, '/api/purchasing/supplier-offers', `?${query}`)
+    },
+    async getSupplierOfferHistory(id) { return apiAt<SupplierPublishedOfferRevision[]>(token, '/api/purchasing/supplier-offers', `/${encodeURIComponent(id)}/history`) },
     async getPurchasingPreferences() { return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '') },
     async savePurchasingPreferences(input) {
       return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '', { method: 'PUT', body: JSON.stringify(input) })

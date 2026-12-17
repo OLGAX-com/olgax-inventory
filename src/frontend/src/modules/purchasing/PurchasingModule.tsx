@@ -182,9 +182,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
           ? 'Follow supplier shipments, invoices and warehouse receipts.'
           : 'Monitor supplier dispatches, delivery progress, warehouse receipts and invoices.'}</p>}
       </>}
-      {route.screen !== 'P09' && session.mode === 'demo' && <div className="p01-demo-notice">
-        <strong>DEMO MODE</strong> - Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.
-      </div>}
+      {route.screen !== 'P09' && <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo' ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.' : pilotOnly ? 'P01, P03, P04, P05 and P08 use persisted Drafts; P06 compares authenticated Supplier-published offers and records buyer-entered external quotations; P10 stores Purchasing preferences. Development P04 references remain fictional. Other screens do not use demo data in REAL mode.' : 'Purchasing API integration is unavailable. No mock fallback.'}</div>}
       {route.screen !== 'P09' && session.mode === 'real' && preferencesUnavailable && route.screen !== 'P10Settings' && <div className="p-storage-warning" role="status">Purchasing preferences could not be loaded. Current screen defaults are in use; open Settings to retry. No demo data was used.</div>}
       {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {needsWorkspace && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}

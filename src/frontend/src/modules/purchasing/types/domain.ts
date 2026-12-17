@@ -53,6 +53,18 @@ export type PurchasingQuotationHistory = Omit<PurchasingQuotation, 'id' | 'refer
   changedByUsername: string
   changedAtUtc: string
 }
+export type SupplierPublishedOffer = {
+  id: string; supplierId: string; supplierName: string; productSkuId: string; sku: string; productName: string
+  unitId: string; unitCode: string; unitName: string; currencyCode: 'LKR'; unitPrice: number
+  availableQuantity: number | null; validUntilUtc: string | null; status: 'Active' | 'Withdrawn'; isExpired: boolean
+  version: number; revision: number; createdAtUtc: string; updatedAtUtc: string
+}
+export type SupplierPublishedOfferRevision = {
+  revision: number; productSkuId: string; sku: string; productName: string; unitName: string
+  currencyCode: 'LKR'; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null
+  status: 'Active' | 'Withdrawn'; actorId: string; actorName: string; changedAtUtc: string
+}
+export type SupplierPublishedOfferPage = { items: SupplierPublishedOffer[]; page: number; pageSize: number; total: number }
 export type PurchasingPreferences = {
   defaultScreen: 'P01' | 'P03' | 'P06' | 'P08'
   displayDensity: 'comfortable' | 'compact'
@@ -102,6 +114,8 @@ export interface PurchasingWorkspaceService {
   getQuotation?(id: string): Promise<PurchasingQuotation>
   getQuotationHistory?(id: string): Promise<PurchasingQuotationHistory[]>
   saveQuotation?(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
+  getSupplierOffers?(filters?: { productSkuId?: string; supplierId?: string; search?: string; availableOnly?: boolean; minPrice?: number; maxPrice?: number; page?: number; pageSize?: number }): Promise<SupplierPublishedOfferPage>
+  getSupplierOfferHistory?(id: string): Promise<SupplierPublishedOfferRevision[]>
   getPurchasingPreferences?(): Promise<PurchasingPreferences>
   savePurchasingPreferences?(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
   getWarehouseReceipts?(): Promise<PurchasingWarehouseReceipt[]>
