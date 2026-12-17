@@ -85,7 +85,9 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         var peerByConversation = peers.ToDictionary(item => item.ConversationId);
         var unreadByConversation = unread.ToDictionary(item => item.ConversationId, item => item.Count);
         var previewByConversation = latest.ToDictionary(item => item.ConversationId, item => item.Body);
-        return participantRows.Select(item =>
+        // A retained direct thread can outlive its peer participant. Do not let
+        // that incomplete thread prevent this user from loading valid chats.
+        return participantRows.Where(item => peerByConversation.ContainsKey(item.ConversationId)).Select(item =>
         {
             var peer = peerByConversation[item.ConversationId];
             return new SharedChatConversationDto(item.ConversationId, peer.UserName!, peer.UserName!,

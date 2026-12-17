@@ -11,6 +11,7 @@ using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Shared.Chat.Contracts;
+using Aurevix.Api.Shared.Chat.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,13 +21,62 @@ namespace Aurevix.Api.Tests;
 
 public sealed class PrivateChatTests
 {
+    [Fact]
+    public async Task Incomplete_direct_thread_does_not_break_valid_conversations_or_delete_history()
+    {
+        using var factory = new AuthenticationFactory();
+        var admin = await CreateUserAsync(factory, "chat-orphan-admin", "Admin");
+        var supplier = await CreateUserAsync(factory, "chat-orphan-peer", "Supplier");
+        using var client = await LoginClientAsync(factory, admin);
+        using var started = await client.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = supplier.UserName! });
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        var valid = (await started.Content.ReadFromJsonAsync<SharedChatConversationDto>())!;
+        var incompleteId = Guid.NewGuid();
+        await factory.MutateAsync(async (database, _) =>
+        {
+            database.ChatConversations.Add(new ChatConversation
+            {
+                Id = incompleteId, DirectConversationKey = Guid.NewGuid().ToString("N"),
+                Participants = [new ChatParticipant { UserId = admin.Id }],
+                Messages = [new ChatMessage { Id = Guid.NewGuid(), SenderUserId = admin.Id,
+                    Sequence = 1, Body = "Isolated retained history", ClientMessageId = Guid.NewGuid() }]
+            });
+            await database.SaveChangesAsync();
+        });
+        var listed = await client.GetFromJsonAsync<SharedChatConversationDto[]>("/api/chat/conversations");
+        Assert.Equal(valid.Id, Assert.Single(listed!).Id);
+        using var sent = await client.PostAsJsonAsync($"/api/chat/conversations/{valid.Id}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "Valid conversation still works" });
+        Assert.Equal(HttpStatusCode.Created, sent.StatusCode);
+        await using var verify = new ApplicationDbContext(factory.DatabaseOptions);
+        Assert.True(await verify.ChatConversations.AnyAsync(item => item.Id == incompleteId));
+        Assert.True(await verify.ChatMessages.AnyAsync(item => item.ConversationId == incompleteId));
+        Assert.Equal(1, await verify.ChatParticipants.CountAsync(item => item.ConversationId == incompleteId));
+    }
+
     [ChatBrowserFact]
     public async Task Admin_and_supplier_exchange_persisted_messages_in_separate_browser_sessions()
+        => await VerifyBrowserExchangeAsync(postgres: true);
+
+    [SqliteChatBrowserFact]
+    public async Task SQLite_Admin_with_incomplete_thread_and_supplier_exchange_messages_in_browsers()
+        => await VerifyBrowserExchangeAsync(postgres: false);
+
+    private static async Task VerifyBrowserExchangeAsync(bool postgres)
     {
-        using var factory = new AuthenticationFactory(postgres: true);
+        using var factory = new AuthenticationFactory(postgres: postgres);
         factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         var sender = await CreateUserAsync(factory, "browser.admin", "Admin");
         var recipient = await CreateUserAsync(factory, "browser.supplier", "Supplier");
+        await factory.MutateAsync(async (database, _) =>
+        {
+            database.ChatConversations.Add(new ChatConversation {
+                Id = Guid.NewGuid(), DirectConversationKey = Guid.NewGuid().ToString("N"),
+                Participants = [new ChatParticipant { UserId = sender.Id }]
+            });
+            await database.SaveChangesAsync();
+        });
         var addresses = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
         var start = new ProcessStartInfo("node")
         {
@@ -605,5 +655,14 @@ public sealed class ChatBrowserFactAttribute : FactAttribute
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUREVIX_TEST_POSTGRES_CONNECTION")) ||
             string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUREVIX_CHAT_BROWSER_DIRECTORY")))
             Skip = "Set the disposable PostgreSQL connection and built REAL frontend directory to run chat browser verification.";
+    }
+}
+
+public sealed class SqliteChatBrowserFactAttribute : FactAttribute
+{
+    public SqliteChatBrowserFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AUREVIX_CHAT_BROWSER_DIRECTORY")))
+            Skip = "Set the built REAL frontend directory to run isolated SQLite chat browser verification.";
     }
 }
