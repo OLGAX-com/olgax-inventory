@@ -262,6 +262,79 @@ const initialProfile: WarehouseManagerProfile = {
 }
 
 const initialProducts: WarehouseProduct[] = [
+  // Zone A · Fruits & Vegetables
+  {
+    sku: 'SKU-FV-001',
+    name: 'Fresh Red Tomatoes (1kg Crate)',
+    category: 'Fruits & Veg',
+    zone: 'Zone A · Fruits & Veg',
+    rack: 'Rack 01',
+    bin: 'Bin A01',
+    stock: 60,
+    reorder: 25,
+    batch: 'FV-101',
+    expiry: '2026-11-24',
+    unitPrice: 'LKR 420',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-APP',
+    name: 'Crisp Royal Gala Apples (Box 5kg)',
+    category: 'Fruits & Veg',
+    zone: 'Zone A · Fruits & Veg',
+    rack: 'Rack 02',
+    bin: 'Bin A02',
+    stock: 8,
+    reorder: 25,
+    batch: 'AP-102',
+    expiry: '2026-11-26',
+    unitPrice: 'LKR 3,200',
+    status: 'Low Stock',
+  },
+  {
+    sku: 'SKU-FV-002',
+    name: 'Ambul Banana Bundles (2kg)',
+    category: 'Fruits & Veg',
+    zone: 'Zone A · Fruits & Veg',
+    rack: 'Rack 03',
+    bin: 'Bin A03',
+    stock: 42,
+    reorder: 20,
+    batch: 'FV-108',
+    expiry: '2026-11-23',
+    unitPrice: 'LKR 380',
+    status: 'In Stock',
+  },
+  // Zone B · Meat & Seafood
+  {
+    sku: 'SKU-CHK',
+    name: 'Freezer Fresh Whole Chicken 1kg',
+    category: 'Meat & Seafood',
+    zone: 'Zone B · Meat & Seafood',
+    rack: 'Rack 01',
+    bin: 'Bin B01',
+    stock: 65,
+    reorder: 40,
+    batch: 'CH-331',
+    expiry: '2026-11-29',
+    unitPrice: 'LKR 1,150',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-MS-002',
+    name: 'Fresh Yellowfin Tuna Cuts 500g',
+    category: 'Meat & Seafood',
+    zone: 'Zone B · Meat & Seafood',
+    rack: 'Rack 02',
+    bin: 'Bin B02',
+    stock: 30,
+    reorder: 20,
+    batch: 'MS-204',
+    expiry: '2026-11-25',
+    unitPrice: 'LKR 1,350',
+    status: 'In Stock',
+  },
+  // Zone C · Grocery & Dry Products
   {
     sku: 'SKU-R25',
     name: 'Keeri Samba Rice 5kg',
@@ -275,20 +348,6 @@ const initialProducts: WarehouseProduct[] = [
     expiry: '2027-02-28',
     unitPrice: 'LKR 1,450',
     status: 'In Stock',
-  },
-  {
-    sku: 'SKU-M01',
-    name: 'Rich Life Fresh Milk 1L',
-    category: 'Dairy & Chilled',
-    zone: 'Zone D · Dairy & Chilled',
-    rack: 'Rack 02',
-    bin: 'Bin D01',
-    stock: 24,
-    reorder: 60,
-    batch: 'M-2710',
-    expiry: '2026-11-28',
-    unitPrice: 'LKR 390',
-    status: 'Low Stock',
   },
   {
     sku: 'SKU-SUG',
@@ -305,20 +364,6 @@ const initialProducts: WarehouseProduct[] = [
     status: 'Low Stock',
   },
   {
-    sku: 'SKU-TEA',
-    name: 'Zesta Premium BOPF Tea 200g',
-    category: 'Beverages',
-    zone: 'Zone G · Beverages',
-    rack: 'Rack 03',
-    bin: 'Bin G01',
-    stock: 94,
-    reorder: 40,
-    batch: 'T-992',
-    expiry: '2027-10-12',
-    unitPrice: 'LKR 460',
-    status: 'In Stock',
-  },
-  {
     sku: 'SKU-FLR',
     name: 'Prima Superior Wheat Flour 1kg',
     category: 'Baking & Flour',
@@ -331,20 +376,6 @@ const initialProducts: WarehouseProduct[] = [
     expiry: '2026-12-10',
     unitPrice: 'LKR 230',
     status: 'Low Stock',
-  },
-  {
-    sku: 'SKU-EGG',
-    name: 'Fresh Farm Brown Eggs (10-pack)',
-    category: 'Dairy & Chilled',
-    zone: 'Zone D · Dairy & Chilled',
-    rack: 'Rack 04',
-    bin: 'Bin D03',
-    stock: 0,
-    reorder: 30,
-    batch: 'EG-081',
-    expiry: '2026-11-25',
-    unitPrice: 'LKR 480',
-    status: 'Out of Stock',
   },
   {
     sku: 'SKU-OIL',
@@ -361,59 +392,17 @@ const initialProducts: WarehouseProduct[] = [
     status: 'In Stock',
   },
   {
-    sku: 'SKU-CHK',
-    name: 'Freezer Fresh Whole Chicken 1kg',
-    category: 'Meat & Seafood',
-    zone: 'Zone B · Meat & Seafood',
-    rack: 'Chiller B1',
-    bin: 'Bin B04',
-    stock: 65,
+    sku: 'SKU-GR-005',
+    name: 'Mysuru Red Lentils (Dhal) 1kg',
+    category: 'Grains & Staples',
+    zone: 'Zone C · Grocery & Dry',
+    rack: 'Rack 06',
+    bin: 'Bin C06',
+    stock: 95,
     reorder: 40,
-    batch: 'CH-331',
-    expiry: '2026-11-29',
-    unitPrice: 'LKR 1,150',
-    status: 'In Stock',
-  },
-  {
-    sku: 'SKU-APP',
-    name: 'Crisp Royal Gala Apples (Box 5kg)',
-    category: 'Fruits & Veg',
-    zone: 'Zone A · Fruits & Veg',
-    rack: 'Cooler A2',
-    bin: 'Bin A01',
-    stock: 8,
-    reorder: 25,
-    batch: 'AP-102',
-    expiry: '2026-11-26',
-    unitPrice: 'LKR 3,200',
-    status: 'Low Stock',
-  },
-  {
-    sku: 'SKU-DET',
-    name: 'Sunlight Detergent Powder 1kg',
-    category: 'Household',
-    zone: 'Zone I · Household',
-    rack: 'Rack 04',
-    bin: 'Bin I02',
-    stock: 210,
-    reorder: 80,
-    batch: 'DT-882',
-    expiry: '2028-01-01',
-    unitPrice: 'LKR 420',
-    status: 'In Stock',
-  },
-  {
-    sku: 'SKU-FSH',
-    name: 'Ocean Fresh Sailfish Slices 500g',
-    category: 'Meat & Seafood',
-    zone: 'Zone E · Frozen',
-    rack: 'Freezer E1',
-    bin: 'Bin E02',
-    stock: 35,
-    reorder: 30,
-    batch: 'SF-204',
-    expiry: '2027-01-14',
-    unitPrice: 'LKR 1,400',
+    batch: 'GR-615',
+    expiry: '2027-06-20',
+    unitPrice: 'LKR 340',
     status: 'In Stock',
   },
   {
@@ -429,6 +418,237 @@ const initialProducts: WarehouseProduct[] = [
     expiry: '2027-04-10',
     unitPrice: 'LKR 180',
     status: 'Out of Stock',
+  },
+  // Zone D · Dairy & Chilled Products
+  {
+    sku: 'SKU-M01',
+    name: 'Rich Life Fresh Milk 1L',
+    category: 'Dairy & Chilled',
+    zone: 'Zone D · Dairy & Chilled',
+    rack: 'Rack 02',
+    bin: 'Bin D01',
+    stock: 24,
+    reorder: 60,
+    batch: 'M-2710',
+    expiry: '2026-11-28',
+    unitPrice: 'LKR 390',
+    status: 'Low Stock',
+  },
+  {
+    sku: 'SKU-DC-002',
+    name: 'Highland Salted Butter 200g',
+    category: 'Dairy & Chilled',
+    zone: 'Zone D · Dairy & Chilled',
+    rack: 'Rack 01',
+    bin: 'Bin D02',
+    stock: 52,
+    reorder: 25,
+    batch: 'BT-409',
+    expiry: '2027-01-20',
+    unitPrice: 'LKR 980',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-DC-003',
+    name: 'Kotmale Set Yoghurt 90g (6-Pack)',
+    category: 'Dairy & Chilled',
+    zone: 'Zone D · Dairy & Chilled',
+    rack: 'Rack 03',
+    bin: 'Bin D04',
+    stock: 74,
+    reorder: 30,
+    batch: 'YG-221',
+    expiry: '2026-12-04',
+    unitPrice: 'LKR 540',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-EGG',
+    name: 'Fresh Farm Brown Eggs (10-pack)',
+    category: 'Dairy & Chilled',
+    zone: 'Zone D · Dairy & Chilled',
+    rack: 'Rack 04',
+    bin: 'Bin D03',
+    stock: 0,
+    reorder: 30,
+    batch: 'EG-081',
+    expiry: '2026-11-25',
+    unitPrice: 'LKR 480',
+    status: 'Out of Stock',
+  },
+  // Zone E · Frozen Products
+  {
+    sku: 'SKU-FSH',
+    name: 'Ocean Fresh Sailfish Slices 500g',
+    category: 'Meat & Seafood',
+    zone: 'Zone E · Frozen',
+    rack: 'Rack 01',
+    bin: 'Bin E02',
+    stock: 35,
+    reorder: 30,
+    batch: 'SF-204',
+    expiry: '2027-01-14',
+    unitPrice: 'LKR 1,400',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-FZ-002',
+    name: 'Elephant House Vanilla Ice Cream 1L',
+    category: 'Frozen Desserts',
+    zone: 'Zone E · Frozen',
+    rack: 'Rack 02',
+    bin: 'Bin E03',
+    stock: 48,
+    reorder: 20,
+    batch: 'IC-512',
+    expiry: '2027-05-10',
+    unitPrice: 'LKR 850',
+    status: 'In Stock',
+  },
+  // Zone F · Bakery & Prepared Food
+  {
+    sku: 'SKU-BK-001',
+    name: 'Whole Wheat Sandwich Loaf 450g',
+    category: 'Bakery & Prepared Food',
+    zone: 'Zone F · Bakery & Prepared Food',
+    rack: 'Rack 01',
+    bin: 'Bin F01',
+    stock: 28,
+    reorder: 15,
+    batch: 'BK-114',
+    expiry: '2026-11-22',
+    unitPrice: 'LKR 320',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-BK-002',
+    name: 'Roast Chicken Kottu Meal Pack 400g',
+    category: 'Bakery & Prepared Food',
+    zone: 'Zone F · Bakery & Prepared Food',
+    rack: 'Rack 02',
+    bin: 'Bin F02',
+    stock: 19,
+    reorder: 15,
+    batch: 'BK-119',
+    expiry: '2026-11-21',
+    unitPrice: 'LKR 790',
+    status: 'In Stock',
+  },
+  // Zone G · Beverages
+  {
+    sku: 'SKU-TEA',
+    name: 'Zesta Premium BOPF Tea 200g',
+    category: 'Beverages',
+    zone: 'Zone G · Beverages',
+    rack: 'Rack 03',
+    bin: 'Bin G01',
+    stock: 94,
+    reorder: 40,
+    batch: 'T-992',
+    expiry: '2027-10-12',
+    unitPrice: 'LKR 460',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-BV-002',
+    name: 'Milo Activ-Go UHT Pack 180ml (12s)',
+    category: 'Beverages',
+    zone: 'Zone G · Beverages',
+    rack: 'Rack 01',
+    bin: 'Bin G02',
+    stock: 110,
+    reorder: 40,
+    batch: 'BV-309',
+    expiry: '2027-07-18',
+    unitPrice: 'LKR 1,320',
+    status: 'In Stock',
+  },
+  // Zone H · Personal Care & Health
+  {
+    sku: 'SKU-MD-003',
+    name: 'Panadol Paracetamol 500mg (Box)',
+    category: 'Personal Care & Health',
+    zone: 'Zone H · Personal Care & Health',
+    rack: 'Rack 01',
+    bin: 'Bin H04',
+    stock: 120,
+    reorder: 40,
+    batch: 'MD-704',
+    expiry: '2028-02-01',
+    unitPrice: 'LKR 620',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-PC-002',
+    name: 'Signal Herbal Toothpaste 160g',
+    category: 'Personal Care & Health',
+    zone: 'Zone H · Personal Care & Health',
+    rack: 'Rack 02',
+    bin: 'Bin H02',
+    stock: 86,
+    reorder: 35,
+    batch: 'PC-418',
+    expiry: '2028-04-15',
+    unitPrice: 'LKR 340',
+    status: 'In Stock',
+  },
+  // Zone I · Household Products
+  {
+    sku: 'SKU-DET',
+    name: 'Sunlight Detergent Powder 1kg',
+    category: 'Household',
+    zone: 'Zone I · Household',
+    rack: 'Rack 04',
+    bin: 'Bin I02',
+    stock: 210,
+    reorder: 80,
+    batch: 'DT-882',
+    expiry: '2028-01-01',
+    unitPrice: 'LKR 420',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-OG-008',
+    name: 'Flora Quilted Paper Towels (2-Roll)',
+    category: 'Household',
+    zone: 'Zone I · Household',
+    rack: 'Rack 02',
+    bin: 'Bin I03',
+    stock: 48,
+    reorder: 30,
+    batch: 'HH-212',
+    expiry: '2028-06-30',
+    unitPrice: 'LKR 590',
+    status: 'In Stock',
+  },
+  // Zone J · Other Products
+  {
+    sku: 'SKU-OP-001',
+    name: 'Heavy-Duty Storage Crates 40L',
+    category: 'Other Products',
+    zone: 'Zone J · Other Products',
+    rack: 'Rack 01',
+    bin: 'Bin J01',
+    stock: 20,
+    reorder: 10,
+    batch: 'OP-105',
+    expiry: '2029-12-31',
+    unitPrice: 'LKR 1,850',
+    status: 'In Stock',
+  },
+  {
+    sku: 'SKU-OP-002',
+    name: 'Energizer AA Alkaline Batteries (4-Pack)',
+    category: 'Other Products',
+    zone: 'Zone J · Other Products',
+    rack: 'Rack 02',
+    bin: 'Bin J02',
+    stock: 64,
+    reorder: 25,
+    batch: 'OP-219',
+    expiry: '2029-09-01',
+    unitPrice: 'LKR 780',
+    status: 'In Stock',
   },
 ]
 
@@ -1302,6 +1522,7 @@ export type WarehouseStore = {
   // Actions
   refreshWarehouse: () => Promise<void>
   initializeZones: () => Promise<void>
+  initializeLocationCatalog: () => Promise<void>
   addShelfLocation: (input: CreateShelfLocationInput) => Promise<void>
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
@@ -1339,19 +1560,51 @@ export type WarehouseStore = {
 
 
 const initialShelfRows: WarehouseShelfRow[] = [
-  { id: 'A-R01-S03', locationCode: 'A-R01-S03', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', bin: 'Bin A01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Royal Gala Apples · 45 kg', sku: 'SKU-APP', status: 'Occupied', staff: 'Nuwan Kumara' },
-  { id: 'A-R03-S02', locationCode: 'A-R03-S02', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', bin: 'Bin A03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
-  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B04', product: 'Chicken Breast · 40 kg', sku: 'SKU-CHK', status: 'Occupied', staff: 'Samantha Fernando' },
-  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B05', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
-  { id: 'C-R04-S05', locationCode: 'C-R04-S05', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', bin: 'Bin C05', product: 'Keeri Samba Rice 5kg · 90 bags', sku: 'SKU-R25', status: 'Occupied', staff: 'Amali Fernando' },
-  { id: 'D-R02-S01', locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '02', shelf: '01', bin: 'Bin D01', product: 'Rich Life Fresh Milk 1L · 24 units', sku: 'SKU-M01', status: 'Occupied', staff: 'Kapila Gamage' },
-  { id: 'E-R01-S02', locationCode: 'E-R01-S02', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '01', shelf: '02', bin: 'Bin E02', product: 'Ocean Fresh Sailfish · 35 packs', sku: 'SKU-FSH', status: 'Occupied', staff: 'Sunil Fernando' },
-  { id: 'F-R01-S01', locationCode: 'F-R01-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '01', shelf: '01', bin: 'Bin F01', product: 'Artisan Whole Wheat Bread · 28 loaves', sku: 'SKU-BK01', status: 'Occupied', staff: 'Mahesh Bandara' },
-  { id: 'G-R03-S01', locationCode: 'G-R03-S01', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '03', shelf: '01', bin: 'Bin G01', product: 'Zesta Premium Tea 200g · 94 packs', sku: 'SKU-TEA', status: 'Occupied', staff: 'Pradeep Ratnayake' },
-  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
-  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I02', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
-  { id: 'J-R01-S01', locationCode: 'J-R01-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '01', shelf: '01', bin: 'Bin J01', product: 'Heavy-Duty Storage Crates · 20 units', sku: 'SKU-OP01', status: 'Occupied', staff: 'Chaminda Perera' },
+  // Zone A · Fruits & Vegetables (4 total: 3 occupied, 1 available)
+  { id: 'A-R01-S01', locationCode: 'A-R01-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '01', bin: 'Bin A01', product: 'Fresh Red Tomatoes (1kg Crate) · 60 units', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Kapila Gamage' },
+  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Crisp Royal Gala Apples (Box 5kg) · 8 boxes', sku: 'SKU-APP', status: 'Occupied', staff: 'Nuwan Kumara' },
+  { id: 'A-R03-S01', locationCode: 'A-R03-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '01', bin: 'Bin A03', product: 'Ambul Banana Bundles (2kg) · 42 bundles', sku: 'SKU-FV-002', status: 'Occupied', staff: 'Kapila Gamage' },
+  { id: 'A-R04-S01', locationCode: 'A-R04-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '04', shelf: '01', bin: 'Bin A04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nuwan Kumara' },
+  // Zone B · Meat & Seafood (3 total: 2 occupied, 1 available)
+  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B01', product: 'Freezer Fresh Whole Chicken 1kg · 65 packs', sku: 'SKU-CHK', status: 'Occupied', staff: 'Samantha Fernando' },
+  { id: 'B-R02-S01', locationCode: 'B-R02-S01', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '01', bin: 'Bin B02', product: 'Fresh Yellowfin Tuna Cuts 500g · 30 packs', sku: 'SKU-MS-002', status: 'Occupied', staff: 'Nimal Perera' },
+  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Samantha Fernando' },
+  // Zone C · Grocery & Dry Products (6 total: 5 occupied, 1 available)
+  { id: 'C-R04-S02', locationCode: 'C-R04-S02', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '02', bin: 'Bin C02', product: 'Keeri Samba Rice 5kg · 280 bags', sku: 'SKU-R25', status: 'Occupied', staff: 'Roshan Silva' },
+  { id: 'C-R01-S02', locationCode: 'C-R01-S02', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '01', shelf: '02', bin: 'Bin C05', product: 'White Sugar 1kg Pack · 18 packs', sku: 'SKU-SUG', status: 'Occupied', staff: 'Dileep Madushan' },
+  { id: 'C-R05-S01', locationCode: 'C-R05-S01', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '05', shelf: '01', bin: 'Bin C08', product: 'Prima Superior Wheat Flour 1kg · 12 packs', sku: 'SKU-FLR', status: 'Occupied', staff: 'Roshan Silva' },
+  { id: 'C-R02-S03', locationCode: 'C-R02-S03', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '02', shelf: '03', bin: 'Bin C03', product: 'Fortune Cooking Oil 1L Bottle · 145 bottles', sku: 'SKU-OIL', status: 'Occupied', staff: 'Dileep Madushan' },
+  { id: 'C-R06-S01', locationCode: 'C-R06-S01', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '06', shelf: '01', bin: 'Bin C06', product: 'Mysuru Red Lentils (Dhal) 1kg · 95 packs', sku: 'SKU-GR-005', status: 'Occupied', staff: 'Roshan Silva' },
+  { id: 'C-R07-S11', locationCode: 'C-R07-S11', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '07', shelf: '11', bin: 'Bin C11', product: 'No stock assigned', sku: 'SKU-BCT · 0 stock', status: 'Available', staff: 'Dileep Madushan' },
+  // Zone D · Dairy & Chilled Products (4 total: 3 occupied, 1 available)
+  { id: 'D-R02-S01', locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '02', shelf: '01', bin: 'Bin D01', product: 'Rich Life Fresh Milk 1L · 24 cartons', sku: 'SKU-M01', status: 'Occupied', staff: 'Kapila Gamage' },
+  { id: 'D-R01-S02', locationCode: 'D-R01-S02', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '01', shelf: '02', bin: 'Bin D02', product: 'Highland Salted Butter 200g · 52 packs', sku: 'SKU-DC-002', status: 'Occupied', staff: 'Kapila Gamage' },
+  { id: 'D-R03-S01', locationCode: 'D-R03-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '03', shelf: '01', bin: 'Bin D04', product: 'Kotmale Set Yoghurt 90g (6-Pack) · 74 packs', sku: 'SKU-DC-003', status: 'Occupied', staff: 'Kasun Silva' },
+  { id: 'D-R04-S03', locationCode: 'D-R04-S03', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '04', shelf: '03', bin: 'Bin D03', product: 'No stock assigned', sku: 'SKU-EGG · 0 stock', status: 'Available', staff: 'Kapila Gamage' },
+  // Zone E · Frozen Products (3 total: 2 occupied, 1 available)
+  { id: 'E-R01-S02', locationCode: 'E-R01-S02', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '01', shelf: '02', bin: 'Bin E02', product: 'Ocean Fresh Sailfish Slices 500g · 35 packs', sku: 'SKU-FSH', status: 'Occupied', staff: 'Sunil Fernando' },
+  { id: 'E-R02-S01', locationCode: 'E-R02-S01', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '02', shelf: '01', bin: 'Bin E03', product: 'Elephant House Vanilla Ice Cream 1L · 48 tubs', sku: 'SKU-FZ-002', status: 'Occupied', staff: 'Sunil Fernando' },
+  { id: 'E-R03-S01', locationCode: 'E-R03-S01', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '03', shelf: '01', bin: 'Bin E04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Sunil Fernando' },
+  // Zone F · Bakery & Prepared Food (3 total: 2 occupied, 1 available)
+  { id: 'F-R01-S01', locationCode: 'F-R01-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '01', shelf: '01', bin: 'Bin F01', product: 'Whole Wheat Sandwich Loaf 450g · 28 loaves', sku: 'SKU-BK-001', status: 'Occupied', staff: 'Mahesh Bandara' },
+  { id: 'F-R02-S01', locationCode: 'F-R02-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '02', shelf: '01', bin: 'Bin F02', product: 'Roast Chicken Kottu Meal Pack 400g · 19 packs', sku: 'SKU-BK-002', status: 'Occupied', staff: 'Mahesh Bandara' },
+  { id: 'F-R03-S01', locationCode: 'F-R03-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '03', shelf: '01', bin: 'Bin F03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Mahesh Bandara' },
+  // Zone G · Beverages (3 total: 2 occupied, 1 available)
+  { id: 'G-R03-S01', locationCode: 'G-R03-S01', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '03', shelf: '01', bin: 'Bin G01', product: 'Zesta Premium BOPF Tea 200g · 94 packs', sku: 'SKU-TEA', status: 'Occupied', staff: 'Pradeep Ratnayake' },
+  { id: 'G-R01-S02', locationCode: 'G-R01-S02', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '01', shelf: '02', bin: 'Bin G02', product: 'Milo Activ-Go UHT Pack 180ml (12s) · 110 packs', sku: 'SKU-BV-002', status: 'Occupied', staff: 'Pradeep Ratnayake' },
+  { id: 'G-R02-S02', locationCode: 'G-R02-S02', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '02', shelf: '02', bin: 'Bin G03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Pradeep Ratnayake' },
+  // Zone H · Personal Care & Health (3 total: 2 occupied, 1 available)
+  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Panadol Paracetamol 500mg (Box) · 120 boxes', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
+  { id: 'H-R02-S01', locationCode: 'H-R02-S01', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '02', shelf: '01', bin: 'Bin H02', product: 'Signal Herbal Toothpaste 160g · 86 tubes', sku: 'SKU-PC-002', status: 'Occupied', staff: 'Dilini Jayasuriya' },
+  { id: 'H-R03-S01', locationCode: 'H-R03-S01', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '03', shelf: '01', bin: 'Bin H03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Dilini Jayasuriya' },
+  // Zone I · Household Products (3 total: 2 occupied, 1 available)
+  { id: 'I-R04-S02', locationCode: 'I-R04-S02', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '04', shelf: '02', bin: 'Bin I02', product: 'Sunlight Detergent Powder 1kg · 210 packs', sku: 'SKU-DET', status: 'Occupied', staff: 'Ruwan de Silva' },
+  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I03', product: 'Flora Quilted Paper Towels (2-Roll) · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
+  { id: 'I-R03-S01', locationCode: 'I-R03-S01', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '03', shelf: '01', bin: 'Bin I04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Ruwan de Silva' },
+  // Zone J · Other Products (3 total: 2 occupied, 1 available)
+  { id: 'J-R01-S01', locationCode: 'J-R01-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '01', shelf: '01', bin: 'Bin J01', product: 'Heavy-Duty Storage Crates 40L · 20 units', sku: 'SKU-OP-001', status: 'Occupied', staff: 'Chaminda Perera' },
+  { id: 'J-R02-S01', locationCode: 'J-R02-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '02', shelf: '01', bin: 'Bin J02', product: 'Energizer AA Alkaline Batteries (4-Pack) · 64 packs', sku: 'SKU-OP-002', status: 'Occupied', staff: 'Chaminda Perera' },
+  { id: 'J-R03-S01', locationCode: 'J-R03-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '03', shelf: '01', bin: 'Bin J03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Chaminda Perera' },
 ]
 
 export function WarehouseProvider({
@@ -1361,7 +1614,7 @@ export function WarehouseProvider({
   username?: string
   children: ReactNode
 }) {
-  const prefix = `aurevix-wm-v2-${username}-`
+  const prefix = `aurevix-wm-v3-${username}-`
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
   const [profile, setProfile] = useState<WarehouseManagerProfile>(() => loadStorage(prefix + 'profile', initialProfile))
@@ -1432,13 +1685,32 @@ export function WarehouseProvider({
     [notifications]
   )
 
+  const computedZones = useMemo(
+    () =>
+      zones.map((zone) => {
+        const zoneShelves = shelfLocations.filter(
+          (s) => s.zoneCode === zone.code || s.zoneName === zone.name
+        )
+        const totalShelves = zoneShelves.length
+        const occupiedShelves = zoneShelves.filter((s) => s.status === 'Occupied').length
+        const availableShelves = zoneShelves.filter((s) => s.status === 'Available').length
+        return {
+          ...zone,
+          totalShelves,
+          occupiedShelves,
+          availableShelves,
+        }
+      }),
+    [zones, shelfLocations]
+  )
+
   const value = useMemo<WarehouseStore>(
     () => ({
       profile,
       products,
       requests,
       adjustments,
-      zones,
+      zones: computedZones,
       exceptions,
       sopScorecards,
       sopDeductions,
@@ -1463,6 +1735,7 @@ export function WarehouseProvider({
 
       refreshWarehouse: async () => {},
       initializeZones: async () => {},
+      initializeLocationCatalog: async () => {},
 
       async addShelfLocation(input) {
         const matchedZone = zones.find((z) => z.code === input.zoneCode || z.name.startsWith(input.zoneCode))
@@ -1880,7 +2153,7 @@ export function WarehouseProvider({
       async initializeSopAudit() {},
       async requestSopFollowUp() {},
     }),
-    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]
+    [profile, products, requests, adjustments, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>
