@@ -30,7 +30,7 @@
 .sp-chat-search{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border:1px solid var(--chat-border);border-radius:7px;background:var(--chat-surface);color:var(--chat-muted)}
 .sp-chat-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--chat-text);font-size:14px}
 .sp-chat-help{margin:9px 0;color:var(--chat-muted);font-size:13px}
-.sp-chat-contacts{display:grid;align-content:start;gap:5px;min-height:0;overflow:auto;margin:0 -4px;padding:0 4px}
+.sp-chat-contacts{display:flex;flex-direction:column;flex:1 1 auto;gap:5px;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;margin:0 -4px;padding:0 4px;overscroll-behavior:contain}
 .sp-chat-contacts>button{display:flex;align-items:flex-start;gap:9px;width:100%;min-width:0;padding:9px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--chat-text);text-align:left;cursor:pointer}
 .sp-chat-contacts>button:hover,.sp-chat-contacts>button.is-active{border-color:var(--chat-border);background:var(--chat-surface)}
 .sp-chat-avatar{display:grid;flex:none;width:40px;height:40px;place-items:center;border-radius:50%;background:#e2edff;color:#2563eb;font-size:14px;font-weight:700}
@@ -76,6 +76,10 @@
 .portal-chrome--dark .sp-chat-feedback { background: var(--chat-tint); border-color: var(--chat-border); color: var(--chat-primary); }
 @media(max-width:480px){.sp-chat-page .sp-chat-dialog{padding:16px}.sp-chat-page .sp-chat-recipient{padding-inline:10px}.sp-chat-page .sp-chat-composer{padding-inline:8px}.sp-chat-page .sp-chat-primary{padding-inline:10px}}
 
+/* The chat route uses the viewport rather than legacy dashboard minimum heights. */
+.portal-chrome.p01.p01--private-chat,
+.portal-chrome.p01.p01--private-chat .p01-workspace { min-height: 100dvh; padding-bottom: 0; }
+
 /* One chat content frame for every role. Only chat routes opt in; other workspace
    pages retain their own layout. The screenshot's 1,300px inner width is shared. */
 .portal-chrome :is(.bm-main,.bs-content,.wm-main,.ws-content,.sp-main,.p01-content):has(> .sp-chat-workspace) {
@@ -115,6 +119,7 @@
 .sp-chat-page.sp-chat-page .sp-chat-directory-title { font: 700 17px/1.4 Arial,sans-serif; }
 .sp-chat-page.sp-chat-page .sp-chat-directory-title span { font: 400 13px/1.4 Arial,sans-serif; }
 .sp-chat-page.sp-chat-page .sp-chat-help { margin: 2px 0 5px; font: 400 13px/1.4 Arial,sans-serif; }
+.sp-chat-page .sp-chat-directory > :is(.sp-chat-directory-title,.sp-chat-search,.sp-chat-help) { flex-shrink: 0; }
 .sp-chat-page.sp-chat-page .sp-chat-search input {
   flex: 1; width: 100%; max-width: none; height: auto; padding: 0; margin: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
@@ -132,8 +137,12 @@
 }
 .sp-chat-page.sp-chat-page .sp-chat-primary:hover:not(:disabled) { background: #1d4ed8; }
 .sp-chat-page.sp-chat-page .sp-chat-contacts > button {
-  height: auto; min-height: 64px; width: 100%; max-width: none; margin: 0; padding: 9px;
+  flex: 0 0 auto; height: auto; min-height: 80px; width: 100%; max-width: none; margin: 0; padding: 9px;
   font: 400 14px/1.5 Arial,sans-serif; text-transform: none; box-shadow: none;
+  color: var(--chat-text); background: transparent; border: 1px solid transparent;
+}
+.sp-chat-page.sp-chat-page .sp-chat-contacts > button:is(:hover,.is-active) {
+  color: var(--chat-text); background: var(--chat-surface); border-color: var(--chat-border); filter: none;
 }
 .sp-chat-page.sp-chat-page .sp-chat-bubble {
   min-width: 0; margin: 0; padding: 9px 11px; box-shadow: none; text-align: left;
