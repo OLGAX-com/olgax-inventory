@@ -32,6 +32,13 @@ async function checkPortal(role) {
     role: contact.role, lastMessageSequence: 1, lastMessagePreview: message,
     lastMessageAtUtc: '2026-12-16T10:00:00Z',
   }
+  // Enough rows to force scrolling, including long previews and unread-free peers.
+  const extraConversations = Array.from({ length: 9 }, (_, index) => ({
+    ...conversation, id: `extra-thread-${index}`, contactId: `extra-peer-${index}`,
+    username: `extra-peer-${index}`, displayName: `Extra contact ${index}`,
+    lastMessageAtUtc: '2026-12-15T10:00:00Z',
+    lastMessagePreview: 'Long message preview '.repeat(12), unreadCount: 0,
+  }))
   page.on('pageerror', error => errors.push(error.message))
   try {
     await page.route('**/*', async route => {
@@ -53,7 +60,7 @@ async function checkPortal(role) {
           assert.equal(request.postDataJSON().contactId, contact.username)
           return route.fulfill({ status: 200, json: { ...conversation, unreadCount: 0 } })
         }
-        return route.fulfill({ json: [{ ...conversation, lastMessageSequence: sent ? 2 : 1, lastMessagePreview: cleared ? null : sent || message, clearedThroughSequence: cleared, unreadCount: read ? 0 : 1 }] })
+        return route.fulfill({ json: [{ ...conversation, lastMessageSequence: sent ? 2 : 1, lastMessagePreview: cleared ? null : sent || message, clearedThroughSequence: cleared, unreadCount: read ? 0 : 1 }, ...extraConversations] })
       }
       if (path === '/api/chat/contacts') {
         const requestedRole = new URL(request.url()).searchParams.get('role')
@@ -148,6 +155,23 @@ async function checkPortal(role) {
     assert.equal(sent, 'Test reply')
     assert.equal(await chat.getByText('Message sent.', { exact: true }).count(), 0)
     assert.equal(await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(), 1)
+    // Every preview must remain within its own clickable row, even in a full directory.
+    const checkContactRows = () => chat.locator('.sp-chat-contacts').evaluate(list => {
+      const rows = Array.from(list.querySelectorAll(':scope > button'))
+      const fits = rows.every((row, index) => {
+        const bounds = row.getBoundingClientRect()
+        const copy = row.querySelector('.sp-chat-contact-copy').getBoundingClientRect()
+        const next = rows[index + 1]?.getBoundingClientRect()
+        return copy.top >= bounds.top - 1 && copy.bottom <= bounds.bottom + 1 &&
+          copy.right <= bounds.right + 1 && (!next || bounds.bottom <= next.top + 1)
+      })
+      return { count: rows.length, fits, scrollable: list.scrollHeight > list.clientHeight }
+    })
+    assert.deepEqual(await checkContactRows(), { count: 10, fits: true, scrollable: true })
+    if (role === 'PurchasingManager') {
+      assert.equal(await page.locator('.p-screen-P09 > .p01-eyebrow, .p-screen-P09 > .p01-subtitle').count(), 0)
+      assert.equal(await page.locator('.portal-topbar').isVisible(), true)
+    }
     const appearance = await chat.evaluate(element => {
       const frame = element.closest('.sp-chat-workspace')
       const layout = element.querySelector('.sp-chat-layout')
@@ -180,6 +204,7 @@ async function checkPortal(role) {
       return bounds.left >= 0 && bounds.right <= innerWidth + 1
     })
     assert.equal(fitsViewport, true, 'Chat should fit a mobile viewport')
+    assert.deepEqual(await checkContactRows(), { count: 10, fits: true, scrollable: true })
     assert.deepEqual(errors, [])
     console.log(role + ' navigation, unread count, contact search, history, sending and clear passed')
     return appearance
