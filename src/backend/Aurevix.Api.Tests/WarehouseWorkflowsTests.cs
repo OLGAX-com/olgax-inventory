@@ -24,10 +24,23 @@ public sealed class WarehouseWorkflowsTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await workspace.EnsureBaselineSeededAsync(CancellationToken.None);
             await WarehouseWorkflowSeeder.EnsureSeededAsync(db, CancellationToken.None);
+            // The fictional baseline has insufficient milk and fixed expiry dates.
+            foreach (var item in db.WarehouseStockItems)
+            {
+                item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
+                if (item.Sku == "SKU-M01") item.StockQty = 60;
+            }
+            await db.SaveChangesAsync();
         }
 
         var managerUser = await factory.CreateUserAsync("WarehouseManager");
         var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.WarehouseRelocationTasks.Single(r => r.TaskCode == "REL-201").AssignedStaff = "@" + staffUser.UserName;
+            db.WarehouseSopFindings.Single(f => f.FindingCode == "SOP-F-02").AssignedStaff = "@" + staffUser.UserName;
+            await db.SaveChangesAsync();
+        });
 
         using var managerClient = factory.NewClient();
         using var staffClient = factory.NewClient();
@@ -48,9 +61,13 @@ public sealed class WarehouseWorkflowsTests
         var approveResp = await managerClient.PostAsync("/api/warehouse/requests/BREQ-1048/approve", null);
         Assert.Equal(HttpStatusCode.NoContent, approveResp.StatusCode);
 
-        // Staff confirms picked qty on PKL-1048-01 & relocation REL-201
-        var pickResp = await staffClient.PostAsJsonAsync("/api/warehouse/picking-tasks/PKL-1048-01/confirm-qty",
-            new ConfirmPickedQtyInput { PickedQty = 40 });
+        // EF does not guarantee the order of the request's item collection.
+        var approved = await managerClient.GetFromJsonAsync<WarehouseFullWorkspaceDto>("/api/warehouse/workspace");
+        var rice = Assert.Single(approved!.PickingTasks, item => item.RequestId == "BREQ-1048" && item.Sku == "SKU-R25");
+        (await managerClient.PostAsJsonAsync($"/api/warehouse/picking-tasks/{rice.Id}/assign",
+            new { staffName = "@" + staffUser.UserName })).EnsureSuccessStatusCode();
+        var pickResp = await staffClient.PostAsJsonAsync($"/api/warehouse/picking-tasks/{rice.Id}/confirm-qty",
+            new ConfirmPickedQtyInput { PickedQty = 40, Barcode = rice.Barcode });
         Assert.Equal(HttpStatusCode.NoContent, pickResp.StatusCode);
 
         var relocResp = await staffClient.PostAsync("/api/warehouse/relocations/REL-201/confirm", null);
@@ -90,21 +107,23 @@ public sealed class WarehouseWorkflowsTests
         Assert.True(kpi.DataSourceAvailable);
         Assert.Empty(kpi.MissingSources);
         Assert.NotNull(kpi.OverallScore);
+        Assert.All(kpi.Metrics.Where(m => m.Definition.Code is "dead_stock" or "warehouse_productivity"
+            or "inventory_turnover" or "supplier_ontime"), m => Assert.Null(m.CurrentValue));
 
-        // 5. Phase 4: Manager sends chat message -> Staff sees it in workspace
+        // A seeded slug never authorizes unrelated callers.
         var chatSend = await managerClient.PostAsJsonAsync("/api/warehouse/chat/sahiru-kapila/messages",
             new SendChatMessageInput { Body = "Please prioritize Bin G01 check." });
-        Assert.Equal(HttpStatusCode.NoContent, chatSend.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, chatSend.StatusCode);
 
         var staffWs = await staffClient.GetFromJsonAsync<WarehouseFullWorkspaceDto>("/api/warehouse/workspace");
         Assert.NotNull(staffWs);
         Assert.Equal(beforeRice - 40, staffWs.Overview.Inventory.Single(i => i.Sku == "SKU-R25").StockQty);
-        Assert.Equal("Picked", staffWs.PickingTasks.Single(p => p.Id == "PKL-1048-01").Status);
+        Assert.Equal("Picked", staffWs.PickingTasks.Single(p => p.Id == rice.Id).Status);
         Assert.Equal("Completed", staffWs.RelocationTasks.Single(r => r.Id == "REL-201").Status);
         Assert.Equal("Resolved", staffWs.Exceptions.Single(e => e.Id == createdExc.Id).StaffStatus);
         Assert.Equal("Verified correction", staffWs.SopFindings.Single(f => f.Id == "SOP-F-02").StaffStatus);
-        Assert.Contains(staffWs.Conversations.Single(c => c.Id == "sahiru-kapila").Messages,
-            m => m.Body == "Please prioritize Bin G01 check.");
+        Assert.Empty(staffWs.Conversations);
+        Assert.Empty(mgrWs.Conversations);
 
         // 6. Profile, Preferences & Password Change persistence
         var profileResp = await staffClient.PutAsJsonAsync("/api/warehouse/profile", new UpdateUserProfileInput
@@ -112,7 +131,6 @@ public sealed class WarehouseWorkflowsTests
             FirstName = "Kapila",
             LastName = "Gamage",
             DisplayName = "Kapila G.",
-            Email = "kapila.updated@aurevix.com",
             Phone = "0771234567",
             Address = "No 10, Warehouse Rd",
             City = "Colombo",
@@ -158,10 +176,23 @@ public sealed class WarehouseWorkflowsTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await workspace.EnsureBaselineSeededAsync(CancellationToken.None);
             await WarehouseWorkflowSeeder.EnsureSeededAsync(db, CancellationToken.None);
+            // The fictional baseline has insufficient milk and fixed expiry dates.
+            foreach (var item in db.WarehouseStockItems)
+            {
+                item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
+                if (item.Sku == "SKU-M01") item.StockQty = 60;
+            }
+            await db.SaveChangesAsync();
         }
 
         var managerUser = await factory.CreateUserAsync("WarehouseManager");
         var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.WarehouseRelocationTasks.Single(r => r.TaskCode == "REL-201").AssignedStaff = "@" + staffUser.UserName;
+            db.WarehouseSopFindings.Single(f => f.FindingCode == "SOP-F-02").AssignedStaff = "@" + staffUser.UserName;
+            await db.SaveChangesAsync();
+        });
 
         // 1. Warehouse session restore cookie & revocation
         using var mgrLoginClient = factory.NewClient();
@@ -201,22 +232,22 @@ public sealed class WarehouseWorkflowsTests
         {
             KpiCode = "inventory_accuracy",
             KpiName = "Inventory Accuracy",
-            CurrentTarget = 98.5m,
-            RequestedTarget = 99.0m,
+            CurrentTarget = 99.0m,
+            RequestedTarget = 99.5m,
             Reason = "Adjusted after Q4 cycle count baseline.",
         });
         kpiReqResp.EnsureSuccessStatusCode();
 
         // 5. Replenishment & Inbound Receive updates stock in PostgreSQL
-        var rplResp = await managerClient.PostAsJsonAsync("/api/warehouse/replenishment-requests", new CreateReplenishmentRequestInput
+        var rplResp = await managerClient.PostAsJsonAsync("/api/warehouse/replenishment-requests", new
         {
             Items = "Keeri Samba Rice 5kg",
             Quantities = "50 units",
-            PurchasingOfficer = "Sakith Wijesinghe",
         });
         rplResp.EnsureSuccessStatusCode();
         var rpl = await rplResp.Content.ReadFromJsonAsync<ReplenishmentRequestDto>();
         Assert.NotNull(rpl);
+        Assert.Empty(rpl.To);
 
         var rcvResp = await managerClient.PostAsJsonAsync("/api/warehouse/inbound-orders/receive", new ReceiveInboundGoodsInput
         {
@@ -274,7 +305,13 @@ public sealed class WarehouseWorkflowsTests
         (await managerClient.PostAsync($"/api/warehouse/requests/{syncedReq.Id}/approve", null)).EnsureSuccessStatusCode();
         var afterApprove = await (await managerClient.GetAsync("/api/warehouse/workspace")).Content.ReadFromJsonAsync<WarehouseFullWorkspaceDto>();
         var pkl = Assert.Single(afterApprove!.PickingTasks, p => p.RequestId == syncedReq.Id);
-        (await managerClient.PostAsync($"/api/warehouse/picking-tasks/{pkl.Id}/complete", null)).EnsureSuccessStatusCode();
+        var task = $"/api/warehouse/picking-tasks/{pkl.Id}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await managerClient.PostAsync($"{task}/complete", null)).StatusCode);
+        (await managerClient.PostAsync($"{task}/start", null)).EnsureSuccessStatusCode();
+        (await managerClient.PostAsJsonAsync($"{task}/confirm-qty", new { pickedQty = pkl.ApprovedQty })).EnsureSuccessStatusCode();
+        foreach (var stage in new[] { "verify", "start-packing", "complete-packing", "ready-dispatch", "complete" })
+            (await managerClient.PostAsync($"{task}/{stage}", null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await managerClient.PostAsync($"{task}/complete", null)).StatusCode);
 
         using var verifyScope = factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -301,7 +338,9 @@ public sealed class WarehouseWorkflowsTests
 
         var afterChecklist = await (await staffClient.GetAsync("/api/warehouse/workspace")).Content.ReadFromJsonAsync<WarehouseFullWorkspaceDto>();
         Assert.NotNull(afterChecklist);
-        Assert.Contains(afterChecklist.SupplyAdjustments!, s => s.Requested == "320 units");
+        Assert.Empty(afterChecklist.SupplyAdjustments!);
+        var managerAfter = await managerClient.GetFromJsonAsync<WarehouseFullWorkspaceDto>("/api/warehouse/workspace");
+        Assert.Contains(managerAfter!.SupplyAdjustments!, s => s.Requested == "320 units");
         Assert.False(afterChecklist.SopChecklist!.Single(c => c.Code == "SOP-01").IsChecked);
     }
 

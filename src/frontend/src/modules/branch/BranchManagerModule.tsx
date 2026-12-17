@@ -30,10 +30,10 @@ function DemoBranchManagerModule({ session, theme, onThemeChange, onLogout }: {
   const [page, setPage] = useState<BranchPage>('home')
   const [mobileOpen, setMobileOpen] = useState(false)
   const pageName = branchNavigation.find(item => item.id === page)?.label ?? 'Home'
-  return <BranchDemoProvider><div className={`bm-shell bm-shell--${theme}`}>
+  return <BranchDemoProvider><div className={`portal-chrome portal-chrome--${theme} bm-shell bm-shell--${theme}`}>
     <BranchSidebar activePage={page} onNavigate={setPage} onLogout={onLogout} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)}/>
     <div className="bm-workspace">
-      <BranchHeader username={session.user.username} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout} onNavigate={setPage} onMenuClick={()=>setMobileOpen(true)}/>
+      <BranchHeader username={session.user.username} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout} onNavigate={setPage} mobileOpen={mobileOpen} onMenuClick={()=>setMobileOpen(true)}/>
       <main className="bm-main">
         {page === 'home' ? <HomePage onNavigate={setPage}/>
         : page === 'inventory' ? <InventoryPage/>

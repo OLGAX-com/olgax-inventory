@@ -1,7 +1,12 @@
+import { SharedSidebar } from '../shared/navigation/SharedSidebar'
+import { SharedTopbar } from '../shared/navigation/SharedTopbar'
+import { SharedNotifications } from '../shared/navigation/SharedNotifications'
+import type { PortalIconName } from '../shared/navigation/PortalIcon'
 import { useSupplier } from './services/useSupplier'
 import type { Portal } from './types/portal'
 import { dashboard } from './services/presentation'
-import { LiveAccount, PortalChat } from './pages/LiveAccount'
+import { SharedPrivateChatPage } from '../shared/chat/SharedPrivateChatPage'
+import { LiveAccount } from './pages/LiveAccount'
 import { LiveProposals, LiveHistory, LiveTracking } from './pages/LiveOperations'
 import './styles/supplier-live.css'
 /* AUREVIX_SUPPLIER_REMAINING_FIGMA_V1: six Figma screens; preserve existing Home/Purchase Orders. */
@@ -45,6 +50,11 @@ const navigation: {id: Screen; name: string; icon: string}[] = [
   {id:'profile',name:'Profile',icon:'profile'}, {id:'settings',name:'Settings',icon:'settings'},
 ]
 
+const supplierNavIcons: Record<Screen, PortalIconName> = {
+  home: 'home', orders: 'requests', proposal: 'requests', history: 'history',
+  tracking: 'history', chat: 'chat', profile: 'profile', settings: 'settings',
+}
+
 type Props = {session:Session;theme:Theme;onThemeChange:(t:Theme)=>void;onLogout:()=>void;onExpired?:()=>void;onPasswordChanged?:()=>void}
 
 export function SupplierModule(props: Props) {
@@ -64,7 +74,7 @@ function LiveSupplier(props: Props & {session: RealSession}) {
     onThemeChange={theme => { void portal.profile({theme}).catch(() => undefined) }}/>
 }
 
-function SupplierShell({theme,onThemeChange,onLogout,live}: Props & {live?:Portal}) {
+function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {live?:Portal}) {
   const [screen,setScreen] = useState<Screen>('home')
   const [mobileOpen,setMobileOpen]=useState(false)
   const [search,setSearch]=useState('')
@@ -77,48 +87,39 @@ function SupplierShell({theme,onThemeChange,onLogout,live}: Props & {live?:Porta
     {id:'delivery',title:'Delivery status updated',description:'DEL-202 · Shipment is in transit',label:'DELIVERY UPDATE',icon:'tracking'},
   ])
   const notifications = home ? home.alerts : demoNotifications
-  const [showNotifications,setShowNotifications]=useState(false)
   const [dialog,setDialog]=useState<{title:string;body:string;run?:()=>void;action?:string}|null>(null)
   const go=(next:Screen)=>{setScreen(next);setSearch('');setMobileOpen(false);setNotice('')}
   const pageName=navigation.find(n=>n.id===screen)?.name||'Supplier Portal'
-  return <div className={`sp-shell sp-${theme}`}>
-    <aside className={`sp-sidebar ${mobileOpen?'sp-mobile-open':''}`}>
-      <div className="sp-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX"/><div><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT</small></div></div>
-      <span className="sp-group-label">WORKSPACE</span>
-      <nav aria-label="Supplier navigation">{navigation.map(item=><button type="button" className={`sp-nav ${screen===item.id?'active':''}`} key={item.id} onClick={()=>go(item.id)}><span aria-hidden="true"><SupplierIcon name={item.icon}/></span>{item.name}</button>)}</nav>
-      <div className="sp-sidebar-bottom"><div className="sp-support"><strong>Need Help?</strong><p>Check our documentation or contact support.</p><button type="button" onClick={()=>live ? go('chat') : setDialog({title:'Demo support',body:'Support requests are not connected to a backend in this frontend demo.'})}>Get support</button></div><button type="button" className="sp-logout" onClick={onLogout}><SupplierIcon name="logout"/> Logout</button></div>
-    </aside>
-    {mobileOpen&&<button className="sp-backdrop" aria-label="Close navigation" onClick={()=>setMobileOpen(false)}/>}
+  return <div className={`portal-chrome portal-chrome--${theme} sp-shell sp-${theme}`}>
+    <SharedSidebar role="Supplier" items={navigation.map(item => ({
+      id: item.id, label: item.name, icon: supplierNavIcons[item.id],
+    }))} activePage={screen} onNavigate={go} onLogout={onLogout}
+      mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)}
+      logoutClassName="sp-logout" />
     <div className="sp-workspace">
-      <header className="sp-topbar">
-        <button type="button" className="sp-menu" onClick={()=>setMobileOpen(true)} aria-label="Open navigation">☰</button>
-        <div className="sp-heading"><strong>{live ? profile.company || profile.name : 'LankaTrade Distributors'}</strong><small>Orders, proposals &amp; deliveries</small></div>
-        <label className="sp-global-search"><SupplierIcon name="search" size={18}/><input aria-label="Search supplier workspace" placeholder="Search workspace…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-        <div className="sp-top-actions">
-          <div className="sp-relative">
-            <button className="sp-icon-button" aria-label="Notifications" aria-expanded={showNotifications} title="Notifications" onClick={()=>setShowNotifications(v=>!v)}><SupplierIcon name="bell" size={22}/>{notifications.length>0&&<span className="sp-count">{notifications.length}</span>}</button>
-            {showNotifications&&<div className="sp-popover" role="region" aria-label="Notifications">
-              <div className="sp-notif-top"><h3>Notifications</h3>{notifications.length>0&&<span className="sp-unread">{notifications.length} new</span>}<button type="button" className="sp-notif-close" aria-label="Close notifications" onClick={()=>setShowNotifications(false)}><SupplierIcon name="close" size={17}/></button></div>
-              <div className="sp-notif-eyebrow">{live ? 'RECENT ACTIVITY' : 'RECENT ACTIVITY · SAMPLE DATA'}</div>
-              {notifications.length?notifications.map(n=><div className="sp-notification" key={n.id}>
-                <span className={`sp-notif-symbol sp-notif-${n.id}`}><SupplierIcon name={n.icon} size={24}/></span>
-                <div className="sp-notif-content"><strong>{n.title}</strong><p>{n.description}</p><small className={`sp-notif-label sp-notif-${n.id}`}>{n.label}</small></div>
-                <button type="button" className="sp-notif-delete" aria-label={`Delete ${n.title}`} onClick={()=>live ? void live.save('notifications/'+n.id+'/dismiss', {}) : setNotifications(v=>v.filter(x=>x.id!==n.id))}><SupplierIcon name="trash" size={17}/></button>
-              </div>):<div className="sp-empty-notifs"><SupplierIcon name="bell" size={25}/><strong>All caught up</strong><p>No new notifications</p></div>}
-              <p className="sp-notif-footer">{live ? 'Updates from your supplier account.' : 'Preview notifications.'}</p>
-            </div>}
-          </div>
-          <button type="button" className="sp-icon-button sp-theme-button" aria-label="Toggle theme" title="Toggle light/dark theme" onClick={()=>onThemeChange(theme==='light'?'dark':'light')}><SupplierIcon name={theme==='light'?'sun':'moon'} size={21}/></button>
-          <button className="sp-user" onClick={()=>go('profile')} title="Open profile"><span className="sp-avatar">{live ? profile.name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase() : 'AS'}</span><span><strong>{profile.name}</strong><small>Supplier</small></span></button>
-        </div>
-      </header>
-      <main className="sp-main"><div className="sp-titlebar"><div><p className="sp-breadcrumb">SUPPLIER WORKSPACE&nbsp; / &nbsp;{screen==='home'?'HOME':pageName.toUpperCase()}</p><h1>{screen==='home'? live ? 'Welcome back, '+profile.name+'!' : 'Welcome back, Amaya!':({orders:'Purchase Orders',proposal:'Product Proposals',history:'History & Activity',tracking:'Order Tracking',chat:'Private Chat',profile:'My Profile',settings:'Settings'} as Record<string,string>)[screen]||pageName}</h1><p className="sp-subtitle">{screen==='home'?'Here is your purchase order, proposal and delivery overview.':screen==='orders'?'Track purchasing requests, warehouse supply and product returns in one place.':({proposal:'Introduce new products and offer competitive prices directly to Purchasing Manager.',history:'A read-only record of previous supplier orders, proposals, deliveries and warehouse returns.',tracking:'Manually report dispatch progress, review warehouse receipts and manage supplier invoices.',chat:'Contact registered AUREVIX users about purchase orders, proposals and deliveries.',profile:'Manage your supplier details, business information and contact preferences.',settings:'Manage your supplier account, appearance and password security.'} as Record<string,string>)[screen]||'Supplier workspace • fictional demonstration data'}</p></div></div>
-      {live && <div className="sp-live-status">
+      <SharedTopbar title={live ? profile.company || profile.name : 'LankaTrade Distributors'}
+        subtitle="Orders, proposals & deliveries" role="Supplier" username={session.user.username}
+        displayName={profile.name} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout}
+        onMenuClick={() => setMobileOpen(value => !value)} mobileOpen={mobileOpen}
+        search={{ value: search, onChange: setSearch, label: 'Search supplier workspace',
+          results: navigation.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+            .map(item => ({ id: item.id, label: item.name, detail: 'Page', onSelect: () => go(item.id) })),
+          emptyMessage: 'No matching pages. Search also filters supported lists.' }}
+        accountActions={[{ label: 'View Profile', onClick: () => go('profile') }, { label: 'Settings', onClick: () => go('settings') }, { label: 'Private Chat', onClick: () => go('chat') }]}
+        notifications={({ closeAccount }) => <SharedNotifications subtitle={live ? 'Updates from your supplier account' : 'Demo · Supplier notifications'}
+          items={notifications.map(n => ({ id: n.id, title: n.title, detail: n.description, time: n.label,
+            icon: n.icon === 'chat' ? 'chat' : 'requests',
+            read: live ? (live.data.events.find(e => e.id === n.id)?.read ?? false) : false,
+            onDismiss: () => { if (live) void live.save('notifications/'+n.id+'/dismiss', {}); else setNotifications(v => v.filter(x => x.id !== n.id)) } }))}
+          busy={live?.busy} onOpen={closeAccount} onChat={() => go('chat')}
+          notice={live?.error || (live && !live.data.profile.notifications ? 'Supplier event notifications are turned off in Settings.' : undefined)} />} />
+      <main className="sp-main">{screen !== 'chat' && <div className="sp-titlebar"><div><p className="sp-breadcrumb">SUPPLIER WORKSPACE&nbsp; / &nbsp;{screen==='home'?'HOME':pageName.toUpperCase()}</p><h1>{screen==='home'? live ? 'Welcome back, '+profile.name+'!' : 'Welcome back, Amaya!':({orders:'Purchase Orders',proposal:'Product Proposals',history:'History & Activity',tracking:'Order Tracking',chat:'Private Chat',profile:'My Profile',settings:'Settings'} as Record<string,string>)[screen]||pageName}</h1><p className="sp-subtitle">{screen==='home'?'Here is your purchase order, proposal and delivery overview.':screen==='orders'?'Track purchasing requests, warehouse supply and product returns in one place.':({proposal:'Introduce new products and offer competitive prices directly to Purchasing Manager.',history:'A read-only record of previous supplier orders, proposals, deliveries and warehouse returns.',tracking:'Manually report dispatch progress, review warehouse receipts and manage supplier invoices.',chat:'Contact registered AUREVIX users about purchase orders, proposals and deliveries.',profile:'Manage your supplier details, business information and contact preferences.',settings:'Manage your supplier account, appearance and password security.'} as Record<string,string>)[screen]||'Supplier workspace • fictional demonstration data'}</p></div></div>}
+      {screen !== 'chat' && live && <div className="sp-live-status">
         {live.error && <span role="alert">{live.error}</span>}
         {live.busy && <span role="status">Saving…</span>}
         <button type="button" disabled={live.busy} onClick={live.reload}>Refresh</button>
       </div>}
-      {notice&&<div className="sp-notice" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
+      {screen !== 'chat' && notice&&<div className="sp-notice" role="status">{notice}<button type="button" aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
       {screen==='home'&&<>
         <div className="sp-figma-demo">{live ? profile.company || profile.name : 'LankaTrade Distributors'}</div>
         <section className="sp-focus" aria-label="Priority alert">
@@ -177,7 +178,7 @@ function SupplierShell({theme,onThemeChange,onLogout,live}: Props & {live?:Porta
       {screen==='proposal'&&(live ? <LiveProposals portal={live} search={search}/> : <SupplierProposals search={search}/>)}
       {screen==='history'&&(live ? <LiveHistory portal={live} search={search}/> : <SupplierHistory search={search}/>)}
       {screen==='tracking'&&(live ? <LiveTracking portal={live} search={search}/> : <SupplierTracking search={search}/>)}
-      {screen==='chat'&&(live ? <PortalChat portal={live} search={search}/> : <SupplierSharedChat/>)}
+      {screen==='chat'&&(session.mode === 'real' ? <SharedPrivateChatPage session={session} search={search} onReauthenticate={onLogout}/> : <SupplierSharedChat/>)}
       {screen==='profile'&&(live ? <LiveAccount portal={live} page="profile"/> : <SupplierSharedProfile profile={profile} onProfileChange={setProfile}/>)}
       {screen==='settings'&&(live ? <LiveAccount portal={live} page="settings"/> : <SupplierSharedSettings profile={profile} onProfileChange={setProfile} theme={theme} onThemeChange={onThemeChange} username="amaya.nawarathne"/>)}
       </main>

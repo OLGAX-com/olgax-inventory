@@ -8,6 +8,7 @@ export type SharedPasswordAdapter = {
   supported: boolean
   unavailableMessage?: string
   changePassword?: (currentPassword: string, newPassword: string) => Promise<void>
+  validate?: (currentPassword: string, newPassword: string, confirmation: string) => string | undefined
   rules?: readonly SharedPasswordRule[]
   strength?: (value: string) => SharedPasswordStrength
   signsOut?: boolean

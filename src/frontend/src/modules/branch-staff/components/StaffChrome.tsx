@@ -1,33 +1,31 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BranchIcon, type BranchIconName } from '../../branch/components/BranchIcon'
+import { useEffect, type ReactNode } from 'react'
+import { type BranchIconName } from '../../branch/components/BranchIcon'
+import { SharedSidebar } from '../../shared/navigation/SharedSidebar'
+import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
+import { usePortalPageSearch } from '../../shared/navigation/usePortalPageSearch'
 import { useStaff } from '../data/staffStore'
 import type { StaffPage } from '../types/staffTypes'
 import { StaffNotifications } from './StaffNotifications'
 
 const menu: {id:StaffPage;label:string;icon:BranchIconName}[]=[
  {id:'home',label:'Home',icon:'home'}, {id:'scan',label:'Scan',icon:'inventory'}, {id:'requests',label:'Requests',icon:'requests'}, {id:'exceptions',label:'Exceptions',icon:'exceptions'}, {id:'profile',label:'Profile',icon:'profile'}, {id:'settings',label:'Settings',icon:'settings'}, {id:'chat',label:'Chat',icon:'chat'}]
-export function StaffSidebar({page,setPage,onLogout,mobileOpen,setMobileOpen}:{page:StaffPage;setPage:(p:StaffPage)=>void;onLogout:()=>void;mobileOpen:boolean;setMobileOpen:(v:boolean)=>void}){return <>
- {mobileOpen&&<button className="bs-sidebar-backdrop" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}/>}
- <aside className={`bs-sidebar ${mobileOpen?'bs-sidebar-open':''}`}>
- <div className="bs-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX logo"/><div><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT</small></div><button type="button" className="bs-close-mobile" onClick={()=>setMobileOpen(false)} aria-label="Close menu">×</button></div>
- <nav aria-label="Branch Staff navigation" className="bs-nav">{menu.map(item=><button key={item.id} type="button" aria-current={page===item.id?'page':undefined} className={`bs-nav-link ${page===item.id?'active':''}`} onClick={()=>{setPage(item.id);setMobileOpen(false)}}><BranchIcon name={item.icon} size={20}/>{item.label}</button>)}</nav>
- <div className="bs-sidebar-bottom"><div className="bs-help"><strong><BranchIcon name="help" size={20}/> Need Help?</strong><p>Check our documentation or contact support.</p><button type="button" disabled title="Support integration is not connected">Get Support</button></div><button className="bs-logout" onClick={onLogout} type="button"><BranchIcon name="logout" size={21}/>Logout</button></div>
- </aside></>}
-type HeaderProps = {username:string;theme:'light'|'dark';onThemeChange:(v:'light'|'dark')=>void;onLogout:()=>void;onNavigate:(p:StaffPage)=>void;onMenu:()=>void}
+export function StaffSidebar({page,setPage,onLogout,mobileOpen,setMobileOpen}:{page:StaffPage;setPage:(p:StaffPage)=>void;onLogout:()=>void;mobileOpen:boolean;setMobileOpen:(v:boolean)=>void}){
+  return <SharedSidebar role="Branch Staff" items={menu} activePage={page} onNavigate={setPage}
+    onLogout={onLogout} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)}
+    navClassName="bs-nav" logoutClassName="bs-logout" />
+}
+type HeaderProps = {username:string;theme:'light'|'dark';onThemeChange:(v:'light'|'dark')=>void;onLogout:()=>void;onNavigate:(p:StaffPage)=>void;onMenu:()=>void;mobileOpen?:boolean}
 export function StaffHeader(props:HeaderProps) {
  const {profile}=useStaff()
  return <StaffHeaderView {...props} profile={profile}/>
 }
-export function StaffHeaderView({username,theme,onThemeChange,onLogout,onNavigate,onMenu,profile,branchName,notifications}:HeaderProps & {profile:{photo:string;displayName:string};branchName?:string;notifications?:ReactNode}){
- const [menuOpen,setMenuOpen]=useState(false);const [search,setSearch]=useState('');const searchRef=useRef<HTMLInputElement>(null)
- useEffect(()=>{const cb=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchRef.current?.focus()}};window.addEventListener('keydown',cb);return()=>window.removeEventListener('keydown',cb)},[])
- const suggestions=search.trim()?menu.filter(x=>x.label.toLowerCase().includes(search.toLowerCase())):[]
- return <header className="bs-header"><button className="bs-menu" type="button" aria-label="Open navigation" onClick={onMenu}><BranchIcon name="menu"/></button><div className="bs-workspace-name"><strong>{branchName ?? 'Moratuwa Branch'}</strong><span>Multi-branch inventory management</span></div>
- <div className="bs-search"><BranchIcon name="search" size={18}/><input value={search} ref={searchRef} onChange={e=>setSearch(e.target.value)} type="search" placeholder="Search items, transactions, or anything..."/><kbd>Ctrl+K</kbd>{suggestions.length>0&&<div className="bs-suggestions">{suggestions.map(p=><button type="button" key={p.id} onClick={()=>{onNavigate(p.id);setSearch('')}}>{p.label}</button>)}</div>}</div>
- <div className="bs-header-actions">{notifications ?? <StaffNotifications username={username} theme={theme} closeWhen={menuOpen} onOpen={()=>setMenuOpen(false)}/>}
- <button type="button" className="bs-icon-button" onClick={()=>onThemeChange(theme==='light'?'dark':'light')} aria-label="Toggle dark theme"><BranchIcon name={theme==='light'?'sun':'moon'} size={22}/></button>
- <div className="bs-anchor"><button type="button" className="bs-user" onClick={()=>setMenuOpen(v=>!v)} aria-expanded={menuOpen}><span className="bs-user-avatar">{profile.photo?<img src={profile.photo} alt=""/>:<BranchIcon name="profile" size={25}/>}</span><span><strong>{profile.displayName}</strong><small>Branch Staff</small></span><BranchIcon name="chevron" size={16}/></button>{menuOpen&&<div className="bs-user-menu"><small>Signed in as {username}</small><button onClick={()=>{onNavigate('profile');setMenuOpen(false)}}>View Profile</button><button onClick={onLogout}>Logout</button></div>}</div></div>
- </header>
+export function StaffHeaderView({username,theme,onThemeChange,onLogout,onNavigate,onMenu,mobileOpen,profile,branchName,notifications}:HeaderProps & {profile:{photo:string;displayName:string};branchName?:string;notifications?:ReactNode}){
+ const search = usePortalPageSearch(menu, onNavigate, 'Search branch pages')
+ return <SharedTopbar title={branchName ?? 'Moratuwa Branch'} subtitle="Multi-branch inventory management" role="Branch Staff"
+   username={username} displayName={profile.displayName} avatarUrl={profile.photo} theme={theme}
+   onThemeChange={onThemeChange} onLogout={onLogout} onMenuClick={onMenu} mobileOpen={mobileOpen}
+   search={search} notifications={({ closeAccount }) => notifications ?? <StaffNotifications key={username} username={username} onOpen={closeAccount} onChat={() => onNavigate('chat')} />}
+   accountActions={[{ label: 'View Profile', onClick: () => onNavigate('profile') }, { label: 'Settings', onClick: () => onNavigate('settings') }, { label: 'Private Chat', onClick: () => onNavigate('chat') }]} themeLabel="Toggle dark theme" />
 }
 export function StaffTitle({eyebrow,title,description,children}:{eyebrow?:string;title:string;description:string;children?:ReactNode}){return <div className="bs-page-title"><div>{eyebrow&&<span className="bs-eyebrow">STAFF WORKSPACE / {eyebrow.toUpperCase()}</span>}<h1>{title}</h1><p>{description}</p></div>{children??<span className="bs-branch-chip">Moratuwa Branch</span>}</div>}
 export function StaffMetrics({cards}:{cards:{title:string;value:string;detail:string}[]}){return <div className="bs-metrics">{cards.map(x=><article className="bs-metric" key={x.title}><small>{x.title}</small><strong>{x.value}</strong><p>{x.detail}</p></article>)}</div>}

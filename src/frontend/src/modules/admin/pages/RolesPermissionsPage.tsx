@@ -18,7 +18,7 @@ export function RolesPermissionsPage({ data, theme, service, selectedId, onSelec
     <p className="av-access-review-note">{service.mode === 'real' ? 'Review the seven current Identity roles and persist their access settings.' : 'Review role assignments and access settings. Demo examples only.'}</p>
     <div className="av-access-role-columns">
       <section className="av-access-role-catalog" aria-labelledby="admin-role-catalog-title">
-        <div className="av-access-role-catalog-heading"><h2 id="admin-role-catalog-title">ROLE CATALOG</h2><span>{data.roles.length} roles · select a role</span></div>
+        <div className="av-access-role-catalog-heading"><h2 id="admin-role-catalog-title">Select a role</h2><span>{data.roles.length} available</span></div>
         <label className="av-access-role-search"><span aria-hidden="true">⌕</span><span className="av-dashboard-sr-only">Search roles</span><input type="search" placeholder="Search roles" value={search} onChange={event => setSearch(event.target.value)} /></label>
         <div className="av-access-role-list">{roles.map(role => <button type="button" key={role.id} aria-pressed={selected?.id === role.id} onClick={() => onSelect(role.id)}>
           <AdminIcon name={role.icon} theme={theme} /><span><strong>{role.name}</strong><small>{role.description || 'Local demo role'}</small></span>

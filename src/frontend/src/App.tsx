@@ -15,6 +15,7 @@ import { AdminDashboard } from './modules/admin'
 import { BranchManagerModule } from './modules/branch'
 import { BranchStaffModule } from './modules/branch-staff'
 import { WarehouseStaffModule } from './modules/warehouse-staff'
+import { ChatSession } from './modules/shared/chat/ChatSession'
 import { SupplierModule } from './modules/supplier'
 const accountSecurity = createAccountSecurityService(appMode)
 const isDemo = appMode === 'demo'
@@ -29,6 +30,16 @@ const dashboardNames: Record<string, string> = {
   WarehouseStaff: 'Warehouse Staff Dashboard',
   PurchasingManager: 'Purchasing Manager Dashboard',
   Supplier: 'Supplier Dashboard',
+}
+
+function hasRestorableRealSession() {
+  if (typeof window === 'undefined') return false
+  try {
+    return ['aurevix-admin-user', 'aurevix-branch-user', 'aurevix-warehouse-user', 'aurevix-supplier-user']
+      .some(key => Boolean(sessionStorage.getItem(key)))
+  } catch {
+    return false
+  }
 }
 
 function SettingsAccess({ session, replace, end, children }: {
@@ -55,6 +66,9 @@ function App() {
   const [notice, setNotice] = useState('')
   const [verification, setVerification] = useState('')
   const [session, setSession] = useState<Session | null>(null)
+  const [authInitialization, setAuthInitialization] = useState<'loading' | 'ready'>(
+    () => isDemo || !hasRestorableRealSession() ? 'ready' : 'loading',
+  )
   const sessionRef = useRef<Session | null>(null)
   const logoutStarted = useRef(false)
   const loginStarted = useRef(false)
@@ -62,45 +76,75 @@ function App() {
   // A tab stores only the username. The short-lived credential stays in an HttpOnly cookie.
   useEffect(() => {
     if (isDemo) return
+    let expectedAdmin: string | null
     let expectedBranch: string | null
     let expectedWarehouse: string | null
     let expectedSupplier: string | null
     try {
+      expectedAdmin = sessionStorage.getItem('aurevix-admin-user')
       expectedBranch = sessionStorage.getItem('aurevix-branch-user')
       expectedSupplier = sessionStorage.getItem('aurevix-supplier-user')
       expectedWarehouse = sessionStorage.getItem('aurevix-warehouse-user')
     } catch {
       return
     }
-    const target = expectedBranch
-      ? { expected: expectedBranch, url: '/api/auth/branch-session', key: 'aurevix-branch-user' }
+    const target = expectedAdmin
+      ? { kind: 'admin' as const, expected: expectedAdmin, key: 'aurevix-admin-user' }
+      : expectedBranch
+      ? { kind: 'other' as const, expected: expectedBranch, url: '/api/auth/branch-session', key: 'aurevix-branch-user' }
       : expectedWarehouse
-        ? { expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
+        ? { kind: 'other' as const, expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
         : expectedSupplier
-          ? { expected: expectedSupplier, url: '/api/auth/supplier-session', key: 'aurevix-supplier-user' }
+          ? { kind: 'other' as const, expected: expectedSupplier, url: '/api/auth/supplier-session', key: 'aurevix-supplier-user' }
           : null
-    if (!target) return
+    if (!target) {
+      return
+    }
     const controller = new AbortController()
+    let active = true
     void (async () => {
       try {
+        if (target.kind === 'admin') {
+          const restored = await authService.restoreAdminSession(target.expected, controller.signal)
+          if (!active || controller.signal.aborted || loginStarted.current || sessionRef.current) return
+          if (!restored) {
+            sessionStorage.removeItem(target.key)
+            setNotice('Your Admin session expired. Please sign in again.')
+            return
+          }
+          sessionRef.current = restored
+          setSession(restored)
+          return
+        }
         const response = await fetch(target.url, {
           method: 'POST',
           headers: { 'X-Aurevix-Restore': '1' },
           signal: controller.signal,
         })
-        if (controller.signal.aborted || loginStarted.current || sessionRef.current) return
+        if (!active || controller.signal.aborted || loginStarted.current || sessionRef.current) return
         if (!response.ok) {
-          if (response.status === 401) sessionStorage.removeItem(target.key)
+          if (response.status === 401) {
+            sessionStorage.removeItem(target.key)
+            setNotice('Your session expired. Please sign in again.')
+          } else setNotice('Unable to restore your session right now. Please sign in again.')
           return
         }
         const reply = await response.json()
-        if (controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== target.expected || !reply.accessToken) return
+        if (!active || controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== target.expected || !reply.accessToken) return
         const restored: Session = { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user: reply.user }
         sessionRef.current = restored
         setSession(restored)
-      } catch { /* Sign-in remains available when restoration cannot reach the API. */ }
+      } catch (error) {
+        if (!active || controller.signal.aborted) return
+        if (target.kind === 'admin' && error instanceof AuthServiceError && error.kind !== 'service') {
+          sessionStorage.removeItem(target.key)
+        }
+        setNotice(error instanceof Error ? error.message : 'Unable to restore your session. Please sign in again.')
+      } finally {
+        if (active) setAuthInitialization('ready')
+      }
     })()
-    return () => controller.abort()
+    return () => { active = false; controller.abort() }
   }, [])
 
   const acceptSession = useCallback((nextSession: Session, expectedSession?: Session) => {
@@ -111,6 +155,9 @@ function App() {
       const role = nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.length === 1
         ? nextSession.user.roles[0]
         : undefined
+      if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.includes('Admin'))
+        sessionStorage.setItem('aurevix-admin-user', nextSession.user.username)
+      else sessionStorage.removeItem('aurevix-admin-user')
       if (role === 'Supplier') sessionStorage.setItem('aurevix-supplier-user', nextSession.user.username)
       else sessionStorage.removeItem('aurevix-supplier-user')
       if (role && ['BranchStaff', 'BranchManager'].includes(role)) {
@@ -182,6 +229,7 @@ function App() {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
       sessionStorage.removeItem('aurevix-supplier-user')
+      sessionStorage.removeItem('aurevix-admin-user')
     } catch { /* Storage is optional. */ }
     logoutStarted.current = true
     const currentSession = session
@@ -205,6 +253,7 @@ function App() {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
       sessionStorage.removeItem('aurevix-supplier-user')
+      sessionStorage.removeItem('aurevix-admin-user')
     } catch { /* Storage is optional. */ }
     sessionRef.current = null
     setSession(null)
@@ -236,9 +285,18 @@ function App() {
     }
   }, [session, verifyAccess])
 
-  const withSettings = (dashboard: ReactElement) => (
-    <SettingsAccess session={session} replace={acceptSession} end={endSessionLocally}>{dashboard}</SettingsAccess>
+  const withChat = (dashboard: ReactElement) =>
+    session?.mode === 'real' ? <ChatSession session={session}>{dashboard}</ChatSession> : dashboard
+
+  const withSettings = (dashboard: ReactElement) => withChat(
+    <SettingsAccess session={session} replace={acceptSession} end={endSessionLocally}>{dashboard}</SettingsAccess>,
   )
+
+  if (authInitialization === 'loading') {
+    return <main className={`aurevix-auth aurevix-auth--${theme}`} aria-busy="true">
+      <div className="aurevix-session-restore"><p role="status">Restoring your secure session…</p></div>
+    </main>
+  }
 
   if (session?.mode === 'real' && session.setupStep) {
     return <AccountSecurityPage key={session.setupStep} theme={theme} onThemeChange={setTheme}
@@ -271,13 +329,13 @@ function App() {
 
 // Warehouse Staff operates in both demo and real PostgreSQL modes.
 if (session && session.user.roles.includes('WarehouseStaff')) {
-  return (
-    <WarehouseStaffModule
+    return withSettings(
+      <WarehouseStaffModule key={session.user.id}
       session={session}
       theme={theme}
       onThemeChange={setTheme}
       onLogout={() => { void signOut() }}
-      onExpired={() => endSessionLocally(session)}
+        onExpired={() => endSessionLocally(session, 'Session expired. Please sign in again.')}
       onPasswordChanged={() => {
         endSessionLocally(session)
         setNotice('Password changed. Sign in with your new password.')
@@ -300,13 +358,14 @@ if (session && session.user.roles.includes('WarehouseStaff')) {
     session !== null &&
     session.user.roles.includes('WarehouseManager')
   ) {
-    return (
+    return withSettings(
       <WarehouseManagerPortal
+        key={session.user.id}
         session={session}
         theme={theme}
         onThemeChange={setTheme}
         onLogout={() => { void signOut() }}
-        onExpired={() => endSessionLocally(session)}
+        onExpired={() => endSessionLocally(session, 'Session expired. Please sign in again.')}
         onPasswordChanged={() => {
           endSessionLocally(session)
           setNotice('Password changed. Sign in with your new password.')

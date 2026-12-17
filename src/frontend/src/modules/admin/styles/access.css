@@ -106,6 +106,7 @@
 .av-admin-access .av-access-role-list { display: grid; gap: 8px; margin-top: 10px; }
 .av-admin-access .av-access-role-list > button { display: flex; align-items: flex-start; gap: 11px; min-width: 0; min-height: 77px; padding: 10px 13px; border: 0; border-radius: 10px; background: var(--dashboard-subtle); color: var(--dashboard-text); text-align: left; }
 .av-admin-access .av-access-role-list > button[aria-pressed=true] { background: var(--dashboard-tint); }
+.av-admin-access .av-access-role-list > button:focus-visible { outline: 3px solid var(--dashboard-primary); outline-offset: 2px; }
 .av-admin-access .av-access-role-list .av-admin-icon { margin-top: 18px; }
 .av-admin-access .av-access-role-list strong { display: block; font-size: 12px; font-weight: 600; line-height: 1.4; }
 .av-admin-access .av-access-role-list small { display: block; margin-top: 6px; color: var(--dashboard-copy); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }

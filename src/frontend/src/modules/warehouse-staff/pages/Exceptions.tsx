@@ -9,7 +9,7 @@ import { useWarehouseStaff } from '../data/warehouseStaffStore'
 import type { ManagerInstruction } from '../data/warehouseStaffStore'
 
 export function Exceptions() {
-  const {
+  const { isRealMode,
     products,
     exceptions,
     managerInstructions,
@@ -19,12 +19,12 @@ export function Exceptions() {
 
   const [issueSource, setIssueSource] = useState<'Supplier arrival' | 'Stored stock'>('Stored stock')
   const [exceptionType, setExceptionType] = useState<'Damaged' | 'Expired' | 'Near Expiry'>('Expired')
-  const [selectedSku, setSelectedSku] = useState('SKU-CL04')
-  const [batchInput, setBatchInput] = useState('BJ-0710')
-  const [qtyInput, setQtyInput] = useState('12')
-  const [expiryInput, setExpiryInput] = useState('2026-10-19')
-  const [supplierInput, setSupplierInput] = useState('Ceylon Beverages · PO-4582')
-  const [noteInput, setNoteInput] = useState(
+  const [selectedSku, setSelectedSku] = useState(isRealMode ? '' : 'SKU-CL04')
+  const [batchInput, setBatchInput] = useState(isRealMode ? '' : 'BJ-0710')
+  const [qtyInput, setQtyInput] = useState(isRealMode ? '' : '12')
+  const [expiryInput, setExpiryInput] = useState(isRealMode ? '' : '2026-10-19')
+  const [supplierInput, setSupplierInput] = useState(isRealMode ? '' : 'Ceylon Beverages · PO-4582')
+  const [noteInput, setNoteInput] = useState(isRealMode ? '' :
     'During the inbound check, 12 bottled juice units were found expired upon delivery.'
   )
   const [errorMessage, setErrorMessage] = useState('')
@@ -41,14 +41,14 @@ export function Exceptions() {
     footNote?: string
   } | null>(null)
 
-  const activeProduct = products.find((p) => p.sku === selectedSku) || products[0]
+  const activeProduct = products.find(p => p.sku === selectedSku) ?? (isRealMode ? undefined : products[0])
 
-  function handleAcknowledge(inst: ManagerInstruction) {
-    acknowledgeInstruction(inst.id)
+  async function handleAcknowledge(inst: ManagerInstruction) {
+    if (await acknowledgeInstruction(inst.id) === false) return
     setFeedbackModal({
       title: 'Task acknowledged!',
       badgeText: `${inst.tag.toUpperCase()} ACKNOWLEDGED`,
-      description: `Task acknowledged for ${inst.product}. Proceed with quarantine isolation.`,
+      description: isRealMode ? inst.detail : 'Task acknowledged for ' + inst.product + '. Proceed with quarantine isolation.',
       summaryTitle: 'TASK INSTRUCTION',
       summaryBadge: 'Acknowledged',
       details: (
@@ -69,12 +69,13 @@ export function Exceptions() {
       ),
       backLabel: 'Back to Exceptions',
       tone: inst.tone === 'red' ? 'red' : 'blue',
-      footNote:
+      footNote: isRealMode ? undefined :
         'Acknowledging this instruction flags the task as in-progress. Record destruction or return manifests separately.',
     })
   }
 
-  function handleSendReport() {
+  async function handleSendReport() {
+    if (!activeProduct) return setErrorMessage('Select an inventory item.')
     const qty = Number(qtyInput)
     if (!batchInput.trim()) {
       setErrorMessage('Batch number is required.')
@@ -90,7 +91,7 @@ export function Exceptions() {
     }
     setErrorMessage('')
 
-    const caseId = addException({
+    const caseId = await addException({
       sku: activeProduct.sku,
       product: activeProduct.name,
       type: exceptionType,
@@ -102,7 +103,8 @@ export function Exceptions() {
       expiryDate: expiryInput,
       location: `${activeProduct.zone} / ${activeProduct.bin}`,
     })
-
+    if (!caseId) return
+    if (isRealMode) { setQtyInput(''); setNoteInput('') }
     setFeedbackModal({
       title: 'Exception report sent!',
       badgeText: 'EXCEPTION REPORT SENT',
@@ -138,7 +140,7 @@ export function Exceptions() {
       ),
       backLabel: 'Back to Exceptions',
       tone: 'green',
-      footNote: 'This is recorded in your browser-local workspace.',
+      footNote: isRealMode ? undefined : 'This is recorded in your browser-local workspace.',
     })
   }
 
@@ -156,13 +158,13 @@ export function Exceptions() {
         cards={[
           {
             title: 'OPEN EXCEPTIONS',
-            value: '04',
+            value: isRealMode ? String(exceptions.filter(e => e.status !== 'Resolved').length) : '04',
             caption: 'Damage or expiry checks',
             accentColor: '#bd4850',
           },
           {
             title: 'REPORTS SUBMITTED',
-            value: String(12 + exceptions.length - 3),
+            value: String(isRealMode ? exceptions.length : 12 + exceptions.length - 3),
             caption: 'To Warehouse Manager',
             accentColor: '#2563eb',
           },
@@ -174,7 +176,7 @@ export function Exceptions() {
           },
           {
             title: 'RESOLVED CASES',
-            value: '09',
+            value: isRealMode ? String(exceptions.filter(e => e.status === 'Resolved').length) : '09',
             caption: 'Previously completed',
             accentColor: '#15803d',
           },
@@ -191,7 +193,7 @@ export function Exceptions() {
       {/* Instructions from Warehouse Manager (Figma 593:2549) */}
       <WarehouseStaffPanel
         title="Instructions from Warehouse Manager"
-        description="Acknowledge your assigned tasks, then record the completed action separately."
+        description={isRealMode ? 'Review shared warehouse instructions and acknowledge them once.' : 'Acknowledge your assigned tasks, then record the completed action separately.'}
         extra={
           <span className="ws-pill ws-pill--amber">
             {unacknowledgedCount} to review
@@ -199,6 +201,7 @@ export function Exceptions() {
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {!managerInstructions.length && <p>No manager instructions.</p>}
           {managerInstructions.map((inst) => (
             <article
               key={inst.id}
@@ -292,8 +295,13 @@ export function Exceptions() {
                   setSelectedSku(e.target.value)
                   const p = products.find((x) => x.sku === e.target.value)
                   if (p) setBatchInput(p.batch)
+                  if (isRealMode) {
+                    setSupplierInput(p?.supplier ?? '')
+                    setExpiryInput(p?.expiry ?? '')
+                  }
                 }}
               >
+                {isRealMode && <option value="">{products.length ? 'Select a product' : 'No products recorded'}</option>}
                 {products.map((p) => (
                   <option key={p.sku} value={p.sku}>
                     {p.name} · {p.sku}
@@ -450,7 +458,7 @@ export function Exceptions() {
       {/* Exceptions History Table */}
       <WarehouseStaffPanel
         title="Submitted reports and Warehouse Manager decisions"
-        description="Case history log for Central Warehouse"
+        description={isRealMode ? 'Your reports and review status' : 'Case history log for Central Warehouse'}
       >
         <div className="ws-table-container">
           <table className="ws-table">
@@ -465,12 +473,14 @@ export function Exceptions() {
               </tr>
             </thead>
             <tbody>
+              {!exceptions.length && <tr><td colSpan={6}>No exception reports.</td></tr>}
               {exceptions.map((ex) => (
                 <tr key={ex.id}>
                   <td>
                     <strong>
                       {ex.id} · {ex.product}
                     </strong>
+                  {isRealMode && <details><summary>Case details</summary><p>{ex.note}</p><p>{ex.actionRequired}</p></details>}
                   </td>
                   <td>
                     <span

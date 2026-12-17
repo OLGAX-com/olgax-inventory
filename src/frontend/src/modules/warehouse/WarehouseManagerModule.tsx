@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Session } from '../../services/auth'
-import { warehouseService } from '../../services/api/warehouseService'
+import { WarehouseRealProvider } from './data/WarehouseRealProvider'
 import { WarehouseProvider } from './data/warehouseDemo'
 import type { WarehousePage } from './data/warehouseStore'
 import { WarehouseSidebar } from './components/WarehouseSidebar'
@@ -41,6 +41,7 @@ export function WarehouseManagerModule({
   onPasswordChanged,
 }: WarehouseManagerModuleProps) {
   const [internalTheme, setInternalTheme] = useState<Theme>(() => {
+    if (session?.mode === 'real') return 'light'
     try {
       const saved = localStorage.getItem('aurevix-wm-theme')
       return (saved === 'dark' || saved === 'light') ? saved : 'light'
@@ -56,20 +57,14 @@ export function WarehouseManagerModule({
       onThemeChange(newTheme)
     } else {
       setInternalTheme(newTheme)
+      if (session?.mode === 'real') return
       try {
         localStorage.setItem('aurevix-wm-theme', newTheme)
       } catch {
         // no-op
       }
     }
-  }, [onThemeChange])
-
-  const handleThemeChange = (newTheme: Theme) => {
-    applyThemeLocal(newTheme)
-    if (session?.mode === 'real' && session.accessToken) {
-      void warehouseService.updatePreferences(session.accessToken, { themePreference: newTheme })
-    }
-  }
+  }, [onThemeChange, session?.mode])
 
   // Sync to document or root dataset for styling consistency
   useEffect(() => {
@@ -80,8 +75,7 @@ export function WarehouseManagerModule({
   const [mobileOpen, setMobileOpen] = useState(false)
   const [chatTargetId, setChatTargetId] = useState<string | undefined>(undefined)
 
-  const username = session?.user?.username || 'Sahiru Sheyan'
-  const authToken = session?.mode === 'real' ? session.accessToken : undefined
+  const username = session?.user.username ?? ''
 
   const handleNavigateToChat = (chatId: string) => {
     setChatTargetId(chatId)
@@ -94,19 +88,17 @@ export function WarehouseManagerModule({
     }
   }
 
-  return (
-    <WarehouseProvider
-      username={username}
-      authToken={authToken}
-      onThemeSync={applyThemeLocal}
-      onExpired={onExpired}
-      onPasswordChanged={onPasswordChanged}
-    >
-      <div className={`wm-shell wm-shell--${currentTheme}`}>
+  if (!session || !session.user.roles.includes('WarehouseManager') ||
+      (session.mode === 'real' && (!session.accessToken.trim() || session.setupStep)))
+    return <p role="alert">Sign in with a Warehouse Manager account.</p>
+
+  const shell = (
+      <div className={`portal-chrome portal-chrome--${currentTheme} wm-shell wm-shell--${currentTheme}`}>
         {/* Left Navigation Sidebar */}
         <WarehouseSidebar
           activePage={page}
           onNavigate={(targetPage) => {
+            setChatTargetId(undefined)
             setPage(targetPage)
             setMobileOpen(false)
           }}
@@ -121,17 +113,20 @@ export function WarehouseManagerModule({
           <WarehouseHeader
             username={username}
             theme={currentTheme}
-            onThemeChange={handleThemeChange}
+            onThemeChange={applyThemeLocal}
             onLogout={handleLogout}
             onNavigate={(targetPage) => {
+              setChatTargetId(undefined)
               setPage(targetPage)
               setMobileOpen(false)
             }}
+            mobileOpen={mobileOpen}
             onMenuClick={() => setMobileOpen(true)}
           />
 
           {/* Active Page View */}
           <main className="wm-main">
+            {session.mode === 'demo' && <div className="wm-demo-label">Demo mode · Simulated warehouse activity</div>}
             {page === 'home' && <HomePage onNavigate={setPage} />}
             {page === 'inventory' && <InventoryPage onNavigate={setPage} />}
             {page === 'requests' && <RequestsPage />}
@@ -142,6 +137,7 @@ export function WarehouseManagerModule({
             {page === 'kpi' && (
               <KpiPage
                 onNavigate={setPage}
+                onExpired={onExpired}
                 authToken={session?.mode === 'real' ? session.accessToken : undefined}
               />
             )}
@@ -152,14 +148,18 @@ export function WarehouseManagerModule({
             {page === 'reports' && <ReportsPage />}
             {page === 'profile' && <ProfilePage />}
             {page === 'settings' && (
-              <SettingsPage theme={currentTheme} onThemeChange={handleThemeChange} />
+              <SettingsPage theme={currentTheme} onThemeChange={applyThemeLocal} />
             )}
-            {page === 'chat' && <ChatPage initialChatId={chatTargetId} />}
+            {page === 'chat' && <ChatPage session={session} initialChatId={chatTargetId} onExpired={onExpired} />}
           </main>
         </div>
       </div>
-    </WarehouseProvider>
   )
+
+  return session.mode === 'real'
+    ? <WarehouseRealProvider key={session.expiresAtUtc} session={session} onThemeSync={applyThemeLocal}
+        onExpired={onExpired} onLogout={onLogout} onPasswordChanged={onPasswordChanged}>{shell}</WarehouseRealProvider>
+    : <WarehouseProvider username={username}>{shell}</WarehouseProvider>
 }
 
 // Named alias export for backwards compatibility with App.tsx

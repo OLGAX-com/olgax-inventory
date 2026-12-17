@@ -292,7 +292,7 @@ public sealed class WarehouseReplenishmentRequest
     public string ItemsSummary { get; set; } = string.Empty;
     public string QuantitiesSummary { get; set; } = string.Empty;
     public string DateLabel { get; set; } = string.Empty;
-    public string PurchasingOfficer { get; set; } = "Sakith Wijesinghe";
+    public string PurchasingOfficer { get; set; } = string.Empty;
     public string Status { get; set; } = "Pending";
     public string Notes { get; set; } = string.Empty;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;

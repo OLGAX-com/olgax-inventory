@@ -18,7 +18,7 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
     account: [
       { key: 'name', label: 'Full name', value: profile.displayName, required: true },
       { key: 'username', label: 'Username', value: isRealMode ? username : 'demo.senuri', readOnly: true },
-      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: true },
+      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: !isRealMode, readOnly: isRealMode },
       { key: 'role', label: 'Account role', value: 'Warehouse Staff', readOnly: true },
     ],
     theme: {
@@ -27,10 +27,8 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
       supported: true,
       onChange: async value => {
         const nextTheme = value as 'light' | 'dark'
-        onThemeChange(nextTheme)
-        if (isRealMode) {
-          await updatePreferences({ themePreference: nextTheme })
-        }
+        if (isRealMode) await updatePreferences({ themePreference: nextTheme }).catch(() => {})
+        else onThemeChange(nextTheme)
       },
     },
     notifications: {
@@ -49,7 +47,7 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
             supported: false,
           }],
       onChange: isRealMode
-        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }) }
+        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }).catch(() => {}) }
         : undefined,
     },
     password: isRealMode
@@ -66,8 +64,8 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
         },
     onSaveAccount: async values => {
       const displayName = values.name?.trim() ?? ''
-      const email = values.email?.trim() ?? ''
-      if (!displayName || !email.includes('@')) throw new Error('Enter a valid name and email address.')
+      const email = isRealMode ? profile.email : values.email?.trim() ?? ''
+      if (!displayName || (!isRealMode && !email.includes('@'))) throw new Error('Enter a valid name and email address.')
       await updateProfile({ ...profile, displayName, email })
     },
   }

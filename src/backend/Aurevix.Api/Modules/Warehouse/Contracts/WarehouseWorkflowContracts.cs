@@ -195,7 +195,10 @@ public sealed record UserProfileDto(
     string JoinedDate,
     string Photo,
     string ThemePreference,
-    bool NotificationsEnabled);
+    bool NotificationsEnabled)
+{
+    public bool IsActive { get; init; }
+}
 
 public sealed record WarehouseFullWorkspaceDto(
     WarehouseOverviewDto Overview,
@@ -217,7 +220,10 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<InboundPurchaseOrderDto>? InboundPurchaseOrders = null,
     IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null,
     IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
-    IReadOnlyList<SopChecklistItemDto>? SopChecklist = null);
+    IReadOnlyList<SopChecklistItemDto>? SopChecklist = null,
+    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null);
+
+public sealed record WarehouseAssigneeDto(string Username, string DisplayName);
 
 public sealed record SupplyAdjustmentRequestDto(
     string Id,
@@ -330,6 +336,9 @@ public sealed class ConfirmPickedQtyInput
 {
     [Range(0, 1_000_000)]
     public int PickedQty { get; set; }
+
+    [MaxLength(128)]
+    public string? Barcode { get; set; }
 }
 
 public sealed class ReportPickingDiscrepancyInput
@@ -383,7 +392,7 @@ public sealed class CreateWarehouseExceptionInput
     public int Qty { get; set; }
 
     [MaxLength(64)]
-    public string Batch { get; set; } = "BATCH-01";
+    public string Batch { get; set; } = string.Empty;
 
     [Required, MaxLength(1000)]
     public string Note { get; set; } = string.Empty;
@@ -462,7 +471,7 @@ public sealed class CreateReplenishmentRequestInput
     public string Quantities { get; set; } = string.Empty;
 
     [MaxLength(120)]
-    public string PurchasingOfficer { get; set; } = "Sakith Wijesinghe";
+    public string PurchasingOfficer { get; set; } = string.Empty;
 
     [MaxLength(500)]
     public string? Notes { get; set; }

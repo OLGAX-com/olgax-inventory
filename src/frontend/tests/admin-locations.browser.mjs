@@ -136,7 +136,7 @@ try {
     await branches(); assert.match(await evaluate('document.querySelector(".av-location-directory .av-location-count").textContent'), /4 Active Branches/)
   }
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'), 'a06-preserve-purchasing')
-  await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('location.hash'), '')
   await login(); await waitFor('!!document.querySelector(".av-admin-nav")'); await branches()
   assert.equal(await evaluate('document.querySelectorAll(".av-location-row").length'), 6)

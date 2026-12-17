@@ -2,6 +2,8 @@
 
 This is a source-traced guide to the **intended** AUREVIX Inventory Management System. It is not an implementation report or a substitute for an approved API, permission matrix, or physical database schema. Check current code and tests before claiming that a feature exists.
 
+For the implemented manager portal, see [Warehouse Manager Real Mode](warehouse-manager-real-mode.md) for the API map, Windows setup and verification steps.
+
 ## Read in this order
 
 1. [Requirements and roles](requirements.md) for scope, actors, and baseline behavior.

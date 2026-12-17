@@ -5,15 +5,15 @@ import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
 const top5Zones = [
-  { code: 'Zone A', icon: '🍎', title: 'Fruits & Vegetables', storage: 'Fresh Produce', total: 8, occupied: 6, available: 2 },
-  { code: 'Zone B', icon: '🥩', title: 'Meat & Seafood', storage: 'Cold Storage', total: 6, occupied: 5, available: 1 },
-  { code: 'Zone C', icon: '🌾', title: 'Grocery & Dry Products', storage: 'Dry Storage', total: 12, occupied: 9, available: 3 },
-  { code: 'Zone D', icon: '🥛', title: 'Dairy & Chilled Products', storage: 'Chilled Storage', total: 6, occupied: 4, available: 2 },
-  { code: 'Zone E', icon: '🧊', title: 'Frozen Products', storage: 'Freezer', total: 5, occupied: 4, available: 1 },
+  { code: 'ZONE-A', label: 'Zone A', icon: '🍎', title: 'Fruits & Vegetables', storage: 'Fresh Produce', total: 8, occupied: 6, available: 2 },
+  { code: 'ZONE-B', label: 'Zone B', icon: '🥩', title: 'Meat & Seafood', storage: 'Cold Storage', total: 6, occupied: 5, available: 1 },
+  { code: 'ZONE-C', label: 'Zone C', icon: '🌾', title: 'Grocery & Dry Products', storage: 'Dry Storage', total: 12, occupied: 9, available: 3 },
+  { code: 'ZONE-D', label: 'Zone D', icon: '🥛', title: 'Dairy & Chilled Products', storage: 'Chilled Storage', total: 6, occupied: 4, available: 2 },
+  { code: 'ZONE-E', label: 'Zone E', icon: '🧊', title: 'Frozen Products', storage: 'Freezer', total: 5, occupied: 4, available: 1 },
 ]
 
 export function LocationsPage() {
-  const { zones, shelfLocations: rows, addShelfLocation, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
+  const { zones, shelfLocations: rows, addShelfLocation, initializeZones, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
 
   const [searchId, setSearchId] = useState('')
   const [zoneFilter, setZoneFilter] = useState('All')
@@ -25,14 +25,16 @@ export function LocationsPage() {
   const [selectedRow, setSelectedRow] = useState<WarehouseShelfRow | null>(rows[0] ?? null)
   const [detailDrawerRow, setDetailDrawerRow] = useState<WarehouseShelfRow | null>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
-  const [newLocId, setNewLocId] = useState('C-R05-S02')
-  const [newLocZone, setNewLocZone] = useState('ZONE-C')
-  const [newLocRack, setNewLocRack] = useState('05')
-  const [newLocShelf, setNewLocShelf] = useState('02')
-  const [newLocStaff, setNewLocStaff] = useState('Amali Fernando')
+  const [newLocId, setNewLocId] = useState(isRealMode ? '' : 'C-R05-S02')
+  const [newLocZone, setNewLocZone] = useState(isRealMode ? zones[0]?.code ?? '' : 'ZONE-C')
+  const [newLocRack, setNewLocRack] = useState(isRealMode ? '' : '05')
+  const [newLocShelf, setNewLocShelf] = useState(isRealMode ? '' : '02')
+  const [newLocStaff, setNewLocStaff] = useState(isRealMode ? '' : 'Amali Fernando')
   const [savingLocation, setSavingLocation] = useState(false)
+  const [initializingZones, setInitializingZones] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
+  const effectiveNewLocZone = newLocZone || zones[0]?.code || ''
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {
@@ -44,7 +46,9 @@ export function LocationsPage() {
       const mZone =
         zoneFilter === 'All' ||
         r.zoneCode === zoneFilter ||
-        r.zoneName.toLowerCase().startsWith(zoneFilter.toLowerCase())
+        r.zoneName.toLowerCase().startsWith(zoneFilter.toLowerCase()) ||
+        (zoneFilter.startsWith('ZONE-') &&
+          r.zoneName.toLowerCase().startsWith(`zone ${zoneFilter.slice(5).toLowerCase()}`))
       const mRack = rackFilter === 'All' || r.rack === rackFilter
       const mOcc = occupancyFilter === 'All' || r.status === occupancyFilter
       const mStaff = staffFilter === 'All' || r.staff === staffFilter
@@ -60,15 +64,35 @@ export function LocationsPage() {
     setStaffFilter('All')
   }
 
+  const handleInitializeZones = async () => {
+    setLocationError('')
+    setInitializingZones(true)
+    try {
+      await initializeZones()
+      setNotice({
+        title: 'Storage Zones Initialized',
+        desc: 'Added the 10 standard storage zones (Zones A–J) to Central Warehouse.',
+      })
+    } catch (err) {
+      setLocationError(err instanceof Error ? err.message : 'Unable to initialize storage zones.')
+    } finally {
+      setInitializingZones(false)
+    }
+  }
+
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!effectiveNewLocZone) {
+      setLocationError('Initialize storage zones first before creating a location.')
+      return
+    }
     setLocationError('')
     setSavingLocation(true)
-    const code = newLocId.trim() || 'C-R05-S02'
+    const code = newLocId.trim()
     try {
       await addShelfLocation({
         locationCode: code,
-        zoneCode: newLocZone,
+        zoneCode: effectiveNewLocZone,
         rack: newLocRack.trim(),
         shelf: newLocShelf.trim(),
         assignedStaff: newLocStaff.trim(),
@@ -76,7 +100,7 @@ export function LocationsPage() {
       setAddModalOpen(false)
       setNotice({
         title: 'Storage Location Added',
-        desc: `Created shelf location ${code} in ${newLocZone} assigned to ${newLocStaff}.`,
+        desc: `Created shelf location ${code} in ${effectiveNewLocZone} assigned to ${newLocStaff}.`,
       })
     } catch (err) {
       setLocationError(err instanceof Error ? err.message : 'Unable to save storage location.')
@@ -99,6 +123,7 @@ export function LocationsPage() {
   const zoneOverviewCards = isRealMode
     ? zones.slice(0, 5).map((z) => ({
         code: z.code,
+        label: z.name.split('·')[0].trim() || z.code,
         icon: z.emoji || '📦',
         title: z.name.split('·')[1]?.trim() || z.name,
         storage: z.category,
@@ -117,7 +142,7 @@ export function LocationsPage() {
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
       </div>
 
       <div className="wm-page-header">
@@ -192,8 +217,18 @@ export function LocationsPage() {
       <div>
         <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span className="wm-td-muted">5 of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Sample rack counts'}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <span className="wm-td-muted">{zoneOverviewCards.length} of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Sample rack counts'}</span>
+            {isRealMode && zones.length > 0 && zones.length < 10 && (
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary wm-btn--sm"
+                disabled={initializingZones}
+                onClick={() => { void handleInitializeZones() }}
+              >
+                {initializingZones ? 'Initializing…' : 'Initialize Zones A–J'}
+              </button>
+            )}
             <button
               type="button"
               className="wm-btn wm-btn--outline wm-btn--sm"
@@ -204,39 +239,58 @@ export function LocationsPage() {
           </div>
         </div>
 
-        <div className="wm-zone-overview-grid">
-          {zoneOverviewCards.map((z) => (
+        {isRealMode && zoneOverviewCards.length === 0 ? (
+          <div className="wm-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+            <div>
+              <strong>No storage zones configured in PostgreSQL yet</strong>
+              <p className="wm-td-muted" style={{ margin: '4px 0 0' }}>
+                Initialize the 10 standard warehouse storage zones (Zones A–J) to start adding shelf locations.
+              </p>
+            </div>
             <button
-              key={z.code}
               type="button"
-              className="wm-zone-mini-card"
-              onClick={() => setZoneFilter(z.code)}
+              className="wm-btn wm-btn--primary"
+              disabled={initializingZones}
+              onClick={() => { void handleInitializeZones() }}
             >
-              <span className="wm-zone-mini-title">{z.icon} {z.code}</span>
-              <div>
-                <div className="wm-zone-mini-cat">{z.title}</div>
-                <div className="wm-zone-mini-sub">{z.storage}</div>
-              </div>
-              <div style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--wm-text-muted)', letterSpacing: '0.04em' }}>
-                {isRealMode ? 'SHELVES · LIVE' : 'RACKS · SAMPLE'}
-              </div>
-              <div className="wm-zone-mini-stats">
-                <div>
-                  <strong className="wm-text-primary">{z.total}</strong>
-                  <small>Total</small>
-                </div>
-                <div>
-                  <strong>{z.occupied}</strong>
-                  <small>Occupied</small>
-                </div>
-                <div>
-                  <strong className="wm-text-green">{z.available}</strong>
-                  <small>Available</small>
-                </div>
-              </div>
+              {initializingZones ? 'Initializing…' : 'Initialize Storage Zones (A–J)'}
             </button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="wm-zone-overview-grid">
+            {zoneOverviewCards.map((z) => (
+              <button
+                key={z.code}
+                type="button"
+                className="wm-zone-mini-card"
+                onClick={() => setZoneFilter(z.code)}
+              >
+                <span className="wm-zone-mini-title">{z.icon} {z.label}</span>
+                <div>
+                  <div className="wm-zone-mini-cat">{z.title}</div>
+                  <div className="wm-zone-mini-sub">{z.storage}</div>
+                </div>
+                <div style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--wm-text-muted)', letterSpacing: '0.04em' }}>
+                  {isRealMode ? 'SHELVES · LIVE' : 'RACKS · SAMPLE'}
+                </div>
+                <div className="wm-zone-mini-stats">
+                  <div>
+                    <strong className="wm-text-primary">{z.total}</strong>
+                    <small>Total</small>
+                  </div>
+                  <div>
+                    <strong>{z.occupied}</strong>
+                    <small>Occupied</small>
+                  </div>
+                  <div>
+                    <strong className="wm-text-green">{z.available}</strong>
+                    <small>Available</small>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
         <p className="wm-td-muted" style={{ marginTop: '8px' }}>
           {isRealMode
             ? 'Shelf counts above reflect live PostgreSQL storage assignments.'
@@ -278,8 +332,11 @@ export function LocationsPage() {
             <label>Storage Zone</label>
             <select className="wm-select" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
               <option value="All">All zones</option>
-              {Array.from(new Set(rows.map((r) => r.zoneCode))).map((zc) => (
-                <option key={zc} value={zc}>{zc}</option>
+              {(zones.length > 0
+                ? zones.map((z) => ({ value: z.code, label: z.name }))
+                : Array.from(new Set(rows.map((r) => r.zoneCode))).map((zc) => ({ value: zc, label: zc }))
+              ).map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
           </div>
@@ -348,6 +405,7 @@ export function LocationsPage() {
               </tr>
             </thead>
             <tbody>
+              {isRealMode && filteredRows.length === 0 && <tr><td className="wm-empty-cell" colSpan={8}>No storage locations match this view.</td></tr>}
               {filteredRows.map((row) => (
                 <tr
                   key={row.id}
@@ -475,9 +533,10 @@ export function LocationsPage() {
                 </div>
                 <div className="wm-field">
                   <label>Storage Zone</label>
-                  <select className="wm-select" value={newLocZone} onChange={(e) => setNewLocZone(e.target.value)}>
+                  <select className="wm-select" value={effectiveNewLocZone} onChange={(e) => setNewLocZone(e.target.value)} disabled={zones.length === 0}>
+                    {zones.length === 0 && <option value="">No zones initialized yet</option>}
                     {zones.map((z) => (
-                      <option key={z.id} value={z.code}>{z.code} — {z.category}</option>
+                      <option key={z.id} value={z.code}>{z.name} ({z.category})</option>
                     ))}
                   </select>
                 </div>
@@ -494,6 +553,19 @@ export function LocationsPage() {
                 <label>Assigned Staff</label>
                 <input className="wm-input" value={newLocStaff} onChange={(e) => setNewLocStaff(e.target.value)} required />
               </div>
+              {isRealMode && zones.length === 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                  <span className="wm-td-muted">Initialize storage zones before adding a shelf location.</span>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--outline wm-btn--sm"
+                    disabled={initializingZones}
+                    onClick={() => { void handleInitializeZones() }}
+                  >
+                    {initializingZones ? 'Initializing…' : 'Initialize Zones A–J'}
+                  </button>
+                </div>
+              )}
               {locationError && (
                 <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
                   {locationError}
@@ -501,7 +573,7 @@ export function LocationsPage() {
               )}
               <div className="wm-modal-btn-row">
                 <button type="button" className="wm-btn wm-btn--outline" onClick={() => setAddModalOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation}>
+                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation || zones.length === 0}>
                   {savingLocation ? 'Saving...' : 'Create Location'}
                 </button>
               </div>

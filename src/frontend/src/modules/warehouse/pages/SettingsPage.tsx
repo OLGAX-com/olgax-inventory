@@ -1,6 +1,6 @@
 import { SettingsPage as SharedSettingsPage } from '../../shared'
 import type { SharedSettingsAdapter } from '../../shared'
-import { branchManagerPasswordRules, branchManagerPasswordStrength } from '../../branch/real/passwordPolicy'
+import { passwordRules, passwordStrength } from '../../../shared/auth/passwordPolicy'
 import { useWarehouse } from '../data/warehouseStore'
 
 export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'; onThemeChange: (theme: 'light' | 'dark') => void }) {
@@ -15,10 +15,11 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
   } = useWarehouse()
 
   const adapter: SharedSettingsAdapter = {
+    accountDescription: isRealMode ? 'Use Email & Security to verify your registered address or register your first email.' : undefined,
     account: [
       { key: 'name', label: 'Full name', value: profile.displayName, required: true },
       { key: 'username', label: 'Username', value: isRealMode ? username : 'sahiru.sheyan', readOnly: true },
-      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: true },
+      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: !isRealMode, readOnly: isRealMode },
       { key: 'role', label: 'Account role', value: profile.role, readOnly: true },
     ],
     theme: {
@@ -27,10 +28,8 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
       supported: true,
       onChange: async value => {
         const nextTheme = value as 'light' | 'dark'
-        onThemeChange(nextTheme)
-        if (isRealMode) {
-          await updatePreferences({ themePreference: nextTheme })
-        }
+        if (!isRealMode) return onThemeChange(nextTheme)
+        await updatePreferences({ themePreference: nextTheme }).catch(() => { /* Provider shows the error. */ })
       },
     },
     notifications: {
@@ -49,15 +48,15 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
             supported: false,
           }],
       onChange: isRealMode
-        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }) }
+        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }).catch(() => { /* Provider shows the error. */ }) }
         : undefined,
     },
     password: isRealMode
       ? {
           supported: true,
           signsOut: true,
-          rules: branchManagerPasswordRules,
-          strength: branchManagerPasswordStrength,
+          rules: passwordRules,
+          strength: passwordStrength,
           changePassword,
         }
       : {
@@ -67,7 +66,7 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
     onSaveAccount: async values => {
       const displayName = values.name?.trim() ?? ''
       const email = values.email?.trim() ?? ''
-      if (!displayName || !email.includes('@')) throw new Error('Enter a valid name and email address.')
+      if (!displayName || (!isRealMode && !email.includes('@'))) throw new Error('Enter a valid name and email address.')
       await updateProfile({ ...profile, name: displayName, displayName, email })
     },
   }

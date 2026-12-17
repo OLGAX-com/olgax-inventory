@@ -1,52 +1,63 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { User } from '../../../services/auth'
 import type { PurchasingRoute, ScreenId } from '../types/domain'
 import type { Theme } from '../types/types'
-import { FigmaIcon } from './FigmaIcon'
+import { SharedSidebar } from '../../shared/navigation/SharedSidebar'
+import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
+import type { PortalIconName } from '../../shared/navigation/PortalIcon'
+import { SharedNotifications, type PortalNotification } from '../../shared/navigation/SharedNotifications'
 import { isPurchasingNavigationActive, visiblePurchasingNavigation } from './purchasingNavigation'
 
-function Brand({ mobile = false }: { mobile?: boolean }) {
-  return <div className="p01-brand"><img src="/figma-assets/aurevix-logo.png" alt="AUREVIX" /><div><strong>AUREVIX</strong><span>PURCHASING {mobile ? 'WORKSPACE' : 'CLOUD'}</span></div></div>
+const icons: Record<string, PortalIconName> = {
+  P01: 'home', P02: 'exceptions', P03: 'reports', P04: 'requests', P05: 'requests',
+  P06: 'staff', P07: 'requests', P08: 'history', P09: 'chat', P10Settings: 'settings', P11: 'history',
 }
-export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search, onSearch, children, screen = 'P01', searchEnabled = true, onNavigate, onNotifications, onReset, allowedScreens, realPilot = false }: {
+
+export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search, onSearch, children, screen = 'P01', searchEnabled = true, onNavigate, notificationItems = [], notificationNotice, onNotificationsOpen, onReset, allowedScreens, realPilot = false }: {
   user: User; theme: Theme; onThemeChange: (theme: Theme) => void; onLogout: () => void
-  search: string; onSearch: (search: string) => void; children: ReactNode; screen?: ScreenId; searchEnabled?: boolean; onNavigate?: (route: PurchasingRoute) => void; onNotifications?: () => void; onReset?: () => void; allowedScreens?: ScreenId[]; realPilot?: boolean
+  search: string; onSearch: (search: string) => void; children: ReactNode; screen?: ScreenId; searchEnabled?: boolean; onNavigate?: (route: PurchasingRoute) => void; notificationItems?: readonly PortalNotification[]; notificationNotice?: string; onNotificationsOpen?: () => void; onReset?: () => void; allowedScreens?: ScreenId[]; realPilot?: boolean
 }) {
-  const toggleTheme = () => onThemeChange(theme === 'light' ? 'dark' : 'light')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [pageSearch, setPageSearch] = useState('')
+  const searchValue = searchEnabled ? search : pageSearch
   const reviewOrders = () => document.getElementById('p01-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const navigation = visiblePurchasingNavigation(allowedScreens)
-  const bottomNavigation = ([
-    { label: 'Dashboard', icon: 'orders', target: 'P01' },
-    { label: 'Low Stock', icon: 'alerts', target: 'P02' },
-    { label: 'Reports', icon: 'reports', target: 'P03' },
-  ] as const).filter(item => !allowedScreens || allowedScreens.includes(item.target))
-  return <div className={`p01 p01--${theme}${screen === 'P09' ? ' p01--private-chat' : ''}`}>
-    <aside className="p01-sidebar">
-      <Brand /><p className="p01-workspace-label">WORKSPACE</p>
-      <nav aria-label="Purchasing navigation">{navigation.map(item => <button key={item.target} className={isPurchasingNavigationActive(item, screen) ? 'p01-active' : ''} aria-current={isPurchasingNavigationActive(item, screen) ? 'page' : undefined}
-        disabled={!onNavigate && item.target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: item.target }) : reviewOrders()}>
-        <FigmaIcon name={item.target === 'P10Settings' && screen === item.target ? 'settings-security-active' : item.icon} theme={theme} /><span>{item.label}</span></button>)}</nav>
-      <div className="p01-support-account"><div className="p01-support"><h2>Need Help?</h2><p>Check our documentation or contact support.</p><button disabled title="Support integration is not available in this demo">Get Support</button></div>
-        <button className="p01-logout" onClick={onLogout}><FigmaIcon name="logout" theme={theme} />Logout</button></div>
-    </aside>
+  const navigate = (target: ScreenId) => {
+    if (onNavigate) onNavigate({ screen: target })
+    else reviewOrders()
+    setMobileOpen(false)
+    setPageSearch('')
+  }
+  return <div className={`portal-chrome portal-chrome--${theme} p01 p01--${theme}${screen === 'P09' ? ' p01--private-chat' : ''}`}>
+    <SharedSidebar role="Purchasing Manager" items={navigation.map(item => ({
+      id: item.target, label: item.label, icon: icons[item.target] ?? 'requests',
+      active: isPurchasingNavigationActive(item, screen), disabled: !onNavigate && item.target !== 'P01', chat: item.target === 'P09',
+    }))} activePage={screen} onNavigate={navigate} onLogout={onLogout}
+      mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} className="p01-sidebar"
+      logoutClassName="p01-logout" />
     <div className="p01-workspace">
-      <header className="p01-header">
-        <div className="p01-desktop-heading"><strong>{realPilot ? 'Purchasing workspace' : 'Colombo Purchasing Center'}</strong><span>{realPilot ? 'Draft workflow pilot' : 'Multi-branch inventory management'}</span></div>
-        <div className="p01-mobile-brand"><Brand mobile /></div>
-        <div className="p01-header-actions">
-          <label className="p01-header-search"><FigmaIcon name="search" theme={theme} /><span className="p01-sr-only">Search current Purchasing list</span><input type="search" disabled={!searchEnabled} title={searchEnabled ? undefined : 'Search is available on Purchasing list screens'} placeholder="Search workspace..." value={search} onChange={e => onSearch(e.target.value)} /></label>
-          <button className="p01-notifications" aria-label="Purchasing notifications" disabled={!onNotifications} onClick={onNotifications}><span className="p01-desktop-icon"><FigmaIcon name="bell" theme={theme} /></span><span className="p01-mobile-icon"><FigmaIcon name="alerts" theme={theme} mobile /></span></button>
-          <button className="p01-theme" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} onClick={toggleTheme}><FigmaIcon name="theme" theme={theme} /></button>
-          <details className="p01-profile"><summary aria-label="Account menu"><span className="p01-avatar"><FigmaIcon name="avatar" theme={theme} /></span><span className="p01-profile-copy"><strong>{user.username}</strong><span>Purchasing Manager</span></span><span className="p01-chevron"><FigmaIcon name="chevron" theme={theme} /></span><span className="p01-me">ME</span></summary>
-            <div><p>{user.username}</p>{onReset && <button onClick={onReset}>Reset Demo Data</button>}<button onClick={onLogout}>Logout</button></div></details>
-        </div>
-      </header>
+      <SharedTopbar title={realPilot ? 'Purchasing workspace' : 'Colombo Purchasing Center'}
+        subtitle={realPilot ? 'Draft workflow pilot' : 'Multi-branch inventory management'}
+        role="Purchasing Manager" username={user.username} theme={theme} onThemeChange={onThemeChange}
+        onLogout={onLogout} onMenuClick={() => setMobileOpen(value => !value)} mobileOpen={mobileOpen}
+        search={{ value: searchValue, onChange: searchEnabled ? onSearch : setPageSearch, label: 'Search current Purchasing list',
+          placeholder: searchEnabled ? 'Search workspace…' : 'Search pages…', className: 'p01-header-search',
+          results: navigation.filter(item => (onNavigate || item.target === 'P01') && item.label.toLowerCase().includes(searchValue.trim().toLowerCase()))
+            .map(item => ({ id: item.target, label: item.label, detail: 'Page', onSelect: () => { if (searchEnabled) onSearch(''); navigate(item.target) } })),
+          emptyMessage: searchEnabled ? 'No matching pages. Search also filters the current list.' : 'No matching pages.' }}
+        notifications={({ closeAccount }) => <SharedNotifications items={notificationItems} buttonClassName="p01-notifications"
+          subtitle={realPilot ? 'Supplier updates and private chat' : 'Demo · Read-only fictional inbox'} notice={notificationNotice}
+          onOpen={() => { closeAccount(); onNotificationsOpen?.() }} onChat={onNavigate && navigation.some(item => item.target === 'P09') ? () => navigate('P09') : undefined} />}
+        themeClassName="p01-theme" accountClassName="p01-profile"
+        accountActions={[
+          ...(onNavigate && navigation.some(item => item.target === 'P10Settings') ? [
+            { label: 'View Profile', onClick: () => onNavigate({ screen: 'P10Settings', section: 'profile' }) },
+            { label: 'Settings', onClick: () => onNavigate({ screen: 'P10Settings', section: realPilot ? 'profile' : 'security' }) },
+          ] : []),
+          ...(onNavigate && navigation.some(item => item.target === 'P09') ? [{ label: 'Private Chat', onClick: () => navigate('P09') }] : []),
+          ...(onReset ? [{ label: 'Reset Demo Data', onClick: onReset }] : []),
+        ]} />
       {children}
-      <button className="p01-mobile-theme" onClick={toggleTheme}>{theme === 'light' ? 'Dark preview' : 'Light preview'}</button>
     </div>
-    <nav className="p01-bottom-nav" aria-label="Mobile purchasing navigation">
-      {bottomNavigation.map(item => <button key={item.target} aria-current={screen === item.target ? 'page' : undefined} disabled={!onNavigate && item.target !== 'P01'} onClick={() => onNavigate ? onNavigate({ screen: item.target }) : reviewOrders()}><FigmaIcon name={item.icon} theme={theme} mobile /><span>{item.label}</span></button>)}
-      <details><summary><FigmaIcon name="menu" theme={theme} mobile /><span>More</span></summary><div>{onNavigate && navigation.filter(item => !bottomNavigation.some(bottom => bottom.target === item.target)).map(item => <button key={item.target} aria-current={screen === item.target ? 'page' : undefined} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); onNavigate({ screen: item.target }) }}>{item.label}</button>)}<button onClick={toggleTheme}>Switch theme</button>{onReset && <button onClick={onReset}>Reset Demo Data</button>}<button onClick={onLogout}>Logout</button></div></details>
-    </nav>
   </div>
 }

@@ -78,6 +78,30 @@ export const realAuthService: AuthService = {
     }
     return readLoginSession(reply)
   },
+  async restoreAdminSession(expectedUsername, signal) {
+    let response: Response
+    try {
+      response = await fetch('/api/auth/admin-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Aurevix-Restore': '1' },
+        signal,
+      })
+    } catch (error) {
+      if (signal.aborted) throw error
+      throw new AuthServiceError('Unable to restore your session right now. Please sign in again.', 'service')
+    }
+    if (response.status === 401) return null
+    if (response.status === 403) throw new AuthServiceError('This account does not have Admin access.', 'authorization')
+    if (!response.ok) throw new AuthServiceError('Unable to restore your session right now. Please sign in again.', 'service')
+
+    const reply: LoginReply = await response.json().catch(() => ({}))
+    const session = await readLoginSession(reply)
+    if (session.user.username !== expectedUsername || !session.user.roles.includes('Admin')) {
+      throw new AuthServiceError('The restored identity does not match the active Admin account.', 'authorization')
+    }
+    return session
+  },
   async verify(session) {
     if (session.mode !== 'real') throw new Error('A real session is required.')
     let user: User

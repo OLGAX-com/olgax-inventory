@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { User } from '../../../services/auth'
 import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../types/domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
 import { SettingsPage } from '../../shared'
@@ -19,8 +20,8 @@ const defaults: PurchasingPreferencesDraft = {
   notifyOnSupplierResponses: false, notifyOnDeliveryUpdates: false, notifyOnInvoiceUpdates: false, revision: 0,
 }
 
-export function RealPurchasingPreferencesPage({ service, onPreferencesChange }: {
-  service: PurchasingWorkspaceService; onPreferencesChange: (preferences: PurchasingPreferences) => void
+export function RealPurchasingPreferencesPage({ service, onPreferencesChange, user }: {
+  user: User; service: PurchasingWorkspaceService; onPreferencesChange: (preferences: PurchasingPreferences) => void
 }) {
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [saved, setSaved] = useState<PurchasingPreferences | null>(null)
@@ -96,5 +97,8 @@ export function RealPurchasingPreferencesPage({ service, onPreferencesChange }: 
       </ActionBar>
     </form>}
   </>
-  return <SettingsPage adapter={{ account: [], password: { supported: false, unavailableMessage: 'Identity profile and password settings are not available through the Purchasing API.' }, extension: preferences }} title="Purchasing settings" description="Manage preferences for your authenticated Purchasing account."/>
+  return <SettingsPage adapter={{ account: [
+    { key: 'username', label: 'Username', value: user.username, readOnly: true },
+    { key: 'role', label: 'Role', value: 'Purchasing Manager', readOnly: true },
+  ], accountTitle: 'Your profile', accountDescription: 'Signed-in account. Identity changes are managed by Administration.', password: { supported: false, unavailableMessage: 'Identity profile and password settings are not available through the Purchasing API.' }, extension: preferences }} title="Purchasing settings" description="Manage preferences for your authenticated Purchasing account."/>
 }

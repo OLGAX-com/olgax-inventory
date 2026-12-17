@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Aurevix.Api.Modules.Warehouse;
 
 [ApiController]
+[WarehouseWorkflowErrors]
 [Route("api/warehouse")]
 [Authorize(Roles = "WarehouseManager,WarehouseStaff")]
 public sealed class WarehouseWorkflowsController(WarehouseWorkflowService service) : ControllerBase
@@ -13,7 +14,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [HttpGet("workspace")]
     public async Task<ActionResult<WarehouseFullWorkspaceDto>> GetFullWorkspace(CancellationToken ct)
     {
-        var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+        var role = CurrentRole;
         return Ok(await service.GetFullWorkspaceAsync(CurrentUsername(), role, ct));
     }
 
@@ -78,52 +79,52 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> AssignPickingStaff(
         string taskCode, [FromBody] AssignPickingStaffInput input, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "assign", input.StaffName, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "assign", input.StaffName, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/start")]
     public async Task<IActionResult> StartPickingTask(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/confirm-qty")]
     public async Task<IActionResult> ConfirmPickedQty(
         string taskCode, [FromBody] ConfirmPickedQtyInput input, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "confirm_qty", null, input.PickedQty, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "confirm_qty", null, input.PickedQty, null, CurrentUsername(), ct, CurrentRole, input.Barcode));
 
     [HttpPost("picking-tasks/{taskCode}/discrepancy")]
     public async Task<IActionResult> ReportPickingDiscrepancy(
         string taskCode, [FromBody] ReportPickingDiscrepancyInput input, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "discrepancy", null, null, input.Note, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "discrepancy", null, null, input.Note, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/verify")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> VerifyPickingTask(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "verify", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "verify", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/start-packing")]
     public async Task<IActionResult> StartPacking(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start_packing", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "start_packing", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/complete-packing")]
     public async Task<IActionResult> CompletePacking(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete_packing", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete_packing", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/ready-dispatch")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> ReadyDispatch(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "ready_dispatch", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "ready_dispatch", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/complete")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> CompleteFulfillment(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete", null, null, null, CurrentUsername(), ct));
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete", null, null, null, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("relocations/{taskCode}/confirm")]
     public async Task<IActionResult> ConfirmRelocation(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.ConfirmRelocationAsync(taskCode, CurrentUsername(), ct));
+        await RunAction(() => service.ConfirmRelocationAsync(taskCode, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("staff-tasks/{taskCode}/toggle")]
     public async Task<IActionResult> ToggleStaffTask(string taskCode, CancellationToken ct) =>
-        await RunAction(() => service.ToggleStaffTaskAsync(taskCode, CurrentUsername(), ct));
+        await RunAction(() => service.ToggleStaffTaskAsync(taskCode, CurrentUsername(), ct, CurrentRole));
 
     // --- Phase 3: Adjustments, Exceptions, Instructions & SOP ---
 
@@ -172,16 +173,24 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [HttpPost("sop/findings/{findingCode}/evidence")]
     public async Task<IActionResult> SubmitSopEvidence(
         string findingCode, [FromBody] SubmitSopEvidenceInput input, CancellationToken ct) =>
-        await RunAction(() => service.SubmitSopEvidenceAsync(findingCode, input.EvidenceNote, CurrentUsername(), ct));
+        await RunAction(() => service.SubmitSopEvidenceAsync(findingCode, input.EvidenceNote, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("sop/findings/{findingCode}/acknowledge")]
     public async Task<IActionResult> AcknowledgeSopFinding(string findingCode, CancellationToken ct) =>
-        await RunAction(() => service.AcknowledgeSopFindingAsync(findingCode, CurrentUsername(), ct));
+        await RunAction(() => service.AcknowledgeSopFindingAsync(findingCode, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("sop/findings/{findingCode}/sign-off")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> SignOffSop(string findingCode, CancellationToken ct) =>
         await RunAction(() => service.SignOffSopRestorationAsync(findingCode, CurrentUsername(), ct));
+
+    [HttpPost("sop/initialize")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> InitializeSopAudit(CancellationToken ct)
+    {
+        await service.InitializeSopAuditAsync(CurrentUsername(), ct);
+        return NoContent();
+    }
 
     [HttpPost("sop/follow-up")]
     [Authorize(Roles = "WarehouseManager")]
@@ -206,14 +215,14 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [HttpPost("notifications/read-all")]
     public async Task<IActionResult> ReadAllNotifications(CancellationToken ct)
     {
-        await service.MarkAllNotificationsReadAsync(ct);
+        await service.MarkAllNotificationsReadAsync(CurrentRole, ct);
         return NoContent();
     }
 
     [HttpDelete("notifications/{id:guid}")]
     public async Task<IActionResult> DismissNotification(Guid id, CancellationToken ct)
     {
-        await service.DismissNotificationAsync(id, ct);
+        await service.DismissNotificationAsync(id, CurrentRole, ct);
         return NoContent();
     }
 
@@ -236,7 +245,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     {
         try
         {
-            var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+            var role = CurrentRole;
             return Ok(await service.UpdateProfileAsync(CurrentUsername(), role, input, ct));
         }
         catch (WarehouseValidationException ex)
@@ -252,7 +261,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     {
         try
         {
-            var role = User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+            var role = CurrentRole;
             return Ok(await service.UpdatePreferencesAsync(CurrentUsername(), role, input, ct));
         }
         catch (WarehouseValidationException ex)
@@ -280,8 +289,28 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         }
     }
 
+    private string CurrentRole => User.IsInRole("WarehouseManager") ? "WarehouseManager" : "WarehouseStaff";
+
     private string CurrentUsername() =>
         User.FindFirstValue(ClaimTypes.Name)
-        ?? User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? "warehouse-user";
+        ?? throw new WarehouseNotFoundException("Account unavailable.");
+}
+
+
+// Use the same safe response shape for commands that return a DTO and those returning 204.
+internal sealed class WarehouseWorkflowErrorsAttribute : Microsoft.AspNetCore.Mvc.Filters.ExceptionFilterAttribute
+{
+    public override void OnException(Microsoft.AspNetCore.Mvc.Filters.ExceptionContext context)
+    {
+        context.Result = context.Exception switch
+        {
+            WarehouseNotFoundException e => new NotFoundObjectResult(new { message = e.Message }),
+            WarehouseValidationException e => new BadRequestObjectResult(new { message = e.Message }),
+            Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
+                new ConflictObjectResult(new { message = "The record changed. Refresh and review it before retrying." }),
+            Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } =>
+                new ConflictObjectResult(new { message = "This record already exists. Refresh before retrying." }),
+            _ => context.Result,
+        };
+    }
 }

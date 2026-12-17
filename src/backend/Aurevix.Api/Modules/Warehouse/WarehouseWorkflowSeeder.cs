@@ -28,11 +28,11 @@ public static class WarehouseWorkflowSeeder
         if (!await db.WarehousePickingTasks.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
         {
             db.WarehousePickingTasks.AddRange(
-                Pick("PKL-1047-01", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone B · Meat & Poultry", "Samantha Fernando", "Chicken Breast Fillet 1kg", "SKU-CHK", "890103022341", "BATCH-2026-11-CH", "2026-12-05", "Zone B · Chiller B1", "Rack B01 · Shelf 2", 25, 25, "Ready for Dispatch", 100, "PSL-1047-B"),
-                Pick("PKL-1047-02", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone C · Grocery & Dry Foods", "Roshan Silva", "Prima Superior Wheat Flour 1kg", "SKU-FLR", "890103066542", "BATCH-2026-10-FL", "2027-04-10", "Zone C · Rack 05", "Rack C03 · Shelf 1", 45, 40, "In Progress", 89, null),
-                Pick("PKL-1045-01", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone D · Dairy & Chilled", "Kapila Gamage", "Rich Life Fresh Milk 1L", "SKU-M01", "890103055412", "BATCH-2026-11-BT", "2027-01-20", "Zone D · Bin D01", "Rack D03 · Shelf 2", 40, 40, "Packed", 100, "PSL-1045-A"),
-                Pick("PKL-1045-02", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone C · Grocery & Dry Foods", "Dileep Madushan", "Keeri Samba Rice 5kg", "SKU-R25", "890103078914", "BATCH-2026-11-RC", "2027-05-30", "Zone C · Rack 04", "Rack C01 · Shelf 2", 45, 0, "Pending", 0, null),
-                Pick("PKL-1046-01", "BREQ-1046", "Galle Fort Branch", "BR_003", "Zone C · Grocery & Dry Foods", "Roshan Silva", "Fortune Cooking Oil 1L Bottle", "SKU-OIL", "890103099120", "BATCH-2026-10-OL", "2027-08-15", "Zone C · Bin C03", "Rack C04 · Shelf 1", 30, 30, "Completed", 100, "PSL-1046-A")
+                Pick("PKL-1047-01", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone B · Meat & Seafood", "Samantha Fernando", "Chicken Breast Fillet 1kg", "SKU-CHK", "890103022341", "BATCH-2026-11-CH", "2026-12-05", "Zone B · Chiller B1", "Rack B01 · Shelf 2", 25, 25, "Ready for Dispatch", 100, "PSL-1047-B"),
+                Pick("PKL-1047-02", "BREQ-1047", "Kandy Central Branch", "BR_002", "Zone C · Grocery & Dry Products", "Roshan Silva", "Prima Superior Wheat Flour 1kg", "SKU-FLR", "890103066542", "BATCH-2026-10-FL", "2027-04-10", "Zone C · Rack 05", "Rack C03 · Shelf 1", 45, 40, "In Progress", 89, null),
+                Pick("PKL-1045-01", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone D · Dairy & Chilled Products", "Kapila Gamage", "Rich Life Fresh Milk 1L", "SKU-M01", "890103055412", "BATCH-2026-11-BT", "2027-01-20", "Zone D · Bin D01", "Rack D03 · Shelf 2", 40, 40, "Packed", 100, "PSL-1045-A"),
+                Pick("PKL-1045-02", "BREQ-1045", "Kurunegala Town Branch", "BR_004", "Zone C · Grocery & Dry Products", "Dileep Madushan", "Keeri Samba Rice 5kg", "SKU-R25", "890103078914", "BATCH-2026-11-RC", "2027-05-30", "Zone C · Rack 04", "Rack C01 · Shelf 2", 45, 0, "Pending", 0, null),
+                Pick("PKL-1046-01", "BREQ-1046", "Galle Fort Branch", "BR_003", "Zone C · Grocery & Dry Products", "Roshan Silva", "Fortune Cooking Oil 1L Bottle", "SKU-OIL", "890103099120", "BATCH-2026-10-OL", "2027-08-15", "Zone C · Bin C03", "Rack C04 · Shelf 1", 30, 30, "Completed", 100, "PSL-1046-A")
             );
         }
 
@@ -82,32 +82,14 @@ public static class WarehouseWorkflowSeeder
             );
         }
 
-        if (!await db.WarehouseSopScorecards.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
-        {
-            db.WarehouseSopScorecards.AddRange(
-                Scorecard("Vegetable & Fresh Foods", "🍎", "19", "25", "Needs attention", 9, 3, "↑ +3 restored", "Zone A · Fruits & Vegetables / Zone D · Dairy", "Bulk-bin cleanliness, freshness rotation, and chiller condensation checks.", 1),
-                Scorecard("Dry department", "🌾", "22", "25", "Improving", 5, 2, "↑ +2 restored", "Zone C, G, H, I, J", "Thermal date tagging, pest inspection logs, and non-food chemical isolation.", 2),
-                Scorecard("Meat & Seafood", "🥩", "18", "25", "Critical findings", 7, 0, "Needs action", "Zone B · Meat & Poultry / Zone E · Deep Cold", "Drip tray overflow traps, temperature logbooks, and poultry segregation.", 3),
-                Scorecard("Hot Kitchen & Bakery", "🥐", "21", "25", "Compliant", 4, 0, "Stable", "Zone F · Bakery Ingredients", "Staff entrance sanitising registries, allergen bins, and batch seals.", 4)
-            );
-        }
-
-        if (!await db.WarehouseSopFindings.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
-        {
-            db.WarehouseSopFindings.AddRange(
-                Finding("SOP-F-01", "Expiry monitoring in bulk bins", "SOP-02 · Expiry monitoring in bulk bins", "Vegetable & Fresh Foods", "Zone A · Bin A04", -5, "Restoration Requested", "Awaiting admin review", "Kapila Gamage", "View submission  →", "Separate expired stock to quarantine bin immediately.", "Quarantine bin transfer carried out. Awaiting manager review.", "Today · 09:10"),
-                Finding("SOP-F-02", "Raw protein drip-tray containment", "SOP-05 · Raw protein drip-tray containment", "Meat & Seafood", "Zone B · Meat Chiller", -4, "Pending Action", "Critical", "Samantha Fernando", "Fix & submit  →", "Empty drip tray, sanitize floor mat and log chiller seal check.", null, null),
-                Finding("SOP-F-03", "Freezer -18°C temperature log record", "SOP-06 · Freezer -18°C temperature log record", "Meat & Seafood", "Zone E · Frozen", -3, "Restoration Requested", "Awaiting admin review", "Sunil Fernando", "View submission  →", "Recalibrate digital datalogger and sign shift temperature register.", "Digital datalogger recalibrated and morning/evening records signed.", "Yesterday · 17:45"),
-                Finding("SOP-F-04", "Date labels missing on stock", "SOP-03 · Date identification", "Dry department", "Zone C · Grocery & Dry Products", -3, "Verified & Restored", "Verified correction", "Roshan Silva", "View verification  →", "Apply thermal date tags across all bulk cartons.", "All 40 cartons verified with printed expiry labels.", "17 Nov, 14:15")
-            );
-        }
+        // SOP scorecards, findings, and checklist are seeded via SeedSopDataAsync below.
 
         if (!await db.WarehouseStaffMembers.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
         {
             db.WarehouseStaffMembers.AddRange(
                 StaffMember("EMP-WH-011", "Kapila Gamage", "kapila.gamage", "Inventory Auditor", "Zone A & Zone D", "Day Shift", "On Duty", "077 451 2201", "kapila.gamage@aurevix.com", 42, 1),
                 StaffMember("EMP-WH-012", "Samantha Fernando", "samantha.fernando", "Quality Checker", "Zone B · Meat & Seafood", "Day Shift", "On Duty", "077 451 2202", "samantha.fernando@aurevix.com", 38, 2),
-                StaffMember("EMP-WH-013", "Roshan Silva", "roshan.silva", "Dispatch Coordinator", "Zone C · Grocery & Dry", "Day Shift", "On Duty", "077 451 2203", "roshan.silva@aurevix.com", 51, 3),
+                StaffMember("EMP-WH-013", "Roshan Silva", "roshan.silva", "Dispatch Coordinator", "Zone C · Grocery & Dry Products", "Day Shift", "On Duty", "077 451 2203", "roshan.silva@aurevix.com", 51, 3),
                 StaffMember("EMP-WH-014", "Dileep Madushan", "dileep.madushan", "Forklift Operator", "Zone C & Zone G", "Day Shift", "Break", "077 451 2204", "dileep.madushan@aurevix.com", 34, 4),
                 StaffMember("EMP-WH-015", "Sunil Fernando", "sunil.fernando", "Inbound Receiver", "Zone E & Zone J", "Night Shift", "Off Duty", "077 451 2205", "sunil.fernando@aurevix.com", 29, 5)
             );
@@ -291,8 +273,51 @@ public static class WarehouseWorkflowSeeder
                 });
         }
 
+        await SeedSopDataAsync(db, ct);
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    public static async Task<bool> SeedSopDataAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        var added = false;
+
+        if (!await db.WarehouseSopScorecards.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
+        {
+            added = true;
+            db.WarehouseSopScorecards.AddRange(
+                Scorecard("Vegetable & Fresh Foods", "🍎", "19", "25", "Needs attention", 9, 3, "↑ +3 restored",
+                    "Zone A · Fruits & Vegetables\nZone D · Dairy & Chilled Products",
+                    "Bulk-bin cleanliness, freshness and expiry checks.", 1),
+                Scorecard("Dry department", "🌾", "22", "25", "Improving", 5, 2, "↑ +2 restored",
+                    "Zone C · Grocery & Dry Products\nZone G · Beverages\nZone H · Personal Care & Health\nZone I · Household Products\nZone J · Other Products",
+                    "Date labels, pest checks and food/non-food separation.", 2),
+                Scorecard("Meat & Seafood", "🥩", "18", "25", "Critical findings", 7, 0, "Needs action",
+                    "Zone B · Meat & Seafood\nZone E · Frozen Products",
+                    "Raw-product segregation, leakage and freezer records.", 3),
+                Scorecard("Hot Kitchen", "🥐", "21", "25", "Needs action", 4, 0, "Needs action",
+                    "Zone F · Bakery & Prepared Food",
+                    "Preparation-area hygiene and completed shift checks.", 4)
+            );
+        }
+
+        if (!await db.WarehouseSopFindings.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
+        {
+            added = true;
+            db.WarehouseSopFindings.AddRange(
+                Finding("SOP-F-01", "Expired produce in bulk bin", "SOP-02 · Expiry control", "Vegetable & Fresh Foods", "Zone A · Fruits & Vegetables", -5, "Pending Action", "Critical", "Kapila Gamage", "Fix & submit  →", "Separate expired stock to quarantine bin immediately and sanitize bulk crate.", null, null),
+                Finding("SOP-F-02", "Raw seafood leakage risk", "SOP-05 · Safe separation", "Meat & Seafood", "Zone B · Meat & Seafood", -4, "Pending Action", "Critical", "Samantha Fernando", "Fix & submit  →", "Empty drip tray, sanitize floor mat and verify raw protein segregation.", null, null),
+                Finding("SOP-F-03", "Freezer -18°C temperature log record", "SOP-06 · Freezer records", "Meat & Seafood", "Zone E · Frozen Products", -3, "Restoration Requested", "Awaiting admin review", "Sunil Fernando", "View submission  →", "Recalibrate digital datalogger and sign shift temperature register.", "Digital datalogger recalibrated and morning/evening records signed.", "Yesterday · 17:45"),
+                Finding("SOP-F-04", "Handwashing check not recorded", "SOP-07 · Prep-area hygiene", "Hot Kitchen", "Zone F · Bakery & Prepared Food", -4, "Warning", "Warning", "Mahesh Bandara", "Acknowledge & log  →", "Complete shift handwashing sign-off sheet before bakery prep start.", null, null),
+                Finding("SOP-F-05", "Date labels missing on bulk rice cartons", "SOP-03 · Date identification", "Dry department", "Zone C · Grocery & Dry Products", -3, "Restoration Requested", "Awaiting admin review", "Roshan Silva", "View submission  →", "Apply thermal date tags across all bulk cartons.", "40 bulk cartons retagged with thermal expiry labels.", "Today · 09:10"),
+                Finding("SOP-F-06", "Chiller seal replacement & bin cleaning", "SOP-01 · Bulk cleanliness & seal", "Vegetable & Fresh Foods", "Zone D · Dairy & Chilled Products", -4, "Verified & Restored", "Verified correction", "Nuwan Kumara", "View verification  →", "Replace chiller gasket and sanitize produce and dairy holding bins.", "+3 pts restored after chiller seal replacement and bulk bin sanitization.", "17 Nov, 14:15"),
+                Finding("SOP-F-07", "Pallet spacing & pest trap audit", "SOP-04 · Pest & non-food separation", "Dry department", "Zone I · Household Products", -2, "Verified & Restored", "Verified correction", "Dileep Madushan", "View verification  →", "Maintain 45cm wall clearance and verify isolated chemical zone.", "+2 pts restored after pallet spacing and chemical isolation audit.", "17 Nov, 16:00")
+            );
+        }
+
         if (!await db.WarehouseSopChecklistItems.AnyAsync(x => x.WarehouseCode == DefaultWarehouseCode, ct))
         {
+            added = true;
             db.WarehouseSopChecklistItems.AddRange(
                 new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-01", Title = "SOP-01 · Bulk-bin hygiene & crate cleanliness", Description = "Wash and disinfect produce crates before refilling with fresh stock.", IsChecked = true, UpdatedBy = "Kapila Gamage", SortOrder = 1 },
                 new WarehouseSopChecklistItem { Id = Guid.NewGuid(), WarehouseCode = DefaultWarehouseCode, Code = "SOP-02", Title = "SOP-02 · Expiry date monitoring & FIFO rotation", Description = "Rotate oldest goods to front. Quarantine items within 48h of expiry.", IsChecked = true, UpdatedBy = "Kapila Gamage", SortOrder = 2 },
@@ -302,7 +327,7 @@ public static class WarehouseWorkflowSeeder
             );
         }
 
-        await db.SaveChangesAsync(ct);
+        return added;
     }
 
     private static WarehouseBranchRequest Request(string code, string branch, string branchCode, string dateLabel, int total, string priority, string status, string bay, string remarks, (string sku, string name, int qty)[] items) =>

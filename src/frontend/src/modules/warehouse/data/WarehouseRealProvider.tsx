@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { RealSession } from '../../../services/auth'
+import {
+  warehouseService as api, WarehouseApiError,
+  type WarehouseFullWorkspaceApi, type WarehouseOverviewApi,
+} from '../../../services/api/warehouseService'
+import {
+  WarehouseContext, type WarehouseStore, type WarehousePage, type WarehouseAuditLog,
+  type WarehouseProduct, type StorageZone, type WarehouseShelfRow, type WarehouseException,
+} from './warehouseStore'
+
+function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
+  return overview.zones.map((z) => ({
+    id: z.id,
+    name: z.name,
+    code: z.code,
+    category: z.category,
+    totalCapacity: z.totalCapacity,
+    occupiedPallets: z.occupiedPallets,
+    capacityPercent: z.capacityPercent,
+    temperature: z.temperature,
+    aisles: z.aisles,
+    assignedStaff: z.assignedStaff,
+    status: z.status,
+    description: z.description,
+    emoji: z.emoji,
+    totalShelves: z.totalShelves,
+    occupiedShelves: z.occupiedShelves,
+    availableShelves: z.availableShelves,
+  }))
+}
+
+function mapOverviewToProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
+  return overview.inventory.map((i) => ({
+    sku: i.sku,
+    name: i.name,
+    category: i.category,
+    zone: i.zoneName,
+    rack: i.rack,
+    bin: i.bin,
+    stock: i.stockQty,
+    reorder: i.reorderLevel,
+    batch: i.batchNumber,
+    expiry: i.expiryDate,
+    unitPrice: i.unitPriceFormatted,
+    status: i.managerStatus,
+  }))
+}
+
+function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow[] {
+  return overview.shelfLocations.map((s) => ({
+    id: s.locationCode,
+    locationCode: s.locationCode,
+    zoneId: s.zoneId,
+    zoneCode: s.zoneCode,
+    zoneName: s.zoneName,
+    zoneCategory: s.zoneCategory,
+    rack: s.rack,
+    shelf: s.shelf,
+    bin: s.bin,
+    product: s.assignedProductSummary,
+    sku: s.assignedSkuSummary,
+    status: s.status,
+    staff: s.assignedStaff,
+    version: s.version,
+  }))
+}
+
+function mapOverviewToLogs(overview: WarehouseOverviewApi): WarehouseAuditLog[] {
+  return overview.recentLogs.map((l) => {
+    return {
+      id: l.id,
+      timestamp: new Date(l.createdAtUtc).toLocaleString(),
+      createdAt: l.createdAtUtc,
+      type: l.type as WarehouseAuditLog['type'],
+      reference: l.reference,
+      detail: l.detail,
+      actor: l.actor,
+      location: l.location,
+    }
+  })
+}
+
+type Props = {
+  session: RealSession
+  children: ReactNode
+  onExpired?: () => void
+  onLogout?: () => void
+  onPasswordChanged?: () => void
+  onThemeSync: (theme: 'light' | 'dark') => void
+}
+
+function message(error: unknown) {
+  return error instanceof Error ? error.message : 'Unable to reach the warehouse. Check your connection.'
+}
+
+export function WarehouseRealProvider({ session, children, onExpired, onLogout, onPasswordChanged, onThemeSync }: Props) {
+  const token = session.accessToken
+  const username = session.user.username
+  const [workspace, setWorkspace] = useState<WarehouseFullWorkspaceApi | null>(null)
+  const [syncError, setSyncError] = useState('')
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const busy = useRef(false)
+  const mounted = useRef(false)
+  const activeRead = useRef<AbortController | null>(null)
+
+  const report = useCallback((reason: unknown) => {
+    if (reason instanceof WarehouseApiError && reason.status === 401) onExpired?.()
+    return message(reason)
+  }, [onExpired])
+
+  const reload = useCallback(async (saved = false) => {
+    activeRead.current?.abort()
+    const controller = new AbortController()
+    activeRead.current = controller
+    try {
+      const next = await api.getFullWorkspace(token, controller.signal)
+      if (controller.signal.aborted) return
+      if (next.profile?.username !== username || next.profile.role !== 'WarehouseManager' || !next.overview)
+        throw new Error('The warehouse profile does not match the signed-in account.')
+      setWorkspace(next)
+      setSyncError('')
+      const theme = next.profile.themePreference
+      if (theme === 'dark' || theme === 'light') onThemeSync(theme)
+    } catch (reason) {
+      if (!controller.signal.aborted)
+        setSyncError((saved ? 'Saved. Refresh failed. ' : '') + report(reason))
+    } finally {
+      if (activeRead.current === controller) activeRead.current = null
+    }
+  }, [token, username, onThemeSync, report])
+
+  useEffect(() => {
+    mounted.current = true
+    const initial = window.setTimeout(() => void reload(), 0)
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !busy.current && !activeRead.current) void reload()
+    }, 15000)
+    return () => {
+      mounted.current = false
+      window.clearTimeout(initial)
+      window.clearInterval(timer)
+      activeRead.current?.abort()
+    }
+  }, [reload])
+
+  // A confirmed write is never retried because its subsequent refresh failed.
+  const save = useCallback(async (work: () => Promise<unknown>) => {
+    if (busy.current) throw new Error('Another warehouse change is still saving.')
+    if (syncError) throw new Error('Refresh the workspace before making another change.')
+    busy.current = true
+    activeRead.current?.abort()
+    setPending(true)
+    setError('')
+    try {
+      await work()
+      if (mounted.current) await reload(true)
+    } catch (reason) {
+      const detail = report(reason)
+      if (mounted.current) setError(detail)
+      throw new Error(detail, { cause: reason })
+    } finally {
+      busy.current = false
+      if (mounted.current) setPending(false)
+    }
+  }, [reload, report, syncError])
+
+  const command = useCallback(async (work: () => Promise<unknown>) => {
+    try { await save(work); return true } catch { return false }
+  }, [save])
+
+  const fetchReports = useCallback<WarehouseStore['fetchReports']>(async params => {
+    try { return await api.getReports(token, params) }
+    catch (reason) { throw new Error(report(reason), { cause: reason }) }
+  }, [token, report])
+
+  const store = useMemo<WarehouseStore | null>(() => {
+    if (!workspace) return null
+    const { overview, profile } = workspace
+    const enabled = profile.notificationsEnabled ?? true
+    const notifications = enabled ? workspace.notifications.map(n => ({
+      ...n, page: n.page as WarehousePage | undefined,
+    })) : []
+    return {
+      username, isRealMode: true, realSummary: overview.summary, syncLoading: false, syncError,
+      assignableStaff: workspace.assignableStaff ?? [],
+      products: mapOverviewToProducts(overview), zones: mapOverviewToZones(overview),
+      shelfLocations: mapOverviewToShelves(overview), logs: mapOverviewToLogs(overview),
+      requests: workspace.requests, pickingTasks: workspace.pickingTasks, adjustments: workspace.adjustments,
+      exceptions: workspace.exceptions.map(e => ({
+        ...e, type: e.type as WarehouseException['type'], status: e.managerStatus,
+      })),
+      sopScorecards: workspace.sopScorecards,
+      sopDeductions: workspace.sopFindings.map(item => ({
+        ...item, status: item.managerStatus, marksDeducted: item.points,
+      })),
+      staff: workspace.staff, notificationsEnabled: enabled, notifications,
+      unreadNotificationsCount: notifications.filter(item => !item.read).length,
+      profile: { ...profile, name: profile.displayName, role: 'Warehouse Manager' },
+      replenishments: workspace.replenishments ?? [], goodsReceipts: workspace.goodsReceipts ?? [],
+      inboundPurchaseOrders: workspace.inboundPurchaseOrders ?? [],
+      kpiRevisionRequests: workspace.kpiRevisionRequests ?? [], supplyAdjustments: workspace.supplyAdjustments ?? [],
+      refreshWarehouse: () => reload(), fetchReports,
+      initializeZones: () => save(() => api.initializeZones(token)),
+      addShelfLocation: input => save(() => api.createShelfLocation(token, input)),
+      updateProfile: draft => save(() => api.updateProfile(token, {
+        displayName: draft.displayName.trim(), phone: draft.phone.trim(), address: draft.address.trim(), photo: draft.photo,
+      })),
+      updatePreferences: prefs => save(async () => {
+        const updated = await api.updatePreferences(token, prefs)
+        if (updated.themePreference) onThemeSync(updated.themePreference)
+      }),
+      async changePassword(current, next) {
+        if (await api.changePassword(token, current, next) === 'unauthorized') {
+          onExpired?.()
+          throw new Error('Your session expired. Sign in again.')
+        }
+        if (onPasswordChanged) onPasswordChanged()
+        else onExpired?.()
+      },
+      // The Real page uses the shared, participant-authorized chat service directly.
+      conversations: [],
+      startNewChat() { throw new Error('Choose a contact in Private Chat.') },
+      sendChatMessage() { throw new Error('Use Private Chat to send a message.') },
+      approveBranchRequest: (id) => command(() => api.approveBranchRequest(token, id)),
+      rejectBranchRequest: (id, reason) => command(() => api.rejectBranchRequest(token, id, reason)),
+      createPickingList: (id, staff) => command(() => api.createPickingList(token, id, staff)),
+      assignPickingStaff: (id, staff) => command(() => api.assignPickingStaff(token, id, staff)),
+      startPickingTask: (id) => command(() => api.startPickingTask(token, id)),
+      verifyPickingTask: (id) => command(() => api.verifyPickingTask(token, id)),
+      startPackingTask: (id) => command(() => api.startPackingTask(token, id)),
+      completePackingTask: (id) => command(() => api.completePackingTask(token, id)),
+      markReadyForDispatch: (id) => command(() => api.markReadyForDispatch(token, id)),
+      completeFulfillmentTask: (id) => command(() => api.completeFulfillmentTask(token, id)),
+      confirmPickedQty: (id, qty) => command(() => api.confirmPickedQty(token, id, qty)),
+      reportPickingDiscrepancy: (id, note) => command(() => api.reportPickingDiscrepancy(token, id, note)),
+      createStockAdjustment: (input) => command(() => api.createAdjustment(token, input)),
+      approveStockAdjustment: (id) => command(() => api.approveAdjustment(token, id)),
+      rejectStockAdjustment: (id) => command(() => api.rejectAdjustment(token, id)),
+      resolveException: (id, note) => command(() => api.resolveException(token, id, note)),
+      addExceptionNote: (id, note) => command(() => api.addExceptionNote(token, id, note)),
+      submitSopRestorationSignoff: (id) => command(() => api.signOffSop(token, id)),
+      markAllNotificationsRead: () => command(() => api.readAllNotifications(token)),
+      dismissNotification: (id) => command(() => api.dismissNotification(token, id)),
+      createReplenishmentRequest: input => save(() => api.createReplenishmentRequest(token, input)),
+      receiveInboundGoods: input => save(() => api.receiveInboundGoods(token, input)),
+      createKpiRevisionRequest: input => save(() => api.createKpiRevisionRequest(token, input)),
+      createSupplyAdjustment: input => save(() => api.createSupplyAdjustment(token, input)),
+      initializeSopAudit: () => save(() => api.initializeSopAudit(token)),
+      requestSopFollowUp: () => save(() => api.requestSopFollowUp(token)),
+    }
+  }, [workspace, username, syncError, reload, fetchReports, save, token, onThemeSync, onExpired, onPasswordChanged, command])
+
+  return <>
+    {(syncError || error) && <div role="alert" className="wm-save-feedback">
+      {syncError || error}
+      {syncError && <button type="button" onClick={() => void reload()}>Retry refresh</button>}
+      {syncError && !workspace && onLogout && <button type="button" onClick={onLogout}>Sign out</button>}
+      {error && <button type="button" onClick={() => setError('')}>Dismiss</button>}
+    </div>}
+    {pending && <div className="wm-save-feedback" role="status">Saving warehouse changes…</div>}
+    {workspace ? <WarehouseContext.Provider value={store}>{children}</WarehouseContext.Provider>
+      : !syncError && <p className="sp-page-state" role="status">Loading your warehouse…</p>}
+  </>
+}

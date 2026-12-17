@@ -31,7 +31,7 @@ const escape = () => key('Escape', 'Escape', 27)
 const navigate = index => evaluate(`document.querySelectorAll('.av-admin-nav button')[${index}].click()`)
 const chat = async () => { await navigate(6); await waitFor('!!document.querySelector(".av-a11-workspace")') }
 const login = async (username = 'himath.kaveesha') => { await waitFor('!!document.querySelector("#username")'); await input('#username', username); await input('#password', demoPassword); await evaluate('document.querySelector("form").requestSubmit()') }
-const logout = async () => { await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")') }
+const logout = async () => { await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await waitFor('!!document.querySelector("#username")') }
 const modal = async () => { await click('.av-a11-new'); await waitFor('!!document.querySelector("dialog[open]")') }
 const lookup = async query => { await input('.av-a11-lookup-input input', query); await pause(35) }
 const composer = text => input('.av-a11-composer textarea', text, true)

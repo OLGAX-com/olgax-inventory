@@ -39,7 +39,7 @@ export function AllZonesModal({
         <div className="wm-modal-title-row">
           <div className="wm-modal-icon-badge">📍</div>
           <div>
-            <h2>Central Warehouse — All 10 Storage Zones</h2>
+            <h2>Central Warehouse — All {zones.length} Storage Zones</h2>
             <p className="wm-modal-sub">
               Pallet capacity, temperature standards and aisle assignments (WH_001)
             </p>
@@ -61,7 +61,7 @@ export function AllZonesModal({
             <div key={zone.id} className="wm-zone-card">
               <div className="wm-zone-card-head">
                 <div>
-                  <strong>{zone.name}</strong>
+                  <strong>{zone.emoji ? `${zone.emoji} ` : ''}{zone.name}</strong>
                   <small>{zone.category}</small>
                 </div>
                 <span
@@ -149,22 +149,23 @@ export function NewAdjustmentModal({
   onClose: () => void
   initialProduct?: WarehouseProduct
 }) {
-  const { products, createStockAdjustment } = useWarehouse()
+  const { products, createStockAdjustment, isRealMode, username } = useWarehouse()
   const [selectedSku, setSelectedSku] = useState(initialProduct?.sku || products[0]?.sku || '')
   const product = products.find((p) => p.sku === selectedSku) || products[0]
   const [countedQty, setCountedQty] = useState(product ? String(product.stock) : '0')
   const [reason, setReason] = useState<
     'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
   >('Cycle count discrepancy')
-  const [reporter, setReporter] = useState('Sahiru Sheyan')
+  const [reporter, setReporter] = useState(isRealMode ? username : 'Sahiru Sheyan')
 
   const parsedCount = parseInt(countedQty, 10) || 0
   const variance = parsedCount - (product?.stock || 0)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!product) return
-    createStockAdjustment({
+    if (!countedQty.trim() || !Number.isSafeInteger(Number(countedQty)) || Number(countedQty) < 0) return
+    if (await createStockAdjustment({
       sku: product.sku,
       product: product.name,
       location: `${product.zone} · ${product.bin}`,
@@ -173,7 +174,7 @@ export function NewAdjustmentModal({
       variance,
       reason,
       reportedBy: reporter,
-    })
+    }) === false) return
     onClose()
   }
 
@@ -283,7 +284,7 @@ export function NewAdjustmentModal({
             REPORTED BY
             <input
               type="text"
-              value={reporter}
+              value={reporter} readOnly={isRealMode}
               onChange={(e) => setReporter(e.target.value)}
               className="wm-input"
             />
@@ -311,14 +312,14 @@ export function ResolveExceptionModal({
   exception: WarehouseException
   onClose: () => void
 }) {
-  const { resolveException } = useWarehouse()
+  const { resolveException, isRealMode } = useWarehouse()
   const [resolutionType, setResolutionType] = useState('Credit memo from supplier')
   const [notes, setNotes] = useState(
-    'Inspected by Warehouse Manager. Items moved to quarantine disposal bin.'
+    isRealMode ? '' : 'Inspected by Warehouse Manager. Items moved to quarantine disposal bin.'
   )
 
-  const handleResolve = () => {
-    resolveException(exception.id, `${resolutionType} — ${notes}`)
+  const handleResolve = async () => {
+    if (await resolveException(exception.id, `${resolutionType} — ${notes}`) === false) return
     onClose()
   }
 

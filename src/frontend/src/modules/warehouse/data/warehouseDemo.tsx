@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  warehouseService,
   type CreateShelfLocationInput,
   type GoodsReceiptApi,
   type InboundPurchaseOrderApi,
   type KpiRevisionRequestApi,
   type ReplenishmentRequestApi,
   type SupplyAdjustmentRequestApi,
-  type WarehouseFullWorkspaceApi,
-  type WarehouseOverviewApi,
   type WarehouseReportsApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
@@ -159,7 +156,7 @@ export type ManagerSopScorecard = {
   symbol: string
   score: string
   maxScore: string
-  status: 'Needs attention' | 'Improving' | 'Critical findings' | 'Compliant'
+  status: 'Needs attention' | 'Improving' | 'Critical findings' | 'Compliant' | 'Needs action'
   deductions: number
   restored: number
   zones: string
@@ -178,6 +175,7 @@ export type ManagerSopDeduction = {
 }
 
 export type WarehouseStaffMember = {
+  username?: string
   id: string
   name: string
   role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker'
@@ -190,9 +188,10 @@ export type WarehouseStaffMember = {
 }
 
 export type WarehouseAuditLog = {
+  createdAt?: string
   id: string
   timestamp: string
-  type: 'Receipt' | 'Dispatch' | 'Adjustment' | 'Relocation' | 'Exception'
+  type: 'Receipt' | 'Dispatch' | 'Adjustment' | 'Relocation' | 'Exception' | 'Profile' | 'Task' | 'KPI' | 'SOP' | 'Request'
   reference: string
   detail: string
   actor: string
@@ -228,6 +227,7 @@ export type WarehouseConversation = {
 }
 
 export type WarehouseManagerProfile = {
+  isActive?: boolean
   name: string
   displayName: string
   role: string
@@ -514,7 +514,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1047',
     branchName: 'Kandy Central Branch',
     branchCode: 'BR_002',
-    department: 'Zone B · Meat & Poultry',
+    department: 'Zone B · Meat & Seafood',
     assignedStaff: 'Samantha Fernando',
     productName: 'Chicken Breast Fillet 1kg',
     sku: 'SKU-CHK',
@@ -536,7 +536,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1047',
     branchName: 'Kandy Central Branch',
     branchCode: 'BR_002',
-    department: 'Zone C · Grocery & Dry Foods',
+    department: 'Zone C · Grocery & Dry Products',
     assignedStaff: 'Roshan Silva',
     productName: 'Prima All-Purpose Flour 1kg',
     sku: 'SKU-F10',
@@ -557,7 +557,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1045',
     branchName: 'Kurunegala Town Branch',
     branchCode: 'BR_004',
-    department: 'Zone D · Dairy & Chilled',
+    department: 'Zone D · Dairy & Chilled Products',
     assignedStaff: 'Kapila Gamage',
     productName: 'Highland Salted Butter 200g',
     sku: 'SKU-BTR',
@@ -579,7 +579,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1045',
     branchName: 'Kurunegala Town Branch',
     branchCode: 'BR_004',
-    department: 'Zone C · Grocery & Dry Foods',
+    department: 'Zone C · Grocery & Dry Products',
     assignedStaff: 'Dileep Madushan',
     productName: 'Keeri Samba Rice 5kg',
     sku: 'SKU-R25',
@@ -600,7 +600,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1046',
     branchName: 'Galle Fort Branch',
     branchCode: 'BR_003',
-    department: 'Zone C · Grocery & Dry Foods',
+    department: 'Zone C · Grocery & Dry Products',
     assignedStaff: 'Roshan Silva',
     productName: 'Fortune Cooking Oil 1L',
     sku: 'SKU-OIL',
@@ -680,6 +680,7 @@ const initialZones: StorageZone[] = [
     name: 'Zone A · Fruits & Vegetables',
     code: 'ZONE-A',
     category: 'Fresh Produce',
+    emoji: '🍎',
     totalCapacity: 50,
     occupiedPallets: 41,
     capacityPercent: 82,
@@ -687,13 +688,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles A01 – A06',
     assignedStaff: 'Kapila G., Nuwan K.',
     status: 'Near Capacity',
-    description: 'Chilled ventilation zone for bulk crate produce, root vegetables and fresh fruit.',
+    description: 'Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.',
   },
   {
     id: 'zone-b',
-    name: 'Zone B · Meat & Poultry',
+    name: 'Zone B · Meat & Seafood',
     code: 'ZONE-B',
-    category: 'Fresh Protein',
+    category: 'Cold Storage',
+    emoji: '🥩',
     totalCapacity: 40,
     occupiedPallets: 28,
     capacityPercent: 70,
@@ -701,13 +703,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles B01 – B04',
     assignedStaff: 'Nimal P., Samantha F.',
     status: 'Normal',
-    description: 'Strict segregation meat coolers equipped with drainage trays and sanitising stations.',
+    description: 'Strict segregation cold storage for fresh poultry, meat and seafood.',
   },
   {
     id: 'zone-c',
-    name: 'Zone C · Grocery & Dry Foods',
+    name: 'Zone C · Grocery & Dry Products',
     code: 'ZONE-C',
-    category: 'Dry Ambient',
+    category: 'Dry Storage',
+    emoji: '🌾',
     totalCapacity: 120,
     occupiedPallets: 104,
     capacityPercent: 86,
@@ -715,13 +718,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles C01 – C12',
     assignedStaff: 'Roshan S., Dileep M.',
     status: 'Near Capacity',
-    description: 'Heavy duty high-bay pallet racking for rice, flours, sugars and bulk dry groceries.',
+    description: 'Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.',
   },
   {
     id: 'zone-d',
-    name: 'Zone D · Dairy & Chilled',
+    name: 'Zone D · Dairy & Chilled Products',
     code: 'ZONE-D',
-    category: 'Chilled Dairy',
+    category: 'Chilled Storage',
+    emoji: '🥛',
     totalCapacity: 45,
     occupiedPallets: 32,
     capacityPercent: 71,
@@ -735,7 +739,8 @@ const initialZones: StorageZone[] = [
     id: 'zone-e',
     name: 'Zone E · Frozen Products',
     code: 'ZONE-E',
-    category: 'Deep Freeze',
+    category: 'Freezer',
+    emoji: '🧊',
     totalCapacity: 35,
     occupiedPallets: 32,
     capacityPercent: 91,
@@ -743,13 +748,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles E01 – E03',
     assignedStaff: 'Sunil F.',
     status: 'Critical',
-    description: 'Blast freezer and deep cold holding for frozen fish, poultry and ice creams.',
+    description: 'Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.',
   },
   {
     id: 'zone-f',
-    name: 'Zone F · Bakery & Kitchen',
+    name: 'Zone F · Bakery & Prepared Food',
     code: 'ZONE-F',
-    category: 'Bakery Ingredients',
+    category: 'Bakery Storage',
+    emoji: '🥖',
     totalCapacity: 30,
     occupiedPallets: 19,
     capacityPercent: 63,
@@ -757,13 +763,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles F01 – F03',
     assignedStaff: 'Mahesh B.',
     status: 'Normal',
-    description: 'Yeast, essences, chocolate compounds and packaging materials for branch bakeries.',
+    description: 'Artisan breads, pastries, prepared food ingredients and bakery packaging materials.',
   },
   {
     id: 'zone-g',
-    name: 'Zone G · Beverages & Juices',
+    name: 'Zone G · Beverages',
     code: 'ZONE-G',
-    category: 'Liquid Cans & Bottles',
+    category: 'Dry / Chilled',
+    emoji: '🧃',
     totalCapacity: 60,
     occupiedPallets: 42,
     capacityPercent: 70,
@@ -771,13 +778,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles G01 – G06',
     assignedStaff: 'Pradeep R.',
     status: 'Normal',
-    description: 'Reinforced pallet racking for heavy soft drink cartons, mineral water and juices.',
+    description: 'Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.',
   },
   {
     id: 'zone-h',
-    name: 'Zone H · Personal Care',
+    name: 'Zone H · Personal Care & Health',
     code: 'ZONE-H',
-    category: 'Cosmetics & Health',
+    category: 'General Storage',
+    emoji: '🧴',
     totalCapacity: 40,
     occupiedPallets: 22,
     capacityPercent: 55,
@@ -785,13 +793,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles H01 – H04',
     assignedStaff: 'Anura K.',
     status: 'Normal',
-    description: 'Secure lockable bay for high-value shampoos, skincare and personal hygiene goods.',
+    description: 'Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.',
   },
   {
     id: 'zone-i',
-    name: 'Zone I · Household Chemicals',
+    name: 'Zone I · Household Products',
     code: 'ZONE-I',
-    category: 'Cleaning Chemicals',
+    category: 'General Storage',
+    emoji: '🧼',
     totalCapacity: 50,
     occupiedPallets: 38,
     capacityPercent: 76,
@@ -799,21 +808,22 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles I01 – I05',
     assignedStaff: 'Kasun T.',
     status: 'Normal',
-    description: 'Chemically isolated bunded storage floor with spill-kit response equipment.',
+    description: 'Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.',
   },
   {
     id: 'zone-j',
-    name: 'Zone J · Staging & Receiving',
+    name: 'Zone J · Other Products',
     code: 'ZONE-J',
-    category: 'Inbound / Outbound',
+    category: 'General Storage',
+    emoji: '📦',
     totalCapacity: 60,
     occupiedPallets: 46,
     capacityPercent: 77,
-    temperature: 'Loading Dock',
-    aisles: 'Bays 01 – 06',
+    temperature: 'Ambient 24°C',
+    aisles: 'Aisles J01 – J06',
     assignedStaff: 'Nalin D., Chaminda P.',
     status: 'Normal',
-    description: 'Rapid cross-docking and quarantine inspection bays for arriving supplier trailers.',
+    description: 'General merchandise, seasonal goods, utility crates and miscellaneous retail stock.',
   },
 ]
 
@@ -885,8 +895,8 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Needs attention',
     deductions: 9,
     restored: 3,
-    zones: 'Zone A · Fruits & Vegetables / Zone D · Dairy',
-    keyFocus: 'Bulk-bin cleanliness, freshness rotation, and chiller condensation checks.',
+    zones: 'Zone A · Fruits & Vegetables\nZone D · Dairy & Chilled Products',
+    keyFocus: 'Bulk-bin cleanliness, freshness and expiry checks.',
   },
   {
     department: 'Dry department',
@@ -896,8 +906,8 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Improving',
     deductions: 5,
     restored: 2,
-    zones: 'Zone C, G, H, I, J',
-    keyFocus: 'Thermal date tagging, pest inspection logs, and non-food chemical isolation.',
+    zones: 'Zone C · Grocery & Dry Products\nZone G · Beverages\nZone H · Personal Care & Health\nZone I · Household Products\nZone J · Other Products',
+    keyFocus: 'Date labels, pest checks and food/non-food separation.',
   },
   {
     department: 'Meat & Seafood',
@@ -907,71 +917,89 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Critical findings',
     deductions: 7,
     restored: 0,
-    zones: 'Zone B · Meat & Poultry / Zone E · Deep Cold',
-    keyFocus: 'Drip tray overflow traps, temperature logbooks, and poultry segregation.',
+    zones: 'Zone B · Meat & Seafood\nZone E · Frozen Products',
+    keyFocus: 'Raw-product segregation, leakage and freezer records.',
   },
   {
-    department: 'Hot Kitchen & Bakery',
+    department: 'Hot Kitchen',
     symbol: '🥐',
     score: '21',
     maxScore: '25',
-    status: 'Compliant',
+    status: 'Needs action',
     deductions: 4,
     restored: 0,
-    zones: 'Zone F · Bakery Ingredients',
-    keyFocus: 'Staff entrance sanitising registries, allergen bins, and batch seals.',
+    zones: 'Zone F · Bakery & Prepared Food',
+    keyFocus: 'Preparation-area hygiene and completed shift checks.',
   },
 ]
 
 const initialSopDeductions: ManagerSopDeduction[] = [
   {
-    id: 'SOP-DED-01',
-    criterion: 'SOP-02 · Expiry monitoring in bulk bins',
+    id: 'SOP-F-01',
+    criterion: 'Expired produce in bulk bin (SOP-02 · Expiry control)',
     department: 'Vegetable & Fresh Foods',
-    zone: 'Zone A · Bin A04',
+    zone: 'Zone A · Fruits & Vegetables',
     marksDeducted: -5,
-    status: 'Warning',
+    status: 'Pending Action',
     assignedStaff: 'Kapila Gamage',
-    evidenceNote: 'Quarantine bin transfer carried out. Awaiting manager review.',
   },
   {
-    id: 'SOP-DED-02',
-    criterion: 'SOP-05 · Raw protein drip-tray containment',
+    id: 'SOP-F-02',
+    criterion: 'Raw seafood leakage risk (SOP-05 · Safe separation)',
     department: 'Meat & Seafood',
-    zone: 'Zone B · Meat Chiller',
+    zone: 'Zone B · Meat & Seafood',
     marksDeducted: -4,
     status: 'Pending Action',
     assignedStaff: 'Samantha Fernando',
   },
   {
-    id: 'SOP-DED-03',
-    criterion: 'SOP-06 · Freezer -18°C temperature log record',
+    id: 'SOP-F-03',
+    criterion: 'Freezer -18°C temperature log record (SOP-06 · Freezer records)',
     department: 'Meat & Seafood',
-    zone: 'Zone E · Frozen',
+    zone: 'Zone E · Frozen Products',
     marksDeducted: -3,
     status: 'Restoration Requested',
     assignedStaff: 'Sunil Fernando',
     evidenceNote: 'Digital datalogger recalibrated and morning/evening records signed.',
   },
   {
-    id: 'SOP-DED-04',
-    criterion: 'SOP-01 · Bulk produce crates pressure wash',
+    id: 'SOP-F-04',
+    criterion: 'Handwashing check not recorded (SOP-07 · Prep-area hygiene)',
+    department: 'Hot Kitchen',
+    zone: 'Zone F · Bakery & Prepared Food',
+    marksDeducted: -4,
+    status: 'Warning',
+    assignedStaff: 'Mahesh Bandara',
+  },
+  {
+    id: 'SOP-F-05',
+    criterion: 'Date labels missing on bulk rice cartons (SOP-03 · Date identification)',
+    department: 'Dry department',
+    zone: 'Zone C · Grocery & Dry Products',
+    marksDeducted: -3,
+    status: 'Restoration Requested',
+    assignedStaff: 'Roshan Silva',
+    evidenceNote: '40 bulk cartons retagged with thermal expiry labels.',
+  },
+  {
+    id: 'SOP-F-06',
+    criterion: 'Chiller seal replacement & bin cleaning (SOP-01 · Bulk cleanliness & seal)',
     department: 'Vegetable & Fresh Foods',
-    zone: 'Zone A · Produce Bay',
+    zone: 'Zone D · Dairy & Chilled Products',
     marksDeducted: -4,
     status: 'Verified & Restored',
     assignedStaff: 'Nuwan Kumara',
-    evidenceNote: 'All 60 crates sanitised with food-grade spray and re-lined.',
+    evidenceNote: '+3 pts restored after chiller seal replacement and bulk bin sanitization.',
   },
   {
-    id: 'SOP-DED-05',
-    criterion: 'SOP-03 · Date thermal tags affixed to carton faces',
+    id: 'SOP-F-07',
+    criterion: 'Pallet spacing & pest trap audit (SOP-04 · Pest & non-food separation)',
     department: 'Dry department',
-    zone: 'Zone C · Dry Grocery',
+    zone: 'Zone I · Household Products',
     marksDeducted: -2,
     status: 'Verified & Restored',
-    assignedStaff: 'Roshan Silva',
-    evidenceNote: '40 cartons retagged with high-contrast expiry labels.',
+    assignedStaff: 'Dileep Madushan',
+    evidenceNote: '+2 pts restored after pallet spacing and chemical isolation audit.',
   },
 ]
 
@@ -1035,7 +1063,7 @@ const initialStaff: WarehouseStaffMember[] = [
     id: 'STF-06',
     name: 'Chaminda Perera',
     role: 'Dispatch Coordinator',
-    zone: 'Zone J Staging Bay',
+    zone: 'Zone J · Other Products',
     shift: 'Day Shift',
     status: 'On Duty',
     phone: '072 884 1029',
@@ -1239,6 +1267,9 @@ import { WarehouseContext } from './warehouseStore'
    STORE INTERFACE
    ======================================================== */
 
+// Demo commands complete synchronously. Real commands return false on rejection
+// so a dialog can retain its draft and suppress success feedback.
+type CommandResult = void | Promise<boolean>
 export type WarehouseStore = {
   profile: WarehouseManagerProfile
   products: WarehouseProduct[]
@@ -1248,6 +1279,7 @@ export type WarehouseStore = {
   exceptions: WarehouseException[]
   sopScorecards: ManagerSopScorecard[]
   sopDeductions: ManagerSopDeduction[]
+  assignableStaff?: { username: string; displayName: string }[]
   staff: WarehouseStaffMember[]
   logs: WarehouseAuditLog[]
   notifications: WarehouseNotification[]
@@ -1269,189 +1301,95 @@ export type WarehouseStore = {
 
   // Actions
   refreshWarehouse: () => Promise<void>
+  initializeZones: () => Promise<void>
   addShelfLocation: (input: CreateShelfLocationInput) => Promise<void>
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
-  approveBranchRequest: (requestId: string) => void
-  rejectBranchRequest: (requestId: string, reason: string) => void
-  createStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'date' | 'status'>) => void
-  approveStockAdjustment: (adjId: string) => void
-  rejectStockAdjustment: (adjId: string) => void
-  resolveException: (excId: string, resolutionNotes: string) => void
-  addExceptionNote: (excId: string, note: string) => void
-  submitSopRestorationSignoff: (deductionId: string) => void
-  sendChatMessage: (conversationId: string, text: string) => void
+  approveBranchRequest: (requestId: string) => CommandResult
+  rejectBranchRequest: (requestId: string, reason: string) => CommandResult
+  createStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'date' | 'status'>) => CommandResult
+  approveStockAdjustment: (adjId: string) => CommandResult
+  rejectStockAdjustment: (adjId: string) => CommandResult
+  resolveException: (excId: string, resolutionNotes: string) => CommandResult
+  addExceptionNote: (excId: string, note: string) => CommandResult
+  submitSopRestorationSignoff: (deductionId: string) => CommandResult
+  sendChatMessage: (conversationId: string, text: string) => CommandResult
   startNewChat: (name: string, username: string, role: string) => string
-  markAllNotificationsRead: () => void
-  dismissNotification: (id: string) => void
-  createPickingList: (requestId: string, assignedStaff?: string) => void
-  assignPickingStaff: (taskId: string, staffName: string) => void
-  startPickingTask: (taskId: string) => void
-  confirmPickedQty: (taskId: string, qty: number) => void
-  reportPickingDiscrepancy: (taskId: string, note: string) => void
-  verifyPickingTask: (taskId: string) => void
-  startPackingTask: (taskId: string) => void
-  completePackingTask: (taskId: string) => void
-  markReadyForDispatch: (taskId: string) => void
-  completeFulfillmentTask: (taskId: string) => void
+  markAllNotificationsRead: () => CommandResult
+  dismissNotification: (id: string) => CommandResult
+  createPickingList: (requestId: string, assignedStaff?: string) => CommandResult
+  assignPickingStaff: (taskId: string, staffName: string) => CommandResult
+  startPickingTask: (taskId: string) => CommandResult
+  confirmPickedQty: (taskId: string, qty: number) => CommandResult
+  reportPickingDiscrepancy: (taskId: string, note: string) => CommandResult
+  verifyPickingTask: (taskId: string) => CommandResult
+  startPackingTask: (taskId: string) => CommandResult
+  completePackingTask: (taskId: string) => CommandResult
+  markReadyForDispatch: (taskId: string) => CommandResult
+  completeFulfillmentTask: (taskId: string) => CommandResult
   fetchReports: (params: { period?: string; reportType?: string; category?: string }) => Promise<WarehouseReportsApi | null>
   createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
   receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
   createKpiRevisionRequest: (payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }) => Promise<void>
   createSupplyAdjustment: (payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }) => Promise<void>
+  initializeSopAudit: () => Promise<void>
   requestSopFollowUp: () => Promise<void>
 }
 
 
 const initialShelfRows: WarehouseShelfRow[] = [
-  { id: 'A-R01-S03', locationCode: 'A-R01-S03', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', bin: 'Bin A01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R03-S02', locationCode: 'A-R03-S02', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', bin: 'Bin A03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
-  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B04', product: 'Chicken Breast · 40 kg', sku: 'SKU-MF-004', status: 'Occupied', staff: 'Kasun Silva' },
-  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B05', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
-  { id: 'C-R04-S05', locationCode: 'C-R04-S05', zoneCode: 'Zone C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', bin: 'Bin C05', product: 'Rice 5kg · 90 bags', sku: 'SKU-GR-012', status: 'Occupied', staff: 'Amali Fernando' },
-  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'Zone H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
-  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'Zone I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I02', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
+  { id: 'A-R01-S03', locationCode: 'A-R01-S03', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', bin: 'Bin A01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
+  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Royal Gala Apples · 45 kg', sku: 'SKU-APP', status: 'Occupied', staff: 'Nuwan Kumara' },
+  { id: 'A-R03-S02', locationCode: 'A-R03-S02', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', bin: 'Bin A03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
+  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B04', product: 'Chicken Breast · 40 kg', sku: 'SKU-CHK', status: 'Occupied', staff: 'Samantha Fernando' },
+  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B05', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
+  { id: 'C-R04-S05', locationCode: 'C-R04-S05', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', bin: 'Bin C05', product: 'Keeri Samba Rice 5kg · 90 bags', sku: 'SKU-R25', status: 'Occupied', staff: 'Amali Fernando' },
+  { id: 'D-R02-S01', locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '02', shelf: '01', bin: 'Bin D01', product: 'Rich Life Fresh Milk 1L · 24 units', sku: 'SKU-M01', status: 'Occupied', staff: 'Kapila Gamage' },
+  { id: 'E-R01-S02', locationCode: 'E-R01-S02', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '01', shelf: '02', bin: 'Bin E02', product: 'Ocean Fresh Sailfish · 35 packs', sku: 'SKU-FSH', status: 'Occupied', staff: 'Sunil Fernando' },
+  { id: 'F-R01-S01', locationCode: 'F-R01-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '01', shelf: '01', bin: 'Bin F01', product: 'Artisan Whole Wheat Bread · 28 loaves', sku: 'SKU-BK01', status: 'Occupied', staff: 'Mahesh Bandara' },
+  { id: 'G-R03-S01', locationCode: 'G-R03-S01', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '03', shelf: '01', bin: 'Bin G01', product: 'Zesta Premium Tea 200g · 94 packs', sku: 'SKU-TEA', status: 'Occupied', staff: 'Pradeep Ratnayake' },
+  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
+  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I02', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
+  { id: 'J-R01-S01', locationCode: 'J-R01-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '01', shelf: '01', bin: 'Bin J01', product: 'Heavy-Duty Storage Crates · 20 units', sku: 'SKU-OP01', status: 'Occupied', staff: 'Chaminda Perera' },
 ]
-
-function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
-  return overview.zones.map((z) => ({
-    id: z.id,
-    name: z.name,
-    code: z.code,
-    category: z.category,
-    totalCapacity: z.totalCapacity,
-    occupiedPallets: z.occupiedPallets,
-    capacityPercent: z.capacityPercent,
-    temperature: z.temperature,
-    aisles: z.aisles,
-    assignedStaff: z.assignedStaff,
-    status: z.status,
-    description: z.description,
-    emoji: z.emoji,
-    totalShelves: z.totalShelves,
-    occupiedShelves: z.occupiedShelves,
-    availableShelves: z.availableShelves,
-  }))
-}
-
-function mapOverviewToProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
-  return overview.inventory.map((i) => ({
-    sku: i.sku,
-    name: i.name,
-    category: i.category,
-    zone: i.zoneName,
-    rack: i.rack,
-    bin: i.bin,
-    stock: i.stockQty,
-    reorder: i.reorderLevel,
-    batch: i.batchNumber,
-    expiry: i.expiryDate,
-    unitPrice: i.unitPriceFormatted,
-    status: i.managerStatus,
-  }))
-}
-
-function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow[] {
-  return overview.shelfLocations.map((s) => ({
-    id: s.locationCode,
-    locationCode: s.locationCode,
-    zoneId: s.zoneId,
-    zoneCode: s.zoneCode,
-    zoneName: s.zoneName,
-    zoneCategory: s.zoneCategory,
-    rack: s.rack,
-    shelf: s.shelf,
-    bin: s.bin,
-    product: s.assignedProductSummary,
-    sku: s.assignedSkuSummary,
-    status: s.status,
-    staff: s.assignedStaff,
-    version: s.version,
-  }))
-}
-
-function mapOverviewToLogs(overview: WarehouseOverviewApi): WarehouseAuditLog[] {
-  return overview.recentLogs.map((l) => {
-    const validType: WarehouseAuditLog['type'] =
-      l.type === 'Receipt' ||
-      l.type === 'Dispatch' ||
-      l.type === 'Adjustment' ||
-      l.type === 'Relocation' ||
-      l.type === 'Exception'
-        ? l.type
-        : 'Relocation'
-    return {
-      id: l.id,
-      timestamp: new Date(l.createdAtUtc).toLocaleString(),
-      type: validType,
-      reference: l.reference,
-      detail: l.detail,
-      actor: l.actor,
-      location: l.location,
-    }
-  })
-}
 
 export function WarehouseProvider({
   username = 'demo.pasindu',
-  authToken,
-  onThemeSync,
-  onPasswordChanged,
-  onExpired,
   children,
 }: {
   username?: string
-  authToken?: string
-  onThemeSync?: (theme: 'light' | 'dark') => void
-  onPasswordChanged?: () => void
-  onExpired?: () => void
   children: ReactNode
 }) {
-  const isRealMode = Boolean(authToken)
   const prefix = `aurevix-wm-v2-${username}-`
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
-  const [profile, setProfile] = useState<WarehouseManagerProfile>(() =>
-    isRealMode
-      ? {
-          ...initialProfile,
-          name: username,
-          displayName: username,
-          email: `${username}@aurevix.com`,
-        }
-      : loadStorage(prefix + 'profile', initialProfile)
-  )
+  const [profile, setProfile] = useState<WarehouseManagerProfile>(() => loadStorage(prefix + 'profile', initialProfile))
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'products', initialProducts)
+    loadStorage(prefix + 'products', initialProducts)
   )
   const [requests, setRequests] = useState<BranchRequest[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'requests', initialRequests)
+    loadStorage(prefix + 'requests', initialRequests)
   )
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'adjustments', initialAdjustments)
+    loadStorage(prefix + 'adjustments', initialAdjustments)
   )
-  const [zones, setZones] = useState<StorageZone[]>(() => (isRealMode ? [] : initialZones))
+  const [zones] = useState<StorageZone[]>(() => (initialZones))
   const [shelfLocations, setShelfLocations] = useState<WarehouseShelfRow[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'shelves', initialShelfRows)
+    loadStorage(prefix + 'shelves', initialShelfRows)
   )
-  const [realSummary, setRealSummary] = useState<WarehouseSummaryApi | null>(null)
-  const [syncLoading, setSyncLoading] = useState<boolean>(isRealMode)
-  const [syncError, setSyncError] = useState<string>('')
   const [exceptions, setExceptions] = useState<WarehouseException[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'exceptions', initialExceptions)
+    loadStorage(prefix + 'exceptions', initialExceptions)
   )
-  const [sopScorecards, setSopScorecards] = useState<ManagerSopScorecard[]>(() => (isRealMode ? [] : initialSopScorecards))
+  const [sopScorecards] = useState<ManagerSopScorecard[]>(() => (initialSopScorecards))
   const [sopDeductions, setSopDeductions] = useState<ManagerSopDeduction[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'sop-deductions', initialSopDeductions)
+    loadStorage(prefix + 'sop-deductions', initialSopDeductions)
   )
-  const [staff, setStaff] = useState<WarehouseStaffMember[]>(() => (isRealMode ? [] : initialStaff))
+  const [staff] = useState<WarehouseStaffMember[]>(() => (initialStaff))
   const [logs, setLogs] = useState<WarehouseAuditLog[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'logs', initialLogs)
+    loadStorage(prefix + 'logs', initialLogs)
   )
   const [notifications, setNotifications] = useState<WarehouseNotification[]>(() => {
-    if (isRealMode) return []
     const loaded = loadStorage(prefix + 'notifications', initialNotifications)
     const unread = loaded.filter((n: WarehouseNotification) => !n.read).length
     if (unread < 3) {
@@ -1460,189 +1398,18 @@ export function WarehouseProvider({
     return loaded
   })
   const [conversations, setConversations] = useState<WarehouseConversation[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'conversations', initialConversations)
+    loadStorage(prefix + 'conversations', initialConversations)
   )
   const [pickingTasks, setPickingTasks] = useState<PickingTask[]>(() =>
-    isRealMode ? [] : loadStorage(prefix + 'picking-tasks', initialPickingTasks)
+    loadStorage(prefix + 'picking-tasks', initialPickingTasks)
   )
   const [replenishments, setReplenishments] = useState<ReplenishmentRequestApi[]>([])
   const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceiptApi[]>([])
-  const [inboundPurchaseOrders, setInboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
+  const [inboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
   const [kpiRevisionRequests, setKpiRevisionRequests] = useState<KpiRevisionRequestApi[]>([])
   const [supplyAdjustments, setSupplyAdjustments] = useState<SupplyAdjustmentRequestApi[]>([])
 
-  const applyOverview = useCallback((overview: WarehouseOverviewApi) => {
-    setRealSummary(overview.summary)
-    setZones(mapOverviewToZones(overview))
-    setProducts(mapOverviewToProducts(overview))
-    setShelfLocations(mapOverviewToShelves(overview))
-    setLogs(mapOverviewToLogs(overview))
-  }, [])
-
-  const applyFullWorkspace = useCallback((ws: WarehouseFullWorkspaceApi) => {
-    applyOverview(ws.overview)
-    setRequests(ws.requests)
-    setPickingTasks(ws.pickingTasks)
-    setReplenishments(ws.replenishments ?? [])
-    setGoodsReceipts(ws.goodsReceipts ?? [])
-    setInboundPurchaseOrders(ws.inboundPurchaseOrders ?? [])
-    setKpiRevisionRequests(ws.kpiRevisionRequests ?? [])
-    setSupplyAdjustments(ws.supplyAdjustments ?? [])
-    setAdjustments(ws.adjustments)
-    setExceptions(
-      ws.exceptions.map((e) => ({
-        id: e.id,
-        sku: e.sku,
-        product: e.product,
-        zone: e.zone,
-        type: (e.type as WarehouseException['type']) || 'Damaged in transit',
-        severity: e.severity,
-        qty: e.qty,
-        reportedDate: e.reportedDate,
-        reportedBy: e.reportedBy,
-        status: e.managerStatus,
-        notes: e.notes,
-        actionRequired: e.actionRequired,
-      }))
-    )
-    setSopScorecards(
-      ws.sopScorecards.map((s) => ({
-        department: s.department,
-        symbol: s.symbol,
-        score: s.score,
-        maxScore: s.maxScore,
-        status: s.status,
-        deductions: s.deductions,
-        restored: s.restored,
-        zones: s.zones,
-        keyFocus: s.keyFocus,
-      }))
-    )
-    setSopDeductions(
-      ws.sopFindings.map((f) => ({
-        id: f.id,
-        criterion: f.criterion,
-        department: f.department,
-        zone: f.zone,
-        marksDeducted: f.points,
-        status: f.managerStatus,
-        assignedStaff: f.assignedStaff,
-        evidenceNote: f.evidenceNote,
-      }))
-    )
-    setStaff(
-      ws.staff.map((m) => ({
-        id: m.id,
-        name: m.name,
-        role: m.role,
-        zone: m.zone,
-        shift: m.shift,
-        status: m.status,
-        phone: m.phone,
-        email: m.email,
-        completedTasks: m.completedTasks,
-      }))
-    )
-    setNotifications(
-      ws.notifications.map((n) => ({
-        id: n.id,
-        title: n.title,
-        detail: n.detail,
-        time: n.time,
-        tone: n.tone,
-        read: n.read,
-        page: n.page as WarehousePage | undefined,
-      }))
-    )
-    setConversations(
-      ws.conversations.map((c) => ({
-        id: c.id,
-        name: c.name,
-        username: c.username,
-        role: c.role,
-        initials: c.initials,
-        snippet: c.snippet,
-        online: c.online,
-        messages: c.messages.map((m) => ({
-          id: m.id,
-          from: m.from === 'me' ? 'me' : 'them',
-          text: m.body,
-          time: m.time,
-        })),
-      }))
-    )
-    setProfile({
-      name: ws.profile.displayName || username,
-      displayName: ws.profile.displayName || username,
-      role: 'Warehouse Manager',
-      employeeId: ws.profile.employeeId,
-      facility: ws.profile.facility,
-      facilityCode: ws.profile.facilityCode,
-      email: ws.profile.email,
-      phone: ws.profile.phone,
-      address: ws.profile.address,
-      joinedDate: ws.profile.joinedDate,
-      shiftHours: ws.profile.shiftHours,
-      photo: ws.profile.photo,
-    })
-    setNotificationsEnabled(ws.profile.notificationsEnabled ?? true)
-    if (onThemeSync && (ws.profile.themePreference === 'light' || ws.profile.themePreference === 'dark')) {
-      onThemeSync(ws.profile.themePreference)
-    }
-  }, [applyOverview, onThemeSync, username])
-
-  const refreshWarehouse = useCallback(async () => {
-    if (!authToken) return
-    setSyncLoading(true)
-    setSyncError('')
-    try {
-      const ws = await warehouseService.getFullWorkspace(authToken)
-      applyFullWorkspace(ws)
-    } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Unable to load warehouse data.')
-    } finally {
-      setSyncLoading(false)
-    }
-  }, [authToken, applyFullWorkspace])
-
   useEffect(() => {
-    if (!authToken) return
-    let cancelled = false
-    warehouseService
-      .getFullWorkspace(authToken)
-      .then((ws) => {
-        if (!cancelled) {
-          applyFullWorkspace(ws)
-          setSyncError('')
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSyncError(err instanceof Error ? err.message : 'Unable to load warehouse data.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setSyncLoading(false)
-        }
-      })
-    const intervalId = window.setInterval(() => {
-      if (cancelled || document.visibilityState !== 'visible') return
-      void warehouseService
-        .getFullWorkspace(authToken)
-        .then((ws) => {
-          if (!cancelled) applyFullWorkspace(ws)
-        })
-        .catch(() => { /* Silent background sync retry on next tick */ })
-    }, 15000)
-    return () => {
-      cancelled = true
-      window.clearInterval(intervalId)
-    }
-  }, [authToken, applyFullWorkspace])
-
-  useEffect(() => {
-    if (isRealMode) return
     try {
       window.localStorage.setItem(prefix + 'profile', JSON.stringify(profile))
       window.localStorage.setItem(prefix + 'products', JSON.stringify(products))
@@ -1658,7 +1425,7 @@ export function WarehouseProvider({
     } catch {
       /* ignore */
     }
-  }, [isRealMode, prefix, profile, products, requests, adjustments, shelfLocations, exceptions, sopDeductions, logs, notifications, conversations, pickingTasks])
+  }, [prefix, profile, products, requests, adjustments, shelfLocations, exceptions, sopDeductions, logs, notifications, conversations, pickingTasks])
 
   const unreadNotificationsCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -1686,22 +1453,18 @@ export function WarehouseProvider({
       inboundPurchaseOrders,
       kpiRevisionRequests,
       supplyAdjustments,
-      isRealMode,
-      realSummary,
+      isRealMode: false,
+      realSummary: null,
       shelfLocations,
-      syncLoading,
-      syncError,
+      syncLoading: false,
+      syncError: '',
       username,
       notificationsEnabled,
 
-      refreshWarehouse,
+      refreshWarehouse: async () => {},
+      initializeZones: async () => {},
 
       async addShelfLocation(input) {
-        if (authToken) {
-          await warehouseService.createShelfLocation(authToken, input)
-          await refreshWarehouse()
-          return
-        }
         const matchedZone = zones.find((z) => z.code === input.zoneCode || z.name.startsWith(input.zoneCode))
         const newRow: WarehouseShelfRow = {
           id: input.locationCode.trim() || 'C-R05-S02',
@@ -1721,29 +1484,6 @@ export function WarehouseProvider({
       },
 
       async updateProfile(draft) {
-        if (authToken) {
-          const parts = (draft.displayName || draft.name || username).trim().split(/\s+/)
-          await warehouseService.updateProfile(authToken, {
-            firstName: parts[0] || username,
-            middleName: '',
-            lastName: parts.slice(1).join(' '),
-            displayName: draft.displayName || draft.name || username,
-            email: draft.email,
-            phone: draft.phone,
-            address: draft.address,
-            city: 'Colombo',
-            province: 'Western province',
-            birth: '',
-            nic: '',
-            gender: '',
-            homeTown: '',
-            age: '',
-            photo: draft.photo,
-          })
-          setProfile(draft)
-          await refreshWarehouse()
-          return
-        }
         setProfile(draft)
       },
 
@@ -1751,30 +1491,13 @@ export function WarehouseProvider({
         if (typeof prefs.notificationsEnabled === 'boolean') {
           setNotificationsEnabled(prefs.notificationsEnabled)
         }
-        if (authToken) {
-          const updated = await warehouseService.updatePreferences(authToken, prefs)
-          setNotificationsEnabled(updated.notificationsEnabled ?? true)
-        }
       },
 
-      async changePassword(currentPassword, newPassword) {
-        if (!authToken) {
-          throw new Error('This Demo portal has no authenticated password service. No password was changed.')
-        }
-        const status = await warehouseService.changePassword(authToken, currentPassword, newPassword)
-        if (status === 'unauthorized') {
-          onExpired?.()
-          throw new Error('Your session expired. Sign in again.')
-        }
-        if (onPasswordChanged) onPasswordChanged()
-        else onExpired?.()
+      async changePassword() {
+        throw new Error('Password changes are unavailable in Demo mode.')
       },
 
       approveBranchRequest(requestId) {
-        if (authToken) {
-          void warehouseService.approveBranchRequest(authToken, requestId).then(() => refreshWarehouse())
-          return
-        }
         setRequests((prev) =>
           prev.map((r) => (r.id === requestId ? { ...r, status: 'Approved' } : r))
         )
@@ -1814,14 +1537,14 @@ export function WarehouseProvider({
             if (hasTasks) return prev
             const newTasks: PickingTask[] = target.items.map((item, idx) => {
               const matchedProd = products.find((p) => p.sku === item.sku)
-              const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Foods'
+              const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Products'
               const assignedStaffName = staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
               return {
                 id: `PKL-${target.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
                 requestId: target.id,
                 branchName: target.branchName,
                 branchCode: target.branchCode,
-                department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Foods',
+                department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Products',
                 assignedStaff: assignedStaffName,
                 productName: item.name,
                 sku: item.sku,
@@ -1844,10 +1567,6 @@ export function WarehouseProvider({
       },
 
       createPickingList(requestId, assignedStaffName) {
-        if (authToken) {
-          void warehouseService.createPickingList(authToken, requestId, assignedStaffName).then(() => refreshWarehouse())
-          return
-        }
         const targetReq = requests.find((r) => r.id === requestId)
         if (!targetReq) return
         setPickingTasks((prev) => {
@@ -1860,7 +1579,7 @@ export function WarehouseProvider({
               requestId: targetReq.id,
               branchName: targetReq.branchName,
               branchCode: targetReq.branchCode,
-              department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Foods',
+              department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Products',
               assignedStaff: assignedStaffName || staff[idx % staff.length]?.name || 'Roshan Silva',
               productName: item.name,
               sku: item.sku,
@@ -1882,30 +1601,18 @@ export function WarehouseProvider({
       },
 
       assignPickingStaff(taskId, staffName) {
-        if (authToken) {
-          void warehouseService.assignPickingStaff(authToken, taskId, staffName).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, assignedStaff: staffName } : t))
         )
       },
 
       startPickingTask(taskId) {
-        if (authToken) {
-          void warehouseService.startPickingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, status: 'In Progress' } : t))
         )
       },
 
       confirmPickedQty(taskId, qty) {
-        if (authToken) {
-          void warehouseService.confirmPickedQty(authToken, taskId, qty).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => {
             if (t.id !== taskId) return t
@@ -1925,10 +1632,6 @@ export function WarehouseProvider({
       },
 
       reportPickingDiscrepancy(taskId, note) {
-        if (authToken) {
-          void warehouseService.reportPickingDiscrepancy(authToken, taskId, note).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) =>
             t.id === taskId ? { ...t, status: 'Discrepancy', discrepancyNote: note } : t
@@ -1937,30 +1640,18 @@ export function WarehouseProvider({
       },
 
       verifyPickingTask(taskId) {
-        if (authToken) {
-          void warehouseService.verifyPickingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, status: 'Picked' } : t))
         )
       },
 
       startPackingTask(taskId) {
-        if (authToken) {
-          void warehouseService.startPackingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => (t.id === taskId ? { ...t, status: 'Packing' } : t))
         )
       },
 
       completePackingTask(taskId) {
-        if (authToken) {
-          void warehouseService.completePackingTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         const slipId = `PSL-${Date.now().toString().slice(-4)}`
         setPickingTasks((prev) =>
           prev.map((t) =>
@@ -1972,10 +1663,6 @@ export function WarehouseProvider({
       },
 
       markReadyForDispatch(taskId) {
-        if (authToken) {
-          void warehouseService.markReadyForDispatch(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) =>
             t.id === taskId ? { ...t, status: 'Ready for Dispatch' } : t
@@ -1984,10 +1671,6 @@ export function WarehouseProvider({
       },
 
       completeFulfillmentTask(taskId) {
-        if (authToken) {
-          void warehouseService.completeFulfillmentTask(authToken, taskId).then(() => refreshWarehouse())
-          return
-        }
         setPickingTasks((prev) =>
           prev.map((t) => {
             if (t.id !== taskId) return t
@@ -1997,30 +1680,12 @@ export function WarehouseProvider({
       },
 
       rejectBranchRequest(requestId, reason) {
-        if (authToken) {
-          void warehouseService.rejectBranchRequest(authToken, requestId, reason).then(() => refreshWarehouse())
-          return
-        }
         setRequests((prev) =>
           prev.map((r) => (r.id === requestId ? { ...r, status: 'Rejected', remarks: reason } : r))
         )
       },
 
       createStockAdjustment(adj) {
-        if (authToken) {
-          void warehouseService
-            .createAdjustment(authToken, {
-              sku: adj.sku,
-              product: adj.product,
-              location: adj.location,
-              recordedQty: adj.recordedQty,
-              countedQty: adj.countedQty,
-              reason: adj.reason,
-              reportedBy: adj.reportedBy,
-            })
-            .then(() => refreshWarehouse())
-          return
-        }
         const id = `ADJ-WH-${Date.now().toString().slice(-3)}`
         const date = 'Today · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         const record: StockAdjustment = { ...adj, id, date, status: 'Pending Review' }
@@ -2040,10 +1705,6 @@ export function WarehouseProvider({
       },
 
       approveStockAdjustment(adjId) {
-        if (authToken) {
-          void warehouseService.approveAdjustment(authToken, adjId).then(() => refreshWarehouse())
-          return
-        }
         setAdjustments((prev) =>
           prev.map((a) => (a.id === adjId ? { ...a, status: 'Approved' } : a))
         )
@@ -2066,20 +1727,12 @@ export function WarehouseProvider({
       },
 
       rejectStockAdjustment(adjId) {
-        if (authToken) {
-          void warehouseService.rejectAdjustment(authToken, adjId).then(() => refreshWarehouse())
-          return
-        }
         setAdjustments((prev) =>
           prev.map((a) => (a.id === adjId ? { ...a, status: 'Rejected' } : a))
         )
       },
 
       resolveException(excId, resolutionNotes) {
-        if (authToken) {
-          void warehouseService.resolveException(authToken, excId, resolutionNotes).then(() => refreshWarehouse())
-          return
-        }
         setExceptions((prev) =>
           prev.map((e) =>
             e.id === excId
@@ -2090,30 +1743,18 @@ export function WarehouseProvider({
       },
 
       addExceptionNote(excId, note) {
-        if (authToken) {
-          void warehouseService.addExceptionNote(authToken, excId, note).then(() => refreshWarehouse())
-          return
-        }
         setExceptions((prev) =>
           prev.map((e) => (e.id === excId ? { ...e, notes: e.notes + ' | ' + note } : e))
         )
       },
 
       submitSopRestorationSignoff(deductionId) {
-        if (authToken) {
-          void warehouseService.signOffSop(authToken, deductionId).then(() => refreshWarehouse())
-          return
-        }
         setSopDeductions((prev) =>
           prev.map((d) => (d.id === deductionId ? { ...d, status: 'Verified & Restored' } : d))
         )
       },
 
       sendChatMessage(conversationId, text) {
-        if (authToken) {
-          void warehouseService.sendChatMessage(authToken, conversationId, text).then(() => refreshWarehouse())
-          return
-        }
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setConversations((prev) =>
           prev.map((c) => {
@@ -2133,9 +1774,6 @@ export function WarehouseProvider({
         const id = username.replace('@', '').toLowerCase()
         const existing = conversations.find((c) => c.id === id)
         if (existing) return existing.id
-        if (authToken) {
-          void warehouseService.startChat(authToken, { name, username, role }).then(() => refreshWarehouse())
-        }
         const initials = name
           .split(' ')
           .map((w) => w[0])
@@ -2164,32 +1802,16 @@ export function WarehouseProvider({
       },
 
       markAllNotificationsRead() {
-        if (authToken) {
-          void warehouseService.readAllNotifications(authToken).then(() => refreshWarehouse())
-          return
-        }
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
       },
 
       dismissNotification(id) {
-        if (authToken) {
-          void warehouseService.dismissNotification(authToken, id).then(() => refreshWarehouse())
-          return
-        }
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
 
-      async fetchReports(params) {
-        if (!authToken) return null
-        return await warehouseService.getReports(authToken, params)
-      },
+      async fetchReports() { return null },
 
       async createReplenishmentRequest(payload) {
-        if (authToken) {
-          await warehouseService.createReplenishmentRequest(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         setReplenishments((prev) => [
           {
             id: `RPL-${2043 + prev.length}`,
@@ -2205,11 +1827,6 @@ export function WarehouseProvider({
       },
 
       async receiveInboundGoods(payload) {
-        if (authToken) {
-          await warehouseService.receiveInboundGoods(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         const total = payload.lines.reduce((s, l) => s + l.receivedQty, 0)
         setGoodsReceipts((prev) => [
           {
@@ -2227,11 +1844,6 @@ export function WarehouseProvider({
       },
 
       async createKpiRevisionRequest(payload) {
-        if (authToken) {
-          await warehouseService.createKpiRevisionRequest(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         setKpiRevisionRequests((prev) => [
           {
             id: `KPI-REQ-${Date.now()}`,
@@ -2249,11 +1861,6 @@ export function WarehouseProvider({
       },
 
       async createSupplyAdjustment(payload) {
-        if (authToken) {
-          await warehouseService.createSupplyAdjustment(authToken, payload)
-          await refreshWarehouse()
-          return
-        }
         setSupplyAdjustments((prev) => [
           {
             id: `SUP-2026-${String(15 + prev.length).padStart(3, '0')}`,
@@ -2270,14 +1877,10 @@ export function WarehouseProvider({
         ])
       },
 
-      async requestSopFollowUp() {
-        if (authToken) {
-          await warehouseService.requestSopFollowUp(authToken)
-          await refreshWarehouse()
-        }
-      },
+      async initializeSopAudit() {},
+      async requestSopFollowUp() {},
     }),
-    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, isRealMode, realSummary, syncLoading, syncError, username, notificationsEnabled, refreshWarehouse, authToken, onPasswordChanged, onExpired]
+    [profile, products, requests, adjustments, zones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

@@ -49,28 +49,28 @@ export function RequestsPage() {
 
   const [selectedRequest, setSelectedRequest] = useState<BranchRequest | null>(null)
   const [rejectingRequest, setRejectingRequest] = useState<BranchRequest | null>(null)
-  const [rejectReason, setRejectReason] = useState('Stock balance insufficient in central staging.')
+  const [rejectReason, setRejectReason] = useState(isRealMode ? '' : 'Stock balance insufficient in central staging.')
   const [confirmationNotice, setConfirmationNotice] = useState<{ title: string; desc: string } | null>(null)
   const [newRplOpen, setNewRplOpen] = useState(false)
   const [rplItemsInput, setRplItemsInput] = useState('')
-  const [rplQtyInput, setRplQtyInput] = useState('100 units')
+  const [rplQtyInput, setRplQtyInput] = useState(isRealMode ? '' : '100 units')
   const [rplNotesInput, setRplNotesInput] = useState('')
   const [receiveModalOpen, setReceiveModalOpen] = useState(false)
   const [receiveRef, setReceiveRef] = useState('')
-  const [receiveSupplier, setReceiveSupplier] = useState('Araliya Agro Mills')
-  const [receiveSku, setReceiveSku] = useState(products[0]?.sku || 'SKU-R25')
-  const [receiveQty, setReceiveQty] = useState('50')
+  const [receiveSupplier, setReceiveSupplier] = useState(isRealMode ? '' : 'Araliya Agro Mills')
+  const [receiveSku, setReceiveSku] = useState(products[0]?.sku || (isRealMode ? '' : 'SKU-R25'))
+  const [receiveQty, setReceiveQty] = useState(isRealMode ? '' : '50')
   const [submittingInbound, setSubmittingInbound] = useState(false)
 
   const displayReplenishments = isRealMode || replenishments.length > 0 ? replenishments : replenishmentRows
   const displayReceived = isRealMode || goodsReceipts.length > 0 ? goodsReceipts : receivedRows
   const displayDispatches = useMemo(() => {
     if (!isRealMode) return dispatchRows
-    const dispatchedRequests = requests.filter((r) => r.status === 'Dispatched' || r.status === 'Approved')
-    return dispatchedRequests.map((req, idx) => {
+    const dispatchedRequests = requests.filter((r) => r.status === 'Dispatched')
+    return dispatchedRequests.map((req) => {
       const donePick = pickingTasks.find((p) => p.requestId === req.id && (p.status === 'Completed' || p.status === 'Ready for Dispatch'))
       return {
-        ref: donePick?.packingSlipId || `DSP-${1048 - idx}`,
+        ref: donePick?.packingSlipId || req.id,
         branch: `${req.branchCode} / ${req.branchName}`,
         code: req.branchCode,
         items: req.items.map((i) => i.name).join(', '),
@@ -94,41 +94,53 @@ export function RequestsPage() {
   }
 
   const handleSubmitReplenishment = async () => {
-    if (!rplItemsInput.trim()) return
+    if (!rplItemsInput.trim() || !rplQtyInput.trim() || submittingInbound) return
     setSubmittingInbound(true)
     try {
       await createReplenishmentRequest({
         items: rplItemsInput.trim(),
-        quantities: rplQtyInput.trim() || '50 units',
-        purchasingOfficer: 'Sakith Wijesinghe',
+        quantities: rplQtyInput.trim(),
+        purchasingOfficer: isRealMode ? undefined : 'Sakith Wijesinghe',
         notes: rplNotesInput.trim(),
       })
       setNewRplOpen(false)
       setRplItemsInput('')
       setRplNotesInput('')
       setConfirmationNotice({
-        title: 'Replenishment Request Sent',
-        desc: 'Sent warehouse replenishment requisition to Purchasing Manager.',
+        title: 'Replenishment Request Recorded',
+        desc: 'The requisition is available in warehouse replenishment history.',
       })
+    } catch {
+      // The provider reports the failure. Leave the form and its draft open.
     } finally {
       setSubmittingInbound(false)
     }
   }
 
+  const selectedOrder = inboundPurchaseOrders.find(po => po.reference === receiveRef)
+  const outstanding = selectedOrder?.lines.filter(line => line.orderedQty > line.receivedQty)
+  const orderLine = outstanding?.find(line => line.productCode === receiveSku)
+  const quantityLimit = orderLine ? orderLine.orderedQty - orderLine.receivedQty : undefined
+  const validReference = selectedOrder || displayReplenishments.some(r => r.id === receiveRef.trim() && r.status !== 'Received')
+  const validReceipt = Boolean(validReference && receiveSupplier.trim() && receiveSku &&
+    Number.isSafeInteger(Number(receiveQty)) && Number(receiveQty) > 0 &&
+    (!selectedOrder || (orderLine && Number(receiveQty) <= (quantityLimit ?? 0))))
+
   const handleSubmitReceiveGoods = async () => {
+    if (submittingInbound || (isRealMode && !validReceipt)) return
     const skuTarget = receiveSku.trim()
     const qtyNum = Math.max(1, Number(receiveQty) || 1)
     const matchedProd = products.find((p) => p.sku.toLowerCase() === skuTarget.toLowerCase())
     setSubmittingInbound(true)
     try {
       await receiveInboundGoods({
-        linkedReference: receiveRef.trim() || `SUP-${Date.now().toString().slice(-4)}`,
-        supplierName: receiveSupplier.trim() || 'Direct Supplier Delivery',
+        linkedReference: receiveRef.trim(),
+        supplierName: receiveSupplier.trim(),
         lines: [
           {
             sku: matchedProd?.sku || skuTarget,
-            productName: matchedProd?.name || skuTarget,
-            orderedQty: qtyNum,
+            productName: orderLine?.productName || matchedProd?.name || skuTarget,
+            orderedQty: orderLine?.orderedQty ?? qtyNum,
             receivedQty: qtyNum,
           },
         ],
@@ -136,8 +148,10 @@ export function RequestsPage() {
       setReceiveModalOpen(false)
       setConfirmationNotice({
         title: 'Inbound Stock Received (GRN)',
-        desc: `Added ${qtyNum} units of ${matchedProd?.name || skuTarget} to warehouse inventory.`,
+        desc: `Recorded receipt of ${qtyNum} units of ${orderLine?.productName || matchedProd?.name || skuTarget}.`,
       })
+    } catch {
+      // The provider reports the failure. Leave the form and its draft open.
     } finally {
       setSubmittingInbound(false)
     }
@@ -155,20 +169,23 @@ export function RequestsPage() {
     })
   }, [requests, incomingSearch, branchFilter, filterStatus])
 
+  const visibleReplenishments = displayReplenishments.filter((r) => rplStatus === 'All' || r.status === rplStatus)
+  const visibleReceived = displayReceived.filter((r) => rcvStatus === 'All' || r.status === rcvStatus)
+  const visibleDispatches = displayDispatches.filter((r) => dspStatus === 'All' || r.status === dspStatus)
   const pendingCount = requests.filter((r) => r.status === 'Pending').length
 
-  const handleApprove = (req: BranchRequest) => {
-    approveBranchRequest(req.id)
+  const handleApprove = async (req: BranchRequest) => {
+    if (await approveBranchRequest(req.id) === false) return
     setSelectedRequest(null)
     setConfirmationNotice({
       title: 'Branch Replenishment Approved',
-      desc: `Dispatched ${req.totalUnits} units for ${req.branchName} (${req.id}) to ${req.destinationBay}.`,
+      desc: `Approved ${req.totalUnits} units for ${req.branchName} (${req.id}). Review the picking list.`,
     })
   }
 
-  const handleConfirmReject = () => {
+  const handleConfirmReject = async () => {
     if (!rejectingRequest) return
-    rejectBranchRequest(rejectingRequest.id, rejectReason)
+    if (await rejectBranchRequest(rejectingRequest.id, rejectReason) === false) return
     setRejectingRequest(null)
     setConfirmationNotice({
       title: 'Requisition Rejected',
@@ -185,7 +202,7 @@ export function RequestsPage() {
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">Colombo, Sri Lanka</span>
+        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
       </div>
 
       <div className="wm-page-header">
@@ -204,7 +221,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Total Stock SKUs</span>
             <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">442</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.length : '442'}</span></div>
           <span className="wm-metric-foot">Product variants recorded in the warehouse</span>
         </div>
 
@@ -213,7 +230,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">In Stock</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">411</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.filter(p => p.status === 'In Stock').length : '411'}</span></div>
           <span className="wm-metric-foot">SKUs with adequate stock</span>
         </div>
 
@@ -222,7 +239,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Low Stock</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--amber"><WarehouseIcon name="exceptions" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">26</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.filter(p => p.status === 'Low Stock').length : '26'}</span></div>
           <span className="wm-metric-foot">Below reorder threshold</span>
         </div>
 
@@ -231,7 +248,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Out of Stock</span>
             <img src="/figma-assets/warehouse/kpi-out-stock.svg" alt="" className="wm-metric-figma-icon" />
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">05</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.filter(p => p.stock === 0).length : '05'}</span></div>
           <span className="wm-metric-foot">SKUs with zero available stock</span>
         </div>
 
@@ -240,7 +257,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Branch Requests</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="request" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(pendingCount + 10)}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(isRealMode ? pendingCount : pendingCount + 10)}</span></div>
           <span className="wm-metric-foot">Incoming requests from branches</span>
         </div>
 
@@ -249,8 +266,8 @@ export function RequestsPage() {
             <span className="wm-metric-title">Replenishment Requests</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="staff" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">30</span></div>
-          <span className="wm-metric-foot">Sent to Purchasing Manager</span>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? replenishments.length : '30'}</span></div>
+          <span className="wm-metric-foot">{isRealMode ? 'Recorded for purchasing' : 'Sent to Purchasing Manager'}</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
@@ -258,7 +275,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Received Inventory</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">05</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? goodsReceipts.length : '05'}</span></div>
           <span className="wm-metric-foot">Stock received via Purchasing Manager</span>
         </div>
 
@@ -267,7 +284,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Stock Sent</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="locations" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">09</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? displayDispatches.length : '09'}</span></div>
           <span className="wm-metric-foot">Dispatched to branch destinations</span>
         </div>
       </div>
@@ -356,6 +373,7 @@ export function RequestsPage() {
               </tr>
             </thead>
             <tbody>
+              {isRealMode && filteredRequests.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No branch requests match this view.</td></tr>}
               {filteredRequests.map((req) => (
                 <tr key={req.id}>
                   <td><strong>{req.id}</strong></td>
@@ -406,7 +424,7 @@ export function RequestsPage() {
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Replenishment Requests to Purchasing Manager</h3>
-            <p>Central Warehouse sends replenishment requests to Purchasing Manager.</p>
+            <p>Record warehouse requirements for purchasing review.</p>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
@@ -416,7 +434,7 @@ export function RequestsPage() {
                 downloadWarehouseCsv(
                   `warehouse-replenishments-${new Date().toISOString().slice(0, 10)}.csv`,
                   ['Replenishment ID', 'Items', 'Qty', 'Date', 'Purchasing Officer', 'Status'],
-                  displayReplenishments.map((r) => [r.id, r.items, r.qty, r.date, r.to, r.status])
+                  visibleReplenishments.map((r) => [r.id, r.items, r.qty, r.date, r.to, r.status])
                 )
                 setConfirmationNotice({ title: 'Replenishment CSV Exported', desc: 'Replenishment log exported to CSV.' })
               }}
@@ -447,7 +465,7 @@ export function RequestsPage() {
               </button>
             ))}
           </div>
-          <span className="wm-strip-note">Sent to Purchasing Manager</span>
+          <span className="wm-strip-note">{isRealMode ? 'Recorded for purchasing' : 'Sent to Purchasing Manager'}</span>
         </div>
 
         <div className="wm-table-wrap">
@@ -462,9 +480,8 @@ export function RequestsPage() {
               </tr>
             </thead>
             <tbody>
-              {displayReplenishments
-                .filter((r) => rplStatus === 'All' || r.status === rplStatus)
-                .map((row) => (
+              {isRealMode && visibleReplenishments.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No replenishment requests match this view.</td></tr>}
+              {visibleReplenishments.map((row) => (
                   <tr key={row.id}>
                     <td><strong>{row.id}</strong></td>
                     <td>
@@ -472,7 +489,7 @@ export function RequestsPage() {
                       <small className="wm-d-block wm-td-muted">{row.qty}</small>
                     </td>
                     <td className="wm-td-muted">{row.date}</td>
-                    <td>{row.to}</td>
+                    <td>{row.to || 'Unassigned'}</td>
                     <td>
                       <span
                         className={`wm-status-pill ${
@@ -514,8 +531,9 @@ export function RequestsPage() {
               type="button"
               className="wm-btn wm-btn--primary wm-btn--sm"
               onClick={() => {
-                setReceiveRef(displayReplenishments[0]?.id || 'GRN-DIRECT')
-                setReceiveSku(products[0]?.sku || 'SKU-R25')
+                setReceiveRef(displayReplenishments.find(item => item.status !== 'Received')?.id || (isRealMode ? '' : 'GRN-DIRECT'))
+                if (isRealMode) { setReceiveSupplier(''); setReceiveQty('') }
+                setReceiveSku(products[0]?.sku || (isRealMode ? '' : 'SKU-R25'))
                 setReceiveModalOpen(true)
               }}
             >
@@ -553,6 +571,7 @@ export function RequestsPage() {
                         <button
                           type="button"
                           className="wm-btn wm-btn--outline wm-btn--xs"
+                          disabled={po.status === 'Draft' || po.status === 'Received' || !po.lines.some(line => line.orderedQty > line.receivedQty)}
                           onClick={() => handleOpenReceiveOrder(po)}
                         >
                           Receive Goods
@@ -578,9 +597,8 @@ export function RequestsPage() {
               </tr>
             </thead>
             <tbody>
-              {displayReceived
-                .filter((r) => rcvStatus === 'All' || r.status === rcvStatus)
-                .map((row) => (
+              {isRealMode && visibleReceived.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No goods receipts match this view.</td></tr>}
+              {visibleReceived.map((row) => (
                   <tr key={row.ref}>
                     <td><strong>{row.ref}</strong></td>
                     <td className="wm-td-muted">{row.linked}</td>
@@ -634,15 +652,14 @@ export function RequestsPage() {
                 <th>Dispatch Ref</th>
                 <th>Destination Branch</th>
                 <th>Sent Items</th>
-                <th>Date</th>
+                <th>{isRealMode ? 'Requested' : 'Date'}</th>
                 <th>Linked Request</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {displayDispatches
-                .filter((r) => dspStatus === 'All' || r.status === dspStatus)
-                .map((row) => (
+              {isRealMode && visibleDispatches.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No dispatches match this view.</td></tr>}
+              {visibleDispatches.map((row) => (
                   <tr key={row.ref}>
                     <td><strong>{row.ref}</strong></td>
                     <td>
@@ -824,8 +841,8 @@ export function RequestsPage() {
             </label>
             <div className="wm-modal-btn-row">
               <button type="button" className="wm-btn wm-btn--outline" onClick={() => setNewRplOpen(false)}>Cancel</button>
-              <button type="button" className="wm-btn wm-btn--primary" disabled={submittingInbound} onClick={() => void handleSubmitReplenishment()}>
-                {submittingInbound ? 'Sending…' : 'Send to Purchasing'}
+              <button type="button" className="wm-btn wm-btn--primary" disabled={submittingInbound || !rplItemsInput.trim() || !rplQtyInput.trim()} onClick={() => void handleSubmitReplenishment()}>
+                {submittingInbound ? 'Saving…' : isRealMode ? 'Record request' : 'Send to Purchasing'}
               </button>
             </div>
           </div>
@@ -842,27 +859,40 @@ export function RequestsPage() {
             <h2>Record Inbound Goods Receipt (GRN)</h2>
             <label className="wm-label">
               LINKED PO / REPLENISHMENT REF
-              <input type="text" className="wm-input" value={receiveRef} onChange={(e) => setReceiveRef(e.target.value)} />
+              <input type="text" className="wm-input" value={receiveRef} list="warehouse-references" onChange={e => {
+                const order = inboundPurchaseOrders.find(po => po.reference === e.target.value)
+                if (order) handleOpenReceiveOrder(order)
+                else { setReceiveRef(e.target.value); if (selectedOrder) setReceiveSupplier('') }
+              }} />
+              <datalist id="warehouse-references">
+                {displayReplenishments.filter(item => item.status !== 'Received').map(item => <option key={item.id} value={item.id} />)}
+              </datalist>
             </label>
             <label className="wm-label">
               SUPPLIER NAME
-              <input type="text" className="wm-input" value={receiveSupplier} onChange={(e) => setReceiveSupplier(e.target.value)} />
+              <input type="text" className="wm-input" value={receiveSupplier} readOnly={Boolean(selectedOrder)} onChange={(e) => setReceiveSupplier(e.target.value)} />
             </label>
             <label className="wm-label">
               PRODUCT SKU
-              <select className="wm-select" value={receiveSku} onChange={(e) => setReceiveSku(e.target.value)}>
-                {products.map((p) => (
+              <select className="wm-select" value={receiveSku} onChange={e => {
+                setReceiveSku(e.target.value)
+                const line = outstanding?.find(item => item.productCode === e.target.value)
+                if (line) setReceiveQty(String(line.orderedQty - line.receivedQty))
+              }}>
+                {outstanding ? outstanding.map(line => (
+                  <option key={line.productCode} value={line.productCode}>{line.productName} · {line.orderedQty - line.receivedQty} outstanding</option>
+                )) : products.map((p) => (
                   <option key={p.sku} value={p.sku}>{p.name} ({p.sku})</option>
                 ))}
               </select>
             </label>
             <label className="wm-label">
               RECEIVED QUANTITY
-              <input type="number" min={1} className="wm-input" value={receiveQty} onChange={(e) => setReceiveQty(e.target.value)} />
+              <input type="number" min={1} className="wm-input" value={receiveQty} max={quantityLimit} onChange={(e) => setReceiveQty(e.target.value)} />
             </label>
             <div className="wm-modal-btn-row">
               <button type="button" className="wm-btn wm-btn--outline" onClick={() => setReceiveModalOpen(false)}>Cancel</button>
-              <button type="button" className="wm-btn wm-btn--primary" disabled={submittingInbound} onClick={() => void handleSubmitReceiveGoods()}>
+              <button type="button" className="wm-btn wm-btn--primary" disabled={submittingInbound || (isRealMode && !validReceipt)} onClick={() => void handleSubmitReceiveGoods()}>
                 {submittingInbound ? 'Recording…' : 'Confirm Goods Receipt'}
               </button>
             </div>

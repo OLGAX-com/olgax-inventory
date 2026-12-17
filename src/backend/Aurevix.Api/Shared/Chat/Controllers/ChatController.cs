@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Aurevix.Api.Data;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Aurevix.Api.Shared.Chat.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -18,11 +19,18 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
     [EnableRateLimiting(ChatRateLimitPolicy.ContactSearch)]
     public async Task<ActionResult<SharedChatContactPageDto>> SearchContacts(
         [FromQuery] string? username, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        [FromQuery] string? role = null,
         CancellationToken cancellationToken = default)
     {
         if (page < 1 || (long)(page - 1) * pageSize > int.MaxValue || pageSize is < 1 or > 50)
             return BadRequest(new { message = "Page must be positive and page size must be between 1 and 50." });
-        return Ok(await chatService.SearchContactsAsync(CurrentUserId(), username, page, pageSize, cancellationToken));
+        var roleFilter = role?.Trim();
+        var canonicalRole = string.IsNullOrEmpty(roleFilter) ? null : RoleSeeder.RoleNames.FirstOrDefault(item =>
+            string.Equals(item, roleFilter, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrEmpty(roleFilter) && canonicalRole is null)
+            return BadRequest(new { message = "The requested chat contact role is not supported." });
+        return Ok(await chatService.SearchContactsAsync(CurrentUserId(), username, page, pageSize,
+            canonicalRole, cancellationToken));
     }
 
     [HttpGet("conversations")]
@@ -34,7 +42,7 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
         CancellationToken cancellationToken)
     {
         var (conversation, created) = await chatService.StartDirectConversationAsync(CurrentUserId(), input.ContactId, cancellationToken);
-        if (conversation is null) return NotFound(new { message = "An authorized Purchasing Manager contact was not found." });
+        if (conversation is null) return NotFound(new { message = "An eligible chat contact was not found." });
         if (!created) return Ok(conversation);
         return CreatedAtAction(nameof(GetMessages), new { conversationId = conversation.Id }, conversation);
     }
@@ -87,6 +95,13 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
         {
             return BadRequest(new { message = "The read cursor is outside the conversation history." });
         }
+    }
+
+    [HttpPost("conversations/{conversationId:guid}/clear")]
+    public async Task<IActionResult> ClearConversation(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var result = await chatService.ClearConversationAsync(CurrentUserId(), conversationId, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
