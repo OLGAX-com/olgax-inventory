@@ -514,7 +514,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1047',
     branchName: 'Kandy Central Branch',
     branchCode: 'BR_002',
-    department: 'Zone B · Meat & Poultry',
+    department: 'Zone B · Meat & Seafood',
     assignedStaff: 'Samantha Fernando',
     productName: 'Chicken Breast Fillet 1kg',
     sku: 'SKU-CHK',
@@ -536,7 +536,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1047',
     branchName: 'Kandy Central Branch',
     branchCode: 'BR_002',
-    department: 'Zone C · Grocery & Dry Foods',
+    department: 'Zone C · Grocery & Dry Products',
     assignedStaff: 'Roshan Silva',
     productName: 'Prima All-Purpose Flour 1kg',
     sku: 'SKU-F10',
@@ -557,7 +557,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1045',
     branchName: 'Kurunegala Town Branch',
     branchCode: 'BR_004',
-    department: 'Zone D · Dairy & Chilled',
+    department: 'Zone D · Dairy & Chilled Products',
     assignedStaff: 'Kapila Gamage',
     productName: 'Highland Salted Butter 200g',
     sku: 'SKU-BTR',
@@ -579,7 +579,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1045',
     branchName: 'Kurunegala Town Branch',
     branchCode: 'BR_004',
-    department: 'Zone C · Grocery & Dry Foods',
+    department: 'Zone C · Grocery & Dry Products',
     assignedStaff: 'Dileep Madushan',
     productName: 'Keeri Samba Rice 5kg',
     sku: 'SKU-R25',
@@ -600,7 +600,7 @@ const initialPickingTasks: PickingTask[] = [
     requestId: 'BREQ-1046',
     branchName: 'Galle Fort Branch',
     branchCode: 'BR_003',
-    department: 'Zone C · Grocery & Dry Foods',
+    department: 'Zone C · Grocery & Dry Products',
     assignedStaff: 'Roshan Silva',
     productName: 'Fortune Cooking Oil 1L',
     sku: 'SKU-OIL',
@@ -680,6 +680,7 @@ const initialZones: StorageZone[] = [
     name: 'Zone A · Fruits & Vegetables',
     code: 'ZONE-A',
     category: 'Fresh Produce',
+    emoji: '🍎',
     totalCapacity: 50,
     occupiedPallets: 41,
     capacityPercent: 82,
@@ -687,13 +688,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles A01 – A06',
     assignedStaff: 'Kapila G., Nuwan K.',
     status: 'Near Capacity',
-    description: 'Chilled ventilation zone for bulk crate produce, root vegetables and fresh fruit.',
+    description: 'Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.',
   },
   {
     id: 'zone-b',
-    name: 'Zone B · Meat & Poultry',
+    name: 'Zone B · Meat & Seafood',
     code: 'ZONE-B',
-    category: 'Fresh Protein',
+    category: 'Cold Storage',
+    emoji: '🥩',
     totalCapacity: 40,
     occupiedPallets: 28,
     capacityPercent: 70,
@@ -701,13 +703,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles B01 – B04',
     assignedStaff: 'Nimal P., Samantha F.',
     status: 'Normal',
-    description: 'Strict segregation meat coolers equipped with drainage trays and sanitising stations.',
+    description: 'Strict segregation cold storage for fresh poultry, meat and seafood.',
   },
   {
     id: 'zone-c',
-    name: 'Zone C · Grocery & Dry Foods',
+    name: 'Zone C · Grocery & Dry Products',
     code: 'ZONE-C',
-    category: 'Dry Ambient',
+    category: 'Dry Storage',
+    emoji: '🌾',
     totalCapacity: 120,
     occupiedPallets: 104,
     capacityPercent: 86,
@@ -715,13 +718,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles C01 – C12',
     assignedStaff: 'Roshan S., Dileep M.',
     status: 'Near Capacity',
-    description: 'Heavy duty high-bay pallet racking for rice, flours, sugars and bulk dry groceries.',
+    description: 'Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.',
   },
   {
     id: 'zone-d',
-    name: 'Zone D · Dairy & Chilled',
+    name: 'Zone D · Dairy & Chilled Products',
     code: 'ZONE-D',
-    category: 'Chilled Dairy',
+    category: 'Chilled Storage',
+    emoji: '🥛',
     totalCapacity: 45,
     occupiedPallets: 32,
     capacityPercent: 71,
@@ -735,7 +739,8 @@ const initialZones: StorageZone[] = [
     id: 'zone-e',
     name: 'Zone E · Frozen Products',
     code: 'ZONE-E',
-    category: 'Deep Freeze',
+    category: 'Freezer',
+    emoji: '🧊',
     totalCapacity: 35,
     occupiedPallets: 32,
     capacityPercent: 91,
@@ -743,13 +748,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles E01 – E03',
     assignedStaff: 'Sunil F.',
     status: 'Critical',
-    description: 'Blast freezer and deep cold holding for frozen fish, poultry and ice creams.',
+    description: 'Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.',
   },
   {
     id: 'zone-f',
-    name: 'Zone F · Bakery & Kitchen',
+    name: 'Zone F · Bakery & Prepared Food',
     code: 'ZONE-F',
-    category: 'Bakery Ingredients',
+    category: 'Bakery Storage',
+    emoji: '🥖',
     totalCapacity: 30,
     occupiedPallets: 19,
     capacityPercent: 63,
@@ -757,13 +763,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles F01 – F03',
     assignedStaff: 'Mahesh B.',
     status: 'Normal',
-    description: 'Yeast, essences, chocolate compounds and packaging materials for branch bakeries.',
+    description: 'Artisan breads, pastries, prepared food ingredients and bakery packaging materials.',
   },
   {
     id: 'zone-g',
-    name: 'Zone G · Beverages & Juices',
+    name: 'Zone G · Beverages',
     code: 'ZONE-G',
-    category: 'Liquid Cans & Bottles',
+    category: 'Dry / Chilled',
+    emoji: '🧃',
     totalCapacity: 60,
     occupiedPallets: 42,
     capacityPercent: 70,
@@ -771,13 +778,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles G01 – G06',
     assignedStaff: 'Pradeep R.',
     status: 'Normal',
-    description: 'Reinforced pallet racking for heavy soft drink cartons, mineral water and juices.',
+    description: 'Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.',
   },
   {
     id: 'zone-h',
-    name: 'Zone H · Personal Care',
+    name: 'Zone H · Personal Care & Health',
     code: 'ZONE-H',
-    category: 'Cosmetics & Health',
+    category: 'General Storage',
+    emoji: '🧴',
     totalCapacity: 40,
     occupiedPallets: 22,
     capacityPercent: 55,
@@ -785,13 +793,14 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles H01 – H04',
     assignedStaff: 'Anura K.',
     status: 'Normal',
-    description: 'Secure lockable bay for high-value shampoos, skincare and personal hygiene goods.',
+    description: 'Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.',
   },
   {
     id: 'zone-i',
-    name: 'Zone I · Household Chemicals',
+    name: 'Zone I · Household Products',
     code: 'ZONE-I',
-    category: 'Cleaning Chemicals',
+    category: 'General Storage',
+    emoji: '🧼',
     totalCapacity: 50,
     occupiedPallets: 38,
     capacityPercent: 76,
@@ -799,21 +808,22 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles I01 – I05',
     assignedStaff: 'Kasun T.',
     status: 'Normal',
-    description: 'Chemically isolated bunded storage floor with spill-kit response equipment.',
+    description: 'Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.',
   },
   {
     id: 'zone-j',
-    name: 'Zone J · Staging & Receiving',
+    name: 'Zone J · Other Products',
     code: 'ZONE-J',
-    category: 'Inbound / Outbound',
+    category: 'General Storage',
+    emoji: '📦',
     totalCapacity: 60,
     occupiedPallets: 46,
     capacityPercent: 77,
-    temperature: 'Loading Dock',
-    aisles: 'Bays 01 – 06',
+    temperature: 'Ambient 24°C',
+    aisles: 'Aisles J01 – J06',
     assignedStaff: 'Nalin D., Chaminda P.',
     status: 'Normal',
-    description: 'Rapid cross-docking and quarantine inspection bays for arriving supplier trailers.',
+    description: 'General merchandise, seasonal goods, utility crates and miscellaneous retail stock.',
   },
 ]
 
@@ -885,7 +895,7 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Needs attention',
     deductions: 9,
     restored: 3,
-    zones: 'Zone A · Fruits & Vegetables / Zone D · Dairy',
+    zones: 'Zone A · Fruits & Vegetables / Zone D · Dairy & Chilled Products',
     keyFocus: 'Bulk-bin cleanliness, freshness rotation, and chiller condensation checks.',
   },
   {
@@ -907,7 +917,7 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Critical findings',
     deductions: 7,
     restored: 0,
-    zones: 'Zone B · Meat & Poultry / Zone E · Deep Cold',
+    zones: 'Zone B · Meat & Seafood / Zone E · Frozen Products',
     keyFocus: 'Drip tray overflow traps, temperature logbooks, and poultry segregation.',
   },
   {
@@ -918,7 +928,7 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Compliant',
     deductions: 4,
     restored: 0,
-    zones: 'Zone F · Bakery Ingredients',
+    zones: 'Zone F · Bakery & Prepared Food',
     keyFocus: 'Staff entrance sanitising registries, allergen bins, and batch seals.',
   },
 ]
@@ -1035,7 +1045,7 @@ const initialStaff: WarehouseStaffMember[] = [
     id: 'STF-06',
     name: 'Chaminda Perera',
     role: 'Dispatch Coordinator',
-    zone: 'Zone J Staging Bay',
+    zone: 'Zone J · Other Products',
     shift: 'Day Shift',
     status: 'On Duty',
     phone: '072 884 1029',
@@ -1251,6 +1261,7 @@ export type WarehouseStore = {
   exceptions: WarehouseException[]
   sopScorecards: ManagerSopScorecard[]
   sopDeductions: ManagerSopDeduction[]
+  assignableStaff?: { username: string; displayName: string }[]
   staff: WarehouseStaffMember[]
   logs: WarehouseAuditLog[]
   notifications: WarehouseNotification[]
@@ -1272,6 +1283,7 @@ export type WarehouseStore = {
 
   // Actions
   refreshWarehouse: () => Promise<void>
+  initializeZones: () => Promise<void>
   addShelfLocation: (input: CreateShelfLocationInput) => Promise<void>
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
@@ -1308,14 +1320,19 @@ export type WarehouseStore = {
 
 
 const initialShelfRows: WarehouseShelfRow[] = [
-  { id: 'A-R01-S03', locationCode: 'A-R01-S03', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', bin: 'Bin A01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'A-R03-S02', locationCode: 'A-R03-S02', zoneCode: 'Zone A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', bin: 'Bin A03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
-  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B04', product: 'Chicken Breast · 40 kg', sku: 'SKU-MF-004', status: 'Occupied', staff: 'Kasun Silva' },
-  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'Zone B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B05', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
-  { id: 'C-R04-S05', locationCode: 'C-R04-S05', zoneCode: 'Zone C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', bin: 'Bin C05', product: 'Rice 5kg · 90 bags', sku: 'SKU-GR-012', status: 'Occupied', staff: 'Amali Fernando' },
-  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'Zone H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
-  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'Zone I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I02', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
+  { id: 'A-R01-S03', locationCode: 'A-R01-S03', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '03', bin: 'Bin A01', product: 'Fresh Tomatoes · 60 kg', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Nimal Perera' },
+  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Royal Gala Apples · 45 kg', sku: 'SKU-APP', status: 'Occupied', staff: 'Nuwan Kumara' },
+  { id: 'A-R03-S02', locationCode: 'A-R03-S02', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '02', bin: 'Bin A03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nimal Perera' },
+  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B04', product: 'Chicken Breast · 40 kg', sku: 'SKU-CHK', status: 'Occupied', staff: 'Samantha Fernando' },
+  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B05', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Kasun Silva' },
+  { id: 'C-R04-S05', locationCode: 'C-R04-S05', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '05', bin: 'Bin C05', product: 'Keeri Samba Rice 5kg · 90 bags', sku: 'SKU-R25', status: 'Occupied', staff: 'Amali Fernando' },
+  { id: 'D-R02-S01', locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '02', shelf: '01', bin: 'Bin D01', product: 'Rich Life Fresh Milk 1L · 24 units', sku: 'SKU-M01', status: 'Occupied', staff: 'Kapila Gamage' },
+  { id: 'E-R01-S02', locationCode: 'E-R01-S02', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '01', shelf: '02', bin: 'Bin E02', product: 'Ocean Fresh Sailfish · 35 packs', sku: 'SKU-FSH', status: 'Occupied', staff: 'Sunil Fernando' },
+  { id: 'F-R01-S01', locationCode: 'F-R01-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '01', shelf: '01', bin: 'Bin F01', product: 'Artisan Whole Wheat Bread · 28 loaves', sku: 'SKU-BK01', status: 'Occupied', staff: 'Mahesh Bandara' },
+  { id: 'G-R03-S01', locationCode: 'G-R03-S01', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '03', shelf: '01', bin: 'Bin G01', product: 'Zesta Premium Tea 200g · 94 packs', sku: 'SKU-TEA', status: 'Occupied', staff: 'Pradeep Ratnayake' },
+  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Paracetamol · 120 packs', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
+  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I02', product: 'Paper Towels · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
+  { id: 'J-R01-S01', locationCode: 'J-R01-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '01', shelf: '01', bin: 'Bin J01', product: 'Heavy-Duty Storage Crates · 20 units', sku: 'SKU-OP01', status: 'Occupied', staff: 'Chaminda Perera' },
 ]
 
 export function WarehouseProvider({
@@ -1426,6 +1443,7 @@ export function WarehouseProvider({
       notificationsEnabled,
 
       refreshWarehouse: async () => {},
+      initializeZones: async () => {},
 
       async addShelfLocation(input) {
         const matchedZone = zones.find((z) => z.code === input.zoneCode || z.name.startsWith(input.zoneCode))
@@ -1500,14 +1518,14 @@ export function WarehouseProvider({
             if (hasTasks) return prev
             const newTasks: PickingTask[] = target.items.map((item, idx) => {
               const matchedProd = products.find((p) => p.sku === item.sku)
-              const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Foods'
+              const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Products'
               const assignedStaffName = staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
               return {
                 id: `PKL-${target.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
                 requestId: target.id,
                 branchName: target.branchName,
                 branchCode: target.branchCode,
-                department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Foods',
+                department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Products',
                 assignedStaff: assignedStaffName,
                 productName: item.name,
                 sku: item.sku,
@@ -1542,7 +1560,7 @@ export function WarehouseProvider({
               requestId: targetReq.id,
               branchName: targetReq.branchName,
               branchCode: targetReq.branchCode,
-              department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Foods',
+              department: matchedProd ? matchedProd.zone : 'Zone C · Grocery & Dry Products',
               assignedStaff: assignedStaffName || staff[idx % staff.length]?.name || 'Roshan Silva',
               productName: item.name,
               sku: item.sku,

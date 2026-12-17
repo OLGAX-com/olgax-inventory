@@ -39,7 +39,7 @@ export function AllZonesModal({
         <div className="wm-modal-title-row">
           <div className="wm-modal-icon-badge">📍</div>
           <div>
-            <h2>Central Warehouse — All 10 Storage Zones</h2>
+            <h2>Central Warehouse — All {zones.length} Storage Zones</h2>
             <p className="wm-modal-sub">
               Pallet capacity, temperature standards and aisle assignments (WH_001)
             </p>
@@ -61,7 +61,7 @@ export function AllZonesModal({
             <div key={zone.id} className="wm-zone-card">
               <div className="wm-zone-card-head">
                 <div>
-                  <strong>{zone.name}</strong>
+                  <strong>{zone.emoji ? `${zone.emoji} ` : ''}{zone.name}</strong>
                   <small>{zone.category}</small>
                 </div>
                 <span

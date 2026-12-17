@@ -30,6 +30,7 @@ public sealed class ChatParticipant
 
     public DateTimeOffset JoinedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public long LastReadSequence { get; set; }
+    public long ClearedThroughSequence { get; set; }
 
     public ChatConversation Conversation { get; set; } = null!;
     public ApplicationUser User { get; set; } = null!;

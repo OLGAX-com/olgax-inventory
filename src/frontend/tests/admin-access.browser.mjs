@@ -184,7 +184,7 @@ try {
   }
   assert.equal(await evaluate('localStorage.getItem("aurevix.purchasing.demo.v1")'), 'preserve-purchasing')
   assert.equal(await evaluate('localStorage.getItem("admin-access-regression")'), 'preserve')
-  await click('.av-admin-account summary'); await click('.av-admin-account-menu button'); await waitFor('!!document.querySelector("#username")')
+  await click('.av-admin-account summary'); await click('.av-admin-account-menu button:last-child'); await waitFor('!!document.querySelector("#username")')
   assert.equal(await evaluate('location.hash'), '')
   await login(); await waitFor('document.querySelectorAll("[data-admin-kpi]").length === 5')
   await evaluate('document.querySelectorAll(".av-admin-nav button")[2].click()'); await waitFor('!!document.querySelector(".av-access-user-table")')

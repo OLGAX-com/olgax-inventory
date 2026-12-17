@@ -6,6 +6,7 @@ import { demoSettings } from '../src/modules/admin/data/mocks/settingsData.ts'
 import { passwordUnavailableMessage, resolveAppearance, settingsDirty, SettingsValidationError, validatePassword, validateProfile, validateRealProfile, validateSettings } from '../src/modules/admin/utils/settings.ts'
 import { notificationPreferences } from '../src/modules/admin/types/settingsTypes.ts'
 import { adminSettingsAssets } from '../src/modules/admin/assets/settingsAssets.ts'
+import { adminAppearanceKey, readAppearance, writeAppearance } from '../src/modules/admin/utils/appearancePreference.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
 import { createAdminProductService } from '../src/modules/admin/services/adminProductService.ts'
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
@@ -100,6 +101,7 @@ test('Real settings read and update only the current profile; Demo mode remains 
     const real: RealSession = { mode: 'real', user: session().user, accessToken: 'synthetic-test-only-token' }, service = createAdminSettingsService(real, 'dark')
     const loaded = await service.getSettings()
     assert.equal(loaded.profile.fullName, 'Real Administrator'); assert.equal(loaded.profile.email, 'admin@aurevix.test')
+    assert.equal(loaded.profile.username, 'admin-live')
     const edited = { ...loaded, profile: { ...loaded.profile, fullName: 'Updated Name', phone: '+94 11 234 5678' } }
     await service.saveSettings(edited)
     assert.deepEqual(calls.map(call => call.url), ['/api/admin/account-settings', '/api/admin/account-settings/profile'])
@@ -110,6 +112,63 @@ test('Real settings read and update only the current profile; Demo mode remains 
     const demo = createAdminSettingsService(session(), 'light'); await demo.saveSettings(settings()); await demo.changePassword('fictional', 'fictional').catch(() => {})
     assert.equal(calls.length, beforeDemo)
   } finally { globalThis.fetch = original }
+})
+test('Admin appearance preference is scoped by mode and user and tolerates invalid or blocked storage', async () => {
+  const values = new Map<string, string>()
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) } }
+  const realKey = adminAppearanceKey('real', 'admin-1'), demoKey = adminAppearanceKey('demo', 'admin-1')
+  assert.notEqual(realKey, demoKey)
+  assert.notEqual(realKey, adminAppearanceKey('real', 'admin-2'))
+  assert.equal(readAppearance(storage, realKey, 'light'), 'light')
+  writeAppearance(storage, realKey, 'system')
+  assert.equal(readAppearance(storage, realKey, 'light'), 'system')
+  values.set(realKey, 'invalid')
+  assert.equal(readAppearance(storage, realKey, 'dark'), 'dark')
+  const blocked = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
+  assert.equal(readAppearance(blocked, realKey, 'light'), 'light')
+  assert.doesNotThrow(() => writeAppearance(blocked, realKey, 'dark'))
+})
+test('Admin settings render username read-only and explain unavailable Real notification preferences', async () => {
+  const page = await readFile(new URL('../src/modules/admin/pages/AdminAccountSettings.tsx', import.meta.url), 'utf8')
+  assert.match(page, /key: 'username',[^\n]*readOnly: true/)
+  assert.match(page, /Not available in Real Mode; no preference is saved/)
+  assert.match(page, /supported: service\.mode === 'demo'/)
+})
+test('Admin appearance reuses shared responsive theme cards with scoped focus styling', async () => {
+  const component = await readFile(new URL('../src/modules/shared/settings/AppearanceOptions.tsx', import.meta.url), 'utf8')
+  const adminCss = await readFile(new URL('../src/modules/admin/styles/settings.css', import.meta.url), 'utf8')
+  const sharedCss = await readFile(new URL('../src/modules/shared/styles/shared.css', import.meta.url), 'utf8')
+  assert.match(component, /aria-pressed=\{value === theme\}/)
+  assert.match(sharedCss, /\.sp-settings-themes\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(150px,1fr\)\)/)
+  assert.match(sharedCss, /@media\(max-width:560px\)/)
+  assert.match(sharedCss, /\.sp-settings-fields[^}]*grid-template-columns:1fr/)
+  assert.match(adminCss, /\.av-admin-access--settings \.av-settings-appearance \{ width: 100%; \}/)
+  assert.match(adminCss, /\.av-settings-appearance button:focus-visible/)
+  assert.doesNotMatch(adminCss, /width: 286px|repeat\(3, minmax\(0, 1fr\)\)/)
+})
+test('Admin password change uses the shared Branch Manager form and password policy', async () => {
+  const adminPage = await readFile(new URL('../src/modules/admin/pages/AdminAccountSettings.tsx', import.meta.url), 'utf8')
+  const settingsPage = await readFile(new URL('../src/modules/shared/settings/SettingsPage.tsx', import.meta.url), 'utf8')
+  const changePassword = await readFile(new URL('../src/modules/shared/settings/ChangePassword.tsx', import.meta.url), 'utf8')
+  const passwordField = await readFile(new URL('../src/shared/auth/PasswordFields.tsx', import.meta.url), 'utf8')
+  const sharedStyles = await readFile(new URL('../src/modules/shared/styles/shared.css', import.meta.url), 'utf8')
+  const adminStyles = await readFile(new URL('../src/modules/admin/styles/settings.css', import.meta.url), 'utf8')
+  assert.match(adminPage, /password:\s*\{[\s\S]*rules: passwordRules,[\s\S]*strength: passwordStrength/)
+  assert.match(adminPage, /validate: \(currentPassword, newPassword, confirmPassword\) => Object\.values\(validatePassword\(/)
+  assert.match(adminPage, /await service\.changePassword\(currentPassword, newPassword\)[\s\S]*if \(service\.mode === 'real'\) onPasswordChanged\?\.\(\)/)
+  assert.match(settingsPage, /adapter\.password && <ChangePassword adapter=\{adapter\.password\}\/>/)
+  assert.match(changePassword, /<h2>Change password<\/h2><p>Verify your current password before choosing a replacement\.<\/p>/)
+  assert.match(changePassword, /className="sp-password-form"/)
+  assert.match(changePassword, /<PasswordField[^>]+name="current"[^>]+label="Current password"[^>]+current/)
+  assert.match(changePassword, /<PasswordField[^>]+name="new"[^>]+label="New password"/)
+  assert.match(changePassword, /<PasswordField[^>]+name="confirm"[^>]+label="Confirm new password"/)
+  assert.match(passwordField, /aria-pressed=\{visible\}/)
+  assert.match(passwordField, /aria-label=\{`\$\{visible \? 'Hide' : 'Show'\} \$\{label\.toLowerCase\(\)\}`\}/)
+  assert.match(sharedStyles, /\.sp-password-form\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(230px,\.65fr\)/)
+  assert.match(sharedStyles, /\.sp-password-guidance\{grid-column:2;grid-row:1/)
+  assert.match(sharedStyles, /\.sp-password-form>footer\{grid-column:1\/-1;display:flex/)
+  assert.match(sharedStyles, /@media\(max-width:900px\)[\s\S]*?\.sp-password-form\{grid-template-columns:1fr\}/)
+  assert.doesNotMatch(adminStyles, /av-settings-password|av-settings-password-fields|av-settings-password-submit/)
 })
 test('Real password change sends only current and new password to the authenticated endpoint', async () => {
   const original = globalThis.fetch; let captured: { url: string; init?: RequestInit } = { url: '', init: undefined }

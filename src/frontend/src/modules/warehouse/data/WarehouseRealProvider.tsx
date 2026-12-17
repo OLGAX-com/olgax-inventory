@@ -184,6 +184,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     })) : []
     return {
       username, isRealMode: true, realSummary: overview.summary, syncLoading: false, syncError,
+      assignableStaff: workspace.assignableStaff ?? [],
       products: mapOverviewToProducts(overview), zones: mapOverviewToZones(overview),
       shelfLocations: mapOverviewToShelves(overview), logs: mapOverviewToLogs(overview),
       requests: workspace.requests, pickingTasks: workspace.pickingTasks, adjustments: workspace.adjustments,
@@ -201,6 +202,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       inboundPurchaseOrders: workspace.inboundPurchaseOrders ?? [],
       kpiRevisionRequests: workspace.kpiRevisionRequests ?? [], supplyAdjustments: workspace.supplyAdjustments ?? [],
       refreshWarehouse: () => reload(), fetchReports,
+      initializeZones: () => save(() => api.initializeZones(token)),
       addShelfLocation: input => save(() => api.createShelfLocation(token, input)),
       updateProfile: draft => save(() => api.updateProfile(token, {
         displayName: draft.displayName.trim(), phone: draft.phone.trim(), address: draft.address.trim(), photo: draft.photo,

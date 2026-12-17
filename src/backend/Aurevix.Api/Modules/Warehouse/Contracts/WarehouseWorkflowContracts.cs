@@ -220,7 +220,10 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<InboundPurchaseOrderDto>? InboundPurchaseOrders = null,
     IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null,
     IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
-    IReadOnlyList<SopChecklistItemDto>? SopChecklist = null);
+    IReadOnlyList<SopChecklistItemDto>? SopChecklist = null,
+    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null);
+
+public sealed record WarehouseAssigneeDto(string Username, string DisplayName);
 
 public sealed record SupplyAdjustmentRequestDto(
     string Id,
@@ -333,6 +336,9 @@ public sealed class ConfirmPickedQtyInput
 {
     [Range(0, 1_000_000)]
     public int PickedQty { get; set; }
+
+    [MaxLength(128)]
+    public string? Barcode { get; set; }
 }
 
 public sealed class ReportPickingDiscrepancyInput

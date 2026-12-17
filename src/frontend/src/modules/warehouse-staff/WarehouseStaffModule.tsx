@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import type { Session } from '../../services/auth'
-import { usePersistedTheme } from '../shared'
+import { usePersistedTheme, SharedPrivateChatPage } from '../shared'
 import { WarehouseStaffProvider } from './data/warehouseStaffDemo'
 import { useWarehouseStaff, type WarehouseStaffPage } from './data/warehouseStaffStore'
-import { warehouseService } from '../../services/api/warehouseService'
-import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
+import { WarehouseStaffRealProvider } from './data/WarehouseStaffRealProvider'
+import { WarehouseStaffSidebar, WarehouseStaffHeader } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
 import { Sop } from './pages/Sop'
@@ -13,145 +13,108 @@ import { Exceptions } from './pages/Exceptions'
 import { Locations } from './pages/Locations'
 import { Profile } from './pages/Profile'
 import { Settings } from './pages/Settings'
-import { SharedPrivateChatPage } from '../purchasing/chat/SharedPrivateChatPage'
 import { Chat } from './pages/Chat'
 import './styles/warehouseStaff.css'
 
-export function WarehouseStaffModule({
-  session,
-  theme,
-  onThemeChange,
-  onLogout,
-  onExpired,
-  onPasswordChanged,
-}: {
+type Props = {
   session: Session
   theme: 'light' | 'dark'
   onThemeChange: (v: 'light' | 'dark') => void
   onLogout: () => void
   onExpired?: () => void
   onPasswordChanged?: () => void
-}) {
-  const storageKey = `aurevix-warehouse-staff-v1-${session.user.username}-theme`
-
-  const { theme: staffTheme, changeTheme } = usePersistedTheme(
-    storageKey,
-    theme,
-    onThemeChange,
-  )
-
-  const [preferenceError, setPreferenceError] = useState('')
-  const changeThemeFromHeader = useCallback((newTheme: 'light' | 'dark') => {
-    changeTheme(newTheme)
-    if (session.mode === 'real' && session.accessToken) {
-      void warehouseService.updatePreferences(session.accessToken, { themePreference: newTheme }).then(() => {
-        setPreferenceError('')
-      }).catch(() => {
-        setPreferenceError('Theme changed for this session, but could not be saved to your account.')
-      })
-    }
-  }, [changeTheme, session])
-
-  const [currentPage, setCurrentPage] = useState<WarehouseStaffPage>('home')
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
-  const authToken = session.mode === 'real' ? session.accessToken : undefined
-
-  return (
-    <WarehouseStaffProvider
-      username={session.user.username}
-      authToken={authToken}
-      onThemeSync={changeTheme}
-      onExpired={onExpired}
-      onPasswordChanged={onPasswordChanged}
-    >
-      <div className={`ws-shell ws-shell--${staffTheme}`}>
-        <WarehouseStaffSidebar
-          page={currentPage}
-          setPage={setCurrentPage}
-          onLogout={onLogout}
-          mobileOpen={mobileDrawerOpen}
-          setMobileOpen={setMobileDrawerOpen}
-        />
-
-        <div className="ws-workspace">
-          <WarehouseStaffHeader
-            username={session.user.username}
-            theme={staffTheme}
-            onThemeChange={changeThemeFromHeader}
-            onLogout={onLogout}
-            onNavigate={setCurrentPage}
-            onMenu={() => setMobileDrawerOpen(true)}
-          />
-
-          <main className="ws-content">
-            {currentPage !== 'chat' && preferenceError && <p className="ws-priority-banner" role="alert">{preferenceError}</p>}
-            {currentPage === 'chat' && session.mode === 'real'
-              ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} />
-              : <WarehouseStaffMainContent
-              currentPage={currentPage}
-              setCurrentPage={setCurrentPage}
-              staffTheme={staffTheme}
-              changeTheme={changeTheme}
-              realToken={session.mode === 'real' ? session.accessToken : undefined}
-            />}
-          </main>
-        </div>
-      </div>
-    </WarehouseStaffProvider>
-  )
 }
 
-function WarehouseStaffMainContent({
-  currentPage,
-  setCurrentPage,
-  staffTheme,
-  changeTheme,
-  realToken,
-}: {
+type ShellProps = Props & {
   currentPage: WarehouseStaffPage
-  setCurrentPage: (p: WarehouseStaffPage) => void
-  staffTheme: 'light' | 'dark'
-  changeTheme: (v: 'light' | 'dark') => void
-  realToken?: string
-}) {
-  const { isRealMode, syncLoading, realSummary, syncError, refreshStaffWarehouse } = useWarehouseStaff()
+  setCurrentPage: (page: WarehouseStaffPage) => void
+}
 
-  if (isRealMode && syncLoading && !realSummary) {
-    return (
-      <section className="ws-panel" style={{ marginTop: '12px' }} role="status">
-        <div className="ws-panel-head">
-          <div>
-            <h2>Loading Central Warehouse Workspace…</h2>
-            <p>Syncing live stock, shift tasks, and SOP compliance records from PostgreSQL.</p>
-          </div>
-        </div>
-      </section>
-    )
+export function WarehouseStaffModule(props: Props) {
+  const [currentPage, setCurrentPage] = useState<WarehouseStaffPage>('home')
+  const shell = { ...props, currentPage, setCurrentPage }
+  const { session, onThemeChange, onExpired, onLogout, onPasswordChanged } = props
+  if (!session.user.roles.includes('WarehouseStaff') ||
+    (session.mode === 'real' && (!session.accessToken.trim() || session.setupStep))) {
+    return <p role="alert">Sign in with a fully set up warehouse staff account.</p>
+  }
+  return session.mode === 'real'
+    ? <WarehouseStaffRealProvider key={session.expiresAtUtc} session={session} onThemeSync={onThemeChange}
+        onExpired={onExpired} onLogout={onLogout} onPasswordChanged={onPasswordChanged}>
+        <WarehouseStaffShell {...shell} />
+      </WarehouseStaffRealProvider>
+    : <DemoShell {...shell} />
+}
+
+function DemoShell(props: ShellProps) {
+  const username = props.session.user.username
+  const { theme, changeTheme } = usePersistedTheme('aurevix-warehouse-staff-v1-' + username + '-theme', props.theme, props.onThemeChange)
+  return <WarehouseStaffProvider username={username}>
+    <WarehouseStaffShell {...props} theme={theme} onThemeChange={changeTheme} />
+  </WarehouseStaffProvider>
+}
+
+export function WarehouseStaffShell({
+  session, theme: staffTheme, onThemeChange: changeTheme, onLogout, onExpired, currentPage, setCurrentPage,
+}: ShellProps) {
+  const { isRealMode, updatePreferences } = useWarehouseStaff()
+  function changeThemeFromHeader(themePreference: 'light' | 'dark') {
+    if (isRealMode) void updatePreferences({ themePreference }).catch(() => {}) // Provider displays the failure.
+    else changeTheme(themePreference)
+  }
+  const [lookup, setLookup] = useState({ sku: '', sequence: 0 })
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const demoLabel = !isRealMode && <div className="ws-demo-label">Demo mode · Simulated warehouse activity</div>
+
+  function navigate(page: WarehouseStaffPage) {
+    setLookup({ sku: '', sequence: 0 })
+    setMobileDrawerOpen(false)
+    setCurrentPage(page)
   }
 
   return (
-    <>
-      {isRealMode && syncError && (
-        <div className="ws-priority-banner" style={{ marginBottom: '12px', borderColor: '#ef4444' }} role="alert">
-          <div>
-            <strong>Unable to refresh live workspace</strong>
-            <span style={{ display: 'block', fontSize: '13px' }}>{syncError}</span>
-          </div>
-          <button type="button" className="ws-btn-primary" onClick={() => { void refreshStaffWarehouse() }}>
-            Retry
-          </button>
-        </div>
-      )}
-      <WarehouseStaffFacilityBanner />
-      {currentPage === 'home' && <Home navigate={setCurrentPage} />}
-      {currentPage === 'scan' && <Scan />}
-      {currentPage === 'sop' && <Sop onNavigate={setCurrentPage} />}
-      {currentPage === 'kpi' && <Kpi navigate={setCurrentPage} authToken={realToken} />}
-      {currentPage === 'exceptions' && <Exceptions />}
-      {currentPage === 'locations' && <Locations />}
-      {currentPage === 'profile' && <Profile />}
-      {currentPage === 'settings' && <Settings theme={staffTheme} onThemeChange={changeTheme} />}
-      {currentPage === 'chat' && <Chat />}
-    </>
+    <div className={`portal-chrome portal-chrome--${staffTheme} ws-shell ws-shell--${staffTheme}`}>
+      <WarehouseStaffSidebar
+        page={currentPage}
+        setPage={navigate}
+        onLogout={onLogout}
+        mobileOpen={mobileDrawerOpen}
+        onMobileClose={() => setMobileDrawerOpen(false)}
+      />
+
+      <div className="ws-workspace">
+        <WarehouseStaffHeader
+          username={session.user.username}
+          theme={staffTheme}
+          onThemeChange={changeThemeFromHeader}
+          onLogout={onLogout}
+          onProduct={sku => {
+            setLookup(prev => ({ sku, sequence: prev.sequence + 1 }))
+            setCurrentPage('scan')
+          }}
+          onNavigate={navigate}
+          mobileOpen={mobileDrawerOpen}
+          onMenu={() => setMobileDrawerOpen(true)}
+        />
+
+        <main className="ws-content">
+          {currentPage !== 'chat' && demoLabel}
+          {currentPage === 'home' && <Home navigate={navigate} />}
+          {currentPage === 'scan' && <Scan key={lookup.sequence} initialSku={lookup.sku} />}
+          {currentPage === 'sop' && <Sop onNavigate={navigate} />}
+          {currentPage === 'kpi' && <Kpi navigate={navigate} authToken={session.mode === 'real' ? session.accessToken : undefined} onExpired={onExpired} />}
+          {currentPage === 'exceptions' && <Exceptions />}
+          {currentPage === 'locations' && <Locations />}
+          {currentPage === 'profile' && <Profile />}
+          {currentPage === 'settings' && <Settings theme={staffTheme} onThemeChange={changeTheme} />}
+          {currentPage === 'chat' && (session.mode === 'real'
+            ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onExpired ?? onLogout} />
+            : <div className="sp-chat-workspace">
+                {demoLabel}
+                <Chat />
+              </div>)}
+        </main>
+      </div>
+    </div>
   )
 }

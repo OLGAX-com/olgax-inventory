@@ -35,6 +35,12 @@ public sealed class WarehouseWorkflowsTests
 
         var managerUser = await factory.CreateUserAsync("WarehouseManager");
         var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.WarehouseRelocationTasks.Single(r => r.TaskCode == "REL-201").AssignedStaff = "@" + staffUser.UserName;
+            db.WarehouseSopFindings.Single(f => f.FindingCode == "SOP-F-02").AssignedStaff = "@" + staffUser.UserName;
+            await db.SaveChangesAsync();
+        });
 
         using var managerClient = factory.NewClient();
         using var staffClient = factory.NewClient();
@@ -58,8 +64,10 @@ public sealed class WarehouseWorkflowsTests
         // EF does not guarantee the order of the request's item collection.
         var approved = await managerClient.GetFromJsonAsync<WarehouseFullWorkspaceDto>("/api/warehouse/workspace");
         var rice = Assert.Single(approved!.PickingTasks, item => item.RequestId == "BREQ-1048" && item.Sku == "SKU-R25");
+        (await managerClient.PostAsJsonAsync($"/api/warehouse/picking-tasks/{rice.Id}/assign",
+            new { staffName = "@" + staffUser.UserName })).EnsureSuccessStatusCode();
         var pickResp = await staffClient.PostAsJsonAsync($"/api/warehouse/picking-tasks/{rice.Id}/confirm-qty",
-            new ConfirmPickedQtyInput { PickedQty = 40 });
+            new ConfirmPickedQtyInput { PickedQty = 40, Barcode = rice.Barcode });
         Assert.Equal(HttpStatusCode.NoContent, pickResp.StatusCode);
 
         var relocResp = await staffClient.PostAsync("/api/warehouse/relocations/REL-201/confirm", null);
@@ -123,7 +131,6 @@ public sealed class WarehouseWorkflowsTests
             FirstName = "Kapila",
             LastName = "Gamage",
             DisplayName = "Kapila G.",
-            Email = "kapila.updated@aurevix.com",
             Phone = "0771234567",
             Address = "No 10, Warehouse Rd",
             City = "Colombo",
@@ -180,6 +187,12 @@ public sealed class WarehouseWorkflowsTests
 
         var managerUser = await factory.CreateUserAsync("WarehouseManager");
         var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            db.WarehouseRelocationTasks.Single(r => r.TaskCode == "REL-201").AssignedStaff = "@" + staffUser.UserName;
+            db.WarehouseSopFindings.Single(f => f.FindingCode == "SOP-F-02").AssignedStaff = "@" + staffUser.UserName;
+            await db.SaveChangesAsync();
+        });
 
         // 1. Warehouse session restore cookie & revocation
         using var mgrLoginClient = factory.NewClient();
@@ -325,7 +338,9 @@ public sealed class WarehouseWorkflowsTests
 
         var afterChecklist = await (await staffClient.GetAsync("/api/warehouse/workspace")).Content.ReadFromJsonAsync<WarehouseFullWorkspaceDto>();
         Assert.NotNull(afterChecklist);
-        Assert.Contains(afterChecklist.SupplyAdjustments!, s => s.Requested == "320 units");
+        Assert.Empty(afterChecklist.SupplyAdjustments!);
+        var managerAfter = await managerClient.GetFromJsonAsync<WarehouseFullWorkspaceDto>("/api/warehouse/workspace");
+        Assert.Contains(managerAfter!.SupplyAdjustments!, s => s.Requested == "320 units");
         Assert.False(afterChecklist.SopChecklist!.Single(c => c.Code == "SOP-01").IsChecked);
     }
 

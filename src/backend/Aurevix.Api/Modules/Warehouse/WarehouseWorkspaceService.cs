@@ -36,7 +36,7 @@ public sealed class WarehouseWorkspaceService(
         "Quarantined"
     ];
 
-    public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct)
+    public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct, string? activityOwner = null)
     {
         var zones = await db.WarehouseZones
             .AsNoTracking()
@@ -58,7 +58,7 @@ public sealed class WarehouseWorkspaceService(
 
         var logs = (await db.WarehouseAuditLogs
             .AsNoTracking()
-            .Where(l => l.WarehouseCode == DefaultWarehouseCode)
+            .Where(l => l.WarehouseCode == DefaultWarehouseCode && (activityOwner == null || l.Actor == activityOwner))
             .ToListAsync(ct))
             .OrderByDescending(l => l.CreatedAtUtc)
             .Take(50)
@@ -316,7 +316,7 @@ public sealed class WarehouseWorkspaceService(
         => (await GetOverviewAsync(ct)).Inventory;
 
     public async Task<WarehouseStockItemDto> UpdateStockAsync(
-        string sku, UpdateWarehouseStockRequest request, string actorUsername, CancellationToken ct)
+        string sku, UpdateWarehouseStockRequest request, string actorUsername, CancellationToken ct, bool staffOperation = false)
     {
         var normalizedSku = sku.Trim().ToUpperInvariant();
         var item = await db.WarehouseStockItems
@@ -330,6 +330,13 @@ public sealed class WarehouseWorkspaceService(
         if (request.Version.HasValue && item.Version != request.Version.Value)
             throw new WarehouseConflictException($"Stock record for '{sku}' changed in another session. Reload and retry.");
 
+        if (staffOperation && (request.IsQuarantined.HasValue || item.IsQuarantined || item.StaffStorageStatus == "Quarantined" ||
+            request.StaffStorageStatus is not (null or "Stored")))
+            throw new WarehouseValidationException("stock", "Handling quarantined stock requires manager review.");
+        if (staffOperation && string.IsNullOrWhiteSpace(request.Bin) &&
+            (!string.IsNullOrWhiteSpace(request.ZoneCode) || !string.IsNullOrWhiteSpace(request.Rack)))
+            throw new WarehouseValidationException("bin", "Select a recorded shelf to relocate stock.");
+        var previousShelf = item.ShelfLocation;
         var previousQty = item.StockQty;
         var previousBin = item.Bin;
 
@@ -351,22 +358,40 @@ public sealed class WarehouseWorkspaceService(
         {
             var nextBin = request.Bin.Trim();
             item.Bin = nextBin;
-            var matchingShelf = await db.WarehouseShelfLocations
-                .SingleOrDefaultAsync(s =>
-                    s.WarehouseCode == DefaultWarehouseCode &&
-                    s.ZoneId == item.ZoneId &&
-                    (s.Bin == nextBin || s.LocationCode == nextBin.ToUpperInvariant()), ct);
+            var matchingShelves = await db.WarehouseShelfLocations
+                .Where(s => s.WarehouseCode == DefaultWarehouseCode && s.ZoneId == item.ZoneId &&
+                    (s.Bin == nextBin || s.LocationCode == nextBin.ToUpperInvariant()))
+                .Take(2).ToListAsync(ct);
+            if (matchingShelves.Count > 1 || (staffOperation && matchingShelves.Count == 0))
+                throw new WarehouseValidationException("bin", "Choose an unambiguous shelf in the selected zone.");
+            var matchingShelf = matchingShelves.SingleOrDefault();
             if (matchingShelf is not null)
             {
+                if (staffOperation && matchingShelf.Status == "Unavailable / Maintenance")
+                    throw new WarehouseValidationException("bin", "This location is unavailable.");
+                if (previousShelf != null && previousShelf.Id != matchingShelf.Id &&
+                    !await db.WarehouseStockItems.AnyAsync(i => i.Id != item.Id &&
+                        i.ShelfLocationId == previousShelf.Id && i.StockQty > 0, ct))
+                {
+                    previousShelf.Status = "Available";
+                    previousShelf.Version++;
+                }
+                item.Rack = matchingShelf.Rack;
+                item.Bin = matchingShelf.Bin;
                 item.ShelfLocationId = matchingShelf.Id;
                 item.ShelfLocation = matchingShelf;
-                matchingShelf.Status = request.StockQty > 0 ? "Occupied" : "Available";
+                matchingShelf.Status = request.StockQty > 0 || await db.WarehouseStockItems.AnyAsync(i =>
+                    i.Id != item.Id && i.ShelfLocationId == matchingShelf.Id && i.StockQty > 0, ct)
+                    ? "Occupied" : "Available";
                 matchingShelf.Version++;
             }
         }
         else if (item.ShelfLocation is not null)
         {
-            item.ShelfLocation.Status = request.StockQty > 0 ? "Occupied" : "Available";
+            if (item.ShelfLocation.Status != "Unavailable / Maintenance")
+                item.ShelfLocation.Status = request.StockQty > 0 || await db.WarehouseStockItems.AnyAsync(i =>
+                    i.Id != item.Id && i.ShelfLocationId == item.ShelfLocationId && i.StockQty > 0, ct)
+                    ? "Occupied" : "Available";
             item.ShelfLocation.Version++;
         }
 
@@ -408,6 +433,45 @@ public sealed class WarehouseWorkspaceService(
         await db.SaveChangesAsync(ct);
 
         return ToStockDto(item, item.Zone);
+    }
+
+    public async Task<IReadOnlyList<WarehouseZoneDto>> InitializeStandardZonesAsync(
+        string actorUsername, CancellationToken ct)
+    {
+        var existingCodes = await db.WarehouseZones
+            .Where(z => z.WarehouseCode == DefaultWarehouseCode)
+            .Select(z => z.NormalizedCode)
+            .ToListAsync(ct);
+
+        var existingSet = existingCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = CreateBaselineZones()
+            .Where(z => !existingSet.Contains(z.NormalizedCode))
+            .Select(z =>
+            {
+                z.OccupiedPallets = 0;
+                z.Status = "Normal";
+                return z;
+            })
+            .ToList();
+
+        if (missing.Count > 0)
+        {
+            db.WarehouseZones.AddRange(missing);
+            db.WarehouseAuditLogs.Add(new WarehouseAuditLog
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                Type = "Location",
+                Reference = "WH-ZONES-INIT",
+                Detail = $"Initialized {missing.Count} storage zones (Zones A–J) in Central Warehouse.",
+                Actor = actorUsername,
+                Location = "Central Warehouse (WH_001)",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        return await GetZonesAsync(ct);
     }
 
     public async Task EnsureBaselineSeededAsync(CancellationToken ct)
@@ -496,16 +560,16 @@ public sealed class WarehouseWorkspaceService(
 
     private static List<WarehouseZone> CreateBaselineZones() =>
     [
-        Zone("ZONE-A", "Zone A · Fruits & Vegetables", "Fresh Produce", "🍎", 50, 41, "10°C to 12°C", "Aisles A01 – A06", "Kapila G., Nuwan K.", "Near Capacity", "Chilled ventilation zone for bulk crate produce, root vegetables and fresh fruit.", 1),
-        Zone("ZONE-B", "Zone B · Meat & Poultry", "Fresh Protein", "🥩", 40, 28, "0°C to 4°C", "Aisles B01 – B04", "Nimal P., Samantha F.", "Normal", "Strict segregation meat coolers equipped with drainage trays and sanitising stations.", 2),
-        Zone("ZONE-C", "Zone C · Grocery & Dry Foods", "Dry Ambient", "🌾", 120, 104, "Ambient 22°C", "Aisles C01 – C12", "Roshan S., Dileep M.", "Near Capacity", "Heavy duty high-bay pallet racking for rice, flours, sugars and bulk dry groceries.", 3),
-        Zone("ZONE-D", "Zone D · Dairy & Chilled", "Chilled Dairy", "🥛", 45, 32, "2°C to 6°C", "Aisles D01 – D04", "Kapila G.", "Normal", "Fresh milk, yogurts, cheeses and butter pallets with continuous digital data-logging.", 4),
-        Zone("ZONE-E", "Zone E · Frozen Products", "Deep Freeze", "🧊", 35, 32, "-18°C", "Aisles E01 – E03", "Sunil F.", "Critical", "Blast freezer and deep cold holding for frozen fish, poultry and ice creams.", 5),
-        Zone("ZONE-F", "Zone F · Bakery & Kitchen", "Bakery Ingredients", "🥖", 30, 19, "Ambient 20°C", "Aisles F01 – F03", "Mahesh B.", "Normal", "Yeast, essences, chocolate compounds and packaging materials for branch bakeries.", 6),
-        Zone("ZONE-G", "Zone G · Beverages & Juices", "Liquid Cans & Bottles", "☕", 60, 42, "Ambient 24°C", "Aisles G01 – G06", "Pradeep R.", "Normal", "Reinforced pallet racking for heavy soft drink cartons, mineral water and juices.", 7),
-        Zone("ZONE-H", "Zone H · Personal Care", "Cosmetics & Health", "🧴", 40, 22, "Ambient 22°C", "Aisles H01 – H04", "Anura K.", "Normal", "Secure lockable bay for high-value shampoos, skincare and personal hygiene goods.", 8),
-        Zone("ZONE-I", "Zone I · Household Chemicals", "Cleaning Chemicals", "🧼", 50, 38, "Well-ventilated Ambient", "Aisles I01 – I05", "Kasun T.", "Normal", "Chemically isolated bunded storage floor with spill-kit response equipment.", 9),
-        Zone("ZONE-J", "Zone J · Staging & Receiving", "Inbound / Outbound", "📦", 60, 46, "Loading Dock", "Bays 01 – 06", "Nalin D., Chaminda P.", "Normal", "Rapid cross-docking and quarantine inspection bays for arriving supplier trailers.", 10),
+        Zone("ZONE-A", "Zone A · Fruits & Vegetables", "Fresh Produce", "🍎", 50, 41, "10°C to 12°C", "Aisles A01 – A06", "Kapila G., Nuwan K.", "Near Capacity", "Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.", 1),
+        Zone("ZONE-B", "Zone B · Meat & Seafood", "Cold Storage", "🥩", 40, 28, "0°C to 4°C", "Aisles B01 – B04", "Nimal P., Samantha F.", "Normal", "Strict segregation cold storage for fresh poultry, meat and seafood.", 2),
+        Zone("ZONE-C", "Zone C · Grocery & Dry Products", "Dry Storage", "🌾", 120, 104, "Ambient 22°C", "Aisles C01 – C12", "Roshan S., Dileep M.", "Near Capacity", "Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.", 3),
+        Zone("ZONE-D", "Zone D · Dairy & Chilled Products", "Chilled Storage", "🥛", 45, 32, "2°C to 6°C", "Aisles D01 – D04", "Kapila G.", "Normal", "Fresh milk, yogurts, cheeses and butter pallets with continuous digital data-logging.", 4),
+        Zone("ZONE-E", "Zone E · Frozen Products", "Freezer", "🧊", 35, 32, "-18°C", "Aisles E01 – E03", "Sunil F.", "Critical", "Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.", 5),
+        Zone("ZONE-F", "Zone F · Bakery & Prepared Food", "Bakery Storage", "🥖", 30, 19, "Ambient 20°C", "Aisles F01 – F03", "Mahesh B.", "Normal", "Artisan breads, pastries, prepared food ingredients and bakery packaging materials.", 6),
+        Zone("ZONE-G", "Zone G · Beverages", "Dry / Chilled", "🧃", 60, 42, "Ambient 24°C", "Aisles G01 – G06", "Pradeep R.", "Normal", "Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.", 7),
+        Zone("ZONE-H", "Zone H · Personal Care & Health", "General Storage", "🧴", 40, 22, "Ambient 22°C", "Aisles H01 – H04", "Anura K.", "Normal", "Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.", 8),
+        Zone("ZONE-I", "Zone I · Household Products", "General Storage", "🧼", 50, 38, "Well-ventilated Ambient", "Aisles I01 – I05", "Kasun T.", "Normal", "Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.", 9),
+        Zone("ZONE-J", "Zone J · Other Products", "General Storage", "📦", 60, 46, "Ambient 24°C", "Aisles J01 – J06", "Nalin D., Chaminda P.", "Normal", "General merchandise, seasonal goods, utility crates and miscellaneous retail stock.", 10),
     ];
 
     private static WarehouseZone Zone(
@@ -547,8 +611,11 @@ public sealed class WarehouseWorkspaceService(
         Shelf("D-R02-S01", zones["ZONE-D"], "02", "01", "Bin D01", "Occupied", "Kapila Gamage"),
         Shelf("D-R04-S03", zones["ZONE-D"], "04", "03", "Bin D03", "Available", "Kapila Gamage"),
         Shelf("E-R01-S02", zones["ZONE-E"], "01", "02", "Bin E02", "Occupied", "Sunil Fernando"),
+        Shelf("F-R01-S01", zones["ZONE-F"], "01", "01", "Bin F01", "Available", "Mahesh Bandara"),
         Shelf("G-R03-S01", zones["ZONE-G"], "03", "01", "Bin G01", "Occupied", "Pradeep Ratnayake"),
+        Shelf("H-R01-S04", zones["ZONE-H"], "01", "04", "Bin H04", "Available", "Anura Kumara"),
         Shelf("I-R04-S02", zones["ZONE-I"], "04", "02", "Bin I02", "Occupied", "Kasun Thilakarathne"),
+        Shelf("J-R01-S01", zones["ZONE-J"], "01", "01", "Bin J01", "Available", "Chaminda Perera"),
     ];
 
     private static WarehouseShelfLocation Shelf(

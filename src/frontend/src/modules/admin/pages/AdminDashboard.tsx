@@ -25,7 +25,7 @@ import { createAdminLocationService } from '../services/adminLocationService'
 import { AdminReports } from './AdminReports'
 import { createAdminReportService } from '../services/adminReportService'
 import { emptyReportFilters } from '../utils/reports'
-import { SharedPrivateChatPage } from '../../purchasing/chat/SharedPrivateChatPage'
+import { SharedPrivateChatPage } from '../../shared/chat/SharedPrivateChatPage'
 import { SharedAdminChat } from '../chat/SharedAdminChat'
 import { createAdminPrivateChatService } from '../chat/service'
 import { AdminAuditLogs } from './AdminAuditLogs'
@@ -48,12 +48,13 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [page, setPage] = useState(() => parseAdminPage(location.hash))
+  const [mobileOpen, setMobileOpen] = useState(false)
   const accessService = useMemo(() => createAdminAccessService(session), [session])
   const productService = useMemo(() => createAdminProductService(session, endCurrentSession), [session, endCurrentSession])
   const [initialTheme] = useState(theme)
   const settingsService = useMemo(() => createAdminSettingsService(session, initialTheme), [session, initialTheme])
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null)
-  const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange)
+  const { appearance, chooseAppearance } = useAdminAppearance(theme, onThemeChange, session.mode, session.user.id)
   const locationService = useMemo(() => createAdminLocationService(session, endCurrentSession), [session, endCurrentSession])
   const reportService = useMemo(() => createAdminReportService(session, locationService), [session, locationService])
   const [reportFilters, setReportFilters] = useState({ ...emptyReportFilters })
@@ -67,7 +68,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
     return () => window.removeEventListener('hashchange', change)
   }, [])
   useEffect(() => { document.getElementById('admin-dashboard-content')?.focus({ preventScroll: true }) }, [page])
-  const navigate = (next: AdminPage) => { location.hash = adminPageHash(next) }
+  const navigate = (next: AdminPage) => { setMobileOpen(false); location.hash = adminPageHash(next) }
   const logout = () => {
     if (location.hash.startsWith('#/admin/')) history.replaceState(null, '', location.pathname + location.search)
     onLogout()
@@ -88,9 +89,9 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
     return () => { active = false; controller.abort() }
   }, [adapter, attempt])
 
-  if (page !== 'dashboard') return <DashboardLayout theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
-    sidebar={<AdminSidebar onLogout={logout} activePage={page} onNavigate={navigate} assetTheme={theme} />}
-    header={<AdminHeader user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} assetTheme={theme} />}>
+  if (page !== 'dashboard') return <DashboardLayout sharedChrome theme={theme} className={`aurevix-admin av-admin-access av-admin-access--${page}`} contentId="admin-dashboard-content" onSkipToContent={skipToContent}
+    sidebar={<AdminSidebar onLogout={logout} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} activePage={page} onNavigate={navigate} assetTheme={theme} />}
+    header={<AdminHeader dashboard={state.status === 'ready' ? state.data : undefined} dashboardError={state.status === 'error'} user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} onNavigate={navigate} mobileOpen={mobileOpen} onMenuClick={() => setMobileOpen(value => !value)} assetTheme={theme} />}>
     {page === 'chat' ? (session.mode === 'real' ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} /> : <SharedAdminChat service={chatService} />)
       : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView}
         onReports={() => navigate('reports')} onSessionRejected={endCurrentSession} />
@@ -102,9 +103,9 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
       : <AdminAccessWorkspace page={page} theme={theme} service={accessService} onNavigate={navigate} />}
   </DashboardLayout>
 
-  return <DashboardLayout theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}
-    sidebar={<AdminSidebar onLogout={logout} onNavigate={navigate} />}
-    header={<AdminHeader user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} />}>
+  return <DashboardLayout sharedChrome theme={theme} className="aurevix-admin" contentId="admin-dashboard-content" onSkipToContent={skipToContent}
+    sidebar={<AdminSidebar onLogout={logout} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} onNavigate={navigate} />}
+    header={<AdminHeader dashboard={state.status === 'ready' ? state.data : undefined} dashboardError={state.status === 'error'} user={session.user} isDemo={session.mode === 'demo'} theme={theme} onThemeChange={chooseAppearance} onLogout={logout} onNavigate={navigate} mobileOpen={mobileOpen} onMenuClick={() => setMobileOpen(value => !value)} />}>
     <main className="av-admin-content" id="admin-dashboard-content" tabIndex={-1}>
       <p className="av-admin-eyebrow">ADMINISTRATION / OVERVIEW</p>
       <h1>Admin Dashboard</h1>

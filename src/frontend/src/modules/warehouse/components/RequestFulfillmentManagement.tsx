@@ -9,7 +9,7 @@ import {
 export function RequestFulfillmentManagement() {
   const {
     requests, isRealMode,
-    staff,
+    staff, assignableStaff = [],
     pickingTasks,
     approveBranchRequest,
     createPickingList,
@@ -70,16 +70,16 @@ export function RequestFulfillmentManagement() {
   // Departments list for filter
   const departments = isRealMode ? ['All', ...new Set(pickingTasks.map(t => t.department).filter(Boolean))] : [
     'All',
-    'Zone A · Vegetables & Produce',
-    'Zone B · Meat & Poultry',
-    'Zone C · Grocery & Dry Foods',
-    'Zone D · Dairy & Chilled',
+    'Zone A · Fruits & Vegetables',
+    'Zone B · Meat & Seafood',
+    'Zone C · Grocery & Dry Products',
+    'Zone D · Dairy & Chilled Products',
     'Zone E · Frozen Products',
-    'Zone F · Bakery & Kitchen',
-    'Zone G · Beverages & Juices',
-    'Zone H · Personal Care',
-    'Zone I · Household Chemicals',
-    'Zone J · Staging & Receiving',
+    'Zone F · Bakery & Prepared Food',
+    'Zone G · Beverages',
+    'Zone H · Personal Care & Health',
+    'Zone I · Household Products',
+    'Zone J · Other Products',
   ]
 
   // Filtered picking tasks
@@ -589,11 +589,11 @@ export function RequestFulfillmentManagement() {
                         <button
                           type="button"
                           className="wm-staff-chip-btn"
-                          onClick={() => setAssigningTask(task)}
+                          onClick={() => { setSelectedStaffName(''); setAssigningTask(task) }}
                           title="Click to reassign staff"
                         >
                           <WarehouseIcon name="user" size={13} />
-                          <span>{task.assignedStaff}</span>
+                        <span>{task.assignedStaff || 'Assign staff'}</span>
                         </button>
                       </td>
                       <td>
@@ -1174,19 +1174,25 @@ export function RequestFulfillmentManagement() {
             </div>
 
             <div className="wm-form-group">
-              <label>Select from Central Warehouse Staff ({staff.length} members)</label>
+              <label htmlFor="pick-owner">Select warehouse staff ({isRealMode ? assignableStaff.length : staff.length} members)</label>
               <select
+                id="pick-owner"
                 className="wm-select"
                 value={selectedStaffName}
                 onChange={(e) => setSelectedStaffName(e.target.value)}
               >
                 <option value="">-- Choose Staff Member --</option>
-                {staff.map((member: WarehouseStaffMember) => (
+                {isRealMode ? assignableStaff.map(member => (
+                  <option key={member.username} value={'@' + member.username}>
+                    {member.displayName} (@{member.username})
+                  </option>
+                )) : staff.map((member: WarehouseStaffMember) => (
                   <option key={member.id} value={member.name}>
                     {member.name} ({member.role} · {member.zone} · {member.shift} · {member.status})
                   </option>
                 ))}
               </select>
+              {isRealMode && !assignableStaff.length && <p>No eligible staff. Check account setup and warehouse assignment.</p>}
             </div>
 
             <div className="wm-modal-actions">
@@ -1201,7 +1207,7 @@ export function RequestFulfillmentManagement() {
                 type="button"
                 className="wm-btn wm-btn--primary"
                 onClick={handleAssignStaffSubmit}
-                disabled={!selectedStaffName}
+                disabled={!selectedStaffName || (isRealMode && !assignableStaff.some(member => '@' + member.username === selectedStaffName))}
               >
                 Confirm Assignment
               </button>

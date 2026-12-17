@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { AuthServiceError } from '../../../services/auth'
+import { passwordRules, passwordStrength } from '../../../shared/auth/passwordPolicy'
 import type { AccountSettingsData, AdminSettingsService, AppearanceMode, SettingsDraft } from '../types/settingsTypes'
 import { appearanceModes, notificationPreferences } from '../types/settingsTypes'
-import { settingsDirty, SettingsValidationError, validateSettings } from '../utils/settings'
-import { SettingsPasswordPanel, SettingsSaveConfirmation } from '../components/SettingsDialogs'
+import { passwordUnavailableMessage, settingsDirty, SettingsValidationError, validatePassword, validateSettings } from '../utils/settings'
+import { SettingsSaveConfirmation } from '../components/SettingsDialogs'
 import { SettingsPage } from '../../shared'
 import type { SharedSettingsAdapter } from '../../shared'
 import '../styles/settings.css'
@@ -19,8 +20,6 @@ export function AdminAccountSettings({ service, appearance, onAppearanceChange, 
   const [attempt, setAttempt] = useState(0)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  const [passwordOpen, setPasswordOpen] = useState(false)
-  const [passwordRevision, setPasswordRevision] = useState(0)
   const [confirmation, setConfirmation] = useState(false)
   useEffect(() => {
     let active = true
@@ -39,18 +38,33 @@ export function AdminAccountSettings({ service, appearance, onAppearanceChange, 
     onDraftChange({ profile: { ...current.profile }, notifications: { ...current.notifications, [key]: enabled } })
     setErrors({})
   }
-  const closePassword = () => setPasswordOpen(false)
-  const passwordPanel = passwordOpen && <SettingsPasswordPanel key={passwordRevision} service={service} onClose={closePassword} onPasswordChanged={() => { closePassword(); onPasswordChanged?.() }} onAuthenticationFailure={() => { closePassword(); onAuthenticationFailure?.() }}/>
-
   const adapter: SharedSettingsAdapter | null = current ? {
     account: [
+      ...(current.profile.username ? [{ key: 'username', label: 'Username', value: current.profile.username, readOnly: true, required: true }] : []),
       { key: 'fullName', label: 'Full name', value: current.profile.fullName, required: true, error: errors.fullName },
       { key: 'email', label: 'Work email', value: current.profile.email, type: 'email', readOnly: service.mode === 'real', required: true, error: errors.email },
       { key: 'phone', label: 'Phone (optional)', value: current.profile.phone, type: 'tel', error: errors.phone },
     ],
     theme: { value: appearance, options: [...appearanceModes], supported: true, onChange: value => onAppearanceChange(value as AppearanceMode) },
-    notifications: { items: notificationPreferences.map(item => ({ key: item.key, label: item.label, description: item.description, enabled: current.notifications[item.key], supported: service.mode === 'demo' })), onChange: (key, enabled) => changeNotification(key as keyof AccountSettingsData['notifications'], enabled) },
-    extension: <section className="av-settings-security av-settings-panel"><h2>Appearance &amp; security</h2><button type="button" className="av-settings-password-toggle" onClick={() => { setPasswordRevision(value => value + 1); setPasswordOpen(true) }}>Change password</button>{passwordPanel}{confirmation && <SettingsSaveConfirmation onClose={() => setConfirmation(false)}/>}</section>,
+    notifications: { items: notificationPreferences.map(item => ({ key: item.key, label: item.label, description: service.mode === 'real' ? `${item.description} Not available in Real Mode; no preference is saved.` : item.description, enabled: current.notifications[item.key], supported: service.mode === 'demo' })), onChange: (key, enabled) => changeNotification(key as keyof AccountSettingsData['notifications'], enabled) },
+    extension: confirmation && <SettingsSaveConfirmation onClose={() => setConfirmation(false)}/>,
+    password: {
+      supported: true,
+      unavailableMessage: passwordUnavailableMessage,
+      signsOut: service.mode === 'real',
+      rules: passwordRules,
+      strength: passwordStrength,
+      validate: (currentPassword, newPassword, confirmPassword) => Object.values(validatePassword({ currentPassword, newPassword, confirmPassword }))[0],
+      changePassword: async (currentPassword, newPassword) => {
+        try {
+          await service.changePassword(currentPassword, newPassword)
+          if (service.mode === 'real') onPasswordChanged?.()
+        } catch (error) {
+          if (error instanceof AuthServiceError && error.kind !== 'service') onAuthenticationFailure?.()
+          throw error
+        }
+      },
+    },
     onChangeAccount: values => {
       onDraftChange({ profile: { ...current.profile, fullName: values.fullName ?? current.profile.fullName,
         email: service.mode === 'demo' ? values.email ?? current.profile.email : current.profile.email,
@@ -84,8 +98,7 @@ export function AdminAccountSettings({ service, appearance, onAppearanceChange, 
   if (state.status === 'error') return <main className="av-admin-content av-settings-content"><div className="av-admin-load-state" role="alert"><h2>Account Settings unavailable</h2><p>{state.message}</p><button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt(value => value + 1) }}>Retry</button></div></main>
   if (!adapter || !current) return null
   return <main className="av-admin-content av-settings-content av-settings-profile-fields" id="admin-dashboard-content" tabIndex={-1}>
-    <div className="av-access-eyebrow-row"><p className="av-admin-eyebrow">ADMINISTRATION / A04</p><span className="av-access-demo-label">{service.mode === 'demo' ? 'DEMO · Fictional profile · Changes stay in memory' : 'REAL MODE · Current account'}</span></div>
-    <SettingsPage adapter={adapter} title="Account Settings" description="Manage your profile, security and appearance."/>
+    <SettingsPage adapter={adapter} title="Account Settings" description={service.mode === 'demo' ? 'Manage your fictional profile and appearance. Changes stay in this Demo session.' : 'Manage your profile, security and appearance.'}/>
     {Object.keys(errors).length > 0 && <p className="sp-profile-error" role="alert">{Object.values(errors).join(' ')}</p>}
   </main>
 }

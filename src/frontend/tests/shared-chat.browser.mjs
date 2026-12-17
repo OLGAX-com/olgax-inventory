@@ -1,14 +1,12 @@
 
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const roles = ['Admin', 'Supplier', 'BranchManager', 'BranchStaff', 'WarehouseManager', 'WarehouseStaff', 'PurchasingManager']
-const buildDirectory = process.env.AUREVIX_CHAT_BROWSER_OUTPUT || 'dist'
-const readBuildFile = path => readFile(join(buildDirectory, path === '/' ? 'index.html' : path.slice(1)))
 const browser = await chromium.launch({
   headless: true,
+  ...(process.env.AUREVIX_BROWSER_ARGS ? { args: JSON.parse(process.env.AUREVIX_BROWSER_ARGS) } : {}),
   ...(process.env.AUREVIX_BROWSER_PATH ? { executablePath: process.env.AUREVIX_BROWSER_PATH } : {}),
 })
 
@@ -22,8 +20,10 @@ async function checkPortal(role) {
     notifications: true, version: 0, role, isActive: true, address: '', photo: '', employeeId: '',
     facility: '', facilityCode: '', assignedZones: '', shiftHours: '', joinedDate: '', notificationsEnabled: true }
   const errors = []
+  const roleQueries = []
   let read = false
   let sent = false
+  let cleared = 0
   const message = 'A shared chat test message'
   const contact = { id: 'private-peer', username: 'private-peer', displayName: 'Private Peer',
     role: role === 'Admin' ? 'Supplier' : 'Admin' }
@@ -38,7 +38,7 @@ async function checkPortal(role) {
       const request = route.request()
       const path = new URL(request.url()).pathname
       if (path === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path)) {
-        const body = await readBuildFile(path)
+        const body = await readFile('dist' + (path === '/' ? '/index.html' : path))
         return route.fulfill({ body, contentType: path === '/' ? 'text/html' : path.endsWith('.js') ? 'text/javascript' : 'text/css' })
       }
       if (!path.startsWith('/api/')) return route.abort()
@@ -50,14 +50,22 @@ async function checkPortal(role) {
       if (path === '/api/chat/conversations') {
         assert.equal(request.headers().authorization, 'Bearer browser-fixture-token')
         if (request.method() === 'POST') {
-          assert.equal(request.postDataJSON().contactId, contact.id)
+          assert.equal(request.postDataJSON().contactId, contact.username)
           return route.fulfill({ status: 200, json: { ...conversation, unreadCount: 0 } })
         }
-        return route.fulfill({ json: [{ ...conversation, unreadCount: read ? 0 : 1 }] })
+        return route.fulfill({ json: [{ ...conversation, lastMessageSequence: sent ? 2 : 1, lastMessagePreview: cleared ? null : sent || message, clearedThroughSequence: cleared, unreadCount: read ? 0 : 1 }] })
       }
-      if (path === '/api/chat/contacts') return route.fulfill({ json: {
-        items: [contact], page: 1, pageSize: 20, totalCount: 1, hasMore: false,
-      } })
+      if (path === '/api/chat/contacts') {
+        const requestedRole = new URL(request.url()).searchParams.get('role')
+        roleQueries.push(requestedRole)
+        const items = !requestedRole || requestedRole === contact.role ? [contact] : []
+        return route.fulfill({ json: { items, page: 1, pageSize: 20, totalCount: items.length, hasMore: false } })
+      }
+      if (path === '/api/chat/conversations/thread/clear') {
+        assert.equal(request.method(), 'POST')
+        cleared = sent ? 2 : 1
+        return route.fulfill({ json: { clearedThroughSequence: cleared } })
+      }
       if (path === '/api/chat/conversations/thread/read') {
         read = true
         return route.fulfill({ status: 204 })
@@ -69,7 +77,17 @@ async function checkPortal(role) {
           sent = request.postDataJSON().body
           return route.fulfill({ status: 201, json: { ...incoming, id: 'reply', sequence: 2, isMine: true, body: sent } })
         }
-        return route.fulfill({ json: { messages: sent ? [incoming, { ...incoming, id: 'reply', sequence: 2, isMine: true, body: sent }] : [incoming], hasMore: false } })
+        return route.fulfill({ json: { messages: cleared ? [] : sent ? [incoming, { ...incoming, id: 'reply', sequence: 2, isMine: true, body: sent }] : [incoming], hasMore: false, clearedThroughSequence: cleared } })
+      }
+      if (path === '/api/purchasing/supplier-portal') {
+        assert.equal(request.headers().authorization, 'Bearer browser-fixture-token')
+        return route.fulfill({ json: {
+          profile, orders: [], proposals: [], contacts: [], drafts: [],
+          events: [{ id: 'supplier-response', incoming: true, dismissed: false, read: false,
+            kind: 'Purchase order', reference: 'PO-FIXTURE', status: 'Accepted', text: 'Supplier accepted the order', at: '2026-12-16T10:00:00Z' },
+            { id: 'outgoing', incoming: false, dismissed: false, read: false,
+              kind: 'Purchase order', reference: 'OUTGOING-FIXTURE', status: 'Issued', text: 'Outgoing update', at: '2026-12-16T10:00:00Z' }],
+        } })
       }
       if (path === '/api/supplier/workspace') return route.fulfill({ json: {
         profile, orders: [], proposals: [], contacts: [], events: [], drafts: null,
@@ -88,21 +106,73 @@ async function checkPortal(role) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     const nav = page.getByRole('navigation').getByRole('button', { name: /^Chat(?:\s|$)/ }).filter({ visible: true })
     await nav.locator('.sp-chat-nav-unread').waitFor()
-    await nav.click()
+    const bell = page.locator('.portal-bell')
+    await bell.locator('.portal-bell-count').waitFor()
+    await bell.click()
+    const panel = page.locator('.portal-notification-panel')
+    await panel.getByText('Unread chat messages', { exact: true }).waitFor()
+    assert.match(await panel.innerText(), /1 unread message/)
+    if (role === 'PurchasingManager') {
+      await panel.getByText('Purchase order PO-FIXTURE', { exact: true }).waitFor()
+      assert.equal(await panel.getByText('Purchase order OUTGOING-FIXTURE', { exact: true }).count(), 0)
+      assert.equal(await panel.locator('.portal-notification-dismiss').count(), 0)
+    }
+    await panel.getByRole('button', { name: 'Open Chat' }).click()
+    await panel.waitFor({ state: 'hidden' })
     const chat = page.getByRole('region', { name: 'Private chat' })
     await chat.locator('.sp-chat-history').getByText(message, { exact: true }).waitFor()
     assert.equal(read, true)
     await nav.locator('.sp-chat-nav-unread').waitFor({ state: 'detached' })
+    await bell.click()
+    await panel.waitFor()
+    assert.equal(await panel.getByText('Unread chat messages', { exact: true }).count(), 0)
+    await page.keyboard.press('Escape')
+    await panel.waitFor({ state: 'hidden' })
+
     await chat.getByRole('button', { name: /New Private Chat/ }).click()
     const dialog = chat.getByRole('dialog')
     await dialog.getByPlaceholder('Search username or display name...').fill('Private Peer')
+    const roleFilter = dialog.getByLabel('Filter contacts by role')
+    const matchingRole = role === 'Admin' ? 'Supplier' : 'Admin'
+    const nonMatchingRole = matchingRole === 'Admin' ? 'Supplier' : 'Admin'
+    await roleFilter.selectOption(nonMatchingRole)
+    await dialog.getByText('No active users match this search.').waitFor()
+    await roleFilter.selectOption(matchingRole)
     await dialog.getByRole('button', { name: /Private Peer.*private-peer/i }).click()
+    assert.ok(roleQueries.includes(matchingRole), 'Role selection should be sent to the paginated contacts API')
     await dialog.getByRole('button', { name: /Start Private Conversation/ }).click()
     await dialog.waitFor({ state: 'hidden' })
     await chat.getByRole('textbox', { name: 'Type a message' }).fill('Test reply')
     await chat.getByRole('button', { name: /^Send/ }).click()
     await chat.locator('.sp-chat-history').getByText('Test reply', { exact: true }).waitFor()
     assert.equal(sent, 'Test reply')
+    assert.equal(await chat.getByText('Message sent.', { exact: true }).count(), 0)
+    assert.equal(await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(), 1)
+    const appearance = await chat.evaluate(element => {
+      const frame = element.closest('.sp-chat-workspace')
+      const layout = element.querySelector('.sp-chat-layout')
+      const composer = element.querySelector('.sp-chat-composer input')
+      const title = element.querySelector('h1')
+      return { frame: Boolean(frame), layoutHeight: Math.round(layout.getBoundingClientRect().height),
+        layoutWidth: Math.round(layout.getBoundingClientRect().width), top: Math.round(element.getBoundingClientRect().top),
+        font: getComputedStyle(title).fontFamily, fontSize: getComputedStyle(title).fontSize,
+        inputHeight: Math.round(composer.getBoundingClientRect().height) }
+    })
+    assert.equal(appearance.frame, true)
+    assert.equal(appearance.fontSize, '28px')
+    assert.equal(appearance.inputHeight, 44)
+    const clearButton = chat.getByRole('button', { name: 'Clear chat', exact: true })
+    await clearButton.click()
+    let confirmation = chat.getByRole('alertdialog')
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+    assert.equal(cleared, 0)
+    await clearButton.click()
+    confirmation = chat.getByRole('alertdialog')
+    await confirmation.getByRole('button', { name: 'Clear chat', exact: true }).click()
+    await confirmation.waitFor({ state: 'hidden' })
+    await chat.getByText('No messages yet. Start a conversation below.', { exact: true }).waitFor()
+    assert.equal(cleared, 2)
+    assert.equal(await chat.locator('.sp-chat-bubble').count(), 0)
     await page.setViewportSize({ width: 390, height: 844 })
     await chat.getByRole('textbox', { name: 'Type a message' }).scrollIntoViewIfNeeded()
     const fitsViewport = await chat.evaluate(element => {
@@ -111,7 +181,8 @@ async function checkPortal(role) {
     })
     assert.equal(fitsViewport, true, 'Chat should fit a mobile viewport')
     assert.deepEqual(errors, [])
-    console.log(role + ' navigation, unread count, contact search, history and sending passed')
+    console.log(role + ' navigation, unread count, contact search, history, sending and clear passed')
+    return appearance
   } finally {
     await page.close()
   }
@@ -135,7 +206,7 @@ async function checkLiveExchange() {
         return route.fulfill({ response })
       }
       if (url.pathname === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(url.pathname)) {
-        const body = await readBuildFile(url.pathname)
+        const body = await readFile('dist' + (url.pathname === '/' ? '/index.html' : url.pathname))
         return route.fulfill({ body, contentType: url.pathname === '/' ? 'text/html' : url.pathname.endsWith('.js') ? 'text/javascript' : 'text/css' })
       }
       return route.abort()
@@ -180,10 +251,20 @@ try {
   if (process.env.AUREVIX_CHAT_TEST_API) {
     await checkLiveExchange()
   } else {
-    const results = await Promise.allSettled(roles.map(checkPortal))
+    const results = []
+    if (process.env.AUREVIX_BROWSER_SEQUENTIAL === '1') {
+      for (const role of roles) results.push((await Promise.allSettled([checkPortal(role)]))[0])
+    } else results.push(...await Promise.allSettled(roles.map(checkPortal)))
     const failures = results.flatMap((result, index) => result.status === 'rejected'
       ? [roles[index] + ' ' + String(result.reason).split('\n').slice(0, 6).join('\n')] : [])
     if (failures.length) throw new AggregateError(failures)
+    const reference = results[roles.indexOf('BranchManager')].value
+    for (const [index, result] of results.entries()) {
+      assert.equal(result.value.font, reference.font, roles[index] + ' chat font')
+      assert.equal(result.value.layoutHeight, reference.layoutHeight, roles[index] + ' chat height')
+      assert.ok(Math.abs(result.value.layoutWidth - reference.layoutWidth) <= 20, roles[index] + ' chat width')
+      assert.ok(Math.abs(result.value.top - reference.top) <= 4, roles[index] + ' chat vertical position')
+    }
   }
 } finally {
   await browser.close()

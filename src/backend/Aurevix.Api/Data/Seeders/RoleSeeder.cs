@@ -5,7 +5,7 @@ namespace Aurevix.Api.Data;
 
 public static class RoleSeeder
 {
-    private static readonly string[] Roles =
+    public static IReadOnlyList<string> RoleNames { get; } = Array.AsReadOnly(new[]
     {
         "Admin",
         "BranchManager",
@@ -14,7 +14,7 @@ public static class RoleSeeder
         "WarehouseStaff",
         "PurchasingManager",
         "Supplier"
-    };
+    });
 
     public static async Task SeedAsync(
         IServiceProvider services)
@@ -24,7 +24,7 @@ public static class RoleSeeder
         var roleManager = scope.ServiceProvider
             .GetRequiredService<RoleManager<IdentityRole>>();
 
-        foreach (var roleName in Roles)
+        foreach (var roleName in RoleNames)
         {
             if (!await roleManager.RoleExistsAsync(roleName))
             {

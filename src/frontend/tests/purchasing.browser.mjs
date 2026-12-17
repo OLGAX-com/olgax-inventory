@@ -23,7 +23,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms))
 const waitFor=async expression=>{for(let n=0;n<100;n++){if(await evaluate(expression))return;await pause(50)}throw new Error('Timed out: '+expression)}
 const setInput=(selector,value,select=false)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(${select?'HTMLSelectElement':'HTMLInputElement'}.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('${select?'change':'input'}',{bubbles:true}))})()`)
 const login=async username=>{await waitFor('!!document.querySelector("#username")');await setInput('#username',username);await setInput('#password',demoPassword);await evaluate('document.querySelector("form").requestSubmit()')}
-await login('himath.kaveesha');await waitFor('document.querySelectorAll("[data-admin-kpi]").length===5');assert.equal(await evaluate('!!document.querySelector(".p01")'),false);await evaluate('document.querySelector(".av-admin-sidebar-footer button").click()')
+await login('himath.kaveesha');await waitFor('document.querySelectorAll("[data-admin-kpi]").length===5');assert.equal(await evaluate('!!document.querySelector(".p01")'),false);await evaluate('document.querySelector(".portal-logout").click()')
 for(const [role,shell,logout] of [['BranchManager','.bm-shell','.bm-logout'],['BranchStaff','.bs-shell','.bs-logout'],['WarehouseManager','.wm-root','.wm-logout'],['WarehouseStaff','.aurevix-profile-card','.aurevix-dashboard-header button'],['Supplier','.sp-shell','.sp-logout']]){
  await login(demoUsers.find(user=>user.role===role).username);await waitFor('!!document.querySelector('+JSON.stringify(shell)+')');assert.equal(await evaluate('!!document.querySelector(".p01, .aurevix-admin")'),false)
  if(role==='WarehouseManager'){
@@ -72,12 +72,12 @@ for(const width of [1440,1280,1024,900,768,390,320]){
 }
 await call('Emulation.setDeviceMetricsOverride',{width:390,height:1700,deviceScaleFactor:1,mobile:true})
 await screenshot('p01-mobile-dark.png')
-await evaluate('document.querySelector(".p01-mobile-theme").click()');await pause(150);await screenshot('p01-mobile-light.png')
+await evaluate('document.querySelector(".p01-theme").click()');await pause(150);await screenshot('p01-mobile-light.png')
 await evaluate('document.querySelector(".p01-mobile-filters").open=true')
 await setInput('#mobile-search','PO-2401');await waitFor('document.querySelectorAll(".p01-order").length===1')
 await evaluate('document.querySelector(".p01-clear").click()')
 assert.deepEqual(await evaluate('[...document.images].filter(e=>e.getBoundingClientRect().width>0&&(!e.complete||!e.naturalWidth)).map(e=>e.src)'),[])
-await evaluate('document.querySelector(".p01-bottom-nav details").open=true;[...document.querySelectorAll(".p01-bottom-nav details button")].find(e=>e.textContent==="Logout").click()')
+await evaluate('document.querySelector(".portal-open-nav").click();[...document.querySelectorAll(".portal-sidebar button")].find(e=>e.textContent==="Logout").click()')
 await waitFor('!!document.querySelector("#username")')
 const {createServer}=await import('vite')
 process.env.VITE_APP_MODE='demo'

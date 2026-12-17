@@ -1,6 +1,7 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
 import type { WarehouseProduct } from '../data/warehouseStaffStore'
+import { identifyProduct } from '../data/stockLookup'
 
 // 1. Manual SKU / Barcode Identification Modal (Figma 1912:3763)
 export function ManualSkuModal({
@@ -10,9 +11,9 @@ export function ManualSkuModal({
   onClose: () => void
   onIdentified: (product: WarehouseProduct) => void
 }) {
-  const { products } = useWarehouseStaff()
-  const [query, setQuery] = useState('SKU-R25')
-  const matched =
+  const { products, isRealMode } = useWarehouseStaff()
+  const [query, setQuery] = useState(isRealMode ? '' : 'SKU-R25')
+  const matched = isRealMode ? identifyProduct(products, query) :
     products.find(
       (p) =>
         p.sku.toLowerCase() === query.trim().toLowerCase() ||
@@ -36,7 +37,7 @@ export function ManualSkuModal({
           </div>
         </div>
 
-        <div className="ws-notif-divider" style={{ margin: '16px 0' }} />
+        <div className="ws-modal-divider" style={{ margin: '16px 0' }} />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
@@ -44,7 +45,7 @@ export function ManualSkuModal({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. SKU-R25 or 4790123456796"
+            placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
               style={{
                 padding: '10px 14px',
                 borderRadius: '8px',
@@ -56,6 +57,7 @@ export function ManualSkuModal({
             />
           </label>
 
+          {isRealMode && query.trim() && !matched && <p role="status">Enter a unique exact SKU or barcode.</p>}
           {matched && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -84,6 +86,7 @@ export function ManualSkuModal({
               Cancel
             </button>
             <button
+              disabled={!matched}
               type="button"
               className="ws-btn-primary"
               style={{ flex: 1.5 }}
@@ -191,17 +194,21 @@ export function ZoneFilterModal({
   onSelectZone: (zone: string) => void
   onClose: () => void
 }) {
-  const zones = [
+  const { zones: recorded, isRealMode } = useWarehouseStaff()
+  const zones = isRealMode ? [
+    { id: 'All', name: 'All warehouse zones', desc: 'Display all storage locations', emoji: '', bins: '' },
+    ...recorded.map(z => ({ id: z.code, name: z.name, desc: z.description, emoji: z.emoji, bins: z.totalShelves + ' shelves' })),
+  ] : [
     { id: 'All', name: 'All Warehouse Zones', desc: 'Display all storage locations and bins across 10 departments', emoji: '🏢', bins: '60 Bins' },
     { id: 'Zone A', name: 'Zone A · Fruits & Vegetables', desc: 'Fresh Produce (Aisle 01–02)', emoji: '🍎', bins: '6 Bins' },
     { id: 'Zone B', name: 'Zone B · Meat & Seafood', desc: 'Cold Storage (Aisle 03–04)', emoji: '🥩', bins: '6 Bins' },
     { id: 'Zone C', name: 'Zone C · Grocery & Dry Products', desc: 'Dry Storage (Aisle 05–07)', emoji: '🌾', bins: '8 Bins' },
-    { id: 'Zone D', name: 'Zone D · Dairy & Chilled', desc: 'Chilled Storage (Aisle 08–09)', emoji: '🥛', bins: '6 Bins' },
-    { id: 'Zone E', name: 'Zone E · Frozen Products', desc: 'Freezer Storage (-18°C) (Aisle 10)', emoji: '❄️', bins: '6 Bins' },
-    { id: 'Zone F', name: 'Zone F · Bakery', desc: 'Bakery Storage & Prepared Food (Aisle 11)', emoji: '🥖', bins: '6 Bins' },
+    { id: 'Zone D', name: 'Zone D · Dairy & Chilled Products', desc: 'Chilled Storage (Aisle 08–09)', emoji: '🥛', bins: '6 Bins' },
+    { id: 'Zone E', name: 'Zone E · Frozen Products', desc: 'Freezer (-18°C) (Aisle 10)', emoji: '🧊', bins: '6 Bins' },
+    { id: 'Zone F', name: 'Zone F · Bakery & Prepared Food', desc: 'Bakery Storage (Aisle 11)', emoji: '🥖', bins: '6 Bins' },
     { id: 'Zone G', name: 'Zone G · Beverages', desc: 'Dry / Chilled Beverages (Aisle 12–13)', emoji: '🧃', bins: '6 Bins' },
     { id: 'Zone H', name: 'Zone H · Personal Care & Health', desc: 'General Storage (Aisle 14)', emoji: '🧴', bins: '6 Bins' },
-    { id: 'Zone I', name: 'Zone I · Household', desc: 'General Storage (Aisle 15)', emoji: '🧼', bins: '6 Bins' },
+    { id: 'Zone I', name: 'Zone I · Household Products', desc: 'General Storage (Aisle 15)', emoji: '🧼', bins: '6 Bins' },
     { id: 'Zone J', name: 'Zone J · Other Products', desc: 'General Storage (Aisle 16)', emoji: '📦', bins: '4 Bins' },
   ]
 
@@ -217,7 +224,7 @@ export function ZoneFilterModal({
           Filter products and storage bins by warehouse sector.
         </p>
 
-        <div className="ws-notif-divider" />
+        <div className="ws-modal-divider" />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {zones.map((z) => {
@@ -258,173 +265,6 @@ export function ZoneFilterModal({
 
         <button type="button" className="ws-btn-secondary ws-btn-wide" style={{ marginTop: '16px' }} onClick={onClose}>
           Close
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// 4. Start New Private Chat Modal (Figma 647:2569 / 662:2710)
-export function NewChatModal({
-  onClose,
-  onStartChat,
-}: {
-  onClose: () => void
-  onStartChat: (name: string, username: string, role: string) => void
-}) {
-  const directory = [
-    { name: 'Sahiru Sheyan', username: '@sahiru.sheyan', role: 'Warehouse Manager · Colombo' },
-    { name: 'Himath Kaveesha', username: '@himath.kaveesha', role: 'System Admin' },
-    { name: 'Amaya Perera', username: '@amaya.perera', role: 'Assistant Manager · Operations' },
-    { name: 'Araliya Agro Supplier', username: '@supplier.araliya', role: 'Supplier · Ceylon Beverages' },
-    { name: 'Nethmi Fernando', username: '@nethmi.fernando', role: 'Admin' },
-    { name: 'Sandeepa Dilmina', username: '@sandeepa.dilmina', role: 'Branch Manager · Moratuwa' },
-  ]
-
-  const [search, setSearch] = useState('')
-  const filtered = directory.filter(
-    (u) =>
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.username.toLowerCase().includes(search.toLowerCase()) ||
-      u.role.toLowerCase().includes(search.toLowerCase())
-  )
-
-  return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '520px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Start Private Chat">
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-
-        <h2 style={{ fontSize: '22px', margin: '0 0 6px' }}>Start a Private Chat</h2>
-        <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--ws-muted)' }}>
-          Enter a registered AUREVIX username to start a 1-to-1 conversation.
-        </p>
-
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', marginBottom: '14px' }}>
-          USERNAME SEARCH
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="@sahiru.sheyan or manager name"
-            style={{
-              padding: '11px 14px',
-              borderRadius: '8px',
-              border: '1px solid var(--ws-border)',
-              background: 'var(--ws-surface)',
-              color: 'var(--ws-fg)',
-              fontSize: '13px',
-            }}
-          />
-        </label>
-
-        <div className="ws-info-box" style={{ marginBottom: '14px' }}>
-          <span>◈</span>
-          <div>
-            <strong>1-to-1 Direct Messaging</strong>
-            <p>Only users you are authorized to collaborate with will appear in active conversations.</p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
-          {filtered.map((user) => {
-            const initials = user.name
-              .split(' ')
-              .map((w) => w[0])
-              .slice(0, 2)
-              .join('')
-            return (
-              <button
-                key={user.username}
-                type="button"
-                onClick={() => {
-                  onStartChat(user.name, user.username, user.role)
-                  onClose()
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px 14px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--ws-border)',
-                  background: 'var(--ws-soft)',
-                  color: 'var(--ws-fg)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="ws-contact-avatar-pill">{initials}</span>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <strong style={{ fontSize: '13px' }}>{user.name}</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>
-                    {user.username} · {user.role}
-                  </span>
-                </div>
-                <span style={{ color: 'var(--ws-primary)', fontWeight: 600, fontSize: '12px' }}>Start →</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <button type="button" className="ws-btn-secondary ws-btn-wide" style={{ marginTop: '16px' }} onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// 5. Support Information Modal (Figma 1912:4631 / 1912:4654)
-export function SupportInfoModal({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '480px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Support Information">
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-          <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'var(--ws-tint)', color: 'var(--ws-primary)', display: 'grid', placeItems: 'center', fontSize: '22px' }}>
-            ?
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '20px' }}>Warehouse Support</h2>
-            <p style={{ margin: 0, fontSize: '12px', color: 'var(--ws-muted)' }}>AUREVIX Operations & Technical Helpdesk</p>
-          </div>
-        </div>
-
-        <div className="ws-notif-divider" />
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '12px' }}>
-          <div className="ws-kv-row">
-            <small>WAREHOUSE HELPLINE</small>
-            <strong>+94 11 234 5670 (Ext. 402)</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>EMAIL SUPPORT</small>
-            <strong>support@aurevix.com</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>OPERATING HOURS</small>
-            <strong>24/7 Warehouse Shift Coverage</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>CENTRAL WAREHOUSE ID</small>
-            <strong>WH_001 · Baseline Logistics Hub</strong>
-          </div>
-        </div>
-
-        <div className="ws-info-box" style={{ marginTop: '16px' }}>
-          <span>ℹ</span>
-          <div>
-            <strong>Standard Operating Procedures</strong>
-            <p>For urgent chemical spills, dairy spoilage or freezer failures, immediately inform the Warehouse Manager via private chat or telephone.</p>
-          </div>
-        </div>
-
-        <button type="button" className="ws-btn-primary ws-btn-wide" style={{ marginTop: '18px' }} onClick={onClose}>
-          Close Helpdesk
         </button>
       </div>
     </div>

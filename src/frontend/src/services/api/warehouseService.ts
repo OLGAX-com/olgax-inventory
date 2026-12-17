@@ -387,6 +387,7 @@ export type WarehouseReportsApi = {
 }
 
 export type WarehouseFullWorkspaceApi = {
+  assignableStaff?: { username: string; displayName: string }[]
   overview: WarehouseOverviewApi
   requests: BranchRequestApi[]
   pickingTasks: PickingTaskApi[]
@@ -491,6 +492,12 @@ export const warehouseService = {
     }, 'Failed to create storage location.')
   },
 
+  initializeZones(accessToken: string): Promise<WarehouseZoneApi[]> {
+    return apiRequest('/api/warehouse/zones/initialize', accessToken, {
+      method: 'POST',
+    }, 'Failed to initialize storage zones.')
+  },
+
   updateStock(accessToken: string, sku: string, payload: UpdateWarehouseStockInput): Promise<WarehouseStockItemApi> {
     return apiRequest(`/api/warehouse/inventory/${encodeURIComponent(sku)}/stock`, accessToken, {
       method: 'PATCH',
@@ -527,10 +534,10 @@ export const warehouseService = {
     return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start`, accessToken, { method: 'POST' })
   },
 
-  confirmPickedQty(accessToken: string, taskCode: string, pickedQty: number): Promise<void> {
+  confirmPickedQty(accessToken: string, taskCode: string, pickedQty: number, barcode?: string): Promise<void> {
     return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/confirm-qty`, accessToken, {
       method: 'POST',
-      body: JSON.stringify({ pickedQty }),
+      body: JSON.stringify({ pickedQty, barcode }),
     })
   },
 

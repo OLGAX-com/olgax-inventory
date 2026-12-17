@@ -25,7 +25,13 @@ const profile = {
 const workspace = {
   profile, overview: { summary: { totalSkus: 0, inStockCount: 0, lowStockCount: 0, outOfStockCount: 0 },
     inventory: [], shelfLocations: [], zones: [], recentLogs: [] },
-  requests: [], pickingTasks: [], adjustments: [], exceptions: [], staff: [], notifications: [],
+  assignableStaff: [{ username: 'test-operator', displayName: 'Warehouse Operator' }],
+  requests: [], pickingTasks: [{
+    id: 'TEST-PICK', requestId: 'REQ-TEST', status: 'Pending', sku: 'ITEM-TEST', barcode: '007',
+    department: 'Dry storage', assignedStaff: '', branchName: 'Test branch', branchCode: 'TEST',
+    productName: 'Test item', batchNumber: 'B3', expiryDate: '', storageLocation: '', rackShelf: '',
+    approvedQty: 3, pickedQty: 0, remainingQty: 3, progress: 0, fefoCompliant: false,
+  }], adjustments: [], exceptions: [], staff: [], notifications: [],
   conversations: [], instructions: [], sopScorecards: [], sopFindings: [], staffTasks: [], relocationTasks: [],
 }
 const calls = []
@@ -53,6 +59,11 @@ try {
     } })
     if (req.headers().authorization !== 'Bearer ' + token) errors.push('Missing authorization on ' + path)
     if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/warehouse/picking-tasks/TEST-PICK/assign') {
+      if (req.postDataJSON().staffName !== '@test-operator') errors.push('Expected an Identity username')
+      workspace.pickingTasks[0].assignedStaff = req.postDataJSON().staffName
+      return route.fulfill({ status: 204 })
+    }
     if (path === '/api/warehouse/workspace') {
       if (rejectWorkspace) return route.fulfill({ status: 503, json: {} })
       return route.fulfill({ json: workspace })
@@ -114,6 +125,13 @@ try {
     await page.locator('.wm-nav').getByRole('button', { name: label.trim(), exact: true }).click()
     await page.locator('.wm-nav-item.active').filter({ hasText: label.trim() }).waitFor()
     if (ready) assert.ok((await ready).ok(), label + ' did not request live data')
+    if (real && await page.locator('.wm-fulfillment-tabs-bar').count()) {
+      await page.locator('.wm-fulfillment-tab').filter({ hasText: 'Picking & Packing' }).click()
+      await page.locator('.wm-staff-chip-btn').first().click()
+      await page.locator('#pick-owner').selectOption('@test-operator')
+      await page.getByRole('button', { name: 'Confirm Assignment' }).click()
+      await page.locator('.wm-staff-chip-btn').filter({ hasText: '@test-operator' }).waitFor()
+    }
     const view = await page.locator('.wm-main').innerText()
     if (real) assert.doesNotMatch(view, /sahiru\.sheyan|SKU-R25|Araliya Agro Mills|42,860|NaN|undefined|Invalid Date/i, label)
     else assert.match(view, /Demo mode/)
@@ -145,6 +163,7 @@ try {
     await page.locator('#username').waitFor()
     const storage = await page.evaluate(() => JSON.stringify(localStorage))
     for (const secret of [originalToken, token, code, password]) assert.ok(!storage.includes(secret))
+    assert.ok(calls.includes('/api/warehouse/picking-tasks/TEST-PICK/assign'))
     assert.ok(!calls.some(path => path.startsWith('/api/warehouse/chat')))
   } else assert.deepEqual(calls, [])
   assert.deepEqual(errors, [])
