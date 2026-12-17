@@ -154,3 +154,46 @@ public sealed class UpdateWarehouseStockRequest
     [Range(1, int.MaxValue)]
     public int? Version { get; set; }
 }
+
+public sealed class CreateScannedStockItemRequest
+{
+    [Required]
+    [MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(64)]
+    public string Barcode { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string? Category { get; set; }
+
+    [MaxLength(160)]
+    public string? Supplier { get; set; }
+
+    [Required]
+    [MaxLength(32)]
+    public string ZoneCode { get; set; } = string.Empty;
+
+    [MaxLength(40)]
+    public string? LocationCode { get; set; }
+
+    [Range(0, 1_000_000)]
+    public int StockQty { get; set; }
+
+    [Range(0, 1_000_000)]
+    public int ReorderLevel { get; set; } = 25;
+
+    [MaxLength(64)]
+    public string? BatchNumber { get; set; }
+
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
+
+    [Range(0, 10_000_000)]
+    public decimal UnitPriceLkr { get; set; }
+}

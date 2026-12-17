@@ -6,7 +6,7 @@ import { ResolveExceptionModal, WarehouseConfirmModal } from '../components/Ware
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function ExceptionsPage() {
-  const { exceptions, addExceptionNote, isRealMode } = useWarehouse()
+  const { exceptions, products, addExceptionNote, createManagerInstruction, isRealMode } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
@@ -15,8 +15,15 @@ export function ExceptionsPage() {
   const [zoneFilter, setZoneFilter] = useState('All')
   const [selectedId, setSelectedId] = useState<string>(exceptions[0]?.id || '')
   const [noteInput, setNoteInput] = useState('')
-  const [caseStatus, setCaseStatus] = useState<'Open' | 'Investigating' | 'Resolved'>('Investigating')
-  const [nextAction, setNextAction] = useState('Review receiving logs')
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, 'Open' | 'Investigating' | 'Resolved'>>({})
+  const [actionOverrides, setActionOverrides] = useState<Record<string, string>>({})
+  const [instructionOpen, setInstructionOpen] = useState(false)
+  const [instTitle, setInstTitle] = useState('')
+  const [instProduct, setInstProduct] = useState('')
+  const [instDetail, setInstDetail] = useState('')
+  const [instTone, setInstTone] = useState<'amber' | 'red' | 'blue'>('amber')
+  const [savingInstruction, setSavingInstruction] = useState(false)
+  const [instructionError, setInstructionError] = useState('')
   const [resolveModalExc, setResolveModalExc] = useState<WarehouseException | null>(null)
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
@@ -53,12 +60,43 @@ export function ExceptionsPage() {
     if (!selectedExc) return
     const text = noteInput.trim() || (isRealMode ? '' : selectedExc.notes)
     if (!text) return
-    if (await addExceptionNote(selectedExc.id, text) === false) return
+    const chosenStatus = statusOverrides[selectedExc.id] ?? selectedExc.status
+    const chosenAction = actionOverrides[selectedExc.id] ?? selectedExc.actionRequired
+    if (await addExceptionNote(selectedExc.id, text, chosenStatus, chosenAction) === false) return
     setNoteInput('')
     setNotice({
       title: 'Investigation Notes Saved',
-      desc: isRealMode ? 'Your note was saved.' : `Updated investigation notes and next action ("${nextAction}") for ${selectedExc.id}.`,
+      desc: isRealMode ? 'Investigation notes and case status were saved.' : `Updated investigation notes and next action ("${chosenAction}") for ${selectedExc.id}.`,
     })
+  }
+
+  const handleIssueInstruction = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!instTitle.trim() || !instProduct.trim() || !instDetail.trim()) {
+      setInstructionError('Title, product, and instruction details are required.')
+      return
+    }
+    setInstructionError('')
+    setSavingInstruction(true)
+    try {
+      await createManagerInstruction({
+        title: instTitle.trim(),
+        product: instProduct.trim(),
+        detail: instDetail.trim(),
+        tone: instTone,
+      })
+      setInstructionOpen(false)
+      setInstTitle('')
+      setInstDetail('')
+      setNotice({
+        title: 'Staff Instruction Issued',
+        desc: `Sent operational directive "${instTitle.trim()}" to Warehouse Staff.`,
+      })
+    } catch (err) {
+      setInstructionError(err instanceof Error ? err.message : 'Unable to issue instruction.')
+    } finally {
+      setSavingInstruction(false)
+    }
   }
 
   return (
@@ -72,6 +110,17 @@ export function ExceptionsPage() {
           <p>Monitor reported issues, view details and investigate cases on one page.</p>
         </div>
         <div className="wm-page-header-actions">
+          <button
+            type="button"
+            className="wm-btn wm-btn--primary wm-btn--sm"
+            onClick={() => {
+              setInstructionError('')
+              setInstProduct(selectedExc?.product || products[0]?.name || '')
+              setInstructionOpen(true)
+            }}
+          >
+            Issue Staff Instruction
+          </button>
           <button
             type="button"
             className="wm-btn wm-btn--outline wm-btn--sm"
@@ -195,7 +244,6 @@ export function ExceptionsPage() {
                   className={selectedExc?.id === exc.id ? 'wm-row--selected' : ''}
                   onClick={() => {
                     setSelectedId(exc.id)
-                    setCaseStatus(exc.status)
                   }}
                   style={{ cursor: 'pointer' }}
                 >
@@ -291,20 +339,28 @@ export function ExceptionsPage() {
                 <label>CASE STATUS</label>
                 <select
                   className="wm-select"
-                  disabled={isRealMode} value={isRealMode ? selectedExc.status : caseStatus}
-                  onChange={(e) => setCaseStatus(e.target.value as 'Open' | 'Investigating' | 'Resolved')}
+                  disabled={selectedExc.status === 'Resolved'}
+                  value={statusOverrides[selectedExc.id] ?? selectedExc.status}
+                  onChange={(e) => {
+                    const val = e.target.value as 'Open' | 'Investigating' | 'Resolved'
+                    setStatusOverrides((prev) => ({ ...prev, [selectedExc.id]: val }))
+                  }}
                 >
                   <option value="Investigating">Investigating</option>
                   <option value="Open">Open</option>
-                  <option value="Resolved">Resolved</option>
+                  {selectedExc.status === 'Resolved' && <option value="Resolved">Resolved</option>}
                 </select>
               </div>
               <div className="wm-field">
                 <label>NEXT ACTION</label>
                 <input
                   className="wm-input"
-                  readOnly={isRealMode} value={isRealMode ? selectedExc.actionRequired : nextAction}
-                  onChange={(e) => setNextAction(e.target.value)}
+                  readOnly={selectedExc.status === 'Resolved'}
+                  value={actionOverrides[selectedExc.id] ?? selectedExc.actionRequired}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setActionOverrides((prev) => ({ ...prev, [selectedExc.id]: val }))
+                  }}
                 />
               </div>
             </div>
@@ -341,6 +397,71 @@ export function ExceptionsPage() {
           <span className="wm-td-muted">Keep decisions and notes in the audit history.</span>
         </div>
       </section>
+
+      {instructionOpen && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setInstructionOpen(false)}
+        >
+          <div className="wm-modal-card">
+            <button type="button" className="wm-modal-close" onClick={() => setInstructionOpen(false)}>×</button>
+            <h2>Issue Staff Instruction</h2>
+            <form onSubmit={(e) => { void handleIssueInstruction(e) }} className="wm-form-vertical">
+              <div className="wm-field">
+                <label>Instruction Title</label>
+                <input
+                  className="wm-input"
+                  placeholder="e.g. Quarantine damaged batch immediately"
+                  value={instTitle}
+                  onChange={(e) => setInstTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="wm-form-grid-2">
+                <div className="wm-field">
+                  <label>Affected Product</label>
+                  <input
+                    className="wm-input"
+                    value={instProduct}
+                    onChange={(e) => setInstProduct(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="wm-field">
+                  <label>Priority</label>
+                  <select className="wm-select" value={instTone} onChange={(e) => setInstTone(e.target.value as 'amber' | 'red' | 'blue')}>
+                    <option value="amber">Warning</option>
+                    <option value="red">Critical</option>
+                    <option value="blue">Standard</option>
+                  </select>
+                </div>
+              </div>
+              <div className="wm-field">
+                <label>Instruction Details</label>
+                <textarea
+                  rows={3}
+                  className="wm-textarea"
+                  value={instDetail}
+                  onChange={(e) => setInstDetail(e.target.value)}
+                  required
+                />
+              </div>
+              {instructionError && (
+                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                  {instructionError}
+                </p>
+              )}
+              <div className="wm-modal-btn-row">
+                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setInstructionOpen(false)}>Cancel</button>
+                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingInstruction}>
+                  {savingInstruction ? 'Sending...' : 'Send Instruction'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {resolveModalExc && (
         <ResolveExceptionModal

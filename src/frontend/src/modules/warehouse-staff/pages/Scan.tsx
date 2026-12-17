@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   WarehouseStaffTitle,
   WarehouseStaffMetrics,
@@ -6,12 +6,44 @@ import {
 } from '../components/WarehouseStaffChrome'
 import { ManualSkuModal, WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
-import { identifyProduct } from '../data/stockLookup'
+import { identifyProduct, parseScannedPayload, suggestSkuFromBarcode } from '../data/stockLookup'
 import { AdjustmentPanel, PickingPanel, ReceivingPanel } from '../components/StaffOperations'
 import type { WarehouseProduct } from '../data/warehouseStaffStore'
 
+type DetectedBarcode = { rawValue?: string }
+type BarcodeDetectorInstance = { detect: (source: ImageBitmapSource) => Promise<DetectedBarcode[]> }
+type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorInstance
+
+const SUPPORTED_BARCODE_FORMATS = [
+  'ean_13',
+  'ean_8',
+  'upc_a',
+  'upc_e',
+  'code_128',
+  'code_39',
+  'qr_code',
+  'itf',
+]
+
+const STANDARD_ZONE_OPTIONS = [
+  { code: 'ZONE-A', name: 'Zone A · Fruits & Vegetables', category: 'Fruits & Vegetables' },
+  { code: 'ZONE-B', name: 'Zone B · Meat & Seafood', category: 'Meat & Seafood' },
+  { code: 'ZONE-C', name: 'Zone C · Grocery & Dry Products', category: 'Grocery & Dry Products' },
+  { code: 'ZONE-D', name: 'Zone D · Dairy & Chilled Products', category: 'Dairy & Chilled Products' },
+  { code: 'ZONE-E', name: 'Zone E · Frozen Products', category: 'Frozen Products' },
+  { code: 'ZONE-F', name: 'Zone F · Bakery & Prepared Food', category: 'Bakery & Prepared Food' },
+  { code: 'ZONE-G', name: 'Zone G · Beverages', category: 'Beverages' },
+  { code: 'ZONE-H', name: 'Zone H · Personal Care & Health', category: 'Personal Care & Health' },
+  { code: 'ZONE-I', name: 'Zone I · Household Products', category: 'Household Products' },
+  { code: 'ZONE-J', name: 'Zone J · Other Products', category: 'Other Products' },
+]
+
+function getBarcodeDetectorConstructor(): BarcodeDetectorConstructor | undefined {
+  return (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
+}
+
 export function Scan({ initialSku = '' }: { initialSku?: string }) {
-  const { products, activities, exceptions, updateStock, addException, shelfLocations, isRealMode, live } = useWarehouseStaff()
+  const { products, activities, exceptions, updateStock, addScannedProduct, addException, shelfLocations = [], zones = [], isRealMode, live } = useWarehouseStaff()
   const initial = products.find(item => item.sku === initialSku)
   const [selectedSku, setSelectedSku] = useState(initial?.sku ?? (isRealMode ? '' : 'SKU-R25'))
   const [snapshot, setSnapshot] = useState<WarehouseProduct | undefined>(initial)
@@ -21,8 +53,24 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
   const [destBin, setDestBin] = useState(isRealMode ? '' : initial?.bin ?? 'Bin A01')
   const [affected, setAffected] = useState('')
   const [cameraActive, setCameraActive] = useState(false)
+  const [cameraStatus, setCameraStatus] = useState('')
   const [scannerMode, setScannerMode] = useState<'camera' | 'barcode'>('camera')
   const [manualSkuModalOpen, setManualSkuModalOpen] = useState(false)
+  const [newProductOpen, setNewProductOpen] = useState(false)
+  const [newBarcode, setNewBarcode] = useState('')
+  const [newSku, setNewSku] = useState('')
+  const [newName, setNewName] = useState('')
+  const [newCategory, setNewCategory] = useState('')
+  const [newSupplier, setNewSupplier] = useState('')
+  const [newZoneCode, setNewZoneCode] = useState('ZONE-C')
+  const [newLocationCode, setNewLocationCode] = useState('')
+  const [newStockQty, setNewStockQty] = useState('1')
+  const [newReorderLevel, setNewReorderLevel] = useState('25')
+  const [newBatchNumber, setNewBatchNumber] = useState('')
+  const [newExpiryDate, setNewExpiryDate] = useState('')
+  const [newUnitPrice, setNewUnitPrice] = useState('0')
+  const [savingScannedProduct, setSavingScannedProduct] = useState(false)
+  const [scanAddError, setScanAddError] = useState('')
   const [feedbackModal, setFeedbackModal] = useState<{
     title: string
     badgeText: string
@@ -33,9 +81,63 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     tone: 'green' | 'red' | 'amber' | 'blue'
   } | null>(null)
   const [errorMessage, setErrorMessage] = useState('')
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const scanTimerRef = useRef<number | null>(null)
+  const barcodeInputRef = useRef<HTMLInputElement | null>(null)
+  const imageInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeProduct = isRealMode ? snapshot : products.find(p => p.sku === selectedSku) || products[0]
   const changed = isRealMode && activeProduct && products.find(p => p.sku === activeProduct.sku)?.version !== activeProduct.version
+  const availableZones = zones.length > 0 ? zones : STANDARD_ZONE_OPTIONS
+  const zoneShelves = shelfLocations.filter((s) => s.zoneCode === newZoneCode && s.status !== 'Unavailable / Maintenance')
+
+  function stopCamera() {
+    if (scanTimerRef.current !== null) {
+      window.clearInterval(scanTimerRef.current)
+      scanTimerRef.current = null
+    }
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) track.stop()
+      streamRef.current = null
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+    setCameraActive(false)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (scanTimerRef.current !== null) window.clearInterval(scanTimerRef.current)
+      if (streamRef.current) {
+        for (const track of streamRef.current.getTracks()) track.stop()
+      }
+    }
+  }, [])
+
+  function openNewScannedProductForm(rawTerm: string) {
+    const parsed = parseScannedPayload(rawTerm)
+    const fallbackZone = availableZones[0]?.code ?? 'ZONE-C'
+    const resolvedZone = parsed.zoneCode && availableZones.some((z) => z.code === parsed.zoneCode)
+      ? parsed.zoneCode
+      : newZoneCode || fallbackZone
+    const matchedZoneObj = availableZones.find((z) => z.code === resolvedZone)
+    setNewBarcode(parsed.barcode)
+    setNewSku(parsed.sku ?? suggestSkuFromBarcode(parsed.barcode))
+    setNewName(parsed.name ?? '')
+    setNewCategory(parsed.category ?? matchedZoneObj?.category ?? '')
+    setNewSupplier(parsed.supplier ?? '')
+    setNewZoneCode(resolvedZone)
+    setNewLocationCode('')
+    setNewStockQty(parsed.stockQty !== undefined ? String(parsed.stockQty) : '1')
+    setNewReorderLevel('25')
+    setNewBatchNumber(parsed.batchNumber ?? '')
+    setNewExpiryDate(parsed.expiryDate ?? '')
+    setNewUnitPrice(parsed.unitPriceLkr !== undefined ? String(parsed.unitPriceLkr) : '0')
+    setScanAddError('')
+    setNewProductOpen(true)
+  }
 
   function choose(product: WarehouseProduct) {
     setSnapshot(product)
@@ -45,12 +147,16 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     setDestBin(isRealMode ? '' : product.bin)
     setAffected('')
     setErrorMessage('')
+    setScanAddError('')
+    setNewProductOpen(false)
     setBarcodeInput('')
   }
 
-  function handleIdentify() {
-    const term = barcodeInput.trim()
+  function processScannedCode(rawValue: string) {
+    const parsed = parseScannedPayload(rawValue)
+    const term = parsed.lookupCode.trim()
     if (!term) return
+    setBarcodeInput(term)
     const match = isRealMode ? identifyProduct(products, term) : products.find(
       (p) =>
         p.barcode === term ||
@@ -96,6 +202,175 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     } else {
       if (isRealMode) setSnapshot(undefined)
       setErrorMessage('No unique inventory match. Check the SKU or barcode.')
+      openNewScannedProductForm(rawValue)
+    }
+  }
+
+  function handleIdentify() {
+    processScannedCode(barcodeInput)
+  }
+
+  async function toggleCamera() {
+    if (cameraActive) {
+      stopCamera()
+      setCameraStatus('')
+      return
+    }
+    setCameraStatus('')
+    setScannerMode('camera')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraStatus('Camera access is not available in this browser. Upload a barcode image or enter the code below.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      })
+      streamRef.current = stream
+      setCameraActive(true)
+
+      window.setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream
+          void videoRef.current.play().catch(() => {})
+        }
+      }, 0)
+
+      const Detector = getBarcodeDetectorConstructor()
+      if (!Detector) {
+        setCameraStatus('Camera preview active. Auto-decode requires Chromium BarcodeDetector; type or paste scanned digits below.')
+        return
+      }
+      const detector = new Detector({ formats: SUPPORTED_BARCODE_FORMATS })
+      setCameraStatus('Live scanner ready — hold the barcode steady inside the frame.')
+      scanTimerRef.current = window.setInterval(async () => {
+        const video = videoRef.current
+        if (!video || video.readyState < 2) return
+        try {
+          const hits = await detector.detect(video)
+          const value = hits.find((h) => h.rawValue && h.rawValue.trim())?.rawValue?.trim()
+          if (value) {
+            stopCamera()
+            setCameraStatus(`Scanned code: ${value}`)
+            processScannedCode(value)
+          }
+        } catch {
+          // Ignore single-frame decode errors while camera focuses.
+        }
+      }, 350)
+    } catch {
+      stopCamera()
+      setCameraStatus('Camera permission denied or no camera device detected. You can upload a barcode image or enter the SKU/barcode below.')
+    }
+  }
+
+  async function handleBarcodeImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const Detector = getBarcodeDetectorConstructor()
+    if (!Detector) {
+      setCameraStatus('Barcode image decoding requires a browser with BarcodeDetector support (Chrome or Edge). Enter the code manually below.')
+      return
+    }
+    try {
+      const bitmap = await createImageBitmap(file)
+      const detector = new Detector({ formats: SUPPORTED_BARCODE_FORMATS })
+      const hits = await detector.detect(bitmap)
+      bitmap.close?.()
+      const value = hits.find((h) => h.rawValue && h.rawValue.trim())?.rawValue?.trim()
+      if (!value) {
+        setCameraStatus('No readable barcode or QR code was found in that image. Try a clearer photo or enter the code manually.')
+        return
+      }
+      setCameraStatus(`Read barcode from image: ${value}`)
+      processScannedCode(value)
+    } catch {
+      setCameraStatus('Unable to read that image file. Try a clear PNG or JPEG photo of the barcode.')
+    }
+  }
+
+  async function handleAddScannedProduct(event: React.FormEvent) {
+    event.preventDefault()
+    const sku = newSku.trim().toUpperCase()
+    const barcode = newBarcode.trim()
+    const name = newName.trim()
+    const stockQty = Number(newStockQty)
+    const reorderLevel = Number(newReorderLevel)
+    const unitPriceLkr = Number(newUnitPrice || '0')
+
+    if (!sku || !barcode || !name) {
+      setScanAddError('SKU, barcode, and product name are required.')
+      return
+    }
+    if (!Number.isInteger(stockQty) || stockQty < 0) {
+      setScanAddError('Initial stock quantity must be zero or a positive whole number.')
+      return
+    }
+    if (!Number.isInteger(reorderLevel) || reorderLevel < 0) {
+      setScanAddError('Reorder level must be zero or a positive whole number.')
+      return
+    }
+    if (!Number.isFinite(unitPriceLkr) || unitPriceLkr < 0) {
+      setScanAddError('Unit price must be zero or greater.')
+      return
+    }
+
+    setScanAddError('')
+    setSavingScannedProduct(true)
+    try {
+      const created = await addScannedProduct({
+        sku,
+        barcode,
+        name,
+        category: newCategory.trim() || undefined,
+        supplier: newSupplier.trim() || undefined,
+        zoneCode: newZoneCode,
+        locationCode: newLocationCode || undefined,
+        stockQty,
+        reorderLevel,
+        batchNumber: newBatchNumber.trim() || undefined,
+        expiryDate: newExpiryDate.trim() || undefined,
+        unitPriceLkr,
+      })
+      if (created) {
+        choose(created)
+        setFeedbackModal({
+          title: 'Product added to inventory!',
+          badgeText: 'SCANNED PRODUCT SAVED',
+          description: isRealMode
+            ? `${created.name} is now recorded in PostgreSQL and visible on the Warehouse Inventory page.`
+            : `${created.name} has been added to Warehouse Inventory.`,
+          summaryTitle: 'NEW INVENTORY RECORD',
+          details: (
+            <>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Product</span>
+                <strong>{created.name}</strong>
+              </div>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>SKU / Barcode</span>
+                <strong>{created.sku} · {created.barcode}</strong>
+              </div>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Initial Stock</span>
+                <strong>{created.stock} units</strong>
+              </div>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Storage Location</span>
+                <strong>{created.zoneEmoji} {created.zone} / {created.bin}</strong>
+              </div>
+            </>
+          ),
+          backLabel: 'Back to Scan',
+          tone: 'green',
+        })
+      }
+    } catch (err) {
+      setScanAddError(err instanceof Error ? err.message : 'Unable to save scanned product.')
+    } finally {
+      setSavingScannedProduct(false)
     }
   }
 
@@ -231,10 +506,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       <div className="ws-grid-2-1">
         {/* Left: Barcode Scanner Workspace (Figma 575:2549) */}
         <WarehouseStaffPanel
-          title="Barcode scanner workspace"
-          description={isRealMode ? 'Scan with a handheld reader or enter an exact SKU or barcode.' : 'Use your device camera or a connected handheld barcode scanner.'}
+          title="Scan barcode or QR code"
+          description="Scan received cartons or stored products using your device camera or barcode reader."
         >
-          {!isRealMode && <>
           <div className="ws-scanner-modes">
             <button
               type="button"
@@ -246,63 +520,72 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             <button
               type="button"
               className={scannerMode === 'barcode' ? 'active' : ''}
-              onClick={() => setScannerMode('barcode')}
+              onClick={() => {
+                stopCamera()
+                setScannerMode('barcode')
+                window.setTimeout(() => barcodeInputRef.current?.focus(), 0)
+              }}
             >
               ⌕ &nbsp; Enter Barcode
             </button>
           </div>
 
-          <div className={`ws-viewfinder-box ${cameraActive ? 'ws-camera-active' : ''}`}>
-            {cameraActive && <div className="ws-laser-line" />}
-            <div className="ws-viewfinder-reticle">
-              <div className="ws-corner-tl" />
-              <div className="ws-corner-tr" />
-              <div className="ws-corner-bl" />
-              <div className="ws-corner-br" />
-              <svg
-                className="ws-barcode-svg"
-                viewBox="0 0 180 68"
-                width="172"
-                height="66"
-                aria-hidden="true"
-              >
-                <rect x="6" y="4" width="5" height="60" rx="1" fill="currentColor" />
-                <rect x="14" y="4" width="2" height="60" rx="1" fill="currentColor" />
-                <rect x="20" y="4" width="6" height="60" rx="1" fill="currentColor" />
-                <rect x="30" y="4" width="3" height="60" rx="1" fill="currentColor" />
-                <rect x="37" y="4" width="2" height="60" rx="1" fill="currentColor" />
-                <rect x="43" y="4" width="7" height="60" rx="1" fill="currentColor" />
-                <rect x="54" y="4" width="3" height="60" rx="1" fill="currentColor" />
-                <rect x="61" y="4" width="5" height="60" rx="1" fill="currentColor" />
-                <rect x="70" y="4" width="2" height="60" rx="1" fill="currentColor" />
-                <rect x="76" y="4" width="4" height="60" rx="1" fill="currentColor" />
-                <rect x="85" y="4" width="7" height="60" rx="1" fill="currentColor" />
-                <rect x="96" y="4" width="2" height="60" rx="1" fill="currentColor" />
-                <rect x="102" y="4" width="5" height="60" rx="1" fill="currentColor" />
-                <rect x="111" y="4" width="3" height="60" rx="1" fill="currentColor" />
-                <rect x="118" y="4" width="6" height="60" rx="1" fill="currentColor" />
-                <rect x="128" y="4" width="2" height="60" rx="1" fill="currentColor" />
-                <rect x="134" y="4" width="4" height="60" rx="1" fill="currentColor" />
-                <rect x="142" y="4" width="7" height="60" rx="1" fill="currentColor" />
-                <rect x="153" y="4" width="3" height="60" rx="1" fill="currentColor" />
-                <rect x="160" y="4" width="2" height="60" rx="1" fill="currentColor" />
-                <rect x="166" y="4" width="6" height="60" rx="1" fill="currentColor" />
-              </svg>
+          {scannerMode === 'camera' && (
+            <div className={`ws-viewfinder-box ${cameraActive ? 'ws-camera-active' : ''}`}>
+              {cameraActive && <video ref={videoRef} autoPlay playsInline muted className="ws-camera-video" />}
+              {cameraActive && <div className="ws-laser-line" />}
+              <div className="ws-viewfinder-reticle">
+                <div className="ws-corner-tl" />
+                <div className="ws-corner-tr" />
+                <div className="ws-corner-bl" />
+                <div className="ws-corner-br" />
+                {!cameraActive && (
+                  <svg
+                    className="ws-barcode-svg"
+                    viewBox="0 0 180 68"
+                    width="172"
+                    height="66"
+                    aria-hidden="true"
+                  >
+                    <rect x="6" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                    <rect x="14" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                    <rect x="20" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                    <rect x="30" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                    <rect x="37" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                    <rect x="43" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                    <rect x="54" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                    <rect x="61" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                    <rect x="70" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                    <rect x="76" y="4" width="4" height="60" rx="1" fill="currentColor" />
+                    <rect x="85" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                    <rect x="96" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                    <rect x="102" y="4" width="5" height="60" rx="1" fill="currentColor" />
+                    <rect x="111" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                    <rect x="118" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                    <rect x="128" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                    <rect x="134" y="4" width="4" height="60" rx="1" fill="currentColor" />
+                    <rect x="142" y="4" width="7" height="60" rx="1" fill="currentColor" />
+                    <rect x="153" y="4" width="3" height="60" rx="1" fill="currentColor" />
+                    <rect x="160" y="4" width="2" height="60" rx="1" fill="currentColor" />
+                    <rect x="166" y="4" width="6" height="60" rx="1" fill="currentColor" />
+                  </svg>
+                )}
+              </div>
+              <span className="ws-viewfinder-hint">
+                {cameraActive ? 'Scanning active... hold barcode steady' : 'Center the barcode inside the frame'}
+              </span>
             </div>
-            <span className="ws-viewfinder-hint">
-              {cameraActive ? 'Scanning active... hold barcode steady' : 'Center barcode inside the reticle'}
-            </span>
-          </div>
-          </>}
+          )}
+
           <div className="ws-scan-actions">
-            {!isRealMode && <button
+            <button
               type="button"
               className={cameraActive ? 'ws-btn-secondary' : 'ws-btn-primary'}
               style={{ flex: 1 }}
-              onClick={() => setCameraActive(!cameraActive)}
+              onClick={() => { void toggleCamera() }}
             >
               ▣ &nbsp; {cameraActive ? 'Stop Camera' : 'Start Camera'}
-            </button>}
+            </button>
             <button
               type="button"
               className="ws-btn-secondary"
@@ -313,10 +596,36 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             </button>
           </div>
 
+          <div className="ws-camera-footer-note">
+            <span>Camera permission required for live scanning.</span>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => { void handleBarcodeImageUpload(e) }}
+            />
+            <button
+              type="button"
+              className="ws-btn-secondary"
+              style={{ padding: '4px 10px', fontSize: '11px' }}
+              onClick={() => imageInputRef.current?.click()}
+            >
+              Scan from Image
+            </button>
+          </div>
+
+          {cameraStatus && (
+            <p role="status" style={{ fontSize: '12px', color: 'var(--ws-muted)', marginTop: '8px', marginBottom: 0 }}>
+              {cameraStatus}
+            </p>
+          )}
+
           <div className="ws-barcode-input-row">
             <input
+              ref={barcodeInputRef}
               value={barcodeInput}
-            onChange={(e) => { setBarcodeInput(e.target.value); if (isRealMode) setSnapshot(undefined) }}
+              onChange={(e) => { setBarcodeInput(e.target.value); if (isRealMode) setSnapshot(undefined) }}
               onKeyDown={(e) => e.key === 'Enter' && handleIdentify()}
               placeholder={isRealMode ? 'SKU or barcode' : 'e.g. 4790123456796 or SKU-R25'}
               aria-label="Barcode input"
@@ -327,7 +636,17 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           </div>
 
           {errorMessage && (
-            <p role="alert" style={{ color: 'var(--ws-red)' }}>{errorMessage}</p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '8px' }}>
+              <p role="alert" style={{ color: 'var(--ws-red)', margin: 0 }}>{errorMessage}</p>
+              <button
+                type="button"
+                className="ws-btn-secondary"
+                style={{ padding: '5px 10px', fontSize: '11px' }}
+                onClick={() => openNewScannedProductForm(barcodeInput || newBarcode)}
+              >
+                + Register Scanned Product
+              </button>
+            </div>
           )}
         </WarehouseStaffPanel>
 
@@ -393,6 +712,150 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           </>}
         </WarehouseStaffPanel>
       </div>
+
+      {newProductOpen && (
+        <WarehouseStaffPanel
+          title="Add scanned product to inventory"
+          description="Register a newly scanned product directly into Warehouse Inventory and assign its storage zone."
+          extra={(
+            <button type="button" className="ws-btn-secondary" onClick={() => setNewProductOpen(false)}>
+              Close
+            </button>
+          )}
+        >
+          <form className="ws-form-grid" onSubmit={(e) => { void handleAddScannedProduct(e) }}>
+            <label>
+              SCANNED BARCODE *
+              <input
+                required
+                value={newBarcode}
+                onChange={(e) => setNewBarcode(e.target.value)}
+                placeholder="Barcode digits"
+              />
+            </label>
+            <label>
+              SKU CODE *
+              <input
+                required
+                value={newSku}
+                onChange={(e) => setNewSku(e.target.value)}
+                placeholder="e.g. SKU-456999"
+              />
+            </label>
+            <label className="ws-col-full">
+              PRODUCT NAME *
+              <input
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Enter scanned product name"
+              />
+            </label>
+            <label>
+              STORAGE ZONE *
+              <select
+                value={newZoneCode}
+                onChange={(e) => {
+                  const nextZone = e.target.value
+                  setNewZoneCode(nextZone)
+                  setNewLocationCode('')
+                  const matchZone = availableZones.find((z) => z.code === nextZone)
+                  if (matchZone && !newCategory) setNewCategory(matchZone.category)
+                }}
+              >
+                {availableZones.map((z) => (
+                  <option key={z.code} value={z.code}>{z.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              SHELF LOCATION (OPTIONAL)
+              <select value={newLocationCode} onChange={(e) => setNewLocationCode(e.target.value)}>
+                <option value="">Receiving / Staging (Awaiting Putaway)</option>
+                {zoneShelves.map((s) => (
+                  <option key={s.id} value={s.locationCode}>
+                    {s.locationCode} · {s.bin} ({s.status})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              CATEGORY
+              <input
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="Product category"
+              />
+            </label>
+            <label>
+              SUPPLIER
+              <input
+                value={newSupplier}
+                onChange={(e) => setNewSupplier(e.target.value)}
+                placeholder="Supplier name"
+              />
+            </label>
+            <label>
+              INITIAL STOCK QUANTITY *
+              <input
+                type="number"
+                min="0"
+                required
+                value={newStockQty}
+                onChange={(e) => setNewStockQty(e.target.value)}
+              />
+            </label>
+            <label>
+              UNIT PRICE (LKR)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={newUnitPrice}
+                onChange={(e) => setNewUnitPrice(e.target.value)}
+              />
+            </label>
+            <label>
+              BATCH NUMBER
+              <input
+                value={newBatchNumber}
+                onChange={(e) => setNewBatchNumber(e.target.value)}
+                placeholder="Optional batch ref"
+              />
+            </label>
+            <label>
+              EXPIRY DATE
+              <input
+                type="date"
+                value={newExpiryDate}
+                onChange={(e) => setNewExpiryDate(e.target.value)}
+              />
+            </label>
+            <label>
+              REORDER LEVEL
+              <input
+                type="number"
+                min="0"
+                value={newReorderLevel}
+                onChange={(e) => setNewReorderLevel(e.target.value)}
+              />
+            </label>
+            {scanAddError && (
+              <p role="alert" className="ws-col-full" style={{ color: 'var(--ws-red)', margin: 0 }}>
+                {scanAddError}
+              </p>
+            )}
+            <div className="ws-col-full" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
+              <button type="button" className="ws-btn-secondary" onClick={() => setNewProductOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="ws-btn-primary" disabled={savingScannedProduct}>
+                {savingScannedProduct ? 'Adding Product…' : 'Add Product to Inventory'}
+              </button>
+            </div>
+          </form>
+        </WarehouseStaffPanel>
+      )}
 
       {changed && <p role="alert">Stock changed. Identify the product again to review its new balance.</p>}
       {activeProduct && !changed && <div className="ws-grid-2">

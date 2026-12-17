@@ -132,6 +132,10 @@ test('Warehouse Staff uses the common shell and keeps its role-specific routes i
   assert.match(real, /Test facility/)
   assert.match(real, /Notifications \(0 updates\)/)
   assert.doesNotMatch(real, /Simulated warehouse activity/)
+  assert.match(renderReal('scan'), /class="ws-facility-banner"/)
+  for (const excluded of ['profile', 'settings']) {
+    assert.doesNotMatch(renderReal(excluded), /class="ws-facility-banner"/)
+  }
   const chat = renderReal('chat', 2)
   assert.match(chat, /Notifications \(2 updates\)/)
   assert.match(chat, /sp-chat-nav-unread/)

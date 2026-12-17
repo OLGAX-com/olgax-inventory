@@ -5,7 +5,7 @@ import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function LocationsPage() {
-  const { zones, shelfLocations: rows, addShelfLocation, initializeZones, initializeLocationCatalog, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
+  const { zones, shelfLocations: rows, products, assignableStaff = [], addShelfLocation, updateShelfLocation, createRelocationTask, initializeZones, initializeLocationCatalog, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
 
   const [searchId, setSearchId] = useState('')
   const [zoneFilter, setZoneFilter] = useState('All')
@@ -23,6 +23,16 @@ export function LocationsPage() {
   const [newLocShelf, setNewLocShelf] = useState(isRealMode ? '' : '02')
   const [newLocStaff, setNewLocStaff] = useState(isRealMode ? '' : 'Amali Fernando')
   const [savingLocation, setSavingLocation] = useState(false)
+  const [editingRow, setEditingRow] = useState<WarehouseShelfRow | null>(null)
+  const [editStatus, setEditStatus] = useState<WarehouseShelfRow['status']>('Available')
+  const [editStaff, setEditStaff] = useState('')
+  const [relocateOpen, setRelocateOpen] = useState(false)
+  const [relSku, setRelSku] = useState('')
+  const [relDest, setRelDest] = useState('')
+  const [relQty, setRelQty] = useState('1')
+  const [relStaff, setRelStaff] = useState('')
+  const [relTone, setRelTone] = useState<'blue' | 'amber'>('blue')
+  const [savingRelocation, setSavingRelocation] = useState(false)
   const [initializingZones, setInitializingZones] = useState(false)
   const [initializingCatalog, setInitializingCatalog] = useState(false)
   const [locationError, setLocationError] = useState('')
@@ -118,6 +128,68 @@ export function LocationsPage() {
     }
   }
 
+  const openEditModal = (row: WarehouseShelfRow) => {
+    setLocationError('')
+    setEditingRow(row)
+    setEditStatus(row.status)
+    setEditStaff(row.staff)
+  }
+
+  const handleUpdateShelf = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingRow) return
+    setLocationError('')
+    setSavingLocation(true)
+    try {
+      await updateShelfLocation(editingRow.apiId ?? editingRow.id, {
+        status: editStatus,
+        assignedStaff: editStaff.trim(),
+        version: editingRow.version ?? 1,
+      })
+      setEditingRow(null)
+      setNotice({
+        title: 'Shelf Location Updated',
+        desc: `Updated ${editingRow.id} status to ${editStatus} (${editStaff.trim()}).`,
+      })
+    } catch (err) {
+      setLocationError(err instanceof Error ? err.message : 'Unable to update shelf location.')
+    } finally {
+      setSavingLocation(false)
+    }
+  }
+
+  const handleAssignRelocation = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const sku = relSku || products[0]?.sku || ''
+    const dest = relDest || rows[0]?.locationCode || ''
+    const staffUser = relStaff || (assignableStaff[0] ? `@${assignableStaff[0].username}` : '')
+    const qty = Number(relQty)
+    if (!sku || !dest || !staffUser || !Number.isInteger(qty) || qty < 1) {
+      setLocationError('Select a SKU, destination shelf, valid quantity, and staff account.')
+      return
+    }
+    setLocationError('')
+    setSavingRelocation(true)
+    try {
+      await createRelocationTask({
+        sku,
+        destLocationCode: dest,
+        qty,
+        assignedStaff: staffUser,
+        priorityTone: relTone,
+      })
+      setRelocateOpen(false)
+      setNotice({
+        title: 'Relocation Task Assigned',
+        desc: `Assigned ${staffUser} to move ${qty}x ${sku} to shelf ${dest}.`,
+      })
+    } catch (err) {
+      setLocationError(err instanceof Error ? err.message : 'Unable to assign relocation task.')
+    } finally {
+      setSavingRelocation(false)
+    }
+  }
+
   const totalShelvesDisplay = isRealMode ? (realSummary?.totalShelves ?? rows.length) : rows.length
   const occupiedShelvesDisplay = isRealMode
     ? (realSummary?.occupiedShelves ?? rows.filter((r) => r.status === 'Occupied').length)
@@ -173,6 +245,21 @@ export function LocationsPage() {
               ↻ Refresh
             </button>
           )}
+          <button
+            type="button"
+            className="wm-btn wm-btn--outline"
+            disabled={isRealMode && (!products.length || !rows.length || !assignableStaff.length)}
+            onClick={() => {
+              setLocationError('')
+              setRelSku(products.find((p) => p.stock > 0)?.sku || products[0]?.sku || '')
+              setRelDest(rows.find((r) => r.status !== 'Unavailable / Maintenance')?.locationCode || rows[0]?.locationCode || '')
+              setRelStaff(assignableStaff[0] ? `@${assignableStaff[0].username}` : '')
+              setRelQty('1')
+              setRelocateOpen(true)
+            }}
+          >
+            Assign Relocation
+          </button>
           <button
             type="button"
             className="wm-btn wm-btn--primary"
@@ -492,6 +579,17 @@ export function LocationsPage() {
                       >
                         <WarehouseIcon name="eye" size={16} />
                       </button>
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--outline wm-btn--xs"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openEditModal(row)
+                        }}
+                        title="Edit shelf status or assigned staff"
+                      >
+                        Edit
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -546,13 +644,26 @@ export function LocationsPage() {
                 <div className="wm-callout-row"><span>SKU / Reference</span><strong>{detailDrawerRow.sku}</strong></div>
                 <div className="wm-callout-row"><span>Assigned Staff</span><strong>{detailDrawerRow.staff}</strong></div>
               </div>
-              <button
-                type="button"
-                className="wm-btn wm-btn--primary"
-                onClick={() => setDetailDrawerRow(null)}
-              >
-                Done
-              </button>
+              <div className="wm-modal-btn-row">
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => {
+                    const row = detailDrawerRow
+                    setDetailDrawerRow(null)
+                    openEditModal(row)
+                  }}
+                >
+                  Edit Shelf
+                </button>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--primary"
+                  onClick={() => setDetailDrawerRow(null)}
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </aside>
         </div>
@@ -617,6 +728,118 @@ export function LocationsPage() {
                 <button type="button" className="wm-btn wm-btn--outline" onClick={() => setAddModalOpen(false)}>Cancel</button>
                 <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation || zones.length === 0}>
                   {savingLocation ? 'Saving...' : 'Create Location'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editingRow && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setEditingRow(null)}
+        >
+          <div className="wm-modal-card">
+            <button type="button" className="wm-modal-close" onClick={() => setEditingRow(null)}>×</button>
+            <h2>Edit Shelf {editingRow.id}</h2>
+            <form onSubmit={(e) => { void handleUpdateShelf(e) }} className="wm-form-vertical">
+              <div className="wm-field">
+                <label>Occupancy Status</label>
+                <select
+                  className="wm-select"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as WarehouseShelfRow['status'])}
+                >
+                  <option value="Available">Available</option>
+                  <option value="Occupied">Occupied</option>
+                  <option value="Unavailable / Maintenance">Unavailable / Maintenance</option>
+                </select>
+              </div>
+              <div className="wm-field">
+                <label>Assigned Staff</label>
+                <input
+                  className="wm-input"
+                  value={editStaff}
+                  onChange={(e) => setEditStaff(e.target.value)}
+                  required
+                />
+              </div>
+              {locationError && (
+                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                  {locationError}
+                </p>
+              )}
+              <div className="wm-modal-btn-row">
+                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setEditingRow(null)}>Cancel</button>
+                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation}>
+                  {savingLocation ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {relocateOpen && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setRelocateOpen(false)}
+        >
+          <div className="wm-modal-card">
+            <button type="button" className="wm-modal-close" onClick={() => setRelocateOpen(false)}>×</button>
+            <h2>Assign Stock Relocation</h2>
+            <form onSubmit={(e) => { void handleAssignRelocation(e) }} className="wm-form-vertical">
+              <div className="wm-field">
+                <label>SKU / Product</label>
+                <select className="wm-select" value={relSku} onChange={(e) => setRelSku(e.target.value)} required>
+                  {products.filter((p) => p.stock > 0).map((p) => (
+                    <option key={p.sku} value={p.sku}>{p.sku} · {p.name} ({p.stock} units)</option>
+                  ))}
+                </select>
+              </div>
+              <div className="wm-form-grid-2">
+                <div className="wm-field">
+                  <label>Destination Shelf</label>
+                  <select className="wm-select" value={relDest} onChange={(e) => setRelDest(e.target.value)} required>
+                    {rows.filter((r) => r.status !== 'Unavailable / Maintenance').map((r) => (
+                      <option key={r.id} value={r.locationCode}>{r.locationCode} · {r.zoneName} ({r.status})</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="wm-field">
+                  <label>Quantity</label>
+                  <input className="wm-input" type="number" min="1" value={relQty} onChange={(e) => setRelQty(e.target.value)} required />
+                </div>
+              </div>
+              <div className="wm-form-grid-2">
+                <div className="wm-field">
+                  <label>Assign to Warehouse Staff</label>
+                  <select className="wm-select" value={relStaff} onChange={(e) => setRelStaff(e.target.value)} required>
+                    {assignableStaff.map((s) => (
+                      <option key={s.username} value={`@${s.username}`}>{s.displayName} (@{s.username})</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="wm-field">
+                  <label>Priority</label>
+                  <select className="wm-select" value={relTone} onChange={(e) => setRelTone(e.target.value as 'blue' | 'amber')}>
+                    <option value="blue">Standard</option>
+                    <option value="amber">Urgent</option>
+                  </select>
+                </div>
+              </div>
+              {locationError && (
+                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                  {locationError}
+                </p>
+              )}
+              <div className="wm-modal-btn-row">
+                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setRelocateOpen(false)}>Cancel</button>
+                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingRelocation}>
+                  {savingRelocation ? 'Assigning...' : 'Assign Relocation'}
                 </button>
               </div>
             </form>

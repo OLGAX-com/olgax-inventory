@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { warehouseService as api } from '../src/services/api/warehouseService.ts'
-import { identifyProduct } from '../src/modules/warehouse-staff/data/stockLookup.ts'
+import { identifyProduct, parseScannedPayload, suggestSkuFromBarcode } from '../src/modules/warehouse-staff/data/stockLookup.ts'
 import type { WarehouseProduct } from '../src/modules/warehouse-staff/data/warehouseStaffStore.ts'
 
 test('Staff scanning rejects unknown, partial and ambiguous identifiers without selecting the first row', () => {
@@ -45,4 +45,52 @@ test('Manager assignment is keyed to username and the existing manager confirmat
   await api.assignPickingStaff(randomUUID(), 'T', '@operator')
   await api.confirmPickedQty(randomUUID(), 'T', 2)
   assert.deepEqual(bodies, [{ staffName: '@operator' }, { pickedQty: 2 }])
+})
+
+test('Staff scanner parses plain barcodes and QR JSON payloads and submits new inventory items', async t => {
+  assert.deepEqual(parseScannedPayload(' 4790123456999 '), {
+    lookupCode: '4790123456999',
+    barcode: '4790123456999',
+  })
+  assert.deepEqual(parseScannedPayload('{"barcode":"8901234567890","sku":"sku-n1","name":"Ceylon Green Tea","zoneCode":"zone-g","stockQty":15}'), {
+    lookupCode: '8901234567890',
+    barcode: '8901234567890',
+    sku: 'SKU-N1',
+    name: 'Ceylon Green Tea',
+    category: undefined,
+    supplier: undefined,
+    zoneCode: 'ZONE-G',
+    stockQty: 15,
+    batchNumber: undefined,
+    expiryDate: undefined,
+    unitPriceLkr: undefined,
+  })
+  assert.equal(suggestSkuFromBarcode('4790123456999'), 'SKU-456999')
+
+  const token = randomUUID()
+  let recordedUrl = ''
+  let recordedBody: unknown = null
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer ' + token)
+    assert.equal(init.method, 'POST')
+    recordedUrl = url
+    recordedBody = JSON.parse(String(init.body))
+    return new Response(JSON.stringify({ id: randomUUID(), sku: 'SKU-456999', barcode: '4790123456999', name: 'Ceylon Biscuits' }), { status: 201 })
+  })
+  const created = await api.addScannedProduct(token, {
+    sku: 'SKU-456999',
+    barcode: '4790123456999',
+    name: 'Ceylon Biscuits',
+    zoneCode: 'ZONE-C',
+    stockQty: 24,
+  })
+  assert.equal(recordedUrl, '/api/warehouse/inventory/scan-add')
+  assert.deepEqual(recordedBody, {
+    sku: 'SKU-456999',
+    barcode: '4790123456999',
+    name: 'Ceylon Biscuits',
+    zoneCode: 'ZONE-C',
+    stockQty: 24,
+  })
+  assert.equal(created.sku, 'SKU-456999')
 })

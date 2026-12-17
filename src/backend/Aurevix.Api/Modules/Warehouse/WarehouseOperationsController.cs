@@ -80,6 +80,26 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     public async Task<ActionResult<IReadOnlyList<WarehouseStockItemDto>>> GetInventory(CancellationToken ct) =>
         Ok(await service.GetInventoryAsync(ct));
 
+    [HttpPost("inventory/scan-add")]
+    public async Task<ActionResult<WarehouseStockItemDto>> AddScannedProduct(
+        [FromBody] CreateScannedStockItemRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var created = await service.AddScannedProductAsync(request, CurrentActorName(), ct);
+            return Created($"/api/warehouse/inventory/{Uri.EscapeDataString(created.Sku)}", created);
+        }
+        catch (WarehouseValidationException ex)
+        {
+            ModelState.AddModelError(ex.Field, ex.Message);
+            return BadRequest(new ValidationProblemDetails(ModelState));
+        }
+        catch (WarehouseConflictException ex)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = ex.Message });
+        }
+    }
+
     [HttpPatch("inventory/{sku}/stock")]
     public async Task<ActionResult<WarehouseStockItemDto>> UpdateStock(
         string sku, [FromBody] UpdateWarehouseStockRequest request, CancellationToken ct)

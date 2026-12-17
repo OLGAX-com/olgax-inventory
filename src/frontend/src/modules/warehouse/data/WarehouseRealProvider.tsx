@@ -50,6 +50,7 @@ function mapOverviewToProducts(overview: WarehouseOverviewApi): WarehouseProduct
 function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow[] {
   return overview.shelfLocations.map((s) => ({
     id: s.locationCode,
+    apiId: s.id,
     locationCode: s.locationCode,
     zoneId: s.zoneId,
     zoneCode: s.zoneCode,
@@ -182,6 +183,28 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     const notifications = enabled ? workspace.notifications.map(n => ({
       ...n, page: n.page as WarehousePage | undefined,
     })) : []
+    const baseStaff = workspace.staff ?? []
+    const existingKeys = new Set(baseStaff.map(m => (m.username || m.id).replace(/^@/, '').toLowerCase()))
+    const directoryStaff = [
+      ...baseStaff,
+      ...(workspace.assignableStaff ?? [])
+        .filter(a => !existingKeys.has(a.username.replace(/^@/, '').toLowerCase()))
+        .map(a => ({
+          id: a.username,
+          name: a.displayName,
+          username: a.username,
+          role: 'Warehouse Staff' as const,
+          zone: 'Central Warehouse (WH_001)',
+          shift: 'Day Shift' as const,
+          status: 'On Duty' as const,
+          phone: '—',
+          email: '—',
+          completedTasks: workspace.pickingTasks.filter(
+            p => p.assignedStaff.replace(/^@/, '').toLowerCase() === a.username.replace(/^@/, '').toLowerCase() &&
+              (p.status === 'Completed' || p.status === 'Packed')
+          ).length,
+        })),
+    ]
     return {
       username, isRealMode: true, realSummary: overview.summary, syncLoading: false, syncError,
       assignableStaff: workspace.assignableStaff ?? [],
@@ -195,7 +218,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       sopDeductions: workspace.sopFindings.map(item => ({
         ...item, status: item.managerStatus, marksDeducted: item.points,
       })),
-      staff: workspace.staff, notificationsEnabled: enabled, notifications,
+      staff: directoryStaff, notificationsEnabled: enabled, notifications,
       unreadNotificationsCount: notifications.filter(item => !item.read).length,
       profile: { ...profile, name: profile.displayName, role: 'Warehouse Manager' },
       replenishments: workspace.replenishments ?? [], goodsReceipts: workspace.goodsReceipts ?? [],
@@ -205,6 +228,10 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       initializeZones: () => save(() => api.initializeZones(token)),
       initializeLocationCatalog: () => save(() => api.initializeLocationCatalog(token)),
       addShelfLocation: input => save(() => api.createShelfLocation(token, input)),
+      updateShelfLocation: (id, input) => save(() => api.updateShelfLocation(token, id, input)),
+      createStaffTask: input => save(() => api.createStaffTask(token, input)),
+      createRelocationTask: input => save(() => api.createRelocationTask(token, input)),
+      createManagerInstruction: input => save(() => api.createManagerInstruction(token, input)),
       updateProfile: draft => save(() => api.updateProfile(token, {
         displayName: draft.displayName.trim(), phone: draft.phone.trim(), address: draft.address.trim(), photo: draft.photo,
       })),
@@ -240,7 +267,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       approveStockAdjustment: (id) => command(() => api.approveAdjustment(token, id)),
       rejectStockAdjustment: (id) => command(() => api.rejectAdjustment(token, id)),
       resolveException: (id, note) => command(() => api.resolveException(token, id, note)),
-      addExceptionNote: (id, note) => command(() => api.addExceptionNote(token, id, note)),
+      addExceptionNote: (id, note, status, actionRequired) => command(() => api.addExceptionNote(token, id, note, status, actionRequired)),
       submitSopRestorationSignoff: (id) => command(() => api.signOffSop(token, id)),
       markAllNotificationsRead: () => command(() => api.readAllNotifications(token)),
       dismissNotification: (id) => command(() => api.dismissNotification(token, id)),

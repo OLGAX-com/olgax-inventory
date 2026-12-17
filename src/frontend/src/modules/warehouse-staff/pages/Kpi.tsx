@@ -137,6 +137,9 @@ export function Kpi({
 
   useEffect(() => {
     if (!isRealMode) return
+    if (filter.preset === 'custom' && filter.customFrom && filter.customTo && filter.customFrom > filter.customTo) {
+      return
+    }
     let cancelled = false
     fetchRealKpiDashboard(authToken || '', filter, () => { if (!cancelled) onExpired?.() })
       .then((res) => {
@@ -248,7 +251,7 @@ export function Kpi({
 
       {/* Period & Scope Filters */}
       <div className="ws-kpi-filter-bar">
-        {isRealMode ? <span>Current warehouse snapshot</span> : <div className="ws-kpi-pill-group">
+        <div className="ws-kpi-pill-group">
           {(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'] as KpiPeriodPreset[]).map((p) => (
             <button
               key={p}
@@ -259,7 +262,7 @@ export function Kpi({
               {p.charAt(0).toUpperCase() + p.slice(1)}
             </button>
           ))}
-        </div>}
+        </div>
 
         <div className="ws-kpi-scope-controls">
           {filter.preset === 'custom' && (

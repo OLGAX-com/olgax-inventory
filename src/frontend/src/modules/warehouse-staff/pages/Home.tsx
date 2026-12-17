@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { PortalIcon } from '../../shared/navigation/PortalIcon'
 import {
-  WarehouseStaffFacilityBanner,
   WarehouseStaffTitle,
   WarehouseStaffMetrics,
   WarehouseStaffPanel,
@@ -24,7 +23,6 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
 
   return (
     <>
-      <WarehouseStaffFacilityBanner />
       <WarehouseStaffTitle
         eyebrow="HOME"
         title={isRealMode ? 'Welcome, ' + (profile.displayName || username) : `Good morning, ${profile.firstName}!`}

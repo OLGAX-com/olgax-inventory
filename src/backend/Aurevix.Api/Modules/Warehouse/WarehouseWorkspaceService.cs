@@ -435,6 +435,123 @@ public sealed class WarehouseWorkspaceService(
         return ToStockDto(item, item.Zone);
     }
 
+    public async Task<WarehouseStockItemDto> AddScannedProductAsync(
+        CreateScannedStockItemRequest request, string actorUsername, CancellationToken ct)
+    {
+        var sku = request.Sku.Trim().ToUpperInvariant();
+        var barcode = request.Barcode.Trim();
+        var name = request.Name.Trim();
+
+        if (string.IsNullOrWhiteSpace(sku))
+            throw new WarehouseValidationException(nameof(request.Sku), "SKU is required.");
+        if (string.IsNullOrWhiteSpace(barcode))
+            throw new WarehouseValidationException(nameof(request.Barcode), "Barcode is required.");
+        if (string.IsNullOrWhiteSpace(name))
+            throw new WarehouseValidationException(nameof(request.Name), "Product name is required.");
+
+        if (await db.WarehouseStockItems.AnyAsync(
+                i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == sku, ct))
+        {
+            throw new WarehouseConflictException($"SKU '{sku}' already exists in warehouse inventory.");
+        }
+
+        if (await db.WarehouseStockItems.AnyAsync(
+                i => i.WarehouseCode == DefaultWarehouseCode && i.Barcode == barcode, ct))
+        {
+            throw new WarehouseConflictException($"Barcode '{barcode}' is already assigned to an existing inventory item.");
+        }
+
+        var normZone = NormalizeZoneLookup(request.ZoneCode);
+        var zone = await db.WarehouseZones
+            .SingleOrDefaultAsync(z => z.WarehouseCode == DefaultWarehouseCode && z.NormalizedCode == normZone, ct);
+        if (zone is null)
+        {
+            var baseline = CreateBaselineZones().SingleOrDefault(z => z.NormalizedCode == normZone);
+            if (baseline is null)
+                throw new WarehouseValidationException(nameof(request.ZoneCode), $"Storage zone '{request.ZoneCode}' does not exist.");
+            db.WarehouseZones.Add(baseline);
+            zone = baseline;
+        }
+
+        WarehouseShelfLocation? shelf = null;
+        if (!string.IsNullOrWhiteSpace(request.LocationCode))
+        {
+            var locTrim = request.LocationCode.Trim();
+            var locUpper = locTrim.ToUpperInvariant();
+            shelf = await db.WarehouseShelfLocations.SingleOrDefaultAsync(
+                s => s.WarehouseCode == DefaultWarehouseCode && s.ZoneId == zone.Id &&
+                     (s.NormalizedLocationCode == locUpper || s.Bin == locTrim), ct);
+            if (shelf is null)
+                throw new WarehouseValidationException(nameof(request.LocationCode), $"Storage location '{locTrim}' was not found in {zone.Name}.");
+            if (shelf.Status == "Unavailable / Maintenance")
+                throw new WarehouseValidationException(nameof(request.LocationCode), "This shelf location is unavailable.");
+            if (request.StockQty > 0)
+            {
+                shelf.Status = "Occupied";
+                shelf.Version++;
+            }
+        }
+
+        DateOnly? parsedExpiry = null;
+        if (!string.IsNullOrWhiteSpace(request.ExpiryDate))
+        {
+            if (!DateOnly.TryParse(request.ExpiryDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var expiry))
+                throw new WarehouseValidationException(nameof(request.ExpiryDate), "Enter a valid expiry date (YYYY-MM-DD).");
+            parsedExpiry = expiry;
+        }
+
+        var batch = string.IsNullOrWhiteSpace(request.BatchNumber)
+            ? $"SCN-{DateTime.UtcNow:yyyyMMdd}"
+            : request.BatchNumber.Trim();
+        var category = string.IsNullOrWhiteSpace(request.Category) ? zone.Category : request.Category.Trim();
+        var supplier = string.IsNullOrWhiteSpace(request.Supplier) ? "Scanned Inbound" : request.Supplier.Trim();
+        var rack = shelf?.Rack ?? "Receiving";
+        var bin = shelf?.Bin ?? "Staging";
+        var staffStatus = shelf is not null && request.StockQty > 0 ? "Stored" : "Awaiting Putaway";
+
+        var item = new WarehouseStockItem
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Sku = sku,
+            NormalizedSku = sku,
+            Barcode = barcode,
+            Name = name,
+            Category = category,
+            Supplier = supplier,
+            ZoneId = zone.Id,
+            ShelfLocationId = shelf?.Id,
+            Rack = rack,
+            Bin = bin,
+            StockQty = request.StockQty,
+            ReorderLevel = request.ReorderLevel,
+            BatchNumber = batch,
+            ExpiryDate = parsedExpiry,
+            UnitPriceLkr = request.UnitPriceLkr,
+            IsQuarantined = false,
+            StaffStorageStatus = staffStatus,
+            UpdatedAtUtc = DateTimeOffset.UtcNow,
+            Version = 1,
+        };
+
+        db.WarehouseStockItems.Add(item);
+        db.WarehouseAuditLogs.Add(new WarehouseAuditLog
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Type = "Scan Add",
+            Reference = item.Sku,
+            Detail = $"Scanned barcode {item.Barcode} and added {item.Name} ({item.StockQty} units) to inventory.",
+            Actor = actorUsername,
+            Location = $"{zone.Code} · {item.Bin}",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        });
+
+        await db.SaveChangesAsync(ct);
+
+        return ToStockDto(item, zone);
+    }
+
     public async Task<WarehouseOverviewDto> InitializeZoneCatalogAsync(
         string actorUsername, CancellationToken ct)
     {

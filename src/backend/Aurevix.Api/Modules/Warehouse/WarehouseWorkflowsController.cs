@@ -118,9 +118,21 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     public async Task<IActionResult> CompleteFulfillment(string taskCode, CancellationToken ct) =>
         await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete", null, null, null, CurrentUsername(), ct, CurrentRole));
 
+    [HttpPost("relocations")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<RelocationTaskDto>> CreateRelocationTask(
+        [FromBody] CreateRelocationTaskInput input, CancellationToken ct) =>
+        Created("/api/warehouse/relocations", await service.CreateRelocationTaskAsync(input, CurrentUsername(), ct));
+
     [HttpPost("relocations/{taskCode}/confirm")]
     public async Task<IActionResult> ConfirmRelocation(string taskCode, CancellationToken ct) =>
         await RunAction(() => service.ConfirmRelocationAsync(taskCode, CurrentUsername(), ct, CurrentRole));
+
+    [HttpPost("staff-tasks")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<StaffTaskDto>> CreateStaffTask(
+        [FromBody] CreateStaffTaskInput input, CancellationToken ct) =>
+        Created("/api/warehouse/staff-tasks", await service.CreateStaffTaskAsync(input, CurrentUsername(), ct));
 
     [HttpPost("staff-tasks/{taskCode}/toggle")]
     public async Task<IActionResult> ToggleStaffTask(string taskCode, CancellationToken ct) =>
@@ -158,13 +170,19 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> AddExceptionNote(
         string code, [FromBody] ExceptionTextInput input, CancellationToken ct) =>
-        await RunAction(() => service.AddExceptionNoteAsync(code, input.Text, CurrentUsername(), ct));
+        await RunAction(() => service.AddExceptionNoteAsync(code, input.Text, CurrentUsername(), ct, input.Status, input.ActionRequired));
 
     [HttpPost("exceptions/{code}/resolve")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> ResolveException(
         string code, [FromBody] ExceptionTextInput input, CancellationToken ct) =>
         await RunAction(() => service.ResolveExceptionAsync(code, input.Text, CurrentUsername(), ct));
+
+    [HttpPost("instructions")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<ManagerInstructionDto>> CreateInstruction(
+        [FromBody] CreateManagerInstructionInput input, CancellationToken ct) =>
+        Created("/api/warehouse/instructions", await service.CreateManagerInstructionAsync(input, CurrentUsername(), ct));
 
     [HttpPost("instructions/{code}/acknowledge")]
     public async Task<IActionResult> AcknowledgeInstruction(string code, CancellationToken ct) =>

@@ -411,6 +411,72 @@ public sealed class ExceptionTextInput
 {
     [Required, MaxLength(1000)]
     public string Text { get; set; } = string.Empty;
+
+    [MaxLength(40)]
+    public string? Status { get; set; }
+
+    [MaxLength(300)]
+    public string? ActionRequired { get; set; }
+}
+
+public sealed class CreateStaffTaskInput
+{
+    [Required, MaxLength(160)]
+    public string Title { get; set; } = string.Empty;
+
+    [Required, MaxLength(500)]
+    public string Detail { get; set; } = string.Empty;
+
+    [MaxLength(24)]
+    public string Tone { get; set; } = "blue";
+
+    [MaxLength(64)]
+    public string? ReferenceCode { get; set; }
+}
+
+public sealed class CreateRelocationTaskInput
+{
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Required, MaxLength(80)]
+    public string DestLocationCode { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Qty { get; set; }
+
+    [Required, MaxLength(120)]
+    public string AssignedStaff { get; set; } = string.Empty;
+
+    [MaxLength(160)]
+    public string? Title { get; set; }
+
+    [MaxLength(24)]
+    public string PriorityTone { get; set; } = "blue";
+}
+
+public sealed class CreateManagerInstructionInput
+{
+    [Required, MaxLength(160)]
+    public string Title { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string Product { get; set; } = string.Empty;
+
+    [Required, MaxLength(500)]
+    public string Detail { get; set; } = string.Empty;
+
+    [MaxLength(64)]
+    public string Tag { get; set; } = "Manager Directive";
+
+    [MaxLength(80)]
+    public string ActionLabel { get; set; } = "Acknowledge";
+
+    [MaxLength(24)]
+    public string Tone { get; set; } = "amber";
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
 }
 
 public sealed class SubmitSopEvidenceInput
