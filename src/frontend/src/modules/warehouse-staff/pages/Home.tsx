@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { PortalIcon } from '../../shared/navigation/PortalIcon'
 import {
+  WarehouseStaffFacilityBanner,
   WarehouseStaffTitle,
   WarehouseStaffMetrics,
   WarehouseStaffPanel,
@@ -9,28 +11,37 @@ import { useWarehouseStaff, type WarehouseStaffPage, type WarehouseTask } from '
 import { PickingPanel } from '../components/StaffOperations'
 
 export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }) {
-  const { profile, tasks, activities, toggleTask, isRealMode, realSummary, products, exceptions } = useWarehouseStaff()
+  const { profile, username, tasks, activities, toggleTask, isRealMode, realSummary, products, exceptions } = useWarehouseStaff()
   const [selectedTask, setSelectedTask] = useState<WarehouseTask | null>(null)
 
   const completedCount = tasks.filter((t) => t.status === 'Completed').length
 
+  const scanAction = (
+    <button type="button" className="ws-btn-primary" onClick={() => navigate('scan')}>
+      <PortalIcon name="scan" size={18} /> Scan Product
+    </button>
+  )
+
   return (
     <>
+      <WarehouseStaffFacilityBanner />
       <WarehouseStaffTitle
         eyebrow="HOME"
-      title={isRealMode ? 'Welcome, ' + profile.displayName : `Good morning, ${profile.firstName}!`}
+        title={isRealMode ? 'Welcome, ' + (profile.displayName || username) : `Good morning, ${profile.firstName}!`}
         description="Your warehouse tasks and stock-handling priorities for today."
-      />
+      >
+        {isRealMode ? scanAction : null}
+      </WarehouseStaffTitle>
 
-      <div className="ws-priority-banner">
-        <div>
-          <span className="ws-priority-eyebrow">{isRealMode ? 'WAREHOUSE OPERATIONS' : 'TODAY’S WAREHOUSE PRIORITY'}</span>
-          <strong>{isRealMode ? 'Check your assignments and record stock movements.' : 'Finish inbound scans and put away received stock before the next dispatch.'}</strong>
+      {!isRealMode && (
+        <div className="ws-priority-banner">
+          <div>
+            <span className="ws-priority-eyebrow">TODAY’S WAREHOUSE PRIORITY</span>
+            <strong>Finish inbound scans and put away received stock before the next dispatch.</strong>
+          </div>
+          {scanAction}
         </div>
-        <button className="ws-btn-primary" onClick={() => navigate('scan')}>
-          Scan Products &nbsp; →
-        </button>
-      </div>
+      )}
 
       <WarehouseStaffMetrics
         cards={[
@@ -71,13 +82,9 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
           title={isRealMode ? 'Shift tasks' : 'My warehouse tasks'}
           description={isRealMode ? 'Shared warehouse duties' : 'Assigned work for your current shift'}
           extra={
-            <span
-              className="ws-pill ws-pill--blue"
-              style={{ fontSize: '11px', cursor: 'pointer' }}
-              onClick={() => navigate('scan')}
-            >
+            <button type="button" className="ws-pill ws-pill--blue ws-pending-tasks" onClick={() => navigate('scan')}>
               {tasks.filter((t) => t.status !== 'Completed').length} Pending
-            </span>
+            </button>
           }
         >
           <div className="ws-task-list">
@@ -135,7 +142,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                 className="ws-action-icon-wrap"
                 style={{ background: 'var(--ws-tint)', color: 'var(--ws-primary)' }}
               >
-                ▣
+                <PortalIcon name="scan" />
               </div>
               <div className="ws-action-text">
                 <strong>Scan Product</strong>
@@ -149,7 +156,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                 className="ws-action-icon-wrap"
                 style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
               >
-                !
+                <PortalIcon name="exceptions" />
               </div>
               <div className="ws-action-text">
                 <strong>Report an Exception</strong>
@@ -163,7 +170,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                 className="ws-action-icon-wrap"
                 style={{ background: 'var(--ws-tint)', color: 'var(--ws-primary)' }}
               >
-                📋
+                <PortalIcon name="requests" />
               </div>
               <div className="ws-action-text">
                 <strong>SOP Audits & Checklists</strong>
@@ -177,7 +184,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                 className="ws-action-icon-wrap"
                 style={{ background: 'var(--ws-tint)', color: 'var(--ws-primary)' }}
               >
-                ✓
+                <PortalIcon name="inventory" />
               </div>
               <div className="ws-action-text">
                 <strong>View My Tasks</strong>

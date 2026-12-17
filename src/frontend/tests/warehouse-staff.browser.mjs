@@ -139,7 +139,10 @@ try {
     await retry.click()
   }
   await page.locator('.ws-shell').waitFor()
-  const nav = page.locator('.ws-nav-link')
+  const sidebar = page.getByRole('navigation', { name: 'Warehouse Staff navigation' })
+  const nav = sidebar.locator('.portal-nav-item')
+  assert.equal(await page.locator('.portal-topbar').count(), 1)
+  assert.equal(await page.locator('.portal-sidebar').count(), 1)
   assert.equal(await nav.count(), 9)
   const button = name => page.getByRole('button', { name, exact: true })
   if (real) {
@@ -158,12 +161,18 @@ try {
     await button('Complete packing').click()
     await page.getByText('Awaiting manager dispatch.').waitFor()
     assert.equal(confirmations, 2)
+    const search = page.getByRole('searchbox', { name: 'Global search' })
+    await search.fill(item.barcode)
+    await page.locator('.portal-search-results button').filter({ hasText: item.sku }).click()
+    await sidebar.locator('[aria-current="page"]').filter({ hasText: 'Scan Product' }).waitFor()
+    assert.equal(await page.getByLabel('NEW STOCK BALANCE').inputValue(), String(item.stockQty))
+    assert.equal(await search.inputValue(), '')
   }
-  for (const label of await nav.allTextContents()) {
+  for (const label of await nav.locator('.portal-nav-label').allTextContents()) {
     const endpoint = real && { KPI: 'kpi/dashboard', Settings: 'email-verification/me', Chat: 'conversations' }[label.trim()]
     const ready = endpoint && page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/' + endpoint))
-    await page.locator('.ws-nav').getByRole('button', { name: label.trim(), exact: true }).click()
-    await page.locator('.ws-nav-link.active').filter({ hasText: label.trim() }).waitFor()
+    await sidebar.getByRole('button', { name: label.trim(), exact: true }).click()
+    await sidebar.locator('[aria-current="page"]').filter({ hasText: label.trim() }).waitFor()
     if (ready) assert.ok((await ready).ok(), label + ' did not request live data')
     if (real && label.trim() === 'Scan Product') {
       const query = page.getByPlaceholder('SKU or barcode', { exact: true })
@@ -185,13 +194,18 @@ try {
       await page.getByText('No checklist items recorded.').waitFor()
       await button('Done').click()
     }
+    assert.equal(await page.locator('.ws-facility-banner').count(), label === 'Home' ? 1 : 0)
+    if (label === 'Chat') {
+      await page.locator('.ws-content > .sp-chat-workspace .sp-chat-page').waitFor()
+      assert.equal(await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(), 1)
+    }
     const view = await page.locator('.ws-content').innerText()
     if (real) assert.doesNotMatch(view, /SOP-WH-019|SKU-CL04|SKU-R25|Kapila Gamage|Araliya Agro Mills|Sahiru Sheyan|18 Nov, 16:40|42,860|NaN|undefined|Invalid Date/i, label)
     else assert.match(view, /Demo mode/)
     assert.deepEqual(errors, [], label)
   }
   if (real) {
-    await page.locator('.ws-nav').getByRole('button', { name: 'Settings' }).click()
+    await sidebar.getByRole('button', { name: 'Settings' }).click()
     await page.locator('#sp-email-heading').waitFor()
     assert.equal(await page.locator('input[type=email]').first().isEditable(), false)
     await page.getByRole('button', { name: 'Send Verification Code' }).click()
@@ -218,10 +232,10 @@ try {
     await page.locator('.ws-shell--dark').waitFor()
     await page.getByText('Awaiting manager dispatch.').waitFor()
     assert.ok(calls.includes('/api/auth/warehouse-session'))
-    await button('Open notifications').click()
+    await page.locator('.portal-bell').click()
     await page.getByText('Warehouse notifications are turned off in Settings.').waitFor()
     await button('Close notifications').click()
-    await page.locator('.ws-nav').getByRole('button', { name: 'Settings' }).click()
+    await sidebar.getByRole('button', { name: 'Settings' }).click()
     await page.locator('.sp-email-badge.is-verified').waitFor()
     assert.equal(await toggle.isChecked(), false)
     assert.equal(preferences, 3)

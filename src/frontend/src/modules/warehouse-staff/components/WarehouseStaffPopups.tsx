@@ -37,7 +37,7 @@ export function ManualSkuModal({
           </div>
         </div>
 
-        <div className="ws-notif-divider" style={{ margin: '16px 0' }} />
+        <div className="ws-modal-divider" style={{ margin: '16px 0' }} />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
@@ -224,7 +224,7 @@ export function ZoneFilterModal({
           Filter products and storage bins by warehouse sector.
         </p>
 
-        <div className="ws-notif-divider" />
+        <div className="ws-modal-divider" />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {zones.map((z) => {
@@ -265,173 +265,6 @@ export function ZoneFilterModal({
 
         <button type="button" className="ws-btn-secondary ws-btn-wide" style={{ marginTop: '16px' }} onClick={onClose}>
           Close
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// 4. Start New Private Chat Modal (Figma 647:2569 / 662:2710)
-export function NewChatModal({
-  onClose,
-  onStartChat,
-}: {
-  onClose: () => void
-  onStartChat: (name: string, username: string, role: string) => void
-}) {
-  const directory = [
-    { name: 'Sahiru Sheyan', username: '@sahiru.sheyan', role: 'Warehouse Manager · Colombo' },
-    { name: 'Himath Kaveesha', username: '@himath.kaveesha', role: 'System Admin' },
-    { name: 'Amaya Perera', username: '@amaya.perera', role: 'Assistant Manager · Operations' },
-    { name: 'Araliya Agro Supplier', username: '@supplier.araliya', role: 'Supplier · Ceylon Beverages' },
-    { name: 'Nethmi Fernando', username: '@nethmi.fernando', role: 'Admin' },
-    { name: 'Sandeepa Dilmina', username: '@sandeepa.dilmina', role: 'Branch Manager · Moratuwa' },
-  ]
-
-  const [search, setSearch] = useState('')
-  const filtered = directory.filter(
-    (u) =>
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.username.toLowerCase().includes(search.toLowerCase()) ||
-      u.role.toLowerCase().includes(search.toLowerCase())
-  )
-
-  return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '520px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Start Private Chat">
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-
-        <h2 style={{ fontSize: '22px', margin: '0 0 6px' }}>Start a Private Chat</h2>
-        <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--ws-muted)' }}>
-          Enter a registered AUREVIX username to start a 1-to-1 conversation.
-        </p>
-
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', marginBottom: '14px' }}>
-          USERNAME SEARCH
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="@sahiru.sheyan or manager name"
-            style={{
-              padding: '11px 14px',
-              borderRadius: '8px',
-              border: '1px solid var(--ws-border)',
-              background: 'var(--ws-surface)',
-              color: 'var(--ws-fg)',
-              fontSize: '13px',
-            }}
-          />
-        </label>
-
-        <div className="ws-info-box" style={{ marginBottom: '14px' }}>
-          <span>◈</span>
-          <div>
-            <strong>1-to-1 Direct Messaging</strong>
-            <p>Only users you are authorized to collaborate with will appear in active conversations.</p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
-          {filtered.map((user) => {
-            const initials = user.name
-              .split(' ')
-              .map((w) => w[0])
-              .slice(0, 2)
-              .join('')
-            return (
-              <button
-                key={user.username}
-                type="button"
-                onClick={() => {
-                  onStartChat(user.name, user.username, user.role)
-                  onClose()
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px 14px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--ws-border)',
-                  background: 'var(--ws-soft)',
-                  color: 'var(--ws-fg)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-              >
-                <span className="ws-contact-avatar-pill">{initials}</span>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <strong style={{ fontSize: '13px' }}>{user.name}</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>
-                    {user.username} · {user.role}
-                  </span>
-                </div>
-                <span style={{ color: 'var(--ws-primary)', fontWeight: 600, fontSize: '12px' }}>Start →</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <button type="button" className="ws-btn-secondary ws-btn-wide" style={{ marginTop: '16px' }} onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// 5. Support Information Modal (Figma 1912:4631 / 1912:4654)
-export function SupportInfoModal({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '480px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Support Information">
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
-          <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'var(--ws-tint)', color: 'var(--ws-primary)', display: 'grid', placeItems: 'center', fontSize: '22px' }}>
-            ?
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '20px' }}>Warehouse Support</h2>
-            <p style={{ margin: 0, fontSize: '12px', color: 'var(--ws-muted)' }}>AUREVIX Operations & Technical Helpdesk</p>
-          </div>
-        </div>
-
-        <div className="ws-notif-divider" />
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '12px' }}>
-          <div className="ws-kv-row">
-            <small>WAREHOUSE HELPLINE</small>
-            <strong>+94 11 234 5670 (Ext. 402)</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>EMAIL SUPPORT</small>
-            <strong>support@aurevix.com</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>OPERATING HOURS</small>
-            <strong>24/7 Warehouse Shift Coverage</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>CENTRAL WAREHOUSE ID</small>
-            <strong>WH_001 · Baseline Logistics Hub</strong>
-          </div>
-        </div>
-
-        <div className="ws-info-box" style={{ marginTop: '16px' }}>
-          <span>ℹ</span>
-          <div>
-            <strong>Standard Operating Procedures</strong>
-            <p>For urgent chemical spills, dairy spoilage or freezer failures, immediately inform the Warehouse Manager via private chat or telephone.</p>
-          </div>
-        </div>
-
-        <button type="button" className="ws-btn-primary ws-btn-wide" style={{ marginTop: '18px' }} onClick={onClose}>
-          Close Helpdesk
         </button>
       </div>
     </div>

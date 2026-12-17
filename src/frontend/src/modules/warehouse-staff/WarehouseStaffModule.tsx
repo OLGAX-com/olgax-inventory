@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import type { Session } from '../../services/auth'
-import { usePersistedTheme } from '../shared'
+import { usePersistedTheme, SharedPrivateChatPage } from '../shared'
 import { WarehouseStaffProvider } from './data/warehouseStaffDemo'
 import { useWarehouseStaff, type WarehouseStaffPage } from './data/warehouseStaffStore'
 import { WarehouseStaffRealProvider } from './data/WarehouseStaffRealProvider'
-import { ChatPage as WarehouseChat } from '../warehouse/pages/ChatPage'
-import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
+import { WarehouseStaffSidebar, WarehouseStaffHeader } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
 import { Sop } from './pages/Sop'
@@ -42,7 +41,7 @@ export function WarehouseStaffModule(props: Props) {
   return session.mode === 'real'
     ? <WarehouseStaffRealProvider key={session.expiresAtUtc} session={session} onThemeSync={onThemeChange}
         onExpired={onExpired} onLogout={onLogout} onPasswordChanged={onPasswordChanged}>
-        <StaffShell {...shell} />
+        <WarehouseStaffShell {...shell} />
       </WarehouseStaffRealProvider>
     : <DemoShell {...shell} />
 }
@@ -51,11 +50,13 @@ function DemoShell(props: ShellProps) {
   const username = props.session.user.username
   const { theme, changeTheme } = usePersistedTheme('aurevix-warehouse-staff-v1-' + username + '-theme', props.theme, props.onThemeChange)
   return <WarehouseStaffProvider username={username}>
-    <StaffShell {...props} theme={theme} onThemeChange={changeTheme} />
+    <WarehouseStaffShell {...props} theme={theme} onThemeChange={changeTheme} />
   </WarehouseStaffProvider>
 }
 
-function StaffShell({ session, theme: staffTheme, onThemeChange: changeTheme, onLogout, onExpired, currentPage, setCurrentPage }: ShellProps) {
+export function WarehouseStaffShell({
+  session, theme: staffTheme, onThemeChange: changeTheme, onLogout, onExpired, currentPage, setCurrentPage,
+}: ShellProps) {
   const { isRealMode, updatePreferences } = useWarehouseStaff()
   function changeThemeFromHeader(themePreference: 'light' | 'dark') {
     if (isRealMode) void updatePreferences({ themePreference }).catch(() => {}) // Provider displays the failure.
@@ -63,20 +64,22 @@ function StaffShell({ session, theme: staffTheme, onThemeChange: changeTheme, on
   }
   const [lookup, setLookup] = useState({ sku: '', sequence: 0 })
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const demoLabel = !isRealMode && <div className="ws-demo-label">Demo mode · Simulated warehouse activity</div>
 
   function navigate(page: WarehouseStaffPage) {
     setLookup({ sku: '', sequence: 0 })
+    setMobileDrawerOpen(false)
     setCurrentPage(page)
   }
 
   return (
-    <div className={`ws-shell ws-shell--${staffTheme}`}>
+    <div className={`portal-chrome portal-chrome--${staffTheme} ws-shell ws-shell--${staffTheme}`}>
       <WarehouseStaffSidebar
         page={currentPage}
         setPage={navigate}
         onLogout={onLogout}
         mobileOpen={mobileDrawerOpen}
-        setMobileOpen={setMobileDrawerOpen}
+        onMobileClose={() => setMobileDrawerOpen(false)}
       />
 
       <div className="ws-workspace">
@@ -90,12 +93,12 @@ function StaffShell({ session, theme: staffTheme, onThemeChange: changeTheme, on
             setCurrentPage('scan')
           }}
           onNavigate={navigate}
+          mobileOpen={mobileDrawerOpen}
           onMenu={() => setMobileDrawerOpen(true)}
         />
 
         <main className="ws-content">
-          {!isRealMode && <div className="ws-demo-label">Demo mode · Simulated warehouse activity</div>}
-          <WarehouseStaffFacilityBanner />
+          {currentPage !== 'chat' && demoLabel}
           {currentPage === 'home' && <Home navigate={navigate} />}
           {currentPage === 'scan' && <Scan key={lookup.sequence} initialSku={lookup.sku} />}
           {currentPage === 'sop' && <Sop onNavigate={navigate} />}
@@ -105,7 +108,11 @@ function StaffShell({ session, theme: staffTheme, onThemeChange: changeTheme, on
           {currentPage === 'profile' && <Profile />}
           {currentPage === 'settings' && <Settings theme={staffTheme} onThemeChange={changeTheme} />}
           {currentPage === 'chat' && (session.mode === 'real'
-            ? <WarehouseChat session={session} onExpired={onExpired} /> : <Chat />)}
+            ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onExpired ?? onLogout} />
+            : <div className="sp-chat-workspace">
+                {demoLabel}
+                <Chat />
+              </div>)}
         </main>
       </div>
     </div>
