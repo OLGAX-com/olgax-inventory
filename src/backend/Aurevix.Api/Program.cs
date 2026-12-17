@@ -230,6 +230,7 @@ public partial class Program
         builder.Services.AddScoped<WarehouseLiveKpiService>();
         builder.Services.AddScoped<SupplierDirectory>();
         builder.Services.AddScoped<SupplierPortalService>();
+        builder.Services.AddScoped<SupplierOfferService>();
         builder.Services.AddScoped<PurchaseOrderService>();
         builder.Services.AddScoped<PurchasingWarehouseReceiptService>();
         builder.Services.AddScoped<PurchasingQuotationService>();

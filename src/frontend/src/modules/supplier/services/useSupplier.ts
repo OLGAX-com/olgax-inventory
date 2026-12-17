@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealSession } from '../../../services/auth'
-import type { Portal, Workspace } from '../types/portal'
+import type { Portal, SupplierOffer, SupplierOfferProduct, SupplierOfferRevision, Workspace } from '../types/portal'
 import { SessionEnded, supplierApi } from './supplierApi'
 
 export function useSupplier(
@@ -13,6 +13,12 @@ export function useSupplier(
   const [data, setData] = useState<Workspace | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [offerProducts, setOfferProducts] = useState<SupplierOfferProduct[]>([])
+  const [offers, setOffers] = useState<SupplierOffer[]>([])
+  const [offersLoading, setOffersLoading] = useState(true)
+  const [offersError, setOffersError] = useState('')
+  const offerPending = useRef(false)
+  const offersSequence = useRef(0)
   const pending = useRef(false)
   const sequence = useRef(0)
   const failure = useCallback(
@@ -42,11 +48,27 @@ export function useSupplier(
     },
     [api, failure],
   )
+  const reloadOffers = useCallback(async () => {
+    const token = ++offersSequence.current
+    setOffersLoading(true)
+    setOffersError('')
+    try {
+      const [products, allOffers] = await Promise.all([api.loadOfferProducts(), api.loadAllOffers()])
+      if (offersSequence.current !== token) return
+      setOfferProducts(products)
+      setOffers(allOffers)
+    } catch (reason) {
+      if (offersSequence.current !== token) return
+      if (reason instanceof SessionEnded) onExpired()
+      else setOffersError(reason instanceof Error ? reason.message : 'Supplier offers could not be loaded. Please retry.')
+    } finally { if (offersSequence.current === token) setOffersLoading(false) }
+  }, [api, onExpired])
   useEffect(() => {
     const ctrl = new AbortController()
     queueMicrotask(() => {
       if (!ctrl.signal.aborted) void reload(ctrl.signal)
     })
+    void reloadOffers()
     const refresh = () => {
       if (!document.hidden && !pending.current) void reload(ctrl.signal)
     }
@@ -57,7 +79,37 @@ export function useSupplier(
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [reload])
+  }, [reload, reloadOffers])
+
+  const saveOffer = async (input: { productSkuId: string; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null }, offer?: SupplierOffer) => {
+    if (offerPending.current) return false
+    offerPending.current = true
+    setOffersError('')
+    try {
+      await api.saveOffer(input, offer)
+      await reloadOffers()
+      return true
+    } catch (reason) {
+      if (reason instanceof SessionEnded) onExpired()
+      else setOffersError(reason instanceof Error ? reason.message : 'Offer could not be saved. Please retry.')
+      return false
+    } finally { offerPending.current = false }
+  }
+  const withdrawOffer = async (offer: SupplierOffer) => {
+    if (offerPending.current) return false
+    offerPending.current = true
+    setOffersError('')
+    try {
+      await api.withdrawOffer(offer)
+      await reloadOffers()
+      return true
+    } catch (reason) {
+      if (reason instanceof SessionEnded) onExpired()
+      else setOffersError(reason instanceof Error ? reason.message : 'Offer could not be withdrawn. Please retry.')
+      return false
+    } finally { offerPending.current = false }
+  }
+  const offerHistory = async (id: string): Promise<SupplierOfferRevision[]> => api.offerHistory(id)
 
   const save = async (path: string, body: object) => {
     if (pending.current) return false
@@ -97,6 +149,14 @@ export function useSupplier(
         throw reason
       }
     },
+    offerProducts,
+    offers,
+    offersLoading,
+    offersError,
+    reloadOffers: () => void reloadOffers(),
+    saveOffer,
+    withdrawOffer,
+    offerHistory,
   }
   return { portal, error, reload: () => void reload() }
 }

@@ -1,5 +1,5 @@
 import type { RealSession } from '../../../services/auth'
-import type { Workspace } from '../types/portal'
+import type { SupplierOffer, SupplierOfferPage, SupplierOfferProduct, SupplierOfferRevision, Workspace } from '../types/portal'
 
 export function supplierApi(session: RealSession, buyer = false) {
   if (
@@ -10,9 +10,9 @@ export function supplierApi(session: RealSession, buyer = false) {
   )
     throw new Error('Invalid portal session.')
   const base = buyer ? '/api/purchasing/supplier-portal' : '/api/supplier'
-  async function request(path: string, body?: object, signal?: AbortSignal) {
+  async function request(path: string, body?: object, signal?: AbortSignal, method?: string) {
     const response = await fetch(path, {
-      method: body ? (path.endsWith('/profile') ? 'PUT' : 'POST') : 'GET',
+      method: method ?? (body ? (path.endsWith('/profile') ? 'PUT' : 'POST') : 'GET'),
       headers: {
         Authorization: 'Bearer ' + session.accessToken,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -47,6 +47,30 @@ export function supplierApi(session: RealSession, buyer = false) {
       return data
     },
     save: (path: string, body: object) => request(base + '/' + path, body),
+    loadOfferProducts: async (): Promise<SupplierOfferProduct[]> => (await (await request('/api/supplier/offers/products')).json()),
+    loadOffers: async (page = 1, pageSize = 100): Promise<SupplierOfferPage> =>
+      (await (await request(`/api/supplier/offers?page=${page}&pageSize=${pageSize}`)).json()),
+    loadAllOffers: async (): Promise<SupplierOffer[]> => {
+      const first = await (await request('/api/supplier/offers?page=1&pageSize=100')).json() as SupplierOfferPage
+      const pageCount = Math.ceil(first.total / first.pageSize)
+      const remaining = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, async (_, index) => {
+        const page = index + 2
+        return await (await request(`/api/supplier/offers?page=${page}&pageSize=${first.pageSize}`)).json() as SupplierOfferPage
+      }))
+      const seen = new Set<string>()
+      return [...first.items, ...remaining.flatMap(result => result.items)].filter(offer => {
+        if (seen.has(offer.id)) return false
+        seen.add(offer.id)
+        return true
+      })
+    },
+    saveOffer: async (input: { productSkuId: string; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null }, offer?: SupplierOffer): Promise<SupplierOffer> =>
+      (await (await request(offer ? `/api/supplier/offers/${encodeURIComponent(offer.id)}` : '/api/supplier/offers',
+        offer ? { ...input, version: offer.version } : input, undefined, offer ? 'PUT' : 'POST')).json()),
+    withdrawOffer: async (offer: SupplierOffer): Promise<SupplierOffer> =>
+      (await (await request(`/api/supplier/offers/${encodeURIComponent(offer.id)}/withdraw`, { version: offer.version })).json()),
+    offerHistory: async (id: string): Promise<SupplierOfferRevision[]> =>
+      (await (await request(`/api/supplier/offers/${encodeURIComponent(id)}/history`)).json()),
     password: (currentPassword: string, newPassword: string) =>
       request('/api/auth/change-password', { currentPassword, newPassword }),
   }

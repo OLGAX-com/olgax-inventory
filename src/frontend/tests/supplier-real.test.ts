@@ -62,6 +62,30 @@ test('A failed request, invalid identity or incomplete setup never yields sample
   await assert.rejects(client.load(), /offline/)
 })
 
+test('Supplier offers use authenticated real endpoints and omit a client-supplied owner', async (t) => {
+  const calls: { url: string; method: string; body?: string }[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    calls.push({ url: String(url), method: options.method ?? 'GET', body: options.body?.toString() })
+    assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer test-only')
+    const payload = String(url).endsWith('/api/supplier/offers/products')
+      ? [{ productSkuId: 'sku-1', sku: 'SKU-1', productName: 'Test product', unitId: 'unit-1', unitCode: 'EA', unitName: 'Each' }]
+      : String(url) === '/api/supplier/offers?page=1&pageSize=100'
+        ? { items: [], page: 1, pageSize: 100, total: 0 }
+        : { id: 'offer-1', version: 1 }
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  const api = supplierApi(session)
+  assert.equal((await api.loadOfferProducts())[0].productSkuId, 'sku-1')
+  assert.equal((await api.loadOffers()).total, 0)
+  await api.saveOffer({ productSkuId: 'sku-1', unitPrice: 12.5, availableQuantity: null, validUntilUtc: null })
+  assert.deepEqual(calls.map(call => [call.url, call.method]), [
+    ['/api/supplier/offers/products', 'GET'],
+    ['/api/supplier/offers?page=1&pageSize=100', 'GET'],
+    ['/api/supplier/offers', 'POST'],
+  ])
+  assert.equal(JSON.parse(calls[2].body!).supplierId, undefined)
+})
+
 test('Dashboard counts come from private records and filtering never changes totals', () => {
   const empty = dashboard(workspace, '')
   assert.equal(empty.open, 0)

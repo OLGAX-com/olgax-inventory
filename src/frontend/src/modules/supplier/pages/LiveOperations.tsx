@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   I,
   Tag,
@@ -15,7 +15,8 @@ import {
   Note,
 } from './SupplierRemainingPages'
 import type { Offer, Portal, PortalOrder, Proposal } from '../types/portal'
-import { dateLabel, amount, product, stage, match, quantity } from '../services/presentation'
+import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers } from '../services/presentation'
+import { formatLocalDateTime, preserveUnchangedDateTimeUtc, utcToLocalDateTimeInput } from '../../../utils/dateTime'
 
 type Props = { portal: Portal; search: string }
 const blank: Offer = {
@@ -71,6 +72,7 @@ export function OfferDetails({ offer }: { offer: Offer }) {
   )
 }
 export function LiveProposals({ portal, search }: Props) {
+  const [section, setSection] = useState<'proposals' | 'offers'>('proposals')
   const { profile, proposals, contacts } = portal.data
   const [editing, setEditing] = useState<Proposal>()
   const [f, setF] = useState<Offer>(blank)
@@ -111,8 +113,10 @@ export function LiveProposals({ portal, search }: Props) {
   const beginReview = () => setReview(true)
   const rows = proposals.filter((p) => match(search, ref(p), p.details.name, p.details.sku, p.status))
   const total = (status: string) => count(proposals.filter((p) => p.status === status).length)
+  if (section === 'offers') return <LiveSupplierOffers portal={portal} search={search} onSectionChange={setSection}/>
   return (
     <div className="srm-page srm-proposals">
+      <SupplierSectionTabs selected={section} onChange={setSection}/>
       <div className="srm-floating-badge">{profile.company || profile.name}</div>
       <Banner
         icon="idea"
@@ -366,6 +370,69 @@ export function LiveProposals({ portal, search }: Props) {
       )}
     </div>
   )
+}
+
+function SupplierSectionTabs({selected,onChange}:{selected:'proposals'|'offers';onChange:(value:'proposals'|'offers')=>void}) {
+  return <nav className="srm-offer-tabs" aria-label="Supplier catalog and proposals">
+    <button type="button" aria-current={selected==='proposals'?'page':undefined} className={selected==='proposals'?'selected':''} onClick={()=>onChange('proposals')}>Product Proposals</button>
+    <button type="button" aria-current={selected==='offers'?'page':undefined} className={selected==='offers'?'selected':''} onClick={()=>onChange('offers')}>My Product Offers</button>
+  </nav>
+}
+
+function LiveSupplierOffers({portal,search,onSectionChange}:{portal:Portal;search:string;onSectionChange:(value:'proposals'|'offers')=>void}) {
+  const [skuId,setSkuId]=useState(''),[priceValue,setPriceValue]=useState(''),[available,setAvailable]=useState(''),[validUntil,setValidUntil]=useState('')
+  const [originalValidUntil,setOriginalValidUntil]=useState(''),[offerSearch,setOfferSearch]=useState(''),[offerPage,setOfferPage]=useState(1)
+  const [editing,setEditing]=useState<import('../types/portal').SupplierOffer>(),[historyFor,setHistoryFor]=useState<import('../types/portal').SupplierOffer>(),[history,setHistory]=useState<import('../types/portal').SupplierOfferRevision[]|null>(null)
+  const [historyError,setHistoryError]=useState(''),[notice,setNotice]=useState(''),[formError,setFormError]=useState(''),[status,setStatus]=useState<'All'|'Active'|'Withdrawn'|'Expired'>('All'),[saving,setSaving]=useState(false),[withdraw,setWithdraw]=useState<import('../types/portal').SupplierOffer>()
+  useEffect(()=>{setOfferPage(1)},[search])
+  const rows=filterSupplierOffers(portal.offers,offerSearch,status).filter(o=>match(search,o.sku,o.productName,o.status,o.supplierName))
+  const pageSize=25,totalPages=Math.max(1,Math.ceil(rows.length/pageSize)),currentPage=Math.min(offerPage,totalPages)
+  const visibleRows=rows.slice((currentPage-1)*pageSize,currentPage*pageSize)
+  const reset=()=>{setSkuId('');setPriceValue('');setAvailable('');setValidUntil('');setOriginalValidUntil('');setEditing(undefined);setFormError('')}
+  const start=(offer?:import('../types/portal').SupplierOffer)=>{const localExpiry=utcToLocalDateTimeInput(offer?.validUntilUtc??null);setEditing(offer);setSkuId(offer?.productSkuId??'');setPriceValue(offer?String(offer.unitPrice):'');setAvailable(offer?.availableQuantity==null?'':String(offer.availableQuantity));setValidUntil(localExpiry);setOriginalValidUntil(localExpiry);setFormError('')}
+  const save=async(e:FormEvent)=>{e.preventDefault();setFormError('');const priceNumber=Number(priceValue),availableNumber=available===''?null:Number(available)
+    if(!skuId||!Number.isFinite(priceNumber)||priceNumber<=0||!/^\d+(\.\d{1,2})?$/.test(priceValue)||availableNumber!==null&&(!Number.isFinite(availableNumber)||availableNumber<0||!/^\d+(\.\d{1,3})?$/.test(available))){setFormError('Enter an active SKU, a positive LKR price (up to 2 decimals), and optional nonnegative availability (up to 3 decimals).');return}
+    setSaving(true);const validUntilUtc=preserveUnchangedDateTimeUtc(editing?.validUntilUtc??null,originalValidUntil,validUntil);const ok=await portal.saveOffer({productSkuId:skuId,unitPrice:priceNumber,availableQuantity:availableNumber,validUntilUtc},editing);setSaving(false)
+    if(ok){setNotice(editing?'Offer updated.':'Offer published.');reset()}else setFormError(portal.offersError||'Offer could not be saved.')
+  }
+  const openHistory=async(offer:import('../types/portal').SupplierOffer)=>{setHistoryFor(offer);setHistory(null);setHistoryError('');try{setHistory(await portal.offerHistory(offer.id))}catch(e){setHistoryError(e instanceof Error?e.message:'History could not be loaded.')}}
+  const confirmWithdraw=async()=>{if(!withdraw)return;setSaving(true);const ok=await portal.withdrawOffer(withdraw);setSaving(false);setWithdraw(undefined);if(ok)setNotice('Offer withdrawn.')}
+  return <div className="srm-page srm-proposals srm-supplier-offers">
+    <SupplierSectionTabs selected="offers" onChange={onSectionChange}/>
+    <div className="srm-floating-badge">{portal.data.profile.company||portal.data.profile.name}</div>
+    <Banner icon="box" title="Publish your price and available supply for an existing AUREVIX product SKU." subtitle="Availability is supplier-reported capacity. It does not change warehouse or branch inventory."/>
+    {notice&&<Note>{notice}</Note>}{portal.offersError&&<div role="alert"><p>{portal.offersError}</p><button type="button" onClick={portal.reloadOffers}>Retry offers</button></div>}
+    <Panel title={editing?'Edit product offer':'Publish a product offer'} subtitle="Only active Admin product SKUs are selectable. Supplier offers use LKR.">
+      <form onSubmit={save}>
+        <div className="srm-field-grid">
+          <label className="srm-field"><span>PRODUCT SKU *</span><select required value={skuId} disabled={Boolean(editing)} onChange={e=>setSkuId(e.target.value)}><option value="">Select an active product SKU</option>{portal.offerProducts.map(p=><option key={p.productSkuId} value={p.productSkuId}>{p.sku} · {p.productName} ({p.unitName})</option>)}</select></label>
+          <label className="srm-field"><span>UNIT PRICE (LKR) *</span><input type="number" min="0.01" step="0.01" required value={priceValue} onChange={e=>setPriceValue(e.target.value)}/></label>
+          <label className="srm-field"><span>AVAILABLE QUANTITY</span><input type="number" min="0" step="0.001" value={available} placeholder="Leave blank if unknown" onChange={e=>setAvailable(e.target.value)}/></label>
+          <label className="srm-field"><span>OFFER EXPIRY (YOUR LOCAL TIME)</span><input type="datetime-local" value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label>
+        </div>
+        <p className="srm-field-hint">Availability is not warehouse stock. Existing purchase-order prices remain unchanged when this offer is updated.</p>
+        {formError&&<p role="alert">{formError}</p>}
+        <div className="srm-form-actions"><button className="srm-btn-primary" type="submit" disabled={saving||portal.offersLoading}>{saving?'Saving…':editing?'Save offer':'Publish offer'}</button>{editing&&<button className="srm-btn-soft" type="button" disabled={saving} onClick={reset}>Cancel</button>}</div>
+      </form>
+    </Panel>
+    <Panel title="My Product Offers" subtitle="Review current, expired and withdrawn offers and their immutable revision history.">
+      <div className="srm-offer-list-filters">
+        <label className="srm-field"><span>SEARCH PRODUCT OR SKU</span><input type="search" value={offerSearch} onChange={e=>{setOfferSearch(e.target.value);setOfferPage(1)}} placeholder="Product name or canonical SKU"/></label>
+        <label className="srm-field"><span>OFFER STATUS</span><select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setOfferPage(1)}}><option>All</option><option>Active</option><option>Expired</option><option>Withdrawn</option></select></label>
+      </div>
+      {portal.offersLoading&&<p role="status">Loading product offers…</p>}
+      {!portal.offersLoading&&!rows.length&&<p className="sp-live-empty" role="status">No product offers match this filter.</p>}
+      {rows.length>0&&<><p className="srm-offer-page-info" role="status">Showing {(currentPage-1)*pageSize+1}–{Math.min(currentPage*pageSize,rows.length)} of {rows.length} offers</p><Table className="srm-table-offers" columns={['SKU / PRODUCT','UNIT PRICE','AVAILABLE QUANTITY','VALID UNTIL','STATUS','ACTIONS']}>
+        {visibleRows.map(o=><Entry key={o.id} items={[<Cell primary={`${o.sku} · ${o.productName}`} secondary={o.unitName}/>,`${o.currencyCode} ${o.unitPrice.toFixed(2)}`,o.availableQuantity==null?'Not stated':`${o.availableQuantity} ${o.unitCode}`,o.validUntilUtc?formatLocalDateTime(o.validUntilUtc):'No expiry',<Tag tone={o.status==='Withdrawn'?'red':o.isExpired?'orange':'green'}>{o.status==='Withdrawn'?'Withdrawn':o.isExpired?'Expired':'Active'}</Tag>,<div className="srm-offer-actions"><Action onClick={()=>start(o)}>Edit</Action><Action onClick={()=>void openHistory(o)}>History</Action>{o.status==='Active'&&<Action onClick={()=>setWithdraw(o)}>Withdraw</Action>}</div>]}/>)}
+      </Table><nav className="srm-offer-pagination" aria-label="Product offer pages"><button type="button" className="srm-btn-soft" disabled={currentPage<=1} onClick={()=>setOfferPage(currentPage-1)}>Previous</button><span>Page {currentPage} of {totalPages}</span><button type="button" className="srm-btn-soft" disabled={currentPage>=totalPages} onClick={()=>setOfferPage(currentPage+1)}>Next</button></nav></>}
+    </Panel>
+    {historyFor&&<Modal size="wide" onClose={()=>{setHistoryFor(undefined);setHistory(null)}}><MT eyebrow="SUPPLIER OFFER HISTORY" title={`${historyFor.sku} · ${historyFor.productName}`} subtitle="Each revision records the supplier-submitted price and availability."/>
+      {historyError&&<div role="alert"><p>{historyError}</p><button type="button" onClick={()=>void openHistory(historyFor)}>Retry history</button></div>}{history===null&&!historyError&&<p role="status">Loading offer history…</p>}
+      {history?.map(h=><div className="srm-offer-history" key={h.revision}><strong>Revision {h.revision} · {h.status}</strong><p>{h.currencyCode} {h.unitPrice.toFixed(2)} per {h.unitName} · Availability: {h.availableQuantity??'Not stated'} · Expiry: {h.validUntilUtc?formatLocalDateTime(h.validUntilUtc):'None'}</p><small>{h.actorName} · {formatLocalDateTime(h.changedAtUtc)}</small></div>)}
+      <ModalButtons main="Close" onMain={()=>{setHistoryFor(undefined);setHistory(null)}}/>
+    </Modal>}
+    {withdraw&&<Modal size="small" onClose={()=>setWithdraw(undefined)}><MT eyebrow="WITHDRAW OFFER" title="Withdraw this product offer?" subtitle={`${withdraw.sku} · ${withdraw.productName}`}/><Note>Purchasing will no longer see this offer in the active comparison feed. Its revision history is retained.</Note><ModalButtons main={saving?'Withdrawing…':'Confirm withdrawal'} alt="Cancel" onMain={()=>void confirmWithdraw()} onAlt={()=>setWithdraw(undefined)}/></Modal>}
+  </div>
 }
 
 export function LiveHistory({ portal, search }: Props) {

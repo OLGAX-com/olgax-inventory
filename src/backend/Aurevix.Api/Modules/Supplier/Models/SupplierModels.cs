@@ -85,6 +85,7 @@ internal static class SupplierModel
 {
     public static void Configure(ModelBuilder model)
     {
+        ConfigureOffers(model);
         model.Entity<SupplierProfile>().HasOne<ApplicationUser>().WithOne().HasForeignKey<SupplierProfile>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         var order = model.Entity<SupplierOrder>();
         order.HasOne<PurchaseOrder>().WithOne().HasForeignKey<SupplierOrder>(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
@@ -102,5 +103,43 @@ internal static class SupplierModel
             model.Entity(type).HasOne(typeof(ApplicationUser)).WithMany().HasForeignKey("BuyerId").OnDelete(DeleteBehavior.Restrict);
         }
         model.Entity<SupplierEvent>().HasIndex(x => new { x.SupplierId, x.At });
+    }
+
+    private static void ConfigureOffers(ModelBuilder model)
+    {
+        var offer = model.Entity<SupplierOffer>();
+        offer.HasKey(x => x.Id);
+        offer.Property(x => x.SupplierId).HasMaxLength(128).IsRequired();
+        offer.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
+        offer.Property(x => x.UnitPrice).HasPrecision(14, 2);
+        offer.Property(x => x.AvailableQuantity).HasPrecision(16, 3);
+        offer.Property(x => x.Status).HasMaxLength(16).IsRequired();
+        offer.Property(x => x.Version).IsConcurrencyToken();
+        offer.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_SupplierOffers_UnitPrice_Positive", "\"UnitPrice\" > 0");
+            table.HasCheckConstraint("CK_SupplierOffers_AvailableQuantity_NonNegative", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+            table.HasCheckConstraint("CK_SupplierOffers_Version_Positive", "\"Version\" > 0");
+            table.HasCheckConstraint("CK_SupplierOffers_Currency_LKR", "\"CurrencyCode\" = 'LKR'");
+            table.HasCheckConstraint("CK_SupplierOffers_Status", "\"Status\" IN ('Active', 'Withdrawn')");
+        });
+        offer.HasIndex(x => new { x.SupplierId, x.ProductSkuId }).IsUnique();
+        offer.HasIndex(x => new { x.ProductSkuId, x.Status, x.ValidUntilUtc });
+        offer.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        offer.HasOne(x => x.ProductSku).WithMany().HasForeignKey(x => x.ProductSkuId).OnDelete(DeleteBehavior.Restrict);
+
+        var revision = model.Entity<SupplierOfferRevision>();
+        revision.HasKey(x => x.Id);
+        revision.Property(x => x.SkuSnapshot).HasMaxLength(64).IsRequired();
+        revision.Property(x => x.ProductNameSnapshot).HasMaxLength(120).IsRequired();
+        revision.Property(x => x.UnitNameSnapshot).HasMaxLength(80).IsRequired();
+        revision.Property(x => x.CurrencyCode).HasMaxLength(3).IsRequired();
+        revision.Property(x => x.UnitPrice).HasPrecision(14, 2);
+        revision.Property(x => x.AvailableQuantity).HasPrecision(16, 3);
+        revision.Property(x => x.Status).HasMaxLength(16).IsRequired();
+        revision.Property(x => x.ActorId).HasMaxLength(128).IsRequired();
+        revision.HasIndex(x => new { x.SupplierOfferId, x.Revision }).IsUnique();
+        revision.HasOne(x => x.Offer).WithMany(x => x.Revisions).HasForeignKey(x => x.SupplierOfferId).OnDelete(DeleteBehavior.Restrict);
+        revision.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
