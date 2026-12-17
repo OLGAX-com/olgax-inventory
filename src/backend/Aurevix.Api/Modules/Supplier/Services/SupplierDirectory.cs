@@ -19,24 +19,25 @@ public sealed class SupplierDirectory(ApplicationDbContext db)
 
     public IQueryable<WarehouseChoice> Warehouses => db.Locations.AsNoTracking()
         .Where(l => l.Type == "Warehouse" && l.Status == "Active")
-        .Select(l => new WarehouseChoice(l.Id.ToString(), l.Name, true));
+        .Select(l => new WarehouseChoice(l.Id.ToString().ToLower(), l.Name, true));
 
     public IQueryable<ProductChoice> Products =>
         from sku in db.ProductSkus.AsNoTracking()
         join p in db.Products on sku.ProductId equals p.Id
         where p.Status == "Active" && p.BaseUnit.Status == "Active"
-        select new ProductChoice(sku.Id.ToString(), sku.Sku, p.Name, p.BaseUnit.Name, true);
+        select new ProductChoice(sku.Id.ToString().ToLower(), sku.Sku, p.Name, p.BaseUnit.Name, true);
 }
 
-// The existing Purchasing pilot can still open its development drafts.
-// Only IDs from the real directory are eligible for release.
-public sealed class SupplierPurchasingCatalog(SupplierDirectory directory) : IPurchasingReferenceCatalog
+public sealed class SupplierPurchasingCatalog(SupplierDirectory directory, IHostEnvironment environment) : IPurchasingReferenceCatalog
 {
     private PurchasingReferenceChoices? choices;
     public bool IsAvailable => true;
     public PurchasingReferenceChoices GetChoices()
     {
         if (choices is not null) return choices;
+        if (!environment.IsEnvironment("Testing"))
+            return choices = new([.. directory.Suppliers], [.. directory.Warehouses], [.. directory.Products], false);
+
         var pilot = new DevelopmentPurchasingReferenceCatalog().GetChoices();
         return choices = new(
             [.. directory.Suppliers, .. pilot.Suppliers],

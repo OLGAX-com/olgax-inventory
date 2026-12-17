@@ -179,6 +179,8 @@ public sealed class WarehouseManagerRealModeTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await WarehouseWorkflowSeeder.EnsureSeededAsync(db, default);
             foreach (var item in db.WarehouseStockItems) item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
+            // BREQ-1048 needs 30 units. Keep the initial shortage independent of demo stock levels.
+            db.WarehouseStockItems.Single(item => item.Sku == "SKU-M01").StockQty = 24;
             await db.SaveChangesAsync();
         }
         using var client = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
@@ -373,5 +375,17 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Contains(afterSop.SopScorecards, s => s.Department == "Dry department" && s.Score == "22");
         Assert.Contains(afterSop.SopScorecards, s => s.Department == "Meat & Seafood" && s.Score == "18");
         Assert.Contains(afterSop.SopScorecards, s => s.Department == "Hot Kitchen" && s.Score == "21");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync(Root + "locations/initialize-catalog", null)).StatusCode);
+        (await manager.PostAsync(Root + "locations/initialize-catalog", null)).EnsureSuccessStatusCode();
+        (await manager.PostAsync(Root + "locations/initialize-catalog", null)).EnsureSuccessStatusCode();
+
+        var afterCatalog = await Load(manager);
+        Assert.Equal(10, afterCatalog.Overview.Zones.Count);
+        Assert.Equal(35, afterCatalog.Overview.ShelfLocations.Count);
+        Assert.Equal(27, afterCatalog.Overview.Inventory.Count);
+        Assert.Equal(35, afterCatalog.Overview.Summary.TotalShelves);
+        Assert.Equal(25, afterCatalog.Overview.Summary.OccupiedShelves);
+        Assert.Equal(10, afterCatalog.Overview.Summary.AvailableShelves);
     }
 }

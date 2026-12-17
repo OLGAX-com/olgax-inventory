@@ -71,7 +71,7 @@ export function ProfilePage({ adapter, title = 'My Profile', description = 'Mana
     reader.readAsDataURL(fileValue)
   }
 
-  return <main className="sp-profile-page">
+  return <section className="sp-profile-page">
     <header className="sp-page-heading"><div><h1>{title}</h1><p>{description}</p></div><span className="sp-account-tag">{adapter.account.username ?? adapter.account.role}</span></header>
     {adapter.state === 'loading' && <p className="sp-page-state" role="status">Loading profile…</p>}
     {adapter.state === 'error' && <div className="sp-page-state sp-page-error" role="alert">{adapter.message ?? 'Profile could not be loaded.'}{adapter.onRetry && <button type="button" onClick={adapter.onRetry}>Retry</button>}</div>}
@@ -85,5 +85,5 @@ export function ProfilePage({ adapter, title = 'My Profile', description = 'Mana
       {error && <p className="sp-profile-error" role="alert">{error}</p>}{feedback && <p className="sp-profile-feedback" role="status">{feedback}</p>}
       {adapter.onSave && <footer className="sp-profile-actions"><div><strong>Profile changes</strong><small>Review your updates before saving to this account.</small></div>{adapter.onCancel && <button className="sp-button-secondary" type="button" onClick={adapter.onCancel}>Cancel</button>}<button className="sp-button-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button></footer>}
     </form>}
-  </main>
+  </section>
 }

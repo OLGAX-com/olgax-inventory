@@ -10,6 +10,9 @@ export function useSupplier(
   onPasswordChanged?: () => void,
 ) {
   const api = useMemo(() => supplierApi(session, buyer), [session, buyer])
+  const offerScope = useMemo(() => ({}), [session, buyer])
+  const currentOfferScope = useRef(offerScope)
+  currentOfferScope.current = offerScope
   const [data, setData] = useState<Workspace | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,6 +20,8 @@ export function useSupplier(
   const [offers, setOffers] = useState<SupplierOffer[]>([])
   const [offersLoading, setOffersLoading] = useState(true)
   const [offersError, setOffersError] = useState('')
+  const [offersScope, setOffersScope] = useState<object | null>(null)
+  const offerRequest = useRef<AbortController | null>(null)
   const offerPending = useRef(false)
   const offersSequence = useRef(0)
   const pending = useRef(false)
@@ -50,19 +55,38 @@ export function useSupplier(
   )
   const reloadOffers = useCallback(async () => {
     const token = ++offersSequence.current
+    offerRequest.current?.abort()
+    offerRequest.current = null
+    if (buyer) {
+      setOffersScope(current => current === null ? current : null)
+      setOfferProducts(current => current.length ? [] : current)
+      setOffers(current => current.length ? [] : current)
+      setOffersLoading(current => current ? false : current)
+      setOffersError(current => current ? '' : current)
+      return
+    }
+    setOffersScope(offerScope)
+    setOfferProducts([])
+    setOffers([])
     setOffersLoading(true)
     setOffersError('')
+    const controller = new AbortController()
+    offerRequest.current = controller
     try {
-      const [products, allOffers] = await Promise.all([api.loadOfferProducts(), api.loadAllOffers()])
-      if (offersSequence.current !== token) return
+      const [products, allOffers] = await Promise.all([api.loadOfferProducts(controller.signal), api.loadAllOffers(controller.signal)])
+      if (offersSequence.current !== token || currentOfferScope.current !== offerScope) return
       setOfferProducts(products)
       setOffers(allOffers)
     } catch (reason) {
-      if (offersSequence.current !== token) return
+      if (offersSequence.current !== token || currentOfferScope.current !== offerScope) return
       if (reason instanceof SessionEnded) onExpired()
       else setOffersError(reason instanceof Error ? reason.message : 'Supplier offers could not be loaded. Please retry.')
-    } finally { if (offersSequence.current === token) setOffersLoading(false) }
-  }, [api, onExpired])
+    } finally {
+      if (offerRequest.current === controller) offerRequest.current = null
+      if (offersSequence.current === token && currentOfferScope.current === offerScope)
+        setOffersLoading(false)
+    }
+  }, [api, buyer, offerScope, onExpired])
   useEffect(() => {
     const ctrl = new AbortController()
     queueMicrotask(() => {
@@ -76,12 +100,16 @@ export function useSupplier(
     window.addEventListener('focus', refresh)
     return () => {
       ctrl.abort()
+      ++offersSequence.current
+      offerRequest.current?.abort()
+      offerRequest.current = null
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
   }, [reload, reloadOffers])
 
   const saveOffer = async (input: { productSkuId: string; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null }, offer?: SupplierOffer) => {
+    if (buyer) return false
     if (offerPending.current) return false
     offerPending.current = true
     setOffersError('')
@@ -96,6 +124,7 @@ export function useSupplier(
     } finally { offerPending.current = false }
   }
   const withdrawOffer = async (offer: SupplierOffer) => {
+    if (buyer) return false
     if (offerPending.current) return false
     offerPending.current = true
     setOffersError('')
@@ -109,7 +138,10 @@ export function useSupplier(
       return false
     } finally { offerPending.current = false }
   }
-  const offerHistory = async (id: string): Promise<SupplierOfferRevision[]> => api.offerHistory(id)
+  const offerHistory = async (id: string): Promise<SupplierOfferRevision[]> => {
+    if (buyer) throw new Error('Supplier offer history is unavailable in the Purchasing workspace.')
+    return api.offerHistory(id)
+  }
 
   const save = async (path: string, body: object) => {
     if (pending.current) return false
@@ -129,6 +161,7 @@ export function useSupplier(
       pending.current = false
     }
   }
+  const offerStateIsCurrent = !buyer && offersScope === offerScope
   const portal: Portal | null = data && {
     data,
     error,
@@ -149,10 +182,10 @@ export function useSupplier(
         throw reason
       }
     },
-    offerProducts,
-    offers,
-    offersLoading,
-    offersError,
+    offerProducts: offerStateIsCurrent ? offerProducts : [],
+    offers: offerStateIsCurrent ? offers : [],
+    offersLoading: !buyer && (!offerStateIsCurrent || offersLoading),
+    offersError: offerStateIsCurrent ? offersError : '',
     reloadOffers: () => void reloadOffers(),
     saveOffer,
     withdrawOffer,

@@ -317,7 +317,9 @@ function App() {
   }
 
   if (session?.mode === 'real' && session.user.roles.includes('PurchasingManager')) {
-    return withSettings(<RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} />)
+    return withSettings(<RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }}
+      onExpired={() => { endSessionLocally(session); setNotice('Your session expired. Please sign in again.') }}
+      onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }} />)
   }
 
   if (session && session.user.roles.includes('BranchManager')) {

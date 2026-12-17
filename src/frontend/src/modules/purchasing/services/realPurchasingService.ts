@@ -1,4 +1,4 @@
-import type { DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService, SupplierPublishedOfferPage, SupplierPublishedOfferRevision } from '../types/domain.ts'
+import type { BranchDemand, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService, SupplierPublishedOfferPage, SupplierPublishedOfferRevision } from '../types/domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -109,6 +109,8 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     async savePurchasingPreferences(input) {
       return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '', { method: 'PUT', body: JSON.stringify(input) })
     },
+    getStockPositions: () => api<PurchasingStockPosition[]>(token, '/stock-positions'),
+    getBranchRequests: () => api<BranchDemand[]>(token, '/branch-requests'),
     async getWarehouseReceipts() {
       return api<PurchasingWarehouseReceipt[]>(token, '/receipts')
     },

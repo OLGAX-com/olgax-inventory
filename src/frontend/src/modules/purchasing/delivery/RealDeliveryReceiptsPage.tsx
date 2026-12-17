@@ -58,7 +58,6 @@ export function RealDeliveryReceiptsPage({
           <td>{receipt.receivedBy}</td><td>{new Date(receipt.receivedAtUtc).toLocaleString(undefined, { timeZone: 'UTC' })} UTC</td><td>{receipt.status}</td>
         </tr>)}</tbody></table></div>}
       </Panel>
-      <Panel title="Supplier shipment and invoice updates unavailable"><p>Supplier shipment milestones, invoice records, and discrepancy adjudication are not connected to this read-only receipt feed.</p></Panel>
     </>}
   </section>
 }

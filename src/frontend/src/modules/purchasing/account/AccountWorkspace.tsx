@@ -4,8 +4,23 @@ import type { Theme } from '../types/types'
 import type { PurchasingRoute } from '../types/domain'
 import type { DialogContent } from '../components/FeedbackDialog'
 import { AccountPages } from './AccountPages'
+import './account.css'
 import { FigmaIcon } from '../components/FigmaIcon'
 import { browserAccountStorage, createDemoAccountService } from './service'
+
+export function AccountSections({ section, theme, navigate }: {
+  section: 'profile' | 'security'
+  theme: Theme
+  navigate: (route: PurchasingRoute) => void
+}) {
+  return (
+    <nav className="p10-sections" aria-label="Settings sections">{(['profile', 'security'] as const).map(target => {
+      const active = section === target
+      const icon = target === 'profile' ? active ? 'profile' : 'settings-profile-inactive' : active ? 'settings-security-active' : 'settings'
+      return <button key={target} type="button" aria-current={active ? 'page' : undefined} onClick={() => { if (!active) navigate({ screen: 'P10Settings', section: target }) }}><FigmaIcon name={icon} theme={theme} />{target === 'profile' ? 'My Profile' : 'Security & Appearance'}</button>
+    })}</nav>
+  )
+}
 
 export function AccountWorkspace({ session, section = 'profile', theme, onThemeChange, navigate, onDirty, notify }: {
   session: Session; section?: 'profile' | 'security'; theme: Theme; onThemeChange: (theme: Theme) => void
@@ -22,13 +37,9 @@ export function AccountWorkspace({ session, section = 'profile', theme, onThemeC
   if (!adapter || !snapshot) return <div className="p10-panel" role="alert">Profile and Settings are DEMO only. No account API is connected and no mock fallback is used in REAL mode.</div>
   const settings = section === 'security'
   const cancel = () => { onDirty(false); onThemeChange(savedTheme.current); navigate(settings ? { screen: 'P10Settings' } : { screen: 'P01' }) }
-  return <><div className="p10-mobile-notice">Profile and Settings are available on desktop. Existing mobile Purchasing screens are unchanged.</div>
+  return <>
     {snapshot.warning && <div className="p-storage-warning" role="alert">{snapshot.warning}</div>}
-    <nav className="p10-desktop p10-sections" aria-label="Settings sections">{(['profile', 'security'] as const).map(target => {
-      const active = section === target
-      const icon = target === 'profile' ? active ? 'profile' : 'settings-profile-inactive' : active ? 'settings-security-active' : 'settings'
-      return <button key={target} type="button" aria-current={active ? 'page' : undefined} onClick={() => { if (!active) navigate({ screen: 'P10Settings', section: target }) }}><FigmaIcon name={icon} theme={theme} />{target === 'profile' ? 'My Profile' : 'Security & Appearance'}</button>
-    })}</nav>
+    <AccountSections section={section} theme={theme} navigate={navigate} />
     <span className="p10-desktop p10-account-badge">{settings ? 'Account settings' : 'My account · Purchasing'} · DEMO</span>
     <AccountPages key={`${section}-${revision}`} page={settings ? 'settings' : 'profile'} account={snapshot.account} theme={theme} onThemeChange={onThemeChange} onCancel={cancel} onDirty={onDirty} onSave={value => {
       try {

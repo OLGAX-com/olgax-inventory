@@ -4,16 +4,8 @@ import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
-const top5Zones = [
-  { code: 'ZONE-A', label: 'Zone A', icon: '🍎', title: 'Fruits & Vegetables', storage: 'Fresh Produce', total: 8, occupied: 6, available: 2 },
-  { code: 'ZONE-B', label: 'Zone B', icon: '🥩', title: 'Meat & Seafood', storage: 'Cold Storage', total: 6, occupied: 5, available: 1 },
-  { code: 'ZONE-C', label: 'Zone C', icon: '🌾', title: 'Grocery & Dry Products', storage: 'Dry Storage', total: 12, occupied: 9, available: 3 },
-  { code: 'ZONE-D', label: 'Zone D', icon: '🥛', title: 'Dairy & Chilled Products', storage: 'Chilled Storage', total: 6, occupied: 4, available: 2 },
-  { code: 'ZONE-E', label: 'Zone E', icon: '🧊', title: 'Frozen Products', storage: 'Freezer', total: 5, occupied: 4, available: 1 },
-]
-
 export function LocationsPage() {
-  const { zones, shelfLocations: rows, addShelfLocation, initializeZones, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
+  const { zones, shelfLocations: rows, addShelfLocation, initializeZones, initializeLocationCatalog, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
 
   const [searchId, setSearchId] = useState('')
   const [zoneFilter, setZoneFilter] = useState('All')
@@ -32,6 +24,7 @@ export function LocationsPage() {
   const [newLocStaff, setNewLocStaff] = useState(isRealMode ? '' : 'Amali Fernando')
   const [savingLocation, setSavingLocation] = useState(false)
   const [initializingZones, setInitializingZones] = useState(false)
+  const [initializingCatalog, setInitializingCatalog] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
   const effectiveNewLocZone = newLocZone || zones[0]?.code || ''
@@ -80,6 +73,22 @@ export function LocationsPage() {
     }
   }
 
+  const handleInitializeCatalog = async () => {
+    setLocationError('')
+    setInitializingCatalog(true)
+    try {
+      await initializeLocationCatalog()
+      setNotice({
+        title: 'Zone Products & Shelves Initialized',
+        desc: 'Populated Zones A–J with supermarket products and shelf locations.',
+      })
+    } catch (err) {
+      setLocationError(err instanceof Error ? err.message : 'Unable to populate zone products and shelf locations.')
+    } finally {
+      setInitializingCatalog(false)
+    }
+  }
+
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!effectiveNewLocZone) {
@@ -109,29 +118,33 @@ export function LocationsPage() {
     }
   }
 
-  const totalShelvesDisplay = isRealMode ? (realSummary?.totalShelves ?? rows.length) : 120
+  const totalShelvesDisplay = isRealMode ? (realSummary?.totalShelves ?? rows.length) : rows.length
   const occupiedShelvesDisplay = isRealMode
     ? (realSummary?.occupiedShelves ?? rows.filter((r) => r.status === 'Occupied').length)
-    : 84
+    : rows.filter((r) => r.status === 'Occupied').length
   const availableShelvesDisplay = isRealMode
     ? (realSummary?.availableShelves ?? rows.filter((r) => r.status === 'Available').length)
-    : 36
-  const activeZonesDisplay = isRealMode ? (realSummary?.activeZones ?? zones.length) : 10
+    : rows.filter((r) => r.status === 'Available').length
+  const activeZonesDisplay = isRealMode ? (realSummary?.activeZones ?? zones.length) : zones.length
   const occupancyPct = totalShelvesDisplay > 0
     ? Math.round((occupiedShelvesDisplay / totalShelvesDisplay) * 100)
     : 0
-  const zoneOverviewCards = isRealMode
-    ? zones.slice(0, 5).map((z) => ({
-        code: z.code,
-        label: z.name.split('·')[0].trim() || z.code,
-        icon: z.emoji || '📦',
-        title: z.name.split('·')[1]?.trim() || z.name,
-        storage: z.category,
-        total: z.totalShelves ?? 0,
-        occupied: z.occupiedShelves ?? 0,
-        available: z.availableShelves ?? 0,
-      }))
-    : top5Zones
+  const zoneOverviewCards = zones.slice(0, 5).map((z) => {
+    const zoneShelves = rows.filter((r) => r.zoneCode === z.code || r.zoneName === z.name)
+    const total = z.totalShelves ?? zoneShelves.length
+    const occupied = z.occupiedShelves ?? zoneShelves.filter((r) => r.status === 'Occupied').length
+    const available = z.availableShelves ?? zoneShelves.filter((r) => r.status === 'Available').length
+    return {
+      code: z.code,
+      label: z.name.split('·')[0].trim() || z.code,
+      icon: z.emoji || '📦',
+      title: z.name.split('·')[1]?.trim() || z.name,
+      storage: z.category,
+      total,
+      occupied,
+      available,
+    }
+  })
 
   return (
     <div className="wm-page wm-fade-in">
@@ -218,7 +231,7 @@ export function LocationsPage() {
         <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <span className="wm-td-muted">{zoneOverviewCards.length} of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Sample rack counts'}</span>
+            <span className="wm-td-muted">{zoneOverviewCards.length} of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Dynamic shelf counts'}</span>
             {isRealMode && zones.length > 0 && zones.length < 10 && (
               <button
                 type="button"
@@ -227,6 +240,16 @@ export function LocationsPage() {
                 onClick={() => { void handleInitializeZones() }}
               >
                 {initializingZones ? 'Initializing…' : 'Initialize Zones A–J'}
+              </button>
+            )}
+            {isRealMode && rows.length === 0 && (
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary wm-btn--sm"
+                disabled={initializingCatalog}
+                onClick={() => { void handleInitializeCatalog() }}
+              >
+                {initializingCatalog ? 'Populating…' : 'Populate Zone Products & Shelves'}
               </button>
             )}
             <button
@@ -271,7 +294,7 @@ export function LocationsPage() {
                   <div className="wm-zone-mini-sub">{z.storage}</div>
                 </div>
                 <div style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--wm-text-muted)', letterSpacing: '0.04em' }}>
-                  {isRealMode ? 'SHELVES · LIVE' : 'RACKS · SAMPLE'}
+                  {isRealMode ? 'SHELVES · LIVE' : 'SHELVES · DYNAMIC'}
                 </div>
                 <div className="wm-zone-mini-stats">
                   <div>
@@ -294,7 +317,7 @@ export function LocationsPage() {
         <p className="wm-td-muted" style={{ marginTop: '8px' }}>
           {isRealMode
             ? 'Shelf counts above reflect live PostgreSQL storage assignments.'
-            : 'Rack counts are sample data. Occupied racks contain stock; available racks are empty. Shelf totals above remain unchanged.'}
+            : 'Shelf counts above update dynamically as products and storage locations change across Zones A–J.'}
         </p>
       </div>
 
@@ -345,7 +368,7 @@ export function LocationsPage() {
             <label>Rack</label>
             <select className="wm-select" value={rackFilter} onChange={(e) => setRackFilter(e.target.value)}>
               <option value="All">All racks</option>
-              {['01', '02', '03', '04', '05'].map((rk) => (
+              {Array.from(new Set(rows.map((r) => r.rack))).sort().map((rk) => (
                 <option key={rk} value={rk}>Rack {rk}</option>
               ))}
             </select>
@@ -405,7 +428,26 @@ export function LocationsPage() {
               </tr>
             </thead>
             <tbody>
-              {isRealMode && filteredRows.length === 0 && <tr><td className="wm-empty-cell" colSpan={8}>No storage locations match this view.</td></tr>}
+              {isRealMode && rows.length === 0 && (
+                <tr>
+                  <td className="wm-empty-cell" colSpan={8}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', padding: '8px 0' }}>
+                      <span>No storage locations or products assigned in PostgreSQL yet.</span>
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--primary wm-btn--sm"
+                        disabled={initializingCatalog}
+                        onClick={() => { void handleInitializeCatalog() }}
+                      >
+                        {initializingCatalog ? 'Populating Zone Products & Shelves…' : 'Populate Zone Products & Shelves'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {isRealMode && rows.length > 0 && filteredRows.length === 0 && (
+                <tr><td className="wm-empty-cell" colSpan={8}>No storage locations match this view.</td></tr>
+              )}
               {filteredRows.map((row) => (
                 <tr
                   key={row.id}
@@ -463,7 +505,7 @@ export function LocationsPage() {
           <span>
             {isRealMode
               ? `Live PostgreSQL storage locations · ${filteredRows.length} of ${totalShelvesDisplay} shelf locations shown.`
-              : `Representative sample data · ${filteredRows.length} of 120 shelf locations shown; totals cover the entire warehouse.`}
+              : `Representative warehouse data · ${filteredRows.length} of ${totalShelvesDisplay} shelf locations shown; totals update dynamically.`}
           </span>
         </div>
       </section>

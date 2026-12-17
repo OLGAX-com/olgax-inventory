@@ -498,6 +498,12 @@ export const warehouseService = {
     }, 'Failed to initialize storage zones.')
   },
 
+  initializeLocationCatalog(accessToken: string): Promise<WarehouseOverviewApi> {
+    return apiRequest('/api/warehouse/locations/initialize-catalog', accessToken, {
+      method: 'POST',
+    }, 'Failed to initialize zone products and shelf locations.')
+  },
+
   updateStock(accessToken: string, sku: string, payload: UpdateWarehouseStockInput): Promise<WarehouseStockItemApi> {
     return apiRequest(`/api/warehouse/inventory/${encodeURIComponent(sku)}/stock`, accessToken, {
       method: 'PATCH',

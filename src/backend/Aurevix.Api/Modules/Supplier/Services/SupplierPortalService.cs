@@ -4,10 +4,16 @@ using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Warehouse;
 using Aurevix.Api.Modules.Warehouse.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Aurevix.Api.Modules.Purchasing.Notifications;
+using Aurevix.Api.Shared.Email;
 
 namespace Aurevix.Api.Modules.Supplier;
 
-public sealed class SupplierPortalService(ApplicationDbContext db, SupplierDirectory directory, TimeProvider clock)
+public sealed class SupplierPortalService(
+    ApplicationDbContext db,
+    SupplierDirectory directory,
+    TimeProvider clock,
+    PurchasingEmailOutboxService emailOutbox)
 {
     public DateTimeOffset Now => clock.GetUtcNow();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -26,11 +32,19 @@ public sealed class SupplierPortalService(ApplicationDbContext db, SupplierDirec
 
     public void Record(string supplier, string? buyer, bool fromBuyer, string kind, string reference, string status, string text)
     {
-        db.SupplierEvents.Add(new SupplierEvent
+        _ = RecordBusinessEvent(supplier, buyer, fromBuyer, kind, reference, status, text);
+    }
+
+    public SupplierEvent RecordBusinessEvent(string supplier, string? buyer, bool fromBuyer, string kind,
+        string reference, string status, string text)
+    {
+        var supplierEvent = new SupplierEvent
         {
             SupplierId = supplier, BuyerId = buyer, FromBuyer = fromBuyer, Kind = kind, Reference = reference,
             Status = status, Text = text, At = Now
-        });
+        };
+        db.SupplierEvents.Add(supplierEvent);
+        return supplierEvent;
     }
 
     public IQueryable<SupplierOrder> Orders => db.SupplierOrders
@@ -140,8 +154,14 @@ public sealed class SupplierPortalService(ApplicationDbContext db, SupplierDirec
         }
         input.SupplierName = view.Supplier;
         order.Version++;
-        Record(order.SupplierId, order.BuyerId, true, "Warehouse receipt", view.Reference, "Received",
-            $"Warehouse received {input.Lines.Sum(l => l.ReceivedQty)} units.");
+        var complete = view.Lines.All(expected => expected.Received + input.Lines
+            .Where(line => string.Equals(line.Sku.Trim(), expected.Sku, StringComparison.OrdinalIgnoreCase))
+            .Sum(line => line.ReceivedQty) >= expected.Quantity);
+        var receiptStatus = complete ? "Received" : "Partially Received";
+        var supplierEvent = RecordBusinessEvent(order.SupplierId, order.BuyerId, true, "Warehouse receipt",
+            view.Reference, receiptStatus, $"Warehouse received {input.Lines.Sum(l => l.ReceivedQty)} units.");
+        await emailOutbox.EnqueuePurchasingManagerAsync(supplierEvent,
+            EmailNotificationPreference.DeliveryUpdates, PurchasingEmailEventType.GoodsReceiptRecorded, ct);
         return order.WarehouseCode;
     }
 
@@ -175,14 +195,22 @@ public sealed class SupplierPortalService(ApplicationDbContext db, SupplierDirec
         if (warehouse == null || supplier == null || supplier.UserName != revision.SupplierNameSnapshot ||
             lines.Length != input.UnitPrices.Length || lines.Select(l => l.ProductId).Distinct().Count() != lines.Length ||
             input.UnitPrices.Any(p => p <= 0 || p >= 1000000000000m || decimal.Round(p, 2) != p)) return null;
-        var ids = lines.Select(l => l.ProductId).ToArray();
-        var products = await db.ProductSkus.Where(s => ids.Contains(s.Id.ToString()) && db.Products.Any(p => p.Id == s.ProductId && p.Status == "Active" && p.BaseUnit.Status == "Active")).ToListAsync(ct);
-        if (lines.Any(l => !products.Any(p => p.Id.ToString() == l.ProductId && p.Sku == l.ProductCodeSnapshot))) return null;
+        var productIds = new Guid[lines.Length];
+        for (var index = 0; index < lines.Length; index++)
+            if (!Guid.TryParse(lines[index].ProductId, out productIds[index])) return null;
+        var products = await db.ProductSkus
+            .Where(s => productIds.Contains(s.Id) &&
+                db.Products.Any(p => p.Id == s.ProductId && p.Status == "Active" && p.BaseUnit.Status == "Active"))
+            .ToListAsync(ct);
+        if (lines.Where((line, index) => !products.Any(product =>
+                product.Id == productIds[index] && product.Sku == line.ProductCodeSnapshot)).Any()) return null;
         var order = new SupplierOrder { PurchaseOrderId = id, RevisionId = revision.Id, BuyerId = buyerId,
             SupplierId = supplier.Id, WarehouseCode = warehouse.Code, IssuedAt = Now,
             Prices = lines.Select((l, i) => new SupplierOrderPrice { RevisionLineId = l.Id, UnitPrice = input.UnitPrices[i] }).ToList() };
         db.SupplierOrders.Add(order);
-        Record(order.SupplierId, buyerId, true, "Purchase order", revision.Reference, order.Response, "New purchase order for " + warehouse.Name);
+        var supplierEvent = RecordBusinessEvent(order.SupplierId, buyerId, true, "Purchase order",
+            revision.Reference, order.Response, "New purchase order for " + warehouse.Name);
+        await emailOutbox.EnqueueSupplierAsync(supplierEvent, PurchasingEmailEventType.PurchaseOrderIssued, ct);
         return order;
     }
 }

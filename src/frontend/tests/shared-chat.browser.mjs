@@ -111,6 +111,18 @@ async function checkPortal(role) {
     await page.locator('#username').fill(username)
     await page.locator('#password').fill('browser-fixture-only')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    if (role === 'PurchasingManager') {
+      // The draft service is deliberately offline. These pages use independent APIs.
+      const sidebar = page.locator('.portal-sidebar')
+      await sidebar.getByRole('button', { name: 'Branch Requests' }).click()
+      await page.getByText('Supplier accepted the order', { exact: true }).waitFor()
+      assert.equal(await page.locator('.sp-chat-page, .sp-chat-composer').count(), 0)
+      assert.equal(await page.locator('h1').count(), 1)
+      await sidebar.getByRole('button', { name: 'Settings' }).click()
+      await page.getByRole('heading', { name: 'Change password', exact: true }).waitFor()
+      assert.equal(await page.locator('h1').count(), 1)
+      assert.equal(await page.locator('main main').count(), 0)
+    }
     const nav = page.getByRole('navigation').getByRole('button', { name: /^Chat(?:\s|$)/ }).filter({ visible: true })
     await nav.locator('.sp-chat-nav-unread').waitFor()
     const bell = page.locator('.portal-bell')
@@ -155,6 +167,9 @@ async function checkPortal(role) {
     assert.equal(sent, 'Test reply')
     assert.equal(await chat.getByText('Message sent.', { exact: true }).count(), 0)
     assert.equal(await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(), 1)
+    for (const selector of ['.sp-chat-page', '.sp-chat-directory', '.sp-chat-history', '.sp-chat-composer']) {
+      assert.equal(await page.locator(selector).count(), 1, role + ' ' + selector)
+    }
     // Every preview must remain within its own clickable row, even in a full directory.
     const checkContactRows = () => chat.locator('.sp-chat-contacts').evaluate(list => {
       const rows = Array.from(list.querySelectorAll(':scope > button'))
@@ -262,6 +277,7 @@ async function checkLiveExchange() {
   const recipient = await signIn(to)
   await recipient.chat.locator('.sp-chat-history').getByText('Hello from the isolated Admin account', { exact: true }).waitFor()
   await send(recipient.chat, 'Reply from the isolated Supplier account')
+  await sender.chat.locator('.sp-chat-history').getByText('Reply from the isolated Supplier account', { exact: true }).waitFor()
   await recipient.page.close()
   await sender.page.close()
 
