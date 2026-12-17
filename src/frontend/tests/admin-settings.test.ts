@@ -218,7 +218,8 @@ test('Settings routing preserves all existing destinations and does not create A
   assert.match(adminDashboard, /onSessionEnded\?\.\(session\)/)
   const auth = await readFile(new URL('../src/services/api/authService.ts', import.meta.url), 'utf8')
   assert.match(auth, /checkAdminAccess\(reply\.accessToken\)/)
-  assert.ok(app.indexOf("roles.includes('PurchasingManager')") < app.indexOf("roles.includes('Admin')"))
+  const routeSelection = app.slice(app.indexOf("if (session?.mode === 'demo' && session.user.roles.includes('PurchasingManager'))"))
+  assert.ok(routeSelection.indexOf("roles.includes('PurchasingManager')") < routeSelection.indexOf("roles.includes('Admin')"))
 })
 test('A04 theme-specific SVGs exist locally at their original dimensions, including 42×24 notification switches', async () => {
   for (const pair of Object.values(adminSettingsAssets)) for (const asset of Object.values(pair)) {

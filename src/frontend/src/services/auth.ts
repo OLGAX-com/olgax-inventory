@@ -11,6 +11,7 @@ export type LoginRequest =
 
 export interface AuthService {
   signIn(request: LoginRequest): Promise<Session>
+  restoreAdminSession(expectedUsername: string, signal: AbortSignal): Promise<RealSession | null>
   verify(session: Session): Promise<User | null>
   logout(session: Session): Promise<void>
 }
