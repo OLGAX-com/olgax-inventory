@@ -58,6 +58,18 @@ try {
   await click('.av-access-switch'); await waitFor('!!document.querySelector(".av-access-role-catalog")')
   assert.equal(await evaluate('document.querySelector(".av-admin-nav [aria-current]").textContent.trim()'), 'Users & Roles')
   assert.match(await evaluate('document.querySelector(".av-access-selected-role").textContent'), /Branch Staff/)
+  assert.equal(await evaluate('document.querySelector("#admin-role-catalog-title").textContent'), 'Select a role')
+  const demoRoleNames = ['Administrator', 'Branch Manager', 'Purchasing Officer', 'Warehouse Staff', 'Supplier User', 'Branch Staff']
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".av-access-role-list > button strong")].map(item => item.textContent)'), demoRoleNames)
+  for (const name of demoRoleNames) {
+    await evaluate(`(() => { const option = [...document.querySelectorAll('.av-access-role-list > button')].find(button => button.querySelector('strong')?.textContent === ${JSON.stringify(name)}); if (!option) throw new Error('Role option missing: ' + ${JSON.stringify(name)}); option.click() })()`)
+    assert.equal(await evaluate('document.querySelector(".av-access-selected-role strong").textContent'), name)
+    assert.equal(await evaluate('[...document.querySelectorAll(".av-access-role-list > button")].find(button => button.querySelector("strong")?.textContent === ' + JSON.stringify(name) + ').getAttribute("aria-pressed")'), 'true')
+  }
+  await evaluate(`(() => [...document.querySelectorAll('.av-access-role-list > button')].find(button => button.querySelector('strong')?.textContent === 'Branch Staff').click())()`)
+  await button('Edit Permissions'); await waitFor('!!document.querySelector("dialog[open]")')
+  assert.match(await evaluate('document.querySelector("dialog[open] header p").textContent'), /Branch Staff/)
+  await key('Escape', 'Escape', 27)
   await evaluate('document.querySelector(".av-dashboard-skip").focus()'); await key('Enter', 'Enter', 13)
   assert.equal(await evaluate('location.hash'), '#/admin/roles')
   assert.equal(await evaluate('document.activeElement.id'), 'admin-dashboard-content')
