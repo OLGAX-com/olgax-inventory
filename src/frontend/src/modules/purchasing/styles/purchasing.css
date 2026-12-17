@@ -236,3 +236,89 @@
   .p01-metric { padding-left:6px; }
   .p01-pagination { flex-wrap:wrap; }
 }
+
+/* Desktop order dashboard, Figma 42:1300. Keep the shared portal controls interactive. */
+.p01-dashboard .portal-nav-short { display:none; }
+.p01-dashboard .p01-demo-notice button { margin-left:auto; padding:0; border:0; white-space:nowrap; }
+.p01-dashboard .p01-orders button.p01-order {
+  display:block; width:100%; text-align:left; background:var(--p-field); color:var(--p-text); font-size:13px;
+  padding:11px 160px 11px 12px; overflow-wrap:anywhere;
+}
+.p01-dashboard .p01-order small { display:block; margin-top:9px; font-size:11px; color:var(--p-muted); font-weight:400; }
+.p01-dashboard .p01-orders .p01-order strong { font-weight:600; }
+.p01-dashboard .p01-orders .p-record-list { margin-top:24px; }
+.p01-dashboard .p01-queue li { position:relative; }
+.p01-dashboard .p01-queue li button { background:transparent; padding:0; border:0; color:var(--p-text); font-size:13px; }
+.p01-dashboard .p01-queue li button::after { content:''; position:absolute; inset:0; }
+.p01-dashboard .p01-queue li:has(button:hover),.p01-dashboard .p01-orders button.p01-order:hover { border-color:var(--p-primary); }
+.p01-dashboard .p01-activity { margin-top:20px; }
+.p01-dashboard .p01-activity summary { cursor:pointer; font-weight:600; color:var(--p-primary); }
+.p01-dashboard .p01-activity .p-panel { margin-top:16px; }
+@media (min-width:901px) {
+  .p01-dashboard .portal-sidebar { border:0; }
+  .p01-dashboard .portal-brand { padding:23px 22px 38px; gap:12px; }
+  .p01-dashboard .portal-brand strong { font-weight:600; }
+  .p01-dashboard .portal-brand small { font-size:12px; font-weight:400; color:var(--p-copy); }
+  .p01-dashboard .portal-sidebar .portal-navigation { row-gap:11px; padding-inline:13px; }
+  .p01-dashboard .portal-navigation::before { content:'WORKSPACE'; margin:0 11px 12px; color:var(--p-muted); font-size:12px; font-weight:600; }
+  .p01-dashboard .portal-sidebar .portal-nav-item { height:44px; padding:0 15px; font-size:12px; font-weight:500; gap:13px; }
+  .p01-dashboard .portal-nav-item:has(.portal-nav-short) .portal-nav-label { display:none; }
+  .p01-dashboard .portal-nav-short { display:block; flex:1; }
+  .p01-dashboard .portal-sidebar .portal-nav-item[aria-current] { background:var(--p-tint); }
+  .p01-dashboard .portal-sidebar .portal-nav-item[data-secondary] { order:1; height:36px; min-height:36px; background:var(--p-subtle); }
+  .p01-dashboard .portal-sidebar .portal-navigation { display:grid; grid-template-columns:1fr 1fr; column-gap:6px; }
+  .p01-dashboard .portal-navigation::before,.p01-dashboard .portal-navigation .portal-nav-item { grid-column:1 / -1; }
+  .p01-dashboard .portal-sidebar .portal-nav-item[data-secondary] {
+    grid-column:auto; padding:4px; justify-content:center; text-align:center; font-size:11px;
+    color:var(--p-primary); margin-top:clamp(4px, calc(50vh - 440px), 240px);
+  }
+  .p01-dashboard .portal-nav-item[data-secondary] .p01-icon { display:none; }
+  .p01-dashboard .portal-avatar { background:transparent; }
+  .p01-dashboard .portal-topbar .portal-notification-anchor > .portal-bell { background:transparent; }
+  .p01-dashboard .portal-support strong svg,.p01-dashboard .portal-search kbd { display:none; }
+  .p01-dashboard .portal-support button { color:var(--p-text); background:var(--p-border); font-size:11px; }
+  .p01-dashboard .portal-topbar { padding-inline:27px 22px; border:0; gap:12px; }
+  .p01-dashboard .portal-workspace-title strong { font-size:17px; font-weight:600; }
+  .p01-dashboard .portal-search-wrap { max-width:304px; }
+  .p01-dashboard .portal-avatar { width:45px; height:45px; }
+  .p01-dashboard .portal-profile-copy strong { font-size:14px; font-weight:600; }
+  .p01-dashboard .p01-content { padding:23px 29px 48px 31px; }
+  .p01-dashboard h1 { margin-top:16px; }
+  .p01-dashboard .p01-subtitle { margin-top:8px!important; }
+  .p01-dashboard .p01-demo-notice { margin-top:28px; min-height:44px; padding:12px 15px; }
+  .p01-dashboard .p01-metrics { margin-top:21px; gap:21px; }
+  .p01-dashboard .p01-metric { min-height:104px; padding:13px 16px 11px; }
+  .p01-dashboard .p01-metric>strong { margin-top:7px; line-height:31px; }
+  .p01-dashboard .p01-metric p { margin-top:11px; }
+  .p01-dashboard .p01-filters { margin-top:21px; padding:15px; }
+  .p01-dashboard .p01-filter-fields { grid-template-columns:1.54fr 1fr 1.04fr 1.22fr; }
+  .p01-dashboard .p01-filter-fields :is(input,select) { height:40px; }
+  .p01-dashboard .p01-columns { margin-top:22px; grid-template-columns:minmax(0,1.98fr) minmax(269px,1fr); gap:22px; }
+  .p01-dashboard .p01-orders,.p01-dashboard .p01-queue { min-height:639px; }
+  .p01-dashboard .p01-orders .p01-order { min-height:72px; }
+  .p01-dashboard .p01-order-list { margin-top:24px!important; gap:15px; }
+  .p01-dashboard .p01-orders .p-record-list > li { margin-bottom:15px; }
+  .p01-dashboard .p01-order-amount { display:none; }
+  .p01-dashboard .p01-order .p-order-link { color:inherit; text-decoration:none; }
+  .p01-dashboard .p01-order .p-order-link:hover { text-decoration:underline; }
+  .p01-dashboard .p01-status { text-align:left; padding-left:10px; }
+  .p01-dashboard .p01-queue > button,.p01-dashboard .p01-action-buttons button { text-align:left; }
+  .p01-dashboard .p01-pagination + .p01-responsibility { margin-top:14px; }
+  .p01-dashboard .p01-pagination:has(button:first-of-type:disabled):has(button:last-of-type:disabled) + .p01-responsibility { margin-top:38px; }
+  .p01-dashboard .p01-pagination:has(button:first-of-type:disabled):has(button:last-of-type:disabled) { display:none; }
+  .p01-dashboard .p01-responsibility { margin-top:38px; min-height:130px; padding:16px; }
+  .p01-dashboard .p01-responsibility p { margin-top:15px; }
+  .p01-dashboard .p01-queue { padding-bottom:39px; }
+  .p01-dashboard .p01-queue ul { margin-top:26px; gap:17px; }
+  .p01-dashboard .p01-queue li { min-height:90px; padding:14px 13px; }
+  .p01-dashboard .p01-queue li p { margin-top:16px; }
+  .p01-dashboard .p01-queue li h3 + p + button { position:absolute; inset:0; width:100%; font-size:0; }
+  .p01-dashboard .p01-action-bar { margin-top:24px; min-height:79px; padding:14px 20px; }
+  .p01-dashboard .p01-action-buttons button { min-width:180px; }
+}
+@media (max-width:900px) {
+  .p01-dashboard .p01-filters:has(+ .p01-columns .p-record-list) { display:block!important; }
+  .p01-dashboard .p01-filters .p01-filter-fields { grid-template-columns:1fr 1fr; }
+  .p01-dashboard .p01-orders button.p01-order { padding:12px; }
+  .p01-dashboard .p01-orders button.p01-order .p01-status { position:static; display:inline-block; margin-top:8px; }
+}

@@ -156,7 +156,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
     ? buyerUpdates?.account !== session ? 'Loading supplier updates…' : buyerUpdates.notice
     : view.status !== 'ready' ? 'Purchasing inbox is not available yet.' : undefined
   const supplierState = buyerUpdates?.account === session ? buyerUpdates : undefined
-  const issuedOrders = session.mode === 'real' && ['P01', 'P03', 'P08', 'P11'].includes(route.screen) &&
+  const issuedOrders = session.mode === 'real' && (['P03', 'P08', 'P11'].includes(route.screen) || (route.screen === 'P01' && view.status === 'error')) &&
     <IssuedOrders key={'issued-' + routeHash(route)} workspace={supplierState?.workspace} error={supplierState?.notice}
       refresh={() => setNotificationAttempt(value => value + 1)} route={route} navigate={navigate} search={search} onSearch={setSearch} />
   const hasOwnHeading = route.screen === 'P09' || route.screen === 'P10Settings'
@@ -171,11 +171,9 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}${session.mode === 'real' && displayDensity === 'compact' ? ' p-purchasing-density-compact' : ''}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
       {!hasOwnHeading && <>
-        <p className="p01-eyebrow">PURCHASING / {pageLabel}</p>
+        <p className="p01-eyebrow">PURCHASING / {route.screen === 'P01' ? '#7' : pageLabel}</p>
         <h1 tabIndex={-1}>{session.mode === 'real' && ['P05', 'P06', 'P07', 'P08'].includes(route.screen) ? pageLabel : screenNames[route.screen]}</h1>
-        {route.screen === 'P01' && <p className="p01-subtitle">{session.mode === 'real'
-          ? 'Monitor drafts, supplier responses and warehouse receipts.'
-          : 'Monitor draft, outstanding, and received purchase orders'}</p>}
+        {route.screen === 'P01' && <p className="p01-subtitle">Monitor draft, outstanding, and received purchase orders</p>}
         {route.screen === 'P08' && <div className="p-history-heading">
           <p className="p01-subtitle">{session.mode === 'real' ? 'Review saved drafts, suppliers and quotation revisions.' : 'Review historical orders and supplier reliability.'}</p>
           <button type="button" onClick={() => navigate({ screen: 'P11' })}>Track deliveries →</button>
@@ -191,9 +189,11 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
       {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {needsWorkspace && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
       {needsWorkspace && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
-      {(route.screen === 'P01' || route.screen === 'P11') && issuedOrders}
+      {(route.screen === 'P11' || route.screen === 'P01') && issuedOrders}
       {ready && route.screen === 'P01' && (session.mode === 'real'
-        ? <RealDraftDashboard data={ready.data} search={search} supplierId={filters.supplierId} onSupplierChange={supplierId => setFilters({ ...filters, supplierId })} navigate={navigate} service={adapter} />
+        ? <RealDraftDashboard data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }}
+            workspace={supplierState?.workspace} error={supplierState?.notice}
+            refresh={() => setNotificationAttempt(value => value + 1)} navigate={navigate} service={adapter} />
         : <DashboardContent data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }} theme={theme} navigate={navigate} />)}
       {ready && route.screen === 'P03' && session.mode === 'real' && <RealDraftReportsPage key={preferences?.defaultReportPeriodDays} onSearch={setSearch} data={ready.data} search={search} navigate={navigate} notify={setDialog} defaultReportPeriodDays={preferences?.defaultReportPeriodDays ?? 90} service={adapter} />}
       {ready && route.screen === 'P08' && session.mode === 'real' && <RealDraftHistoryPage onSearch={setSearch} key={routeHash(route)} data={ready.data} search={search} navigate={navigate} notify={setDialog} routeOrderId={route.orderId} routeQuotationId={route.quotationId} service={adapter} />}

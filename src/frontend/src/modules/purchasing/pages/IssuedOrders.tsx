@@ -22,7 +22,6 @@ export function IssuedOrders({ workspace, error, refresh, route, navigate, searc
   if (error) return <Panel title="Issued orders"><p role="alert">{error}</p><button onClick={refresh}>Retry</button></Panel>
   if (!workspace) return <p role="status">Loading issued orders…</p>
   const tracking = route.screen === 'P11'
-  const summary = route.screen === 'P01'
   const report = route.screen === 'P03'
   const { orders, events } = workspace
   const { open, awaiting } = dashboard(workspace, '')
@@ -42,7 +41,7 @@ export function IssuedOrders({ workspace, error, refresh, route, navigate, searc
     } catch { setExportError(true) }
   }
   return <>
-    {(summary || tracking) && <Metrics items={[
+    {tracking && <Metrics items={[
       { label: 'Open purchase orders', value: open, note: 'Awaiting supplier or delivery' },
       { label: 'Awaiting reply', value: awaiting, note: 'Supplier response pending' },
       { label: 'Partially received', value: orders.filter(order => stage(order) === 'Partially received').length, note: 'Warehouse receipts recorded' },
@@ -62,15 +61,10 @@ export function IssuedOrders({ workspace, error, refresh, route, navigate, searc
         <RecordList key={JSON.stringify([search, filter, sort])} records={visible}
           empty={orders.length ? 'No issued orders match these filters.' : 'No orders issued yet.'}
           render={order => <RecordButton title={order.reference + ' · ' + order.supplier} status={stage(order)}
-            selected={!summary && order.id === selected?.id} note={order.warehouse + ' · Due ' + dateLabel(order.due)}
-            onClick={() => summary ? navigate({ screen: 'P11', deliveryId: order.id }) : setSelectedId(order.id)} />} />
+            selected={order.id === selected?.id} note={order.warehouse + ' · Due ' + dateLabel(order.due)}
+            onClick={() => setSelectedId(order.id)} />} />
       </Panel>
-      {summary ? <Panel title="Purchasing work queue" subtitle="Review requests and incoming deliveries.">
-        <button className="p-record" onClick={() => navigate({ screen: 'P07' })}>Pending supplier proposals · {workspace.proposals.filter(item => item.status === 'Pending review').length}</button>
-        <button className="p-record" onClick={() => navigate({ screen: 'P02' })}>Review low stock</button>
-        <button className="p-record" onClick={() => navigate({ screen: 'P11' })}>Track deliveries</button>
-        <button className="p01-primary" onClick={() => navigate({ screen: 'P04' })}>Create purchase order</button>
-      </Panel> : <Panel title="Selected delivery details">
+      <Panel title="Selected delivery details">
         {selected ? <>
           <DefinitionList items={[
             ['Order', selected.reference], ['Issued', dateLabel(selected.issuedAt)], ['Supplier response', selected.response],
@@ -85,7 +79,7 @@ export function IssuedOrders({ workspace, error, refresh, route, navigate, searc
             <Invoice order={selected} />
           </details> : <button onClick={() => navigate({ screen: 'P11', deliveryId: selected.id })}>View tracking</button>}
         </> : <p>No order selected.</p>}
-      </Panel>}
+      </Panel>
     </div>
   </>
 }

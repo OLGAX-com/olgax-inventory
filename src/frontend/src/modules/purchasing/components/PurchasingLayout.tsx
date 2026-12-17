@@ -2,11 +2,17 @@ import { useState, type ReactNode } from 'react'
 import type { User } from '../../../services/auth'
 import type { PurchasingRoute, ScreenId } from '../types/domain'
 import type { Theme } from '../types/types'
+import { FigmaIcon } from './FigmaIcon'
 import { SharedSidebar } from '../../shared/navigation/SharedSidebar'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
 import type { PortalIconName } from '../../shared/navigation/PortalIcon'
 import { SharedNotifications, type PortalNotification } from '../../shared/navigation/SharedNotifications'
 import { isPurchasingNavigationActive, visiblePurchasingNavigation } from './purchasingNavigation'
+
+const avatar = new URL('../assets/light-avatar.svg', import.meta.url).href
+const dashboardLabels: Partial<Record<ScreenId, string>> = {
+  P01: 'Orders', P02: 'Low Stock', P04: 'Create PO', P06: 'Suppliers', P07: 'Proposals', P11: 'Delivery Tracking',
+}
 
 const icons: Record<string, PortalIconName> = {
   P01: 'home', P02: 'exceptions', P03: 'reports', P04: 'requests', P05: 'requests',
@@ -17,6 +23,7 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
   user: User; theme: Theme; onThemeChange: (theme: Theme) => void; onLogout: () => void
   search: string; onSearch: (search: string) => void; children: ReactNode; screen?: ScreenId; searchEnabled?: boolean; onNavigate?: (route: PurchasingRoute) => void; notificationItems?: readonly PortalNotification[]; notificationNotice?: string; onNotificationsOpen?: () => void; onReset?: () => void; allowedScreens?: ScreenId[]; realPilot?: boolean
 }) {
+  const dashboard = screen === 'P01' && !!onNavigate
   const [mobileOpen, setMobileOpen] = useState(false)
   const [pageSearch, setPageSearch] = useState('')
   const searchValue = searchEnabled ? search : pageSearch
@@ -28,15 +35,18 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
     setMobileOpen(false)
     setPageSearch('')
   }
-  return <div className={`portal-chrome portal-chrome--${theme} p01 p01--${theme}${screen === 'P09' ? ' p01--private-chat' : ''}`}>
-    <SharedSidebar role="Purchasing Manager" items={navigation.map(item => ({
+  return <div className={`portal-chrome portal-chrome--${theme} p01 p01--${theme}${dashboard ? ' p01-dashboard' : ''}${screen === 'P09' ? ' p01--private-chat' : ''}`}>
+    <SharedSidebar brandSubtitle={dashboard ? 'PURCHASING CLOUD' : undefined} role="Purchasing Manager" items={navigation.map(item => ({
       id: item.target, label: item.label, icon: icons[item.target] ?? 'requests',
+      customIcon: dashboard ? <FigmaIcon name={item.icon} theme={theme} /> : undefined,
+      shortLabel: dashboard ? dashboardLabels[item.target] : undefined,
+      secondary: dashboard && (item.target === 'P05' || item.target === 'P08'),
       active: isPurchasingNavigationActive(item, screen), disabled: !onNavigate && item.target !== 'P01', chat: item.target === 'P09',
     }))} activePage={screen} onNavigate={navigate} onLogout={onLogout}
       mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} className="p01-sidebar"
       logoutClassName="p01-logout" />
     <div className="p01-workspace">
-      <SharedTopbar title={realPilot ? 'Purchasing workspace' : 'Colombo Purchasing Center'}
+      <SharedTopbar avatarUrl={dashboard ? avatar : undefined} title={realPilot && !dashboard ? 'Purchasing workspace' : 'Colombo Purchasing Center'}
         subtitle="Multi-branch inventory management"
         role="Purchasing Manager" username={user.username} theme={theme} onThemeChange={onThemeChange}
         onLogout={onLogout} onMenuClick={() => setMobileOpen(value => !value)} mobileOpen={mobileOpen}

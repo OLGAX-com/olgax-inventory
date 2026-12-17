@@ -54,16 +54,16 @@ export function DashboardContent({ data, filters, onFiltersChange, theme, naviga
   return <>
     <section className="p01-metrics" aria-label="All demo order totals">
       {[
-        ['Open purchase orders', 'Open POs', counts.outstanding, 'Fixture outstanding orders'],
-        ['Awaiting action', 'Awaiting', counts.awaitingReview, 'Fixture records flagged for review'],
+        ['Open purchase orders', 'Open POs', counts.outstanding, 'Example outstanding orders'],
+        ['Awaiting action', 'Awaiting', counts.awaitingReview, 'Requires authorized review'],
         ['Partially received', 'Partial POs', counts.partial, 'Warehouse receipts pending'],
-      ].map(([label, mobileLabel, count, note]) => <article key={label} className="p01-metric"><h2><span className="p01-desktop-copy">{label}</span><span className="p01-mobile-copy">{mobileLabel}</span></h2><strong data-metric={label}>{count}</strong><p>{note}</p></article>)}
+      ].map(([label, mobileLabel, count, note]) => <article key={label} className="p01-metric"><h2><span className="p01-desktop-copy">{label}</span><span className="p01-mobile-copy">{mobileLabel}</span></h2><strong data-metric={label}>{String(count).padStart(2, '0')}</strong><p>{note}</p></article>)}
     </section>
     <div className="p01-filters"><OrderFilters filters={filters} suppliers={data.suppliers} months={months} onChange={onFiltersChange} prefix="desktop" /></div>
     <div className="p01-columns">
       <section className="p01-panel p01-orders" id="p01-orders" aria-label="Purchase orders">
         <h2><span className="p01-desktop-copy">Purchase orders</span><span className="p01-mobile-copy">Purchasing overview</span></h2>
-        <p className="p01-muted p01-desktop-copy">Recent order activity and current statuses. Totals above cover all demo orders.</p>
+        <p className="p01-muted p01-desktop-copy">Recent order activity and current statuses.</p>
         <details className="p01-mobile-filters"><summary>Filter orders</summary><OrderFilters filters={filters} suppliers={data.suppliers} months={months} onChange={onFiltersChange} prefix="mobile" /></details>
         <figure className="p01-overview-chart"><figcaption>Orders by week (older records grouped as Earlier)</figcaption>
           <div className="p01-bars">{weeks.map(week => <div key={week.label}><span className="p01-bar" style={{ height: `${week.count / maxCount * 100}%` }} title={`${week.label}: ${week.count} orders`} /><span className="p01-sr-only">Week {week.label}: {week.count} orders.</span><small aria-hidden="true">{week.label}</small></div>)}</div>
