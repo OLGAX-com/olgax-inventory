@@ -157,6 +157,9 @@ public class AuthController(
             && member.User.IsActive && member.Location.Type == "Branch" && member.Location.Status == "Active", cancellationToken))
             return Forbid();
 
+        if (string.Equals(request.CurrentPassword, request.NewPassword, StringComparison.Ordinal))
+            return BadRequest(new { message = VerificationCodeService.PasswordPolicy });
+
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (result.Succeeded)
@@ -175,7 +178,7 @@ public class AuthController(
         var currentPasswordFailed = result.Errors.Any(error => error.Code == "PasswordMismatch");
         return BadRequest(new { message = currentPasswordFailed
             ? "Current password is incorrect."
-            : "The new password does not meet the account password requirements." });
+            : VerificationCodeService.PasswordPolicy });
     }
 }
 

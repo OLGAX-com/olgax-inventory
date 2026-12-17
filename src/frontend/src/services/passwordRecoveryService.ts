@@ -47,6 +47,42 @@ export function createAccountSecurityService(mode: AppMode) {
 
   return {
     mode,
+    async changePassword(session: RealSession, currentPassword: string, newPassword: string): Promise<void> {
+      if (mode !== 'real' || session.mode !== 'real' || session.setupStep || !session.accessToken)
+        throw new AuthServiceError('Sign in with a complete account session to change your password.', 'authentication')
+
+      let response: Response
+      try {
+        response = await fetch('/api/auth/change-password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.accessToken}`,
+          },
+          body: JSON.stringify({ currentPassword, newPassword }),
+          cache: 'no-store',
+        })
+      } catch {
+        throw new AuthServiceError('Password could not be changed because the service is unavailable. Retry later.', 'service')
+      }
+
+      if (response.status === 401)
+        throw new AuthServiceError('Your session has expired. Sign in again.', 'authentication')
+      if (response.status === 403)
+        throw new AuthServiceError('You do not have permission to change this account password.', 'authorization')
+      if (response.status === 429)
+        throw new AuthServiceError('Too many password-change attempts. Wait and try again.', 'service')
+      if (response.status === 400) {
+        const reply: unknown = await response.json().catch(() => null)
+        const message = reply && typeof reply === 'object' && 'message' in reply && typeof reply.message === 'string' &&
+          (safeMessages.has(reply.message) || reply.message === 'The new password does not meet the account password requirements.')
+          ? reply.message
+          : 'The password could not be changed. Check the current password and password requirements.'
+        throw new AuthServiceError(message, 'service')
+      }
+      if (response.status !== 204)
+        throw new AuthServiceError('Password could not be changed because the service is unavailable. Retry later.', 'service')
+    },
     forSettings(session: Session | null, replace: (next: RealSession) => void, expire: () => void): EmailVerificationAdapter | null {
       if (mode !== 'real' || session?.mode !== 'real' || session.setupStep || !session.accessToken) return null
       const path = 'email-verification/me'

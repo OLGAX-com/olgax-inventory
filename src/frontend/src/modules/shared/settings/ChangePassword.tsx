@@ -1,14 +1,7 @@
 import { PasswordStrengthIndicator } from '../../../shared/auth/PasswordStrengthIndicator'
 import { useState, type FormEvent } from 'react'
-import type { SharedPasswordAdapter, SharedPasswordRule } from './types'
-
-const defaultRules: SharedPasswordRule[] = [
-  { id: 'length', label: 'At least 8 characters', test: value => value.length >= 8 },
-  { id: 'upper', label: 'An uppercase letter', test: value => /[A-Z]/.test(value) },
-  { id: 'lower', label: 'A lowercase letter', test: value => /[a-z]/.test(value) },
-  { id: 'digit', label: 'A number', test: value => /[0-9]/.test(value) },
-  { id: 'symbol', label: 'A special character', test: value => /[^\w]/.test(value) },
-]
+import type { SharedPasswordAdapter } from './types'
+import { identityPasswordRules, validatePasswordChange } from './passwordValidation'
 
 export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) {
   const [error, setError] = useState('')
@@ -17,7 +10,7 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
   const [visible, setVisible] = useState<Record<string, boolean>>({})
   const [newPassword, setNewPassword] = useState('')
   const [success, setSuccess] = useState('')
-  const rules = adapter.rules ?? defaultRules
+  const rules = adapter.rules ?? identityPasswordRules
   const strength = adapter.strength?.(newPassword) ?? (() => {
     const score = rules.filter(rule => rule.test(newPassword)).length
     return { score, label: score <= 1 ? 'Weak' : score <= 3 ? 'Fair' : score === rules.length ? 'Strong' : 'Good' }
@@ -31,8 +24,8 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
     const current = String(fields.get('current') ?? '')
     const next = String(fields.get('new') ?? '')
     const confirmation = String(fields.get('confirm') ?? '')
-    if (!rules.every(rule => rule.test(next))) { setInvalidField('new'); setError('New password does not meet all listed requirements.'); return }
-    if (next !== confirmation) { setInvalidField('confirm'); setError('The new passwords do not match.'); return }
+    const validation = validatePasswordChange(current, next, confirmation, rules)
+    if (validation) { setInvalidField(validation.field); setError(validation.message); return }
     setBusy(true); setError(''); setInvalidField(''); setSuccess('')
     try {
       await adapter.changePassword(current, next)
