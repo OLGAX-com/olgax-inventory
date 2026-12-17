@@ -435,6 +435,82 @@ public sealed class WarehouseWorkspaceService(
         return ToStockDto(item, item.Zone);
     }
 
+    public async Task<WarehouseOverviewDto> InitializeZoneCatalogAsync(
+        string actorUsername, CancellationToken ct)
+    {
+        var baselineZones = CreateBaselineZones();
+        var existingZones = await db.WarehouseZones
+            .Where(z => z.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+
+        var zoneByCode = existingZones.ToDictionary(z => z.Code, StringComparer.OrdinalIgnoreCase);
+        var addedZones = 0;
+        foreach (var candidate in baselineZones)
+        {
+            if (!zoneByCode.ContainsKey(candidate.Code))
+            {
+                db.WarehouseZones.Add(candidate);
+                zoneByCode[candidate.Code] = candidate;
+                addedZones++;
+            }
+            else if (zoneByCode[candidate.Code].OccupiedPallets == 0)
+            {
+                zoneByCode[candidate.Code].OccupiedPallets = candidate.OccupiedPallets;
+                zoneByCode[candidate.Code].Status = candidate.Status;
+                zoneByCode[candidate.Code].Version++;
+            }
+        }
+
+        var existingShelves = await db.WarehouseShelfLocations
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var shelfByCode = existingShelves.ToDictionary(s => s.LocationCode, StringComparer.OrdinalIgnoreCase);
+        var addedShelves = 0;
+        foreach (var shelf in CreateBaselineShelves(zoneByCode))
+        {
+            if (!shelfByCode.ContainsKey(shelf.LocationCode))
+            {
+                db.WarehouseShelfLocations.Add(shelf);
+                shelfByCode[shelf.LocationCode] = shelf;
+                addedShelves++;
+            }
+        }
+
+        var existingSkus = (await db.WarehouseStockItems
+            .Where(i => i.WarehouseCode == DefaultWarehouseCode)
+            .Select(i => i.NormalizedSku)
+            .ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var addedItems = 0;
+        foreach (var item in CreateBaselineStockItems(zoneByCode, shelfByCode))
+        {
+            if (!existingSkus.Contains(item.NormalizedSku))
+            {
+                db.WarehouseStockItems.Add(item);
+                existingSkus.Add(item.NormalizedSku);
+                addedItems++;
+            }
+        }
+
+        if (addedZones > 0 || addedShelves > 0 || addedItems > 0)
+        {
+            db.WarehouseAuditLogs.Add(new WarehouseAuditLog
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                Type = "Location",
+                Reference = "WH-CATALOG-INIT",
+                Detail = $"Initialized {addedShelves} shelf locations and {addedItems} products across Zones A–J.",
+                Actor = actorUsername,
+                Location = "Central Warehouse (WH_001)",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        return await GetOverviewAsync(ct);
+    }
+
     public async Task<IReadOnlyList<WarehouseZoneDto>> InitializeStandardZonesAsync(
         string actorUsername, CancellationToken ct)
     {
@@ -600,22 +676,39 @@ public sealed class WarehouseWorkspaceService(
     [
         Shelf("A-R01-S03", zones["ZONE-A"], "01", "03", "Bin A01", "Occupied", "Kapila Gamage"),
         Shelf("A-R02-S01", zones["ZONE-A"], "02", "01", "Bin A02", "Occupied", "Nuwan Kumara"),
+        Shelf("A-R02-S04", zones["ZONE-A"], "02", "04", "Bin A04", "Occupied", "Kapila Gamage"),
         Shelf("A-R03-S02", zones["ZONE-A"], "03", "02", "Bin A03", "Available", "Nuwan Kumara"),
         Shelf("B-R01-S02", zones["ZONE-B"], "01", "02", "Bin B04", "Occupied", "Samantha Fernando"),
+        Shelf("B-R01-S05", zones["ZONE-B"], "01", "05", "Bin B06", "Occupied", "Nimal Perera"),
         Shelf("B-R02-S04", zones["ZONE-B"], "02", "04", "Bin B05", "Available", "Nimal Perera"),
         Shelf("C-R01-S05", zones["ZONE-C"], "01", "05", "Bin C05", "Occupied", "Dileep Madushan"),
         Shelf("C-R02-S03", zones["ZONE-C"], "02", "03", "Bin C03", "Occupied", "Roshan Silva"),
         Shelf("C-R04-S02", zones["ZONE-C"], "04", "02", "Bin C02", "Occupied", "Roshan Silva"),
         Shelf("C-R05-S08", zones["ZONE-C"], "05", "08", "Bin C08", "Occupied", "Dileep Madushan"),
+        Shelf("C-R06-S01", zones["ZONE-C"], "06", "01", "Bin C09", "Occupied", "Roshan Silva"),
         Shelf("C-R07-S11", zones["ZONE-C"], "07", "11", "Bin C11", "Available", "Dileep Madushan"),
         Shelf("D-R02-S01", zones["ZONE-D"], "02", "01", "Bin D01", "Occupied", "Kapila Gamage"),
+        Shelf("D-R03-S02", zones["ZONE-D"], "03", "02", "Bin D02", "Occupied", "Kapila Gamage"),
+        Shelf("D-R03-S04", zones["ZONE-D"], "03", "04", "Bin D04", "Occupied", "Nuwan Kumara"),
         Shelf("D-R04-S03", zones["ZONE-D"], "04", "03", "Bin D03", "Available", "Kapila Gamage"),
         Shelf("E-R01-S02", zones["ZONE-E"], "01", "02", "Bin E02", "Occupied", "Sunil Fernando"),
-        Shelf("F-R01-S01", zones["ZONE-F"], "01", "01", "Bin F01", "Available", "Mahesh Bandara"),
+        Shelf("E-R02-S01", zones["ZONE-E"], "02", "01", "Bin E03", "Occupied", "Sunil Fernando"),
+        Shelf("E-R02-S04", zones["ZONE-E"], "02", "04", "Bin E04", "Available", "Sunil Fernando"),
+        Shelf("F-R01-S01", zones["ZONE-F"], "01", "01", "Bin F01", "Occupied", "Mahesh Bandara"),
+        Shelf("F-R01-S03", zones["ZONE-F"], "01", "03", "Bin F02", "Occupied", "Mahesh Bandara"),
+        Shelf("F-R02-S02", zones["ZONE-F"], "02", "02", "Bin F03", "Available", "Mahesh Bandara"),
         Shelf("G-R03-S01", zones["ZONE-G"], "03", "01", "Bin G01", "Occupied", "Pradeep Ratnayake"),
-        Shelf("H-R01-S04", zones["ZONE-H"], "01", "04", "Bin H04", "Available", "Anura Kumara"),
+        Shelf("G-R03-S04", zones["ZONE-G"], "03", "04", "Bin G02", "Occupied", "Pradeep Ratnayake"),
+        Shelf("G-R04-S01", zones["ZONE-G"], "04", "01", "Bin G03", "Available", "Pradeep Ratnayake"),
+        Shelf("H-R01-S04", zones["ZONE-H"], "01", "04", "Bin H04", "Occupied", "Anura Kumara"),
+        Shelf("H-R02-S02", zones["ZONE-H"], "02", "02", "Bin H05", "Occupied", "Anura Kumara"),
+        Shelf("H-R02-S05", zones["ZONE-H"], "02", "05", "Bin H06", "Available", "Anura Kumara"),
         Shelf("I-R04-S02", zones["ZONE-I"], "04", "02", "Bin I02", "Occupied", "Kasun Thilakarathne"),
-        Shelf("J-R01-S01", zones["ZONE-J"], "01", "01", "Bin J01", "Available", "Chaminda Perera"),
+        Shelf("I-R04-S05", zones["ZONE-I"], "04", "05", "Bin I03", "Occupied", "Kasun Thilakarathne"),
+        Shelf("I-R05-S01", zones["ZONE-I"], "05", "01", "Bin I04", "Available", "Kasun Thilakarathne"),
+        Shelf("J-R01-S01", zones["ZONE-J"], "01", "01", "Bin J01", "Occupied", "Chaminda Perera"),
+        Shelf("J-R01-S04", zones["ZONE-J"], "01", "04", "Bin J02", "Occupied", "Nalin Disanayake"),
+        Shelf("J-R02-S01", zones["ZONE-J"], "02", "01", "Bin J03", "Available", "Chaminda Perera"),
     ];
 
     private static WarehouseShelfLocation Shelf(
@@ -639,18 +732,33 @@ public sealed class WarehouseWorkspaceService(
         Dictionary<string, WarehouseZone> zones,
         Dictionary<string, WarehouseShelfLocation> shelves) =>
     [
-        Item("SKU-R25", "4790123456796", "Keeri Samba Rice 5kg", "Grains & Staples", "Lanka Foods", zones["ZONE-C"], shelves["C-R04-S02"], "Rack 04", "Bin C02", 280, 100, "R-2810", "2027-02-28", 1450m, "Stored"),
-        Item("SKU-M01", "4790123456789", "Rich Life Fresh Milk 1L", "Dairy & Chilled", "Lanka Dairy Co.", zones["ZONE-D"], shelves["D-R02-S01"], "Rack 02", "Bin D01", 24, 60, "M-2710", "2026-11-28", 390m, "Needs Relocation"),
-        Item("SKU-SUG", "4790123456864", "White Sugar 1kg Pack", "Grains & Staples", "Lanka Sugar", zones["ZONE-C"], shelves["C-R01-S05"], "Rack 01", "Bin C05", 18, 50, "SU-119", "2027-08-15", 280m, "Stored"),
-        Item("SKU-TEA", "4790123456833", "Zesta Premium BOPF Tea 200g", "Beverages", "Hill Country Tea", zones["ZONE-G"], shelves["G-R03-S01"], "Rack 03", "Bin G01", 94, 40, "T-992", "2027-10-12", 460m, "Stored"),
-        Item("SKU-FLR", "4790123456857", "Prima Superior Wheat Flour 1kg", "Baking & Flour", "Prima Ceylon", zones["ZONE-C"], shelves["C-R05-S08"], "Rack 05", "Bin C08", 12, 50, "FL-402", "2026-12-10", 230m, "Stored"),
-        Item("SKU-EGG", "4790123456819", "Fresh Farm Brown Eggs (10-pack)", "Dairy & Chilled", "Farm Fresh", zones["ZONE-D"], shelves["D-R04-S03"], "Rack 04", "Bin D03", 0, 30, "EG-081", "2026-11-25", 480m, "Awaiting Putaway"),
-        Item("SKU-OIL", "4790123456840", "Fortune Cooking Oil 1L Bottle", "Pantry Oils", "Ceylon Foods", zones["ZONE-C"], shelves["C-R02-S03"], "Rack 02", "Bin C03", 145, 50, "OL-512", "2027-05-18", 890m, "Stored"),
+        Item("SKU-APP", "4790123456902", "Crisp Royal Gala Apples (Box 5kg)", "Fruits & Vegetables", "Lanka Agro Fresh", zones["ZONE-A"], shelves["A-R01-S03"], "Cooler A2", "Bin A01", 45, 25, "AP-102", "2026-11-26", 3200m, "Stored"),
+        Item("SKU-CAR", "4790123456901", "Fresh Organic Carrots 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S01"], "Rack 02", "Bin A02", 120, 40, "FV-1811", "2026-12-05", 380m, "Stored"),
+        Item("SKU-TOM", "4790123456908", "Upcountry Red Tomatoes 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S04"], "Rack 02", "Bin A04", 85, 35, "FV-1912", "2026-12-04", 420m, "Stored"),
         Item("SKU-CHK", "4790123456903", "Freezer Fresh Whole Chicken 1kg", "Meat & Seafood", "Bairaha Farms", zones["ZONE-B"], shelves["B-R01-S02"], "Chiller B1", "Bin B04", 65, 40, "CH-331", "2026-11-29", 1150m, "Stored"),
-        Item("SKU-APP", "4790123456902", "Crisp Royal Gala Apples (Box 5kg)", "Fruits & Veg", "Lanka Agro Fresh", zones["ZONE-A"], shelves["A-R01-S03"], "Cooler A2", "Bin A01", 8, 25, "AP-102", "2026-11-26", 3200m, "Stored"),
-        Item("SKU-DET", "4790123456882", "Sunlight Detergent Powder 1kg", "Household", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S02"], "Rack 04", "Bin I02", 210, 80, "DT-882", "2028-01-01", 420m, "Stored"),
-        Item("SKU-FSH", "4790123456904", "Ocean Fresh Sailfish Slices 500g", "Meat & Seafood", "CoolChain Lanka", zones["ZONE-E"], shelves["E-R01-S02"], "Freezer E1", "Bin E02", 35, 30, "SF-204", "2027-01-14", 1400m, "Stored"),
-        Item("SKU-BCT", "4790123456771", "Maliban Chocolate Cream Biscuit", "Snacks & Biscuits", "Maliban Biscuits", zones["ZONE-C"], shelves["C-R07-S11"], "Rack 07", "Bin C11", 0, 40, "MC-771", "2027-04-10", 180m, "Awaiting Putaway"),
+        Item("SKU-PRW", "4790123456909", "Fresh Jumbo Prawns 500g", "Meat & Seafood", "Taprobane Seafood", zones["ZONE-B"], shelves["B-R01-S05"], "Chiller B1", "Bin B06", 40, 20, "PR-205", "2026-12-01", 1950m, "Stored"),
+        Item("SKU-R25", "4790123456796", "Keeri Samba Rice 5kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R04-S02"], "Rack 04", "Bin C02", 280, 100, "R-2810", "2027-02-28", 1450m, "Stored"),
+        Item("SKU-SUG", "4790123456864", "White Sugar 1kg Pack", "Grocery & Dry Products", "Lanka Sugar", zones["ZONE-C"], shelves["C-R01-S05"], "Rack 01", "Bin C05", 180, 50, "SU-119", "2027-08-15", 280m, "Stored"),
+        Item("SKU-FLR", "4790123456857", "Prima Superior Wheat Flour 1kg", "Grocery & Dry Products", "Prima Ceylon", zones["ZONE-C"], shelves["C-R05-S08"], "Rack 05", "Bin C08", 110, 50, "FL-402", "2026-12-10", 230m, "Stored"),
+        Item("SKU-OIL", "4790123456840", "Fortune Cooking Oil 1L Bottle", "Grocery & Dry Products", "Ceylon Foods", zones["ZONE-C"], shelves["C-R02-S03"], "Rack 02", "Bin C03", 145, 50, "OL-512", "2027-05-18", 890m, "Stored"),
+        Item("SKU-DHL", "4790123456910", "Red Split Dhal (Mysore) 1kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R06-S01"], "Rack 06", "Bin C09", 195, 60, "DH-310", "2027-07-22", 390m, "Stored"),
+        Item("SKU-BCT", "4790123456771", "Maliban Chocolate Cream Biscuit", "Grocery & Dry Products", "Maliban Biscuits", zones["ZONE-C"], shelves["C-R07-S11"], "Rack 07", "Bin C11", 0, 40, "MC-771", "2027-04-10", 180m, "Awaiting Putaway"),
+        Item("SKU-M01", "4790123456789", "Rich Life Fresh Milk 1L", "Dairy & Chilled Products", "Lanka Dairy Co.", zones["ZONE-D"], shelves["D-R02-S01"], "Rack 02", "Bin D01", 96, 60, "M-2710", "2026-11-28", 390m, "Needs Relocation"),
+        Item("SKU-BTR", "4790123456911", "Highland Salted Butter 200g", "Dairy & Chilled Products", "Milco Lanka", zones["ZONE-D"], shelves["D-R03-S02"], "Rack 03", "Bin D02", 75, 30, "BT-412", "2027-01-20", 850m, "Stored"),
+        Item("SKU-YGT", "4790123456912", "Kotmale Set Yoghurt 80ml (8-pack)", "Dairy & Chilled Products", "Kotmale Holdings", zones["ZONE-D"], shelves["D-R03-S04"], "Rack 03", "Bin D04", 60, 25, "YG-114", "2026-12-09", 560m, "Stored"),
+        Item("SKU-EGG", "4790123456819", "Fresh Farm Brown Eggs (10-pack)", "Dairy & Chilled Products", "Farm Fresh", zones["ZONE-D"], shelves["D-R04-S03"], "Rack 04", "Bin D03", 0, 30, "EG-081", "2026-11-25", 480m, "Awaiting Putaway"),
+        Item("SKU-FSH", "4790123456904", "Ocean Fresh Sailfish Slices 500g", "Frozen Products", "CoolChain Lanka", zones["ZONE-E"], shelves["E-R01-S02"], "Freezer E1", "Bin E02", 48, 30, "SF-204", "2027-01-14", 1400m, "Stored"),
+        Item("SKU-ICE", "4790123456913", "Elephant House Vanilla Ice Cream 1L", "Frozen Products", "Ceylon Cold Stores", zones["ZONE-E"], shelves["E-R02-S01"], "Freezer E2", "Bin E03", 64, 25, "IC-801", "2027-06-15", 980m, "Stored"),
+        Item("SKU-BRD", "4790123456905", "Whole Wheat Sandwich Bread 450g", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S01"], "Rack 01", "Bin F01", 55, 25, "BK-2811", "2026-12-03", 320m, "Stored"),
+        Item("SKU-CRS", "4790123456914", "Butter Croissant (4-pack)", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S03"], "Rack 01", "Bin F02", 38, 20, "CR-1102", "2026-12-02", 640m, "Stored"),
+        Item("SKU-TEA", "4790123456833", "Zesta Premium BOPF Tea 200g", "Beverages", "Hill Country Tea", zones["ZONE-G"], shelves["G-R03-S01"], "Rack 03", "Bin G01", 94, 40, "T-992", "2027-10-12", 460m, "Stored"),
+        Item("SKU-CSD", "4790123456915", "Elephant House Cream Soda 1.5L", "Beverages", "Ceylon Cold Stores", zones["ZONE-G"], shelves["G-R03-S04"], "Rack 03", "Bin G02", 140, 45, "CS-502", "2027-05-10", 420m, "Stored"),
+        Item("SKU-TPT", "4790123456916", "Signal Herbal Toothpaste 160g", "Personal Care & Health", "Unilever Lanka", zones["ZONE-H"], shelves["H-R01-S04"], "Rack 01", "Bin H04", 150, 50, "TP-712", "2028-02-15", 340m, "Stored"),
+        Item("SKU-SHP", "4790123456906", "Kumarika Herbal Shampoo 200ml", "Personal Care & Health", "Hemas Consumer", zones["ZONE-H"], shelves["H-R02-S02"], "Rack 02", "Bin H05", 88, 35, "SH-308", "2028-01-20", 690m, "Stored"),
+        Item("SKU-DET", "4790123456882", "Sunlight Detergent Powder 1kg", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S02"], "Rack 04", "Bin I02", 210, 80, "DT-882", "2028-01-01", 420m, "Stored"),
+        Item("SKU-VIM", "4790123456917", "Vim Dishwash Liquid 500ml", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S05"], "Rack 04", "Bin I03", 130, 50, "VM-204", "2028-03-10", 510m, "Stored"),
+        Item("SKU-CRT", "4790123456907", "Heavy-Duty Storage Crate 20L", "Other Products", "Industrial Packs PLC", zones["ZONE-J"], shelves["J-R01-S01"], "Rack 01", "Bin J01", 42, 15, "CR-0509", "2030-12-31", 1200m, "Stored"),
+        Item("SKU-FOL", "4790123456918", "Kitchen Aluminum Foil Roll 15m", "Other Products", "Lanka Packaging", zones["ZONE-J"], shelves["J-R01-S04"], "Rack 01", "Bin J02", 90, 30, "AF-418", "2029-12-31", 480m, "Stored"),
     ];
 
     private static WarehouseStockItem Item(

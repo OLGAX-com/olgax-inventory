@@ -15,7 +15,7 @@ export function AllZonesModal({
   onClose: () => void
   onSelectZone?: (zone: StorageZone) => void
 }) {
-  const { zones } = useWarehouse()
+  const { zones, shelfLocations } = useWarehouse()
   const [filter, setFilter] = useState('')
 
   const filtered = zones.filter(
@@ -57,7 +57,12 @@ export function AllZonesModal({
         </div>
 
         <div className="wm-zones-popup-grid">
-          {filtered.map((zone) => (
+          {filtered.map((zone) => {
+            const zoneShelves = shelfLocations.filter((s) => s.zoneCode === zone.code || s.zoneName === zone.name)
+            const totalShelves = zone.totalShelves ?? zoneShelves.length
+            const occupiedShelves = zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
+            const availableShelves = zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
+            return (
             <div key={zone.id} className="wm-zone-card">
               <div className="wm-zone-card-head">
                 <div>
@@ -108,6 +113,10 @@ export function AllZonesModal({
                   <strong>{zone.temperature}</strong>
                 </div>
                 <div>
+                  <span>Shelves (Total / Occ / Avail):</span>
+                  <strong>{totalShelves} total · {occupiedShelves} occupied · {availableShelves} available</strong>
+                </div>
+                <div>
                   <span>Staff Assigned:</span>
                   <strong>{zone.assignedStaff}</strong>
                 </div>
@@ -128,7 +137,8 @@ export function AllZonesModal({
                 </button>
               )}
             </div>
-          ))}
+            )
+          })}
         </div>
 
         <div className="wm-modal-btn-row">

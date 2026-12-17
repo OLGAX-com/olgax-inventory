@@ -17,6 +17,7 @@ test('Warehouse uses the current credential, preserves cancellation and encodes 
   await assert.rejects(api.getFullWorkspace('  '), { status: 401 })
   await api.getFullWorkspace(token, signal)
   await api.initializeZones(token)
+  await api.initializeLocationCatalog(token)
   await api.initializeSopAudit(token)
   await api.approveBranchRequest(token, 'REQ/42')
   await api.dismissNotification(token, 'N 1')
@@ -24,6 +25,7 @@ test('Warehouse uses the current credential, preserves cancellation and encodes 
   assert.deepEqual(calls, [
     'GET /api/warehouse/workspace',
     'POST /api/warehouse/zones/initialize',
+    'POST /api/warehouse/locations/initialize-catalog',
     'POST /api/warehouse/sop/initialize',
     'POST /api/warehouse/requests/REQ%2F42/approve',
     'DELETE /api/warehouse/notifications/N%201',
