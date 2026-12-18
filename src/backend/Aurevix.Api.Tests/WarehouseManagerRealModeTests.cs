@@ -462,8 +462,6 @@ public sealed class WarehouseManagerRealModeTests
             Tone = "red",
         })).EnsureSuccessStatusCode();
 
-        var staffUser = await factory.MutateAsync(async (db, _) =>
-            db.Users.First(u => u.UserName != null && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "WarehouseStaff"))));
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Root + "relocations", new CreateRelocationTaskInput
         {
             Sku = "SKU-SCAN-901",
