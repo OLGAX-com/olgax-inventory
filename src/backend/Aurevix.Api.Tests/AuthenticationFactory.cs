@@ -2,6 +2,8 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Supplier;
+using Aurevix.Api.Modules.Warehouse.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
@@ -76,6 +78,7 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                 : "Data Source=:memory:");
             sqlite.Open();
             options.UseSqlite(sqlite);
+            options.ReplaceService<IModelCustomizer, SqliteTestModelCustomizer>();
         }
         DatabaseOptions = options.Options;
         using var database = new ApplicationDbContext(DatabaseOptions);
@@ -114,6 +117,7 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                     options.UseSqlite(sqlite.ConnectionString);
                 else if (sqlite is not null) options.UseSqlite(sqlite);
                 else options.UseNpgsql(postgresConnection);
+                if (sqlite is not null) options.ReplaceService<IModelCustomizer, SqliteTestModelCustomizer>();
                 options.AddInterceptors(new FailingReadsInterceptor(this), new FailingAuditWritesInterceptor(this));
             });
             if (Mailbox != null) services.AddSingleton(Mailbox);
@@ -193,6 +197,23 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                     // Test key cleanup must not mask the test failure.
                 }
             }
+        }
+    }
+
+    // SQLite cannot translate DateTimeOffset comparisons or decimal ordering.
+    // Keep the production queries intact and store sortable UTC ticks and cents in test databases.
+    private sealed class SqliteTestModelCustomizer(ModelCustomizerDependencies dependencies)
+        : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            modelBuilder.Entity<SupplierOffer>().Property(x => x.ValidUntilUtc)
+                .HasConversion(value => value!.Value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            modelBuilder.Entity<SupplierOffer>().Property(x => x.UnitPrice)
+                .HasConversion(price => (long)(price * 100m), cents => cents / 100m);
+            modelBuilder.Entity<WarehouseKpiRevisionRequest>().Property(x => x.CreatedAtUtc)
+                .HasConversion(value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
         }
     }
 

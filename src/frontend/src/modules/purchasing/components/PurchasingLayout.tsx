@@ -10,7 +10,7 @@ import { SharedNotifications, type PortalNotification } from '../../shared/navig
 import { isPurchasingNavigationActive, visiblePurchasingNavigation } from './purchasingNavigation'
 
 const avatar = new URL('../assets/light-avatar.svg', import.meta.url).href
-const dashboardLabels: Partial<Record<ScreenId, string>> = {
+const desktopLabels: Partial<Record<ScreenId, string>> = {
   P01: 'Orders', P02: 'Low Stock', P04: 'Create PO', P06: 'Suppliers', P07: 'Proposals', P11: 'Delivery Tracking',
 }
 
@@ -36,23 +36,24 @@ export function PurchasingLayout({ user, theme, onThemeChange, onLogout, search,
     setPageSearch('')
   }
   return <div className={`portal-chrome portal-chrome--${theme} p01 p01--${theme}${dashboard ? ' p01-dashboard' : ''}${screen === 'P09' ? ' p01--private-chat' : ''}`}>
-    <SharedSidebar brandSubtitle={dashboard ? 'PURCHASING CLOUD' : undefined} role="Purchasing Manager" items={navigation.map(item => ({
+    <SharedSidebar brandSubtitle="PURCHASING CLOUD" role="Purchasing Manager" items={navigation.map(item => ({
       id: item.target, label: item.label, icon: icons[item.target] ?? 'requests',
-      customIcon: dashboard ? <FigmaIcon name={item.icon} theme={theme} /> : undefined,
-      shortLabel: dashboard ? dashboardLabels[item.target] : undefined,
-      secondary: dashboard && (item.target === 'P05' || item.target === 'P08'),
+      customIcon: <FigmaIcon name={item.icon} theme={theme} />,
+      shortLabel: desktopLabels[item.target],
+      secondary: item.target === 'P05' || item.target === 'P08',
       active: isPurchasingNavigationActive(item, screen), disabled: !onNavigate && item.target !== 'P01', chat: item.target === 'P09',
     }))} activePage={screen} onNavigate={navigate} onLogout={onLogout}
       mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} className="p01-sidebar"
       logoutClassName="p01-logout" />
     <div className="p01-workspace">
-      <SharedTopbar avatarUrl={dashboard ? avatar : undefined} title={realPilot && !dashboard ? 'Purchasing workspace' : 'Colombo Purchasing Center'}
+      <SharedTopbar avatarUrl={avatar} title="Colombo Purchasing Center"
         subtitle="Multi-branch inventory management"
         role="Purchasing Manager" username={user.username} theme={theme} onThemeChange={onThemeChange}
         onLogout={onLogout} onMenuClick={() => setMobileOpen(value => !value)} mobileOpen={mobileOpen}
         search={{ value: searchValue, onChange: searchEnabled ? onSearch : setPageSearch, label: 'Search current Purchasing list',
           placeholder: searchEnabled ? 'Search workspace…' : 'Search pages…', className: 'p01-header-search',
-          results: navigation.filter(item => (onNavigate || item.target === 'P01') && item.label.toLowerCase().includes(searchValue.trim().toLowerCase()))
+          results: navigation.filter(item => (onNavigate || item.target === 'P01') &&
+            [item.label, desktopLabels[item.target]].some(label => label?.toLowerCase().includes(searchValue.trim().toLowerCase())))
             .map(item => ({ id: item.target, label: item.label, detail: 'Page', onSelect: () => { if (searchEnabled) onSearch(''); navigate(item.target) } })),
           emptyMessage: searchEnabled ? 'No matching pages. Search also filters the current list.' : 'No matching pages.' }}
         notifications={({ closeAccount }) => <SharedNotifications items={notificationItems} buttonClassName="p01-notifications"

@@ -79,7 +79,7 @@ export function RealDraftDashboard({ data, filters, onFiltersChange, navigate, s
   ] as const
   return <>
     <div className="p01-demo-notice" role={error ? 'alert' : 'status'}>
-      {error ?? (workspace ? 'REAL MODE · Saved drafts and issued orders from your purchasing account.' : 'Loading issued purchase orders...')}
+      <strong>REAL MODE</strong> · {error ?? (workspace ? 'Saved drafts and issued orders from your purchasing account.' : 'Loading issued purchase orders...')}
       <button type="button" onClick={refresh}>{error ? 'Retry' : 'Refresh orders'}</button>
     </div>
     <Metrics items={[

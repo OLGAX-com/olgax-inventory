@@ -7,7 +7,7 @@ import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
 const env = process.env
 const api = new URL(env.TEST_API)
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(api.hostname))
-const browser = await chromium.launch()
+const browser = await chromium.launch({ executablePath: env.AUREVIX_BROWSER_PATH })
 const routes = ['P01','P02','P03','P04','P05','P06','P07','P08','P09','P10Settings','P11']
 async function check(mode) {
   const real = mode === 'real'
@@ -43,12 +43,30 @@ async function check(mode) {
     for (const width of [1440, 1280]) {
       if (width === 1280) await page.locator('.p01-theme').click()
       await page.setViewportSize({ width, height: 900 })
+      let ordersNavigation
       for (const route of routes) {
         await go(route)
         await page.locator('.p01-content h1').first().waitFor()
         await page.waitForTimeout(120)
         assert.equal(await page.locator('.p01-content h1').count(), 1, route)
         assert.equal(await page.locator('.portal-sidebar').count(), 1)
+        const navigation = await page.locator('.portal-navigation button').evaluateAll(buttons =>
+          buttons.map(button => ({
+            label: [...button.querySelectorAll('.portal-nav-short, .portal-nav-label')]
+              .filter(label => label.getClientRects().length).map(label => label.innerText),
+            top: button.offsetTop,
+            left: button.offsetLeft,
+          })))
+        if (route === 'P01') {
+          ordersNavigation = navigation
+          assert.deepEqual(navigation[0].label, ['Orders'])
+        }
+        assert.deepEqual(navigation, ordersNavigation, mode + ' navigation moved on ' + route)
+        assert.equal(await page.locator('.portal-navigation button').nth(routes.indexOf(route)).getAttribute('aria-current'), 'page')
+        assert.equal(await page.locator('.portal-brand small').innerText(), 'PURCHASING CLOUD')
+        assert.equal(await page.locator('.portal-workspace-title strong').innerText(), 'Colombo Purchasing Center')
+        assert.equal(await page.locator('.portal-avatar img').count(), 1)
+        if (route === 'P01') assert.equal(await page.locator('.p01-demo-notice').count(), 1)
         assert.ok(await page.locator('.p01-icon').evaluateAll(icons => icons.every(icon => icon.naturalWidth > 0)))
         if (real && route !== 'P08') assert.equal(await page.getByRole('heading', { name: 'Purchase order history', exact: true }).count(), 0)
         assert.equal(await page.locator('.sp-chat-page').count(), route === 'P09' ? 1 : 0)
@@ -56,6 +74,14 @@ async function check(mode) {
           await page.screenshot({ path: env.TEST_SHOTS + '/' + mode + route + width + '.png' })
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, mode + route)
       }
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const route of ['P01', 'P02', 'P01']) {
+      await button('Open navigation').click()
+      assert.equal(await page.locator('.portal-nav-short:visible').count(), 0)
+      assert.equal(await page.locator('.portal-nav-label:visible').count(), routes.length)
+      await go(route)
+      await page.locator('.portal-sidebar').waitFor({ state: 'hidden' })
     }
     if (real) {
       await page.setViewportSize({ width: 1440, height: 950 })
