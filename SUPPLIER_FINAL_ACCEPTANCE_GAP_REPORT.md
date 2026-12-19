@@ -81,4 +81,4 @@ dotnet test src/backend/Aurevix.Api.Tests/Aurevix.Api.Tests.csproj --filter Full
 
 The existing Supplier scope is ready for team integration review: the targeted UI workflows passed against isolated authenticated APIs and no application/schema changes are pending. PostgreSQL browser acceptance remains the specific outstanding verification. Existing permissions, team review, and branch merge process still apply.
 
-Local commit hash: **pending commit**. Final Git status: **pending final check**. The nine pre-existing untracked Supplier reports were preserved.
+Acceptance milestone commit: `db1f360` (`test: close supplier acceptance gaps`). The final report update is committed separately. Final Git status contains only the nine pre-existing untracked Supplier reports; no task files remain unstaged or modified. Those nine reports were preserved unchanged.
