@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RealSession } from '../src/services/auth.ts'
-import { dashboard, stage } from '../src/modules/supplier/services/presentation.ts'
+import { dashboard, formatCount, stage } from '../src/modules/supplier/services/presentation.ts'
 import { supplierApi, SessionEnded } from '../src/modules/supplier/services/supplierApi.ts'
 import type { PortalOrder, Workspace } from '../src/modules/supplier/types/portal.ts'
 
@@ -27,6 +27,12 @@ const workspace: Workspace = {
   events: [],
   drafts: null,
 }
+
+test('Supplier metrics use consistent two digit counts', () => {
+  assert.equal(formatCount(0), '00')
+  assert.equal(formatCount(4), '04')
+  assert.equal(formatCount(105), '105')
+})
 
 test('Supplier reads its authenticated workspace and writes without a supplier selector', async (t) => {
   const calls: string[] = []

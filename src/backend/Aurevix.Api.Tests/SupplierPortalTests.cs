@@ -194,6 +194,8 @@ public sealed class SupplierPortalTests
         Assert.Equal(HttpStatusCode.BadRequest,(await buyer.PostAsJsonAsync(release,new ReleaseInput(po.Revision,[-1m]))).StatusCode);
         var releaseResponse = await buyer.PostAsJsonAsync(release,new ReleaseInput(po.Revision,[12.50m]));
         Assert.True(releaseResponse.IsSuccessStatusCode, await releaseResponse.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await buyer.PostAsJsonAsync(release,new ReleaseInput(po.Revision,[12.50m]))).StatusCode);
         await AssertOutboxAsync(f, 1, PurchasingEmailEventType.PurchaseOrderIssued);
         Assert.Equal(HttpStatusCode.Conflict, (await buyer.PutAsJsonAsync(
             $"/api/purchasing/purchase-orders/drafts/{po.Id}?revision={po.Revision}",new {
@@ -222,6 +224,8 @@ public sealed class SupplierPortalTests
         Assert.Equal(3, received.GetProperty("remaining").GetInt32());
         var receiptLineId = received.GetProperty("receiptLineId").GetGuid();
         (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(4))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(4))).StatusCode);
         await AssertOutboxAsync(f, 5, PurchasingEmailEventType.SupplierInvoiceIssued);
         Assert.Equal(37.5m,(await Read(buyer,Inbox)).GetProperty("orders")[0].GetProperty("total").GetDecimal());
         const string returns="/api/warehouse/supplier-returns";

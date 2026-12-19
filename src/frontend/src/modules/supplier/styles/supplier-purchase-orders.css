@@ -142,3 +142,11 @@
 
 /* Preserve Figma SemiBold button labels against the shared .sp-shell button reset. */
 .sp-shell .spo-page button { font-weight:600; }
+
+/* Empty live sections should not reserve the sample table's fixed height or width. */
+.spo-card.spo-requests:has(.spo-empty-rows) { height:auto; min-height:0; padding-bottom:14px; }
+.spo-requests .spo-table:has(.spo-empty-rows) { min-width:0; }
+.spo-card.spo-deliveries:has(.spo-empty-rows) { height:auto; min-height:0; padding-bottom:14px; align-self:start; }
+.spo-delivery-table:has(.spo-empty-rows) { min-width:0; }
+.spo-card.spo-returns:has(.spo-empty-rows) { height:auto; min-height:0; padding-bottom:14px; }
+.spo-returns-table:has(.spo-empty-rows) { min-width:0; }

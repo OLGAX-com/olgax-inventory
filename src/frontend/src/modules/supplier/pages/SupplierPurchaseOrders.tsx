@@ -1,5 +1,5 @@
 import type { Portal } from '../types/portal'
-import { amount, dateLabel, product, quantity } from '../services/presentation'
+import { amount, dateLabel, product, quantity, formatCount } from '../services/presentation'
 import { useEffect, useState, type ReactNode } from 'react'
 import '../styles/supplier-purchase-orders.css'
 
@@ -7,7 +7,7 @@ type POStatus = 'Awaiting reply' | 'Accepted' | 'Needs review' | 'Preparing' | '
 type NewStatus = 'Accepted' | 'Needs clarification' | 'On hold' | 'Unable to fulfil'
 type PurchaseOrder = { id: string; product: string; quantity: number; due: string; status: POStatus; warehouse?: string }
 type Delivery = { id: string; po: string; product: string; shipped: number; received: number; note: string; tone: 'orange' | 'green' | 'red' }
-type ReturnItem = { id: string; po: string; product: string; context: string; reason: 'Damaged' | 'Expired'; quantity: number; status: string }
+type ReturnItem = { id: string; po: string; product: string; context: string; reason: 'Damaged' | 'Expired'; quantity: number; reportedOn: string }
 type DialogState = { type: 'order'; id: string } | { type: 'confirm'; id: string; selected: NewStatus } | { type: 'delivery'; id: string } | { type: 'return'; id: string }
 
 const demoOrders: PurchaseOrder[] = [
@@ -22,8 +22,8 @@ const demoDeliveries: Delivery[] = [
   { id: 'DEL-182', po: 'PO-2391', product: 'Fruit Juice 1L', shipped: 64, received: 64, note: '5 expired on inspection', tone: 'red' },
 ]
 const demoReturns: ReturnItem[] = [
-  { id: 'RET-033', po: 'PO-2388', product: 'Yogurt Cups', context: 'Seal damage / leakage', reason: 'Damaged', quantity: 8, status: 'Supplier review pending' },
-  { id: 'RET-031', po: 'PO-2391', product: 'Fruit Juice 1L', context: 'Expiry date flagged', reason: 'Expired', quantity: 5, status: 'Awaiting return pickup' },
+  { id: 'RET-033', po: 'PO-2388', product: 'Yogurt Cups', context: 'Seal damage / leakage', reason: 'Damaged', quantity: 8, reportedOn: '21 Oct 2026' },
+  { id: 'RET-031', po: 'PO-2391', product: 'Fruit Juice 1L', context: 'Expiry date flagged', reason: 'Expired', quantity: 5, reportedOn: '17 Oct 2026' },
 ]
 const statusChoices: { status: NewStatus; helper: string }[] = [
   { status: 'Accepted', helper: 'Confirm all requested goods are available.' },
@@ -78,7 +78,7 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
     shipped:o.lines.find(l=>l.sku.toUpperCase()===r.sku.toUpperCase())?.quantity ?? 0,received:r.received,note:dateLabel(r.date)+' · '+r.status,tone:'green' as const,
   }))) : demoDeliveries
   const returns: ReturnItem[] = live ? live.data.orders.flatMap(o=>o.returns.map(r=>({
-    id:r.id,po:o.reference,product:r.product,context:r.receipt+' · '+r.note,reason:r.reason,quantity:r.quantity,status:dateLabel(r.date),
+    id:r.id,po:o.reference,product:r.product,context:r.receipt+' · '+r.note,reason:r.reason,quantity:r.quantity,reportedOn:dateLabel(r.date),
   }))) : demoReturns
   const company = live ? live.data.profile.company || live.data.profile.name : 'LankaTrade Distributors'
   const [dialog, setDialog] = useState<DialogState | null>(null)
@@ -115,10 +115,10 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
     </section>
     <section className="spo-metrics" aria-label="Purchase order statistics">
       {[
-        { label: 'TOTAL PURCHASE ORDERS', value: live ? String(orders.length) : '07', detail: 'Issued by Purchasing Manager', tone: 'blue', icon: 'clipboard' },
-        { label: 'AWAITING RESPONSE', value: String(awaiting).padStart(2, '0'), detail: 'Review and confirm supply', tone: 'orange', icon: 'clock' },
-        { label: 'UNITS SUPPLIED', value: live ? String(deliveries.reduce((n,d)=>n+d.received,0)) : '304', detail: 'Recent warehouse receipts', tone: 'green', icon: 'truck' },
-        { label: 'RETURN REQUESTS', value: live ? String(returns.length) : '02', detail: 'Damage / expiry reported', tone: 'red', icon: 'return' },
+        { label: 'TOTAL PURCHASE ORDERS', value: live ? formatCount(orders.length) : '07', detail: 'Issued by Purchasing Manager', tone: 'blue', icon: 'clipboard' },
+        { label: 'AWAITING RESPONSE', value: formatCount(awaiting), detail: 'Review and confirm supply', tone: 'orange', icon: 'clock' },
+        { label: 'UNITS SUPPLIED', value: live ? formatCount(deliveries.reduce((n,d)=>n+d.received,0)) : '304', detail: 'Recent warehouse receipts', tone: 'green', icon: 'truck' },
+        { label: 'RETURN REQUESTS', value: live ? formatCount(returns.length) : '02', detail: 'Damage / expiry reported', tone: 'red', icon: 'return' },
       ].map(metric => <article key={metric.label} className={`spo-metric spo-${metric.tone}`}>
         <span className="spo-metric-label">{metric.label}</span><span className="spo-metric-icon"><Icon name={metric.icon} size={21}/></span>
         <strong>{metric.value}</strong><small>{metric.detail}</small>
@@ -136,7 +136,7 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
           <div><Pill tone={getStatusTone(row.status)}>{row.status}</Pill></div>
           <div><button type="button" className="spo-action" onClick={() => setDialog({ type: 'order', id: row.id })}>View details <Icon name="arrow" size={14}/></button></div>
         </div>)}
-        {!matchingOrders.length && <p className="spo-empty-rows">No purchase orders match your search.</p>}
+        {!matchingOrders.length && <p className="spo-empty-rows" role="status">No purchase orders match your search.</p>}
       </div></div>
       <p className="spo-caption">Supplier responses and warehouse receipt quantities are recorded separately.</p>
     </section>
@@ -146,7 +146,7 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
         <div className="spo-card-heading"><div><h2>Goods Supplied to Warehouse</h2><p>Recorded deliveries received by the warehouse receiving team.</p></div></div>
         <div className="spo-table-scroll"><div className="spo-table spo-delivery-table">
           <div className="spo-table-head"><span>DELIVERY / PO</span><span>PRODUCT / SENT</span><span>RECEIVED</span><span>ACTION</span></div>
-          {!deliveries.length && <p className="spo-empty-rows">No warehouse receipts yet.</p>}
+          {!deliveries.length && <p className="spo-empty-rows" role="status">No warehouse receipts yet.</p>}
           {deliveries.map(d => <div className="spo-table-row" key={d.id}>
             <div><strong>{d.id}</strong><small>{d.po}</small></div>
             <div><span>{d.product}</span><small>{d.shipped} units {live ? 'ordered' : 'shipped'}</small></div>
@@ -170,18 +170,18 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
     <section className="spo-card spo-returns">
       <div className="spo-card-heading"><div><h2>Damaged &amp; Expired Returns</h2><p>Products sent back to the supplier after {live ? 'warehouse' : 'Central Warehouse'} inspection.</p></div><span className="spo-heading-badge spo-red">WAREHOUSE-INITIATED</span></div>
       <div className="spo-table-scroll"><div className="spo-table spo-returns-table">
-        <div className="spo-table-head"><span>RETURN ID</span><span>PRODUCT / PO</span><span>REASON</span><span>QUANTITY</span><span>RETURN STATUS</span><span>ACTION</span></div>
-        {!returns.length && <p className="spo-empty-rows">No returns reported.</p>}
+        <div className="spo-table-head"><span>RETURN ID</span><span>PRODUCT / PO</span><span>REASON</span><span>QUANTITY</span><span>REPORTED ON</span><span>ACTION</span></div>
+        {!returns.length && <p className="spo-empty-rows" role="status">No returns reported.</p>}
           {returns.map(r => <div className="spo-table-row" key={r.id}>
           <div><strong title={r.id}>{live ? 'RET-'+r.id.slice(0,8) : r.id}</strong><small>{r.po}</small></div>
           <div><strong>{r.product}</strong><small>{r.context}</small></div>
           <div><Pill tone={r.reason === 'Damaged' ? 'red' : 'orange'}>{r.reason}</Pill></div>
           <div><strong>{r.quantity} units</strong></div>
-          <div><strong className={`spo-return-status spo-text-${r.reason === 'Damaged' ? 'red' : 'orange'}`}>{r.status}</strong></div>
+          <div><strong className={`spo-return-status spo-text-${r.reason === 'Damaged' ? 'red' : 'orange'}`}>{r.reportedOn}</strong></div>
           <div><button type="button" className="spo-action" onClick={() => setDialog({ type: 'return', id: r.id })}>View return <Icon name="arrow" size={14}/></button></div>
         </div>)}
       </div></div>
-      <p className="spo-return-note">Returns include reason, warehouse inspection findings and supplier-side replacement / credit follow-up.</p>
+      <p className="spo-return-note">Warehouse inspection findings are shown here. Credit and replacement outcomes are not tracked in this workflow.</p>
     </section>
 
     <section className="spo-card spo-responsibilities"><span className="spo-responsibility-icon"><Icon name="info" size={24}/></span><div><h2>Supplier responsibilities</h2><p>Review Purchasing Manager POs, confirm available quantities, dispatch to {live ? 'the assigned warehouse' : 'Central Warehouse'}, and follow up on inspected returns.</p>{!live && <small>Illustrative records only · No real orders, deliveries, returns or warehouse stock are changed by this Figma prototype.</small>}</div></section>
@@ -220,7 +220,7 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
         <DetailPair label="REFERENCE" value={delivery?.id ?? returned?.id}/>
         <DetailPair label={delivery ? 'RECEIVED' : 'RETURNED'} value={delivery?.received ?? returned?.quantity}/>
       </div>
-      <p>{delivery?.note ?? [returned?.reason,returned?.status,returned?.context].join(' · ')}</p>
+      <p>{delivery?.note ?? [returned?.reason,returned?.reportedOn,returned?.context].join(' · ')}</p>
     </ModalFrame>}
     {!live && dialog?.type === 'delivery' && delivery && <ModalFrame titleId="spo-delivery-title" onClose={closeDialog}>
       <p className="spo-modal-eyebrow spo-green-text">SUPPLIER TO WAREHOUSE DELIVERY</p><h2 id="spo-delivery-title">Delivery Record · {delivery.id}</h2><p className="spo-modal-subtitle">AUREVIX &nbsp;/&nbsp; Illustrative record details</p>
@@ -235,8 +235,8 @@ export default function SupplierPurchaseOrders({ search = '', live }: { search?:
       <p className="spo-modal-eyebrow spo-red-text">WAREHOUSE TO SUPPLIER RETURN</p><h2 id="spo-return-title">Warehouse Return · {returned.id}</h2><p className="spo-modal-subtitle">AUREVIX &nbsp;/&nbsp; Illustrative record details</p>
       <div className={`spo-detail-banner spo-detail-${returned.reason === 'Damaged' ? 'red' : 'orange'}`}><strong>{returned.reason === 'Damaged' ? 'Damaged products returned by warehouse' : 'Expired products returned by warehouse'}</strong><p>{returned.reason === 'Damaged' ? 'Damaged packaging and leakage found during receiving inspection.' : 'Expiry date was flagged during Central Warehouse inspection.'}</p></div>
       <span className="spo-overline spo-info-title">RECORD INFORMATION</span>
-      <div className="spo-modal-fields"><DetailPair label="LINKED PURCHASE ORDER" value={returned.po}/><DetailPair label="RELATED DELIVERY" value={returned.reason === 'Damaged' ? 'DEL-188' : 'DEL-182'}/><DetailPair label="PRODUCT" value={returned.product}/><DetailPair label="QUANTITY RETURNED" value={`${returned.quantity} units`}/><DetailPair label="RETURN REASON" value={returned.reason === 'Damaged' ? 'Damaged / leaking seals' : 'Expired on inspection'}/><DetailPair label="REPORTED BY" value="Central Warehouse"/><DetailPair label="RETURN STATUS" value={returned.status}/><DetailPair label="RESOLUTION" value="Replacement or credit · pending"/></div>
-      <div className="spo-followup spo-detail-red"><strong>RETURN FOLLOW-UP</strong><p>Supplier can review evidence, confirm collection, and coordinate replacement or credit after warehouse return verification.</p></div>
+      <div className="spo-modal-fields"><DetailPair label="LINKED PURCHASE ORDER" value={returned.po}/><DetailPair label="RELATED DELIVERY" value={returned.reason === 'Damaged' ? 'DEL-188' : 'DEL-182'}/><DetailPair label="PRODUCT" value={returned.product}/><DetailPair label="QUANTITY RETURNED" value={`${returned.quantity} units`}/><DetailPair label="RETURN REASON" value={returned.reason === 'Damaged' ? 'Damaged / leaking seals' : 'Expired on inspection'}/><DetailPair label="REPORTED BY" value="Central Warehouse"/><DetailPair label="REPORTED ON" value={returned.reportedOn}/><DetailPair label="RESOLUTION" value="Not tracked in this workflow"/></div>
+      <div className="spo-followup spo-detail-red"><strong>RETURN FOLLOW-UP</strong><p>Review the warehouse return record. This portal does not record credit, replacement or collection actions.</p></div>
       <p className="spo-modal-small">Sample Figma record · No live inventory or order actions</p><button type="button" className="spo-modal-primary spo-modal-full" onClick={closeDialog}>Close details</button>
     </ModalFrame>}
   </div>
