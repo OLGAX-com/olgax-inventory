@@ -1,4 +1,19 @@
-import type { DeliveryNote, PortalOrder } from '../types/portal'
+import type { DeliveryNote, PortalOrder, SupplierLowStockOpportunity } from '../types/portal'
+
+export function proposalOpportunityDefaults(opportunity?: SupplierLowStockOpportunity | null) {
+  return opportunity
+    ? {
+        proposalType: 'catalogue' as const,
+        lineSkuId: opportunity.productSkuId,
+        lineQuantity: String(opportunity.requiredQuantity),
+        notice: `Requirement ${opportunity.reference} is preselected. Enter your unit price and minimum order quantity to add a proposal line; nothing has been sent.`,
+      }
+    : { proposalType: 'new-product' as const, lineSkuId: '', lineQuantity: '1', notice: '' }
+}
+
+export function offerPageForSearch(search: string, pageState: { search: string; page: number }) {
+  return pageState.search === search ? pageState.page : 1
+}
 
 export function remainingDeliveryQuantity(ordered: number, notes: DeliveryNote[], sku: string) {
   const documented = notes.flatMap(note => note.lines)

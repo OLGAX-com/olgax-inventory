@@ -16,7 +16,7 @@ import {
 } from './SupplierRemainingPages'
 import type { Offer, Portal, PortalOrder, Proposal, ProposalLine, ProposalLineDraft, SupplierLowStockOpportunity } from '../types/portal'
 import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers, formatCount } from '../services/presentation'
-import { deliveryNoteSubmission, invoiceDocumentLines, offerCurrentDisplayStatus, offerRevisionLabel, receivedQuantitySummary, remainingDeliveryQuantity } from '../services/workflowPresentation'
+import { deliveryNoteSubmission, invoiceDocumentLines, offerCurrentDisplayStatus, offerPageForSearch, offerRevisionLabel, proposalOpportunityDefaults, receivedQuantitySummary, remainingDeliveryQuantity } from '../services/workflowPresentation'
 import { formatLocalDateTime, preserveUnchangedDateTimeUtc, utcToLocalDateTimeInput } from '../../../utils/dateTime'
 
 type Props = { portal: Portal; search: string }
@@ -93,33 +93,22 @@ export function OfferDetails({ offer }: { offer: Offer }) {
   )
 }
 export function LiveProposals({ portal, search, opportunity }: Props & { opportunity?: SupplierLowStockOpportunity | null }) {
+  const opportunityDefaults = proposalOpportunityDefaults(opportunity)
   const [section, setSection] = useState<'proposals' | 'offers'>('proposals')
   const { profile, proposals, contacts } = portal.data
   const [editing, setEditing] = useState<Proposal>()
   const [f, setF] = useState<Offer>(blank)
-  const [proposalType, setProposalType] = useState<'new-product' | 'catalogue'>('new-product')
+  const [proposalType, setProposalType] = useState<'new-product' | 'catalogue'>(opportunityDefaults.proposalType)
   const [lines, setLines] = useState<ProposalLineDraft[]>([])
-  const [lineSkuId, setLineSkuId] = useState('')
-  const [lineQuantity, setLineQuantity] = useState('1')
+  const [lineSkuId, setLineSkuId] = useState(opportunityDefaults.lineSkuId)
+  const [lineQuantity, setLineQuantity] = useState(opportunityDefaults.lineQuantity)
   const [linePrice, setLinePrice] = useState('')
   const [lineMinimum, setLineMinimum] = useState('1')
   const [lineAvailable, setLineAvailable] = useState('')
   const [recipient, setRecipient] = useState('')
   const [review, setReview] = useState(false)
   const [selected, setSelected] = useState<Proposal>()
-  const [notice, setNotice] = useState('')
-  useEffect(() => {
-    if (!opportunity) return
-    setEditing(undefined)
-    setProposalType('catalogue')
-    setLines([])
-    setLineSkuId(opportunity.productSkuId)
-    setLineQuantity(String(opportunity.requiredQuantity))
-    setLinePrice('')
-    setLineMinimum('1')
-    setLineAvailable('')
-    setNotice(`Requirement ${opportunity.reference} is preselected. Enter your unit price and minimum order quantity to add a proposal line; nothing has been sent.`)
-  }, [opportunity?.id])
+  const [notice, setNotice] = useState(opportunityDefaults.notice)
   const change = (key: keyof Offer, value: string) => {
     setF({ ...f, [key]: value })
     setNotice('')
@@ -495,10 +484,11 @@ function SupplierSectionTabs({selected,onChange}:{selected:'proposals'|'offers';
 
 function LiveSupplierOffers({portal,search,onSectionChange}:{portal:Portal;search:string;onSectionChange:(value:'proposals'|'offers')=>void}) {
   const [skuId,setSkuId]=useState(''),[priceValue,setPriceValue]=useState(''),[available,setAvailable]=useState(''),[validUntil,setValidUntil]=useState('')
-  const [originalValidUntil,setOriginalValidUntil]=useState(''),[offerSearch,setOfferSearch]=useState(''),[offerPage,setOfferPage]=useState(1)
+  const [originalValidUntil,setOriginalValidUntil]=useState(''),[offerSearch,setOfferSearch]=useState(''),[offerPageState,setOfferPageState]=useState({search,page:1})
   const [editing,setEditing]=useState<import('../types/portal').SupplierOffer>(),[historyFor,setHistoryFor]=useState<import('../types/portal').SupplierOffer>(),[history,setHistory]=useState<import('../types/portal').SupplierOfferRevision[]|null>(null)
   const [historyError,setHistoryError]=useState(''),[notice,setNotice]=useState(''),[formError,setFormError]=useState(''),[status,setStatus]=useState<'All'|'Active'|'Withdrawn'|'Expired'>('All'),[saving,setSaving]=useState(false),[withdraw,setWithdraw]=useState<import('../types/portal').SupplierOffer>()
-  useEffect(()=>{setOfferPage(1)},[search])
+  const offerPage=offerPageForSearch(search,offerPageState)
+  const setOfferPage=(page:number)=>setOfferPageState({search,page})
   const rows=filterSupplierOffers(portal.offers,offerSearch,status).filter(o=>match(search,o.sku,o.productName,o.status,o.supplierName))
   const pageSize=25,totalPages=Math.max(1,Math.ceil(rows.length/pageSize)),currentPage=Math.min(offerPage,totalPages)
   const visibleRows=rows.slice((currentPage-1)*pageSize,currentPage*pageSize)
