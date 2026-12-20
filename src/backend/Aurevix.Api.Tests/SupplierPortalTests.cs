@@ -206,12 +206,33 @@ public sealed class SupplierPortalTests
         var path = $"{Supplier}/orders/{po.Id}/";
         var accept = new DecisionInput(1,"Accepted","");
         Assert.Equal(HttpStatusCode.NotFound,(await other.PostAsJsonAsync(path+"response",accept)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,(await seller.PostAsJsonAsync(path+"delivery-note",new DeliveryNoteInput(1,[new("MILK",1)]))).StatusCode);
         (await seller.PostAsJsonAsync(path+"response",accept)).EnsureSuccessStatusCode();
         await AssertOutboxAsync(f, 2, PurchasingEmailEventType.SupplierResponseUpdated);
-        Assert.Equal(HttpStatusCode.BadRequest,(await seller.PostAsJsonAsync(path+"shipment",new DecisionInput(2,"Received",""))).StatusCode);
-        (await seller.PostAsJsonAsync(path+"shipment",new DecisionInput(2,"Dispatched","Dispatch confirmed"))).EnsureSuccessStatusCode();
+        var invalidDeliveryNote = new DeliveryNoteInput(2,[new("MILK",4)]);
+        Assert.Equal(HttpStatusCode.BadRequest,(await seller.PostAsJsonAsync(path+"delivery-note",invalidDeliveryNote)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await other.PostAsJsonAsync(path+"delivery-note",new DeliveryNoteInput(2,[new("MILK",2)]))).StatusCode);
+        var deliveryNoteResponse = await seller.PostAsJsonAsync(path+"delivery-note",new DeliveryNoteInput(2,[new("MILK",2)]));
+        Assert.True(deliveryNoteResponse.IsSuccessStatusCode,await deliveryNoteResponse.Content.ReadAsStringAsync());
+        var deliveryNote = (await deliveryNoteResponse.Content.ReadFromJsonAsync<DeliveryNoteView>())!;
+        Assert.StartsWith("DN-",deliveryNote.Reference);
+        Assert.Equal(po.Reference,deliveryNote.PurchaseOrderReference);
+        Assert.Equal(account.UserName,deliveryNote.Supplier);
+        Assert.Equal(site.Name,deliveryNote.Warehouse);
+        Assert.Equal("MILK",Assert.Single(deliveryNote.Lines).Sku);
+        Assert.Equal(2,deliveryNote.Lines[0].Quantity);
+        Assert.Equal(HttpStatusCode.Conflict,(await seller.PostAsJsonAsync(path+"delivery-note",new DeliveryNoteInput(2,[new("MILK",2)]))).StatusCode);
+        var followUpNote = await seller.PostAsJsonAsync(path+"delivery-note",new DeliveryNoteInput(3,[new("MILK",1)]));
+        Assert.True(followUpNote.IsSuccessStatusCode,await followUpNote.Content.ReadAsStringAsync());
+        var sellerNotes = (await Read(seller)).GetProperty("orders")[0].GetProperty("deliveryNotes").EnumerateArray().ToArray();
+        Assert.Equal(2,sellerNotes.Length);
+        Assert.Equal(3,sellerNotes.Sum(item => item.GetProperty("lines")[0].GetProperty("quantity").GetInt32()));
+        Assert.Equal(2,(await Read(buyer,Inbox)).GetProperty("orders")[0].GetProperty("deliveryNotes").GetArrayLength());
+        await f.MutateAsync(async (database, _) => Assert.Equal(0,await database.WarehouseGoodsReceipts.CountAsync()));
+        Assert.Equal(HttpStatusCode.BadRequest,(await seller.PostAsJsonAsync(path+"shipment",new DecisionInput(4,"Received",""))).StatusCode);
+        (await seller.PostAsJsonAsync(path+"shipment",new DecisionInput(4,"Dispatched","Dispatch confirmed"))).EnsureSuccessStatusCode();
         await AssertOutboxAsync(f, 3, PurchasingEmailEventType.SupplierShipmentUpdated);
-        Assert.Equal(HttpStatusCode.Conflict,(await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(3))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,(await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(5))).StatusCode);
         const string inbound = "/api/warehouse/inbound-orders/receive";
         var receipt = new {linkedReference=po.Reference,supplierName=account.UserName,
             lines=new[]{new {sku=sku.Sku,productName=product.Name,orderedQty=3,receivedQty=3}}};
@@ -223,9 +244,9 @@ public sealed class SupplierPortalTests
         var received = (await Read(warehouse, "/api/warehouse/supplier-returns/receipts"))[0];
         Assert.Equal(3, received.GetProperty("remaining").GetInt32());
         var receiptLineId = received.GetProperty("receiptLineId").GetGuid();
-        (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(4))).EnsureSuccessStatusCode();
+        (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(6))).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict,
-            (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(4))).StatusCode);
+            (await seller.PostAsJsonAsync(path+"invoice",new InvoiceInput(6))).StatusCode);
         await AssertOutboxAsync(f, 5, PurchasingEmailEventType.SupplierInvoiceIssued);
         Assert.Equal(37.5m,(await Read(buyer,Inbox)).GetProperty("orders")[0].GetProperty("total").GetDecimal());
         const string returns="/api/warehouse/supplier-returns";

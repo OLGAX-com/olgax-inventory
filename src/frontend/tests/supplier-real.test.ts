@@ -144,6 +144,7 @@ test('Dashboard counts come from private records and filtering never changes tot
     responses: [],
     shipments: [],
     canInvoice: false,
+    deliveryNotes: [],
   }
   const received = {
     ...order,

@@ -555,7 +555,7 @@ export function Invoice({ order: o }: { order: PortalOrder }) {
   const print = (button: HTMLButtonElement) => {
     const content = button.closest('article')?.cloneNode(true) as HTMLElement | undefined
     if (!content) return
-    const frame = document.createElement('iframe')
+    const frame = globalThis.document.createElement('iframe')
     frame.title = 'Invoice print view'
     frame.style.cssText = 'position:fixed;width:0;height:0;border:0;'
     document.body.append(frame)
@@ -576,6 +576,7 @@ export function Invoice({ order: o }: { order: PortalOrder }) {
   return (
     <article className="sup-invoice">
       <h3>{o.invoicedAt ? 'Invoice · INV-' + o.reference : 'Order value · ' + o.reference}</h3>
+      {o.invoicedAt && <p>Purchase order · {o.reference}</p>}
       <p>
         {o.supplier} · {o.warehouse}
       </p>
@@ -603,6 +604,34 @@ export function Invoice({ order: o }: { order: PortalOrder }) {
   )
 }
 
+export function DeliveryNoteDocument({ document }: { document: PortalOrder['deliveryNotes'][number] }) {
+  const print = (button: HTMLButtonElement) => {
+    const content = button.closest('article')?.cloneNode(true) as HTMLElement | undefined
+    if (!content) return
+    content.querySelector('button')?.remove()
+    const frame = globalThis.document.createElement('iframe')
+    frame.title = 'Delivery note print view'
+    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;'
+    globalThis.document.body.append(frame)
+    const doc = frame.contentDocument
+    const view = frame.contentWindow
+    if (!doc || !view) { frame.remove(); return }
+    doc.title = 'Delivery note ' + document.reference
+    doc.body.style.cssText = 'font: 14px/1.6 sans-serif; margin: 36px; overflow-wrap:anywhere;'
+    doc.body.append(content)
+    view.addEventListener('afterprint', () => frame.remove(), { once: true })
+    view.print()
+  }
+  return <article className="sup-invoice">
+    <h3>Delivery note · {document.reference}</h3>
+    <p>Purchase order · {document.purchaseOrderReference}</p>
+    <p>{document.supplier} · Destination: {document.warehouse} · Issued {dateLabel(document.issuedAt)}</p>
+    {document.lines.map(line => <p key={line.sku}>{line.product} ({line.sku}) · {line.quantity} {line.unit}</p>)}
+    <p>Supplier reported quantities only. Warehouse receipt and inventory posting remain under Warehouse control.</p>
+    <button type="button" className="srm-btn-soft" onClick={e => print(e.currentTarget)}>Print / Save PDF</button>
+  </article>
+}
+
 export function LiveTracking({ portal, search }: Props) {
   const orders = portal.data.orders.filter((o) => o.response === 'Accepted' || o.receipts.length)
   const rows = orders.filter((o) => match(search, o.reference, product(o), o.warehouse, stage(o)))
@@ -611,6 +640,7 @@ export function LiveTracking({ portal, search }: Props) {
   const [choice, setChoice] = useState('')
   const [note, setNote] = useState('')
   const [notice, setNotice] = useState('')
+  const [deliveryQuantities, setDeliveryQuantities] = useState<Record<string, number>>({})
   const current = rows.find((o) => o.id === id) ?? rows.find((o) => o.shipments.length)
   const close = () => {
     setSelected(undefined)
@@ -625,6 +655,19 @@ export function LiveTracking({ portal, search }: Props) {
       )
     ) {
       setNotice(o.reference + ' · ' + (choice || 'Invoice issued') + '. Purchasing has been notified.')
+      close()
+    }
+  }
+  const createDeliveryNote = async (o: PortalOrder) => {
+    const lines = o.lines.map(line => {
+      const previouslyDocumented = o.deliveryNotes.flatMap(item => item.lines)
+        .filter(item => item.sku === line.sku).reduce((sum, item) => sum + item.quantity, 0)
+      const remaining = line.quantity - previouslyDocumented
+      return { sku: line.sku, quantity: deliveryQuantities[line.sku] ?? remaining }
+    }).filter(line => line.quantity > 0)
+    if (await portal.save('orders/' + o.id + '/delivery-note', { version: o.version, lines })) {
+      setNotice(o.reference + ' · delivery note issued. Warehouse receipt remains separate.')
+      setDeliveryQuantities({})
       close()
     }
   }
@@ -814,6 +857,27 @@ export function LiveTracking({ portal, search }: Props) {
             </>
           ) : (
             <>
+              {selected.deliveryNotes.map(document => <DeliveryNoteDocument key={document.id} document={document} />)}
+              {selected.response === 'Accepted' && !selected.receipts.length && selected.lines.some(line =>
+                line.quantity > selected.deliveryNotes.flatMap(item => item.lines).filter(item => item.sku === line.sku)
+                  .reduce((sum, item) => sum + item.quantity, 0)) && (
+                <section className="sup-invoice">
+                  <h3>{selected.deliveryNotes.length ? 'Add a delivery note' : 'Delivery note'}</h3>
+                  <p>Record supplier-reported quantities up to the remaining order quantities. Warehouse receipt remains separate.</p>
+                  {selected.lines.map(line => {
+                    const previouslyDocumented = selected.deliveryNotes.flatMap(item => item.lines)
+                      .filter(item => item.sku === line.sku).reduce((sum, item) => sum + item.quantity, 0)
+                    const remaining = line.quantity - previouslyDocumented
+                    if (!remaining) return null
+                    return <label className="srm-field" key={line.sku}>{line.product} · remaining {remaining} {line.unit}
+                      <input aria-label={`${line.sku} delivery quantity`} type="number" min={1} max={remaining}
+                        value={deliveryQuantities[line.sku] ?? remaining}
+                        onChange={e => setDeliveryQuantities(current => ({ ...current, [line.sku]: Number(e.target.value) }))}/>
+                    </label>
+                  })}
+                  <ModalButtons main="Issue delivery note" onMain={() => void createDeliveryNote(selected)} />
+                </section>
+              )}
               <Invoice order={selected} />
               {selected.receipts.map((r, i) => (
                 <p key={i}>
