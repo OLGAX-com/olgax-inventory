@@ -18,6 +18,7 @@ import './styles/supplier.css'
 import { SupplierProposals, SupplierHistory, SupplierTracking } from './pages/SupplierRemainingPages'
 import { SupplierSharedChat, SupplierSharedProfile, SupplierSharedSettings } from './pages/SupplierSharedPages'
 import SupplierPurchaseOrders from './pages/SupplierPurchaseOrders'
+import { LowStockOpportunityCard } from './components/LowStockOpportunityCard'
 
 type Theme = 'light' | 'dark'
 type Screen = 'home' | 'orders' | 'proposal' | 'history' | 'tracking' | 'chat' | 'profile' | 'settings'
@@ -143,10 +144,7 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
         {live && <section className="sp-figma-card sp-low-stock-opportunities" aria-label="Shared product requirements">
           <div className="sp-figma-card-heading"><div><h2>Product requirements shared with you</h2><p>Purchasing requirements selected for your Supplier account</p></div></div>
           {!home?.opportunities.length && <p className="sp-live-empty">No shared product requirements are available.</p>}
-          {home?.opportunities.map(opportunity=><article className="sp-low-stock-opportunity" key={opportunity.id}>
-            <div><strong>{opportunity.productName} · {opportunity.sku}</strong><small>{opportunity.requiredQuantity} {opportunity.unitName} requested · {opportunity.reference}</small></div>
-            <button type="button" className="sp-view-all" onClick={()=>prepareOpportunity(opportunity)}>Prepare proposal</button>
-          </article>)}
+          {home?.opportunities.map(opportunity=><LowStockOpportunityCard key={opportunity.id} opportunity={opportunity} onPrepare={prepareOpportunity}/>) }
         </section>}
         <div className="sp-figma-middle">
           <section className="sp-figma-card sp-orders-card">

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   I,
   Tag,
@@ -16,6 +16,7 @@ import {
 } from './SupplierRemainingPages'
 import type { Offer, Portal, PortalOrder, Proposal, ProposalLine, ProposalLineDraft, SupplierLowStockOpportunity } from '../types/portal'
 import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers, formatCount } from '../services/presentation'
+import { deliveryNoteSubmission, invoiceDocumentLines, offerCurrentDisplayStatus, offerRevisionLabel, receivedQuantitySummary, remainingDeliveryQuantity } from '../services/workflowPresentation'
 import { formatLocalDateTime, preserveUnchangedDateTimeUtc, utcToLocalDateTimeInput } from '../../../utils/dateTime'
 
 type Props = { portal: Portal; search: string }
@@ -536,12 +537,12 @@ function LiveSupplierOffers({portal,search,onSectionChange}:{portal:Portal;searc
       {portal.offersLoading&&<p role="status">Loading product offers…</p>}
       {!portal.offersLoading&&!rows.length&&<p className="sp-live-empty" role="status">No product offers match this filter.</p>}
       {rows.length>0&&<><p className="srm-offer-page-info" role="status">Showing {(currentPage-1)*pageSize+1}–{Math.min(currentPage*pageSize,rows.length)} of {rows.length} offers</p><Table className="srm-table-offers" columns={['SKU / PRODUCT','UNIT PRICE','AVAILABLE QUANTITY','VALID UNTIL','STATUS','ACTIONS']}>
-        {visibleRows.map(o=><Entry key={o.id} items={[<Cell primary={`${o.sku} · ${o.productName}`} secondary={o.unitName}/>,`${o.currencyCode} ${o.unitPrice.toFixed(2)}`,o.availableQuantity==null?'Not stated':`${o.availableQuantity} ${o.unitCode}`,o.validUntilUtc?formatLocalDateTime(o.validUntilUtc):'No expiry',<Tag tone={o.status==='Withdrawn'?'red':o.isExpired?'orange':'green'}>{o.status==='Withdrawn'?'Withdrawn':o.isExpired?'Expired':'Active'}</Tag>,<div className="srm-offer-actions"><Action onClick={()=>start(o)}>Edit</Action><Action onClick={()=>void openHistory(o)}>History</Action>{o.status==='Active'&&<Action onClick={()=>setWithdraw(o)}>Withdraw</Action>}</div>]}/>)}
+        {visibleRows.map(o=>{const displayStatus=offerCurrentDisplayStatus(o.status,o.isExpired);return <Entry key={o.id} items={[<Cell primary={`${o.sku} · ${o.productName}`} secondary={o.unitName}/>,`${o.currencyCode} ${o.unitPrice.toFixed(2)}`,o.availableQuantity==null?'Not stated':`${o.availableQuantity} ${o.unitCode}`,o.validUntilUtc?formatLocalDateTime(o.validUntilUtc):'No expiry',<Tag tone={displayStatus==='Withdrawn'?'red':displayStatus==='Expired'?'orange':'green'}>{displayStatus}</Tag>,<div className="srm-offer-actions"><Action onClick={()=>start(o)}>Edit</Action><Action onClick={()=>void openHistory(o)}>History</Action>{o.status==='Active'&&<Action onClick={()=>setWithdraw(o)}>Withdraw</Action>}</div>]}/>})}
       </Table><nav className="srm-offer-pagination" aria-label="Product offer pages"><button type="button" className="srm-btn-soft" disabled={currentPage<=1} onClick={()=>setOfferPage(currentPage-1)}>Previous</button><span>Page {currentPage} of {totalPages}</span><button type="button" className="srm-btn-soft" disabled={currentPage>=totalPages} onClick={()=>setOfferPage(currentPage+1)}>Next</button></nav></>}
     </Panel>
     {historyFor&&<Modal size="wide" onClose={()=>{setHistoryFor(undefined);setHistory(null)}}><MT eyebrow="SUPPLIER OFFER HISTORY" title={`${historyFor.sku} · ${historyFor.productName}`} subtitle="Each revision records the supplier-submitted price and availability."/>
       {historyError&&<div role="alert"><p>{historyError}</p><button type="button" onClick={()=>void openHistory(historyFor)}>Retry history</button></div>}{history===null&&!historyError&&<p role="status">Loading offer history…</p>}
-      {history?.map(h=><div className="srm-offer-history" key={h.revision}><strong>Revision {h.revision} · {h.status}</strong><p>{h.currencyCode} {h.unitPrice.toFixed(2)} per {h.unitName} · Availability: {h.availableQuantity??'Not stated'} · Expiry: {h.validUntilUtc?formatLocalDateTime(h.validUntilUtc):'None'}</p><small>{h.actorName} · {formatLocalDateTime(h.changedAtUtc)}</small></div>)}
+      {history?.map(h=>{const currentEffectiveStatus=offerCurrentDisplayStatus(historyFor.status,historyFor.isExpired);return <div className="srm-offer-history" key={h.revision}><strong>Revision {h.revision} · {offerRevisionLabel(h.revision,historyFor.revision,h.status,currentEffectiveStatus)}</strong><p>{h.currencyCode} {h.unitPrice.toFixed(2)} per {h.unitName} · Availability: {h.availableQuantity??'Not stated'} · Expiry: {h.validUntilUtc?formatLocalDateTime(h.validUntilUtc):'None'}</p><small>{h.actorName} · {formatLocalDateTime(h.changedAtUtc)}</small></div>})}
       <ModalButtons main="Close" onMain={()=>{setHistoryFor(undefined);setHistory(null)}}/>
     </Modal>}
     {withdraw&&<Modal size="small" onClose={()=>setWithdraw(undefined)}><MT eyebrow="WITHDRAW OFFER" title="Withdraw this product offer?" subtitle={`${withdraw.sku} · ${withdraw.productName}`}/><Note>Purchasing will no longer see this offer in the active comparison feed. Its revision history is retained.</Note><ModalButtons main={saving?'Withdrawing…':'Confirm withdrawal'} alt="Cancel" onMain={()=>void confirmWithdraw()} onAlt={()=>setWithdraw(undefined)}/></Modal>}
@@ -664,85 +665,113 @@ export function LiveHistory({ portal, search }: Props) {
   )
 }
 
-export function Invoice({ order: o }: { order: PortalOrder }) {
-  const print = (button: HTMLButtonElement) => {
-    const content = button.closest('article')?.cloneNode(true) as HTMLElement | undefined
-    if (!content) return
-    const frame = globalThis.document.createElement('iframe')
-    frame.title = 'Invoice print view'
-    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;'
-    document.body.append(frame)
-    const doc = frame.contentDocument
-    const view = frame.contentWindow
-    if (!doc || !view) {
-      frame.remove()
-      return
-    }
-    content.querySelector('button')?.remove()
-    doc.title = 'Invoice ' + o.reference
-    doc.body.style.cssText = 'font: 14px/1.6 sans-serif; margin: 36px; overflow-wrap:anywhere;'
-    doc.body.append(content)
-    view.addEventListener('afterprint', () => frame.remove(), { once: true })
-    view.print()
-  }
+const supplierDocumentPrintCss = `
+  @page { size: A4; margin: 18mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #172b46; font: 10.5pt/1.5 Arial, sans-serif; }
+  .sup-print-document { width: 100%; overflow-wrap: anywhere; }
+  .sup-print-brand { border-bottom: 2px solid #1d4ed8; padding: 0 0 12px; margin-bottom: 24px; }
+  .sup-print-brand strong { display: block; color: #153e75; font-size: 20pt; letter-spacing: .12em; }
+  .sup-print-brand small { color: #52647b; font-size: 8pt; letter-spacing: .08em; }
+  .sup-print-document h1 { color: #102b4e; font-size: 22pt; margin: 0 0 18px; }
+  .sup-print-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin: 0 0 22px; }
+  .sup-print-meta div { border-bottom: 1px solid #d6deea; padding: 0 0 8px; }
+  .sup-print-meta dt { color: #53657c; font-size: 8pt; font-weight: bold; text-transform: uppercase; }
+  .sup-print-meta dd { margin: 3px 0 0; font-weight: 600; }
+  .sup-print-lines { width: 100%; border-collapse: collapse; margin: 0 0 18px; }
+  .sup-print-lines th { background: #edf3fb; color: #19395e; text-align: left; font-size: 8pt; }
+  .sup-print-lines th, .sup-print-lines td { border-bottom: 1px solid #d6deea; padding: 9px 7px; vertical-align: top; }
+  .sup-print-lines td:last-child, .sup-print-lines th:last-child { text-align: right; }
+  .sup-print-lines small { display: block; color: #52647b; margin-top: 2px; }
+  .sup-print-total { display: flex; justify-content: flex-end; gap: 28px; border-top: 2px solid #1d4ed8; padding-top: 12px; font-size: 14pt; font-weight: bold; }
+  .sup-print-note { margin-top: 28px; padding: 12px; border: 1px solid #b7c5d8; background: #f6f8fb; font-size: 9pt; }
+  .sup-print-document button { display: none !important; }
+  @media print { .sup-print-document { break-inside: auto; } tr { break-inside: avoid; page-break-inside: avoid; } }
+`
 
-  return (
-    <article className="sup-invoice">
-      <h3>{o.invoicedAt ? 'Invoice · INV-' + o.reference : 'Order value · ' + o.reference}</h3>
-      {o.invoicedAt && <p>Purchase order · {o.reference}</p>}
-      <p>
-        {o.supplier} · {o.warehouse}
-      </p>
-      {o.invoicedAt && <p>Issued {dateLabel(o.invoicedAt)}</p>}
-      {o.lines.map((l) => (
-        <p key={l.sku}>
-          {l.product} ({l.sku}) · {l.quantity} {l.unit} × {amount(l.unitPrice)} ·{' '}
-          {amount(l.quantity * l.unitPrice)}
-        </p>
-      ))}
-      <strong>Total · {amount(o.total)}</strong>
-      {o.returns.map((r) => (
-        <p key={r.id}>
-          Return · {r.receipt} · {r.product} × {r.quantity} · {r.reason} · {r.note}
-        </p>
-      ))}
-      {o.invoicedAt && (
-        <p>
-          <button type="button" className="srm-btn-soft" onClick={(e) => print(e.currentTarget)}>
-            Print / Save PDF
-          </button>
-        </p>
-      )}
-    </article>
-  )
+function printSupplierDocument(button: HTMLButtonElement, title: string) {
+  const content = button.closest('article')?.cloneNode(true) as HTMLElement | undefined
+  if (!content) return
+  content.querySelectorAll('button').forEach(item => item.remove())
+  const frame = globalThis.document.createElement('iframe')
+  frame.title = title + ' print view'
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;'
+  globalThis.document.body.append(frame)
+  const doc = frame.contentDocument
+  const view = frame.contentWindow
+  if (!doc || !view) { frame.remove(); return }
+  doc.open()
+  doc.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + supplierDocumentPrintCss + '</style></head><body></body></html>')
+  doc.close()
+  doc.title = title
+  doc.body.append(content)
+  view.addEventListener('afterprint', () => frame.remove(), { once: true })
+  view.print()
+}
+
+export function Invoice({ order: o }: { order: PortalOrder }) {
+  const lines = invoiceDocumentLines(o)
+  return <article className="sup-invoice sup-print-document">
+    <header className="sup-print-brand"><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT SYSTEM</small></header>
+    <h1>{o.invoicedAt ? 'Invoice' : 'Order value'}</h1>
+    <dl className="sup-print-meta">
+      {o.invoicedAt && <div><dt>Invoice reference</dt><dd>INV-{o.reference}</dd></div>}
+      <div><dt>Purchase order</dt><dd>{o.reference}</dd></div>
+      <div><dt>Supplier</dt><dd>{o.supplier}</dd></div>
+      <div><dt>Destination warehouse</dt><dd>{o.warehouse}</dd></div>
+      {o.invoicedAt && <div><dt>Issue date</dt><dd>{dateLabel(o.invoicedAt)}</dd></div>}
+    </dl>
+    <table className="sup-print-lines"><thead><tr><th>Product / SKU</th><th>Quantity</th><th>Unit price (LKR)</th><th>Line total (LKR)</th></tr></thead>
+      <tbody>{lines.map(line => <tr key={line.sku}><td>{line.product}<small>{line.sku} · {line.unit}</small></td><td>{line.quantity} {line.unit}</td><td>{amount(line.unitPrice)}</td><td>{amount(line.lineTotal)}</td></tr>)}</tbody>
+    </table>
+    <div className="sup-print-total"><span>Total</span><span>{amount(o.total)}</span></div>
+    {o.invoicedAt && <p><button type="button" className="srm-btn-soft" onClick={e => printSupplierDocument(e.currentTarget, 'Invoice INV-' + o.reference)}>Print / Save PDF</button></p>}
+  </article>
 }
 
 export function DeliveryNoteDocument({ document }: { document: PortalOrder['deliveryNotes'][number] }) {
-  const print = (button: HTMLButtonElement) => {
-    const content = button.closest('article')?.cloneNode(true) as HTMLElement | undefined
-    if (!content) return
-    content.querySelector('button')?.remove()
-    const frame = globalThis.document.createElement('iframe')
-    frame.title = 'Delivery note print view'
-    frame.style.cssText = 'position:fixed;width:0;height:0;border:0;'
-    globalThis.document.body.append(frame)
-    const doc = frame.contentDocument
-    const view = frame.contentWindow
-    if (!doc || !view) { frame.remove(); return }
-    doc.title = 'Delivery note ' + document.reference
-    doc.body.style.cssText = 'font: 14px/1.6 sans-serif; margin: 36px; overflow-wrap:anywhere;'
-    doc.body.append(content)
-    view.addEventListener('afterprint', () => frame.remove(), { once: true })
-    view.print()
-  }
-  return <article className="sup-invoice">
-    <h3>Delivery note · {document.reference}</h3>
-    <p>Purchase order · {document.purchaseOrderReference}</p>
-    <p>{document.supplier} · Destination: {document.warehouse} · Issued {dateLabel(document.issuedAt)}</p>
-    {document.lines.map(line => <p key={line.sku}>{line.product} ({line.sku}) · {line.quantity} {line.unit}</p>)}
-    <p>Supplier reported quantities only. Warehouse receipt and inventory posting remain under Warehouse control.</p>
-    <button type="button" className="srm-btn-soft" onClick={e => print(e.currentTarget)}>Print / Save PDF</button>
+  return <article className="sup-invoice sup-print-document">
+    <header className="sup-print-brand"><strong>AUREVIX</strong><small>INVENTORY MANAGEMENT SYSTEM</small></header>
+    <h1>Delivery Note</h1>
+    <dl className="sup-print-meta">
+      <div><dt>Delivery note reference</dt><dd>{document.reference}</dd></div>
+      <div><dt>Purchase order</dt><dd>{document.purchaseOrderReference}</dd></div>
+      <div><dt>Supplier</dt><dd>{document.supplier}</dd></div>
+      <div><dt>Destination warehouse</dt><dd>{document.warehouse}</dd></div>
+      <div><dt>Issue date</dt><dd>{dateLabel(document.issuedAt)}</dd></div>
+    </dl>
+    <table className="sup-print-lines"><thead><tr><th>Product / SKU</th><th>Unit</th><th>Supplier-reported quantity</th></tr></thead>
+      <tbody>{document.lines.map(line => <tr key={line.sku}><td>{line.product}<small>{line.sku}</small></td><td>{line.unit}</td><td>{line.quantity}</td></tr>)}</tbody>
+    </table>
+    <p className="sup-print-note">Supplier-reported quantities do not constitute Warehouse receipt or inventory posting. Warehouse staff record and verify actual receipt separately.</p>
+    <p><button type="button" className="srm-btn-soft" onClick={e => printSupplierDocument(e.currentTarget, 'Delivery Note ' + document.reference)}>Print / Save PDF</button></p>
   </article>
+}
+
+function InvoiceConfirmation({ order, pending, error, onCancel, onConfirm }: {
+  order: PortalOrder
+  pending: boolean
+  error: string
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const lines = invoiceDocumentLines(order)
+  useEffect(() => { heading.current?.focus() }, [])
+  return <section className="srm-invoice-confirm" aria-busy={pending}>
+    <div className="srm-modal-title"><div>FINAL INVOICE REVIEW</div><h2 id="srm-modal-title" ref={heading} tabIndex={-1}>Confirm invoice for {order.reference}</h2>
+      <p>Review the fully received Purchase Order values before sending the invoice to Purchasing.</p></div>
+    <dl className="srm-invoice-address"><div><strong>Supplier</strong><small>{order.supplier}</small></div><div><strong>Destination warehouse</strong><small>{order.warehouse}</small></div></dl>
+    <p className="srm-invoice-received">Fully received quantities by order line: <strong>{receivedQuantitySummary(order)}</strong></p>
+    <div className="srm-confirm-table-wrap"><table className="sup-print-lines srm-confirm-table"><thead><tr><th>Product / SKU</th><th>Received / ordered</th><th>Unit price</th><th>Line total</th></tr></thead>
+      <tbody>{lines.map(line => <tr key={line.sku}><td>{line.product}<small>{line.sku} · {line.unit}</small></td><td>{line.received} / {line.quantity} {line.unit}</td><td>{amount(line.unitPrice)}</td><td>{amount(line.lineTotal)}</td></tr>)}</tbody>
+    </table></div>
+    <div className="srm-invoice-totals"><span>Final invoice amount (LKR)</span><strong>{amount(order.total)}</strong></div>
+    {error && <p className="srm-inline-error" role="alert">{error}</p>}
+    <div className="srm-modal-buttons"><button type="button" className="srm-btn-primary" disabled={pending} onClick={onConfirm}>{pending ? 'Sending invoice…' : 'Confirm & Send'}</button>
+      <button type="button" className="srm-btn-soft" disabled={pending} onClick={onCancel}>Cancel</button></div>
+    {pending && <p role="status">Sending the invoice to Purchasing…</p>}
+  </section>
 }
 
 export function LiveTracking({ portal, search }: Props) {
@@ -753,36 +782,71 @@ export function LiveTracking({ portal, search }: Props) {
   const [choice, setChoice] = useState('')
   const [note, setNote] = useState('')
   const [notice, setNotice] = useState('')
-  const [deliveryQuantities, setDeliveryQuantities] = useState<Record<string, number>>({})
+  const [deliveryQuantities, setDeliveryQuantities] = useState<Record<string, string>>({})
+  const [invoiceConfirmation, setInvoiceConfirmation] = useState(false)
+  const [invoiceAttempted, setInvoiceAttempted] = useState(false)
+  const [deliveryAttempted, setDeliveryAttempted] = useState(false)
+  const [actionPending, setActionPending] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const invoiceTrigger = useRef<HTMLButtonElement>(null)
   const current = rows.find((o) => o.id === id) ?? rows.find((o) => o.shipments.length)
+  const deliverySubmission = selected ? deliveryNoteSubmission(selected, deliveryQuantities) : null
   const close = () => {
+    if (actionPending) return
     setSelected(undefined)
     setChoice('')
     setNote('')
+    setInvoiceConfirmation(false)
+    setInvoiceAttempted(false)
+    setDeliveryAttempted(false)
+    setActionError('')
+  }
+  const dismissInvoiceConfirmation = () => {
+    if (actionPending) return
+    setInvoiceConfirmation(false)
+    setActionError('')
+    requestAnimationFrame(() => invoiceTrigger.current?.focus())
   }
   const confirm = async (o: PortalOrder) => {
-    if (
-      await portal.save(
-        'orders/' + o.id + (choice ? '/shipment' : '/invoice'),
-        choice ? { version: o.version, status: choice, note } : { version: o.version },
-      )
-    ) {
-      setNotice(o.reference + ' · ' + (choice || 'Invoice issued') + '. Purchasing has been notified.')
-      close()
-    }
+    if (actionPending) return
+    setActionError('')
+    setActionPending(true)
+    try {
+      if (await portal.save('orders/' + o.id + '/shipment', { version: o.version, status: choice, note })) {
+        setNotice(o.reference + ' · ' + choice + '. Purchasing has been notified.')
+        setActionPending(false)
+        close()
+      } else setActionError('The shipment update was not saved. Review the server message and retry.')
+    } finally { setActionPending(false) }
+  }
+  const sendInvoice = async (o: PortalOrder) => {
+    if (actionPending || !o.canInvoice || o.invoicedAt) return
+    setInvoiceAttempted(true)
+    setActionError('')
+    setActionPending(true)
+    try {
+      if (await portal.save('orders/' + o.id + '/invoice', { version: o.version })) {
+        setNotice(o.reference + ' · Invoice issued. Purchasing has been notified.')
+        setInvoiceConfirmation(false)
+        setActionPending(false)
+        close()
+      } else setActionError('The invoice was not issued. Review the server message and retry.')
+    } finally { setActionPending(false) }
   }
   const createDeliveryNote = async (o: PortalOrder) => {
-    const lines = o.lines.map(line => {
-      const previouslyDocumented = o.deliveryNotes.flatMap(item => item.lines)
-        .filter(item => item.sku === line.sku).reduce((sum, item) => sum + item.quantity, 0)
-      const remaining = line.quantity - previouslyDocumented
-      return { sku: line.sku, quantity: deliveryQuantities[line.sku] ?? remaining }
-    }).filter(line => line.quantity > 0)
-    if (await portal.save('orders/' + o.id + '/delivery-note', { version: o.version, lines })) {
-      setNotice(o.reference + ' · delivery note issued. Warehouse receipt remains separate.')
-      setDeliveryQuantities({})
-      close()
-    }
+    const submission = deliveryNoteSubmission(o, deliveryQuantities)
+    if (!submission.valid || actionPending) return
+    setDeliveryAttempted(true)
+    setActionError('')
+    setActionPending(true)
+    try {
+      if (await portal.save('orders/' + o.id + '/delivery-note', { version: o.version, lines: submission.lines })) {
+        setNotice(o.reference + ' · delivery note issued. Warehouse receipt remains separate.')
+        setDeliveryQuantities({})
+        setActionPending(false)
+        close()
+      } else setActionError('The delivery note was not issued. Review the server message and retry.')
+    } finally { setActionPending(false) }
   }
   return (
     <div className="srm-page srm-tracking">
@@ -840,6 +904,9 @@ export function LiveTracking({ portal, search }: Props) {
                 <Cell primary={o.warehouse} secondary={o.receipts.length + ' receipt lines'} />,
                 <Action
                   onClick={() => {
+                    setActionError('')
+                    setDeliveryAttempted(false)
+                    setInvoiceAttempted(false)
                     setId(o.id)
                     setSelected(o)
                   }}
@@ -938,7 +1005,7 @@ export function LiveTracking({ portal, search }: Props) {
                         ? 'Return reported'
                         : 'On hold'}
                 </Tag>,
-                <Action onClick={() => setSelected(o)}>Review</Action>,
+                <Action onClick={() => { setActionError(''); setInvoiceAttempted(false); setDeliveryAttempted(false); setSelected(o) }}>Review</Action>,
               ]}
             />
           ))}
@@ -946,68 +1013,70 @@ export function LiveTracking({ portal, search }: Props) {
         </Table>
       </Panel>
       {selected && (
-        <Modal size="wide" onClose={close}>
-          <MT
-            eyebrow={selected.reference}
-            title={choice ? 'Confirm Order Status' : 'Order details'}
-            subtitle={stage(selected)}
-          />
+        <Modal size="wide" onClose={() => {
+          if (actionPending) return
+          if (invoiceConfirmation) dismissInvoiceConfirmation()
+          else close()
+        }}>
+          {invoiceConfirmation ? <InvoiceConfirmation order={selected} pending={actionPending}
+            error={invoiceAttempted ? portal.error || actionError : ''} onCancel={dismissInvoiceConfirmation}
+            onConfirm={() => void sendInvoice(selected)} /> : <>
+          <MT eyebrow={selected.reference} title={choice ? 'Confirm Order Status' : 'Order details'} subtitle={stage(selected)} />
           {choice ? (
             <>
-              <Note>
-                {stage(selected)} → {choice}
-              </Note>
-              <label className="srm-field">
-                Dispatch note
+              <Note>{stage(selected)} → {choice}</Note>
+              <label className="srm-field">Dispatch note
                 <textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
               </label>
-              <ModalButtons
-                main="Update Status & Notify"
-                onMain={() => void confirm(selected)}
-                alt="Cancel"
-                onAlt={close}
-              />
+              {(portal.error || actionError) && <p className="srm-inline-error" role="alert">{portal.error || actionError}</p>}
+              <ModalButtons main={actionPending ? 'Updating…' : 'Update Status & Notify'} onMain={() => void confirm(selected)}
+                alt="Cancel" onAlt={close} />
             </>
           ) : (
             <>
               {selected.deliveryNotes.map(document => <DeliveryNoteDocument key={document.id} document={document} />)}
               {selected.response === 'Accepted' && !selected.receipts.length && selected.lines.some(line =>
-                line.quantity > selected.deliveryNotes.flatMap(item => item.lines).filter(item => item.sku === line.sku)
-                  .reduce((sum, item) => sum + item.quantity, 0)) && (
+                remainingDeliveryQuantity(line.quantity, selected.deliveryNotes, line.sku) > 0) && (
                 <section className="sup-invoice">
                   <h3>{selected.deliveryNotes.length ? 'Add a delivery note' : 'Delivery note'}</h3>
                   <p>Record supplier-reported quantities up to the remaining order quantities. Warehouse receipt remains separate.</p>
-                  {selected.lines.map(line => {
-                    const previouslyDocumented = selected.deliveryNotes.flatMap(item => item.lines)
-                      .filter(item => item.sku === line.sku).reduce((sum, item) => sum + item.quantity, 0)
-                    const remaining = line.quantity - previouslyDocumented
-                    if (!remaining) return null
-                    return <label className="srm-field" key={line.sku}>{line.product} · remaining {remaining} {line.unit}
-                      <input aria-label={`${line.sku} delivery quantity`} type="number" min={1} max={remaining}
-                        value={deliveryQuantities[line.sku] ?? remaining}
-                        onChange={e => setDeliveryQuantities(current => ({ ...current, [line.sku]: Number(e.target.value) }))}/>
-                    </label>
+                  {selected.lines.map((line, index) => {
+                    const remaining = remainingDeliveryQuantity(line.quantity, selected.deliveryNotes, line.sku)
+                    if (remaining <= 0) return null
+                    const fieldId = `delivery-quantity-${index}`
+                    const helpId = `${fieldId}-help`
+                    const errorId = `${fieldId}-error`
+                    const value = deliveryQuantities[line.sku] ?? String(remaining)
+                    const validation = deliverySubmission?.errors[line.sku]
+                    return <div className="srm-delivery-quantity-field" key={line.sku}>
+                      <label className="srm-field" htmlFor={fieldId}>{line.product} · remaining {remaining} {line.unit}
+                        <input id={fieldId} aria-label={`${line.sku} delivery quantity`} aria-invalid={Boolean(validation)}
+                          aria-describedby={validation ? `${helpId} ${errorId}` : helpId} type="number" min={1} max={remaining} step={1}
+                          value={value} onChange={e => setDeliveryQuantities(current => ({ ...current, [line.sku]: e.target.value }))} />
+                      </label>
+                      <small id={helpId} className="srm-delivery-quantity-help">Permitted remaining quantity: 1–{remaining} {line.unit}.</small>
+                      {validation && <p id={errorId} className="srm-inline-error" role="alert">{validation}</p>}
+                    </div>
                   })}
-                  <ModalButtons main="Issue delivery note" onMain={() => void createDeliveryNote(selected)} />
+                  {deliveryAttempted && (portal.error || actionError) && <p className="srm-inline-error" role="alert">{portal.error || actionError}</p>}
+                  <button type="button" className="srm-btn-primary srm-delivery-issue" disabled={actionPending || !deliverySubmission?.valid}
+                    onClick={() => void createDeliveryNote(selected)}>{actionPending ? 'Issuing delivery note…' : 'Issue delivery note'}</button>
                 </section>
               )}
               <Invoice order={selected} />
               {selected.receipts.map((r, i) => (
-                <p key={i}>
-                  {r.reference} · {r.product} × {r.received} · {dateLabel(r.date)} · {r.status}
-                </p>
+                <p key={i}>{r.reference} · {r.product} × {r.received} · {dateLabel(r.date)} · {r.status}</p>
               ))}
               {selected.shipments.map((s) => (
-                <button className="srm-btn-soft" key={s} onClick={() => setChoice(s)}>
-                  {s}
-                </button>
+                <button className="srm-btn-soft" key={s} disabled={actionPending} onClick={() => setChoice(s)}>{s}</button>
               ))}
-              {selected.canInvoice && (
-                <ModalButtons main="Send invoice to Purchasing" onMain={() => void confirm(selected)} />
+              {selected.canInvoice && !selected.invoicedAt && (
+                <div className="srm-modal-buttons"><button ref={invoiceTrigger} type="button" className="srm-btn-primary"
+                  onClick={() => { setActionError(''); setInvoiceAttempted(false); setInvoiceConfirmation(true) }}>Send invoice to Purchasing</button></div>
               )}
             </>
           )}
-          {portal.error && <p role="alert">{portal.error}</p>}
+          </>}
         </Modal>
       )}
     </div>
