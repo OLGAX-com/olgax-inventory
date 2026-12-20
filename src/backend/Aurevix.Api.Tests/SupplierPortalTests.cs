@@ -245,6 +245,51 @@ public sealed class SupplierPortalTests
     }
 
     [Fact]
+    public async Task SerializedLegacyAndStructuredProposalDetailsLoadForBothSuppliersAndPurchasing()
+    {
+        using var factory = new AuthenticationFactory();
+        var supplierA = await factory.CreateUserAsync("Supplier");
+        var supplierB = await factory.CreateUserAsync("Supplier");
+        var buyer = await factory.CreateUserAsync("PurchasingManager");
+        var skuId = Guid.NewGuid();
+        await factory.MutateAsync(async (database, _) =>
+        {
+            var category = new Category { Id = Guid.NewGuid(), Name = "Preview Proposal Category", NormalizedName = "PREVIEW PROPOSAL CATEGORY", Code = "PREVIEW-PROP", NormalizedCode = "PREVIEW-PROP" };
+            var unit = new Unit { Id = Guid.NewGuid(), Name = "Each", NormalizedName = "EACH", Code = "EA", NormalizedCode = "EA" };
+            var product = new Product { Id = Guid.NewGuid(), Name = "Preview Proposal Product", CategoryId = category.Id, Category = category, BaseUnitId = unit.Id, BaseUnit = unit };
+            var sku = new ProductSku { Id = skuId, ProductId = product.Id, Sku = "PREVIEW-PROPOSAL", NormalizedSku = "PREVIEW-PROPOSAL" };
+            var now = DateTimeOffset.UtcNow;
+            var offer = new Offer(product.Name, sku.Sku, category.Name, unit.Name, "Preview Works", "Sri Lanka", "Synthetic proposal details", "125.00", "5", "200", "14 days", "Dry storage", "30 days", "Test fixture");
+            database.AddRange(category, unit, product, sku,
+                new SupplierProposal { SupplierId = supplierA.Id, BuyerId = buyer.Id, Details = SupplierPortalService.Serialize(offer), Status = "Pending review", UpdatedAt = now, Version = 1 },
+                new SupplierProposal { SupplierId = supplierB.Id, BuyerId = buyer.Id, Details = SupplierPortalService.Serialize(offer with { Name = "Structured preview proposal" }), Status = "Pending review", UpdatedAt = now, Version = 1,
+                    Lines = [new SupplierProposalLine { ProductSkuId = sku.Id, SkuSnapshot = sku.Sku, ProductNameSnapshot = product.Name, UnitNameSnapshot = unit.Name, ProposedOrderQuantity = 24, UnitPrice = 125m, MinimumOrderQuantity = 5, AvailableQuantity = 200m }] });
+            await database.SaveChangesAsync();
+        });
+
+        using var sellerA = await Login(factory, supplierA);
+        using var sellerB = await Login(factory, supplierB);
+        using var purchasing = await Login(factory, buyer);
+        using var supplierAResponse = await sellerA.GetAsync(Workspace);
+        using var supplierBResponse = await sellerB.GetAsync(Workspace);
+        Assert.Equal(HttpStatusCode.OK, supplierAResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, supplierBResponse.StatusCode);
+        var supplierAWorkspace = (await supplierAResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("proposals").EnumerateArray().Single();
+        var supplierBWorkspace = (await supplierBResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("proposals").EnumerateArray().Single();
+        Assert.Equal("Preview Proposal Product", supplierAWorkspace.GetProperty("details").GetProperty("name").GetString());
+        Assert.Equal("Structured preview proposal", supplierBWorkspace.GetProperty("details").GetProperty("name").GetString());
+        Assert.Equal(0, supplierAWorkspace.GetProperty("lines").GetArrayLength());
+        Assert.Single(supplierBWorkspace.GetProperty("lines").EnumerateArray());
+
+        using var purchasingResponse = await purchasing.GetAsync(Inbox);
+        Assert.Equal(HttpStatusCode.OK, purchasingResponse.StatusCode);
+        var purchasingProposals = (await purchasingResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("proposals").EnumerateArray().ToArray();
+        Assert.Equal(2, purchasingProposals.Length);
+        Assert.All(purchasingProposals, proposal => Assert.True(proposal.GetProperty("details").GetProperty("name").GetString()?.Length > 0));
+        Assert.Contains(purchasingProposals, proposal => proposal.GetProperty("lines").GetArrayLength() == 1);
+    }
+
+    [Fact]
     public async Task RealRevisionReleaseDeliveryReceiptInvoiceAndWarehouseReturn()
     {
         using var f = new AuthenticationFactory();
