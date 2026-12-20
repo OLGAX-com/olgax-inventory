@@ -1,7 +1,9 @@
 # Supplier Phase 2E — UI Refinement and Regression Verification
 
-**Branch:** `feature/supplier-low-stock-opportunities`  
-**Date:** 2026-12-21  
+**Branch:** `feature/supplier-low-stock-opportunities`
+
+**Date:** 2026-12-21
+
 **UI commit:** `c8fc0e3` (`feat(supplier): refine delivery and invoice workflows`)
 
 ## Acceptance context
