@@ -127,6 +127,16 @@ finally {
 
 The command and test will not fall back to Neon or another server. Actual upgrade, schema, data-preservation, persistence and concurrent-write status remains **pending owner execution**.
 
+### PostgreSQL assertion failure and correction
+
+The owner subsequently ran the guarded test against the isolated server. Backend compilation succeeded, but it failed at the expected FK-name assertion for `FK_SupplierDeliveryNoteLines_PurchaseOrderRevisionLines_RevisionLineId`.
+
+Root cause: that generated identifier is 70 characters, above PostgreSQL’s 63-byte identifier limit. PostgreSQL truncates long identifiers, so looking for the full generated name in `pg_constraint.conname` was invalid. The failure was in the harness assertion, not evidence of a missing relationship. The generated SQL contains the FK from `SupplierDeliveryNoteLines.RevisionLineId` to `PurchaseOrderRevisionLines.Id` with `ON DELETE RESTRICT`; `SupplierModel.Configure` defines the same relationship and delete behavior.
+
+Corrected only the harness. It retains both check-constraint name assertions and now checks all three FKs using `pg_constraint` catalog metadata: source table and ordered source columns, referenced table and ordered columns, plus delete action. This verifies the SupplierOrder FK (`RESTRICT`), revision-line FK (`RESTRICT`) and delivery-note parent FK (`CASCADE`) without depending on potentially shortened generated identifiers. The schema, application behavior and migration remain unchanged. Historical-data preservation, migration history, table/index, persisted-note and concurrency checks remain in the harness.
+
+The corrected harness builds successfully. Its filtered run in this session was skipped because the connection variable and opt-in are unavailable. Therefore the owner’s first run confirms the failure before this correction; a successful real PostgreSQL run of the corrected harness is still **pending owner execution**. Use the exact PowerShell command above after setting the dedicated isolated connection. No PostgreSQL database was created in this session.
+
 ### Partial delivery and concurrency compatibility
 
 Warehouse receiving supports multiple partial receipts and validates the cumulative received amount against outstanding quantities. The Supplier shipment eligibility and delivery-note endpoint currently stop further Supplier shipment/document submissions after Warehouse receipt has started. Therefore, a Supplier cannot currently create a later delivery note for the remaining quantity after an earlier partial Warehouse receipt.

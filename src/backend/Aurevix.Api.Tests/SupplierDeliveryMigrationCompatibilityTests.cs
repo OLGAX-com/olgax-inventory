@@ -238,18 +238,67 @@ public sealed class SupplierDeliveryMigrationCompatibilityTests
         }
 
         await using (var constraints = new NpgsqlCommand("""
-            SELECT conname FROM pg_constraint
-            WHERE conrelid IN ('"SupplierDeliveryNotes"'::regclass, '"SupplierDeliveryNoteLines"'::regclass)
+            SELECT constraint_row.conname
+            FROM pg_constraint AS constraint_row
+            JOIN pg_class AS source_table ON source_table.oid = constraint_row.conrelid
+            JOIN pg_namespace AS source_schema ON source_schema.oid = source_table.relnamespace
+            WHERE source_schema.nspname = 'public'
+              AND source_table.relname = ANY(@tables)
+              AND constraint_row.contype = 'c'
             """, connection))
         {
+            constraints.Parameters.AddWithValue("tables", new[] { "SupplierDeliveryNotes", "SupplierDeliveryNoteLines" });
             await using var reader = await constraints.ExecuteReaderAsync();
             var found = new HashSet<string>(StringComparer.Ordinal);
             while (await reader.ReadAsync()) found.Add(reader.GetString(0));
             Assert.Contains("CK_SupplierDeliveryNotes_Reference", found);
             Assert.Contains("CK_SupplierDeliveryNoteLines_Quantity", found);
-            Assert.Contains("FK_SupplierDeliveryNotes_SupplierOrders_PurchaseOrderId", found);
-            Assert.Contains("FK_SupplierDeliveryNoteLines_PurchaseOrderRevisionLines_RevisionLineId", found);
-            Assert.Contains("FK_SupplierDeliveryNoteLines_SupplierDeliveryNotes_DeliveryNoteId", found);
+        }
+
+        await using (var foreignKeysCommand = new NpgsqlCommand("""
+            SELECT source_table.relname,
+                   ARRAY(
+                       SELECT source_column.attname::text
+                       FROM unnest(constraint_row.conkey) WITH ORDINALITY AS source_key(attnum, ordinality)
+                       JOIN pg_attribute AS source_column
+                         ON source_column.attrelid = constraint_row.conrelid
+                        AND source_column.attnum = source_key.attnum
+                       ORDER BY source_key.ordinality
+                   ) AS source_columns,
+                   target_table.relname,
+                   ARRAY(
+                       SELECT target_column.attname::text
+                       FROM unnest(constraint_row.confkey) WITH ORDINALITY AS target_key(attnum, ordinality)
+                       JOIN pg_attribute AS target_column
+                         ON target_column.attrelid = constraint_row.confrelid
+                        AND target_column.attnum = target_key.attnum
+                       ORDER BY target_key.ordinality
+                   ) AS target_columns,
+                   constraint_row.confdeltype::text
+            FROM pg_constraint AS constraint_row
+            JOIN pg_class AS source_table ON source_table.oid = constraint_row.conrelid
+            JOIN pg_namespace AS source_schema ON source_schema.oid = source_table.relnamespace
+            JOIN pg_class AS target_table ON target_table.oid = constraint_row.confrelid
+            JOIN pg_namespace AS target_schema ON target_schema.oid = target_table.relnamespace
+            WHERE constraint_row.contype = 'f'
+              AND source_schema.nspname = 'public'
+              AND target_schema.nspname = 'public'
+              AND source_table.relname = ANY(@tables)
+            """, connection))
+        {
+            foreignKeysCommand.Parameters.AddWithValue("tables", new[] { "SupplierDeliveryNotes", "SupplierDeliveryNoteLines" });
+            await using var reader = await foreignKeysCommand.ExecuteReaderAsync();
+            var found = new List<ForeignKeyMetadata>();
+            while (await reader.ReadAsync())
+                found.Add(new ForeignKeyMetadata(reader.GetString(0), reader.GetFieldValue<string[]>(1),
+                    reader.GetString(2), reader.GetFieldValue<string[]>(3), reader.GetString(4)));
+
+            Assert.Contains(found, foreignKey => MatchesForeignKey(foreignKey, "SupplierDeliveryNotes",
+                ["PurchaseOrderId"], "SupplierOrders", ["PurchaseOrderId"], "r"));
+            Assert.Contains(found, foreignKey => MatchesForeignKey(foreignKey, "SupplierDeliveryNoteLines",
+                ["RevisionLineId"], "PurchaseOrderRevisionLines", ["Id"], "r"));
+            Assert.Contains(found, foreignKey => MatchesForeignKey(foreignKey, "SupplierDeliveryNoteLines",
+                ["DeliveryNoteId"], "SupplierDeliveryNotes", ["Id"], "c"));
         }
 
         await using (var indexes = new NpgsqlCommand("""
@@ -346,6 +395,15 @@ public sealed class SupplierDeliveryMigrationCompatibilityTests
             return false;
         }
     }
+
+    private static bool MatchesForeignKey(ForeignKeyMetadata actual, string sourceTable, string[] sourceColumns,
+        string targetTable, string[] targetColumns, string deleteAction) =>
+        actual.SourceTable == sourceTable && actual.SourceColumns.SequenceEqual(sourceColumns)
+        && actual.TargetTable == targetTable && actual.TargetColumns.SequenceEqual(targetColumns)
+        && actual.DeleteAction == deleteAction;
+
+    private sealed record ForeignKeyMetadata(string SourceTable, string[] SourceColumns,
+        string TargetTable, string[] TargetColumns, string DeleteAction);
 
     private sealed record SeedIds(Guid PurchaseOrderId, Guid RevisionLineId);
 }
