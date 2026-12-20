@@ -14,7 +14,7 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
                join unit in db.Units.AsNoTracking() on product.BaseUnitId equals unit.Id
                where product.Status == "Active" && unit.Status == "Active"
                orderby product.Name, sku.Sku
-               select new SupplierOfferProductResponse(sku.Id, sku.Sku, product.Name, unit.Id, unit.Code, unit.Name))
+               select new SupplierOfferProductResponse(sku.Id, sku.VariantId, sku.Sku, product.Name, unit.Id, unit.Code, unit.Name))
             .ToListAsync(ct);
 
     public async Task<SupplierOfferPage> SupplierListAsync(string supplierId, string? search, string? status,

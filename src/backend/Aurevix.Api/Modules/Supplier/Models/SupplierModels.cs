@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Aurevix.Api.Auth;
+using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Warehouse.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -88,6 +89,23 @@ public sealed class SupplierProposal
     [MaxLength(24)] public string Status { get; set; } = "Draft";
     public DateTimeOffset UpdatedAt { get; set; }
     [ConcurrencyCheck] public int Version { get; set; }
+    public List<SupplierProposalLine> Lines { get; set; } = [];
+}
+
+public sealed class SupplierProposalLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid SupplierProposalId { get; set; }
+    public SupplierProposal Proposal { get; set; } = null!;
+    public Guid ProductSkuId { get; set; }
+    public ProductSku ProductSku { get; set; } = null!;
+    [MaxLength(64)] public string SkuSnapshot { get; set; } = "";
+    [MaxLength(120)] public string ProductNameSnapshot { get; set; } = "";
+    [MaxLength(80)] public string UnitNameSnapshot { get; set; } = "";
+    public int ProposedOrderQuantity { get; set; }
+    [Precision(14, 2)] public decimal UnitPrice { get; set; }
+    public int MinimumOrderQuantity { get; set; }
+    [Precision(16, 3)] public decimal? AvailableQuantity { get; set; }
 }
 
 // A participant-scoped event is also the durable notification. Dismissing it
@@ -126,6 +144,20 @@ internal static class SupplierModel
         deliveryLine.HasOne<PurchaseOrderRevisionLine>().WithMany().HasForeignKey(x => x.RevisionLineId).OnDelete(DeleteBehavior.Restrict);
         deliveryLine.HasIndex(x => new { x.DeliveryNoteId, x.RevisionLineId }).IsUnique();
         deliveryLine.ToTable(t => t.HasCheckConstraint("CK_SupplierDeliveryNoteLines_Quantity", "\"Quantity\" > 0"));
+        var proposal = model.Entity<SupplierProposal>();
+        proposal.HasMany(x => x.Lines).WithOne(x => x.Proposal).HasForeignKey(x => x.SupplierProposalId)
+            .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_SupplierProposalLines_Proposal");
+        var proposalLine = model.Entity<SupplierProposalLine>();
+        proposalLine.HasOne(x => x.ProductSku).WithMany().HasForeignKey(x => x.ProductSkuId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_SupplierProposalLines_ProductSku");
+        proposalLine.HasIndex(x => new { x.SupplierProposalId, x.ProductSkuId }).IsUnique();
+        proposalLine.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_SupplierProposalLines_ProposedQuantity", "\"ProposedOrderQuantity\" > 0");
+            table.HasCheckConstraint("CK_SupplierProposalLines_UnitPrice", "\"UnitPrice\" > 0");
+            table.HasCheckConstraint("CK_SupplierProposalLines_MinimumQuantity", "\"MinimumOrderQuantity\" > 0");
+            table.HasCheckConstraint("CK_SupplierProposalLines_AvailableQuantity", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+        });
         model.Entity<SupplierOrderPrice>().HasOne<PurchaseOrderRevisionLine>().WithOne().HasForeignKey<SupplierOrderPrice>(x => x.RevisionLineId).OnDelete(DeleteBehavior.Restrict);
         var returns = model.Entity<SupplierReturn>();
         returns.HasOne<SupplierOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);

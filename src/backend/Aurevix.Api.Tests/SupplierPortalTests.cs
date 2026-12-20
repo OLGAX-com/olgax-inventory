@@ -141,6 +141,110 @@ public sealed class SupplierPortalTests
     }
 
     [Fact]
+    public async Task StructuredProposalLinesRetainCanonicalSkuSupplierAndReviewWithoutCreatingOrdersOrStock()
+    {
+        using var factory = new AuthenticationFactory();
+        var supplier = await factory.CreateUserAsync("Supplier");
+        var otherSupplier = await factory.CreateUserAsync("Supplier");
+        var buyer = await factory.CreateUserAsync("PurchasingManager");
+        using var seller = await Login(factory, supplier);
+        using var other = await Login(factory, otherSupplier);
+        using var purchasing = await Login(factory, buyer);
+
+        var firstSkuId = Guid.NewGuid();
+        var secondSkuId = Guid.NewGuid();
+        var variantId = Guid.NewGuid();
+        await factory.MutateAsync(async (database, _) =>
+        {
+            var category = new Category { Id = Guid.NewGuid(), Name = "Proposal Category", NormalizedName = "PROPOSAL CATEGORY", Code = "PROPOSAL", NormalizedCode = "PROPOSAL" };
+            var unit = new Unit { Id = Guid.NewGuid(), Name = "Each", NormalizedName = "EACH", Code = "EA", NormalizedCode = "EA" };
+            var product = new Product { Id = Guid.NewGuid(), Name = "Proposal Product", CategoryId = category.Id, Category = category, BaseUnitId = unit.Id, BaseUnit = unit };
+            var variant = new ProductVariant { Id = variantId, ProductId = product.Id, Size = "500 g", NormalizedSize = "500 G", Barcode = "PROPOSAL-BARCODE" };
+            var now = DateTimeOffset.UtcNow;
+            var existingOffer = new SupplierOffer
+            {
+                SupplierId = supplier.Id, ProductSkuId = firstSkuId, CurrencyCode = "LKR", UnitPrice = 12.50m,
+                AvailableQuantity = 8.250m, Status = "Active", Version = 1, CreatedAtUtc = now, UpdatedAtUtc = now
+            };
+            existingOffer.Revisions.Add(new SupplierOfferRevision
+            {
+                SupplierOfferId = existingOffer.Id, Revision = 1, ProductSkuId = firstSkuId,
+                SkuSnapshot = "PROP-VARIANT-500", ProductNameSnapshot = product.Name, UnitNameSnapshot = unit.Name,
+                CurrencyCode = "LKR", UnitPrice = 12.50m, AvailableQuantity = 8.250m, Status = "Active",
+                ActorId = supplier.Id, ChangedAtUtc = now
+            });
+            database.AddRange(category, unit, product, variant,
+                new ProductSku { Id = firstSkuId, ProductId = product.Id, VariantId = variantId, Sku = "PROP-VARIANT-500", NormalizedSku = "PROP-VARIANT-500" },
+                new ProductSku { Id = secondSkuId, ProductId = product.Id, Sku = "PROP-BASE", NormalizedSku = "PROP-BASE" }, existingOffer);
+            await database.SaveChangesAsync();
+        });
+
+        var details = new Offer("", "", "", "", "", "", "", "", "", "", "", "", "", "Please review these catalogue lines.");
+        var catalogue = await seller.GetFromJsonAsync<JsonElement>(Supplier + "/offers/products");
+        Assert.Equal(variantId, catalogue.EnumerateArray().Single(item => item.GetProperty("productSkuId").GetGuid() == firstSkuId)
+            .GetProperty("variantId").GetGuid());
+        var lines = new[]
+        {
+            new SupplierProposalLineInput(firstSkuId, 10, 12.50m, 2, 8.250m),
+            new SupplierProposalLineInput(secondSkuId, 3, 5m, 1, null)
+        };
+        Assert.Equal(HttpStatusCode.BadRequest, (await seller.PostAsJsonAsync(Supplier + "/proposals",
+            new ProposalInput(null, 0, buyer.Id, false, details, [lines[0] with { ProductSkuId = Guid.NewGuid() }]))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await seller.PostAsJsonAsync(Supplier + "/proposals",
+            new ProposalInput(null, 0, buyer.Id, false, details, [lines[0] with { ProposedOrderQuantity = 0 }]))).StatusCode);
+
+        var draftResponse = await seller.PostAsJsonAsync(Supplier + "/proposals", new ProposalInput(null, 0, buyer.Id, false, details, lines));
+        Assert.True(draftResponse.IsSuccessStatusCode, await draftResponse.Content.ReadAsStringAsync());
+        var draft = (await Read(seller)).GetProperty("proposals").EnumerateArray().Single();
+        var proposalId = draft.GetProperty("id").GetGuid();
+        Assert.Equal("Draft", draft.GetProperty("status").GetString());
+        Assert.Equal(2, draft.GetProperty("lines").GetArrayLength());
+        Assert.Equal(variantId, draft.GetProperty("lines").EnumerateArray()
+            .Single(line => line.GetProperty("productSkuId").GetGuid() == firstSkuId).GetProperty("variantId").GetGuid());
+        Assert.Empty((await Read(purchasing, Inbox)).GetProperty("proposals").EnumerateArray());
+
+        var deniedUpdate = await other.PostAsJsonAsync(Supplier + "/proposals", new ProposalInput(proposalId, 1, buyer.Id, true, details, lines));
+        Assert.Equal(HttpStatusCode.NotFound, deniedUpdate.StatusCode);
+        var submit = await seller.PostAsJsonAsync(Supplier + "/proposals", new ProposalInput(proposalId, 1, buyer.Id, true, details, lines));
+        Assert.True(submit.IsSuccessStatusCode, await submit.Content.ReadAsStringAsync());
+        var buyerView = (await Read(purchasing, Inbox)).GetProperty("proposals").EnumerateArray().Single();
+        Assert.Equal(supplier.Id, buyerView.GetProperty("contactId").GetString());
+        var buyerLine = buyerView.GetProperty("lines").EnumerateArray()
+            .Single(line => line.GetProperty("productSkuId").GetGuid() == firstSkuId);
+        Assert.Equal(10, buyerLine.GetProperty("proposedOrderQuantity").GetInt32());
+        Assert.Equal(8.25m, buyerLine.GetProperty("availableQuantity").GetDecimal());
+
+        var askRevision = await purchasing.PostAsJsonAsync($"{Inbox}/proposals/{proposalId}/review",
+            new DecisionInput(2, "Revision asked", "Adjust the first line quantity."));
+        Assert.True(askRevision.IsSuccessStatusCode, await askRevision.Content.ReadAsStringAsync());
+        var revisedLines = new[] { lines[0] with { ProposedOrderQuantity = 8 }, lines[1] };
+        var revision = await seller.PostAsJsonAsync(Supplier + "/proposals", new ProposalInput(proposalId, 3, buyer.Id, true, details, revisedLines));
+        Assert.True(revision.IsSuccessStatusCode, await revision.Content.ReadAsStringAsync());
+        var approve = await purchasing.PostAsJsonAsync($"{Inbox}/proposals/{proposalId}/review",
+            new DecisionInput(4, "Approved", "Reviewed canonical product lines."));
+        Assert.True(approve.IsSuccessStatusCode, await approve.Content.ReadAsStringAsync());
+
+        await factory.MutateAsync(async (database, _) =>
+        {
+            var stored = await database.SupplierProposals.Include(item => item.Lines).SingleAsync(item => item.Id == proposalId);
+            Assert.Equal(supplier.Id, stored.SupplierId);
+            Assert.Equal(5, stored.Version);
+            Assert.Equal("Approved", stored.Status);
+            Assert.Equal(2, stored.Lines.Count);
+            Assert.Equal(firstSkuId, stored.Lines.Single(line => line.SkuSnapshot == "PROP-VARIANT-500").ProductSkuId);
+            Assert.Equal(8, stored.Lines.Single(line => line.SkuSnapshot == "PROP-VARIANT-500").ProposedOrderQuantity);
+            Assert.Equal(0, await database.PurchaseOrders.CountAsync());
+            Assert.Equal(0, await database.WarehouseGoodsReceipts.CountAsync());
+            Assert.Equal(0, await database.WarehouseStockItems.CountAsync());
+            var existingOffer = await database.SupplierOffers.Include(offer => offer.Revisions).SingleAsync(offer => offer.SupplierId == supplier.Id);
+            Assert.Equal(12.50m, existingOffer.UnitPrice);
+            Assert.Equal(8.250m, existingOffer.AvailableQuantity);
+            Assert.Single(existingOffer.Revisions);
+        });
+        Assert.Equal(2, (await Read(seller)).GetProperty("proposals").EnumerateArray().Single().GetProperty("lines").GetArrayLength());
+    }
+
+    [Fact]
     public async Task RealRevisionReleaseDeliveryReceiptInvoiceAndWarehouseReturn()
     {
         using var f = new AuthenticationFactory();

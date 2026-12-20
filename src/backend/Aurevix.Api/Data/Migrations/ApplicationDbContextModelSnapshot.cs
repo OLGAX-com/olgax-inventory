@@ -1868,6 +1868,66 @@ namespace Aurevix.Api.Data.Migrations
                     b.ToTable("SupplierProposals");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierProposalLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("AvailableQuantity")
+                        .HasPrecision(16, 3)
+                        .HasColumnType("numeric(16,3)");
+
+                    b.Property<int>("MinimumOrderQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("ProductSkuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ProposedOrderQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SkuSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("SupplierProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnitNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductSkuId");
+
+                    b.HasIndex("SupplierProposalId", "ProductSkuId")
+                        .IsUnique();
+
+                    b.ToTable("SupplierProposalLines", t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplierProposalLines_AvailableQuantity", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+
+                            t.HasCheckConstraint("CK_SupplierProposalLines_MinimumQuantity", "\"MinimumOrderQuantity\" > 0");
+
+                            t.HasCheckConstraint("CK_SupplierProposalLines_ProposedQuantity", "\"ProposedOrderQuantity\" > 0");
+
+                            t.HasCheckConstraint("CK_SupplierProposalLines_UnitPrice", "\"UnitPrice\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierReturn", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4442,6 +4502,27 @@ namespace Aurevix.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierProposalLine", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.ProductSku", "ProductSku")
+                        .WithMany()
+                        .HasForeignKey("ProductSkuId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SupplierProposalLines_ProductSku");
+
+                    b.HasOne("Aurevix.Api.Modules.Supplier.SupplierProposal", "Proposal")
+                        .WithMany("Lines")
+                        .HasForeignKey("SupplierProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_SupplierProposalLines_Proposal");
+
+                    b.Navigation("ProductSku");
+
+                    b.Navigation("Proposal");
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierReturn", b =>
                 {
                     b.HasOne("Aurevix.Api.Modules.Supplier.SupplierOrder", null)
@@ -4659,6 +4740,11 @@ namespace Aurevix.Api.Data.Migrations
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierOrder", b =>
                 {
                     b.Navigation("Prices");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierProposal", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Warehouse.Domain.WarehouseBranchRequest", b =>

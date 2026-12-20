@@ -115,6 +115,7 @@ public sealed class SupplierPortalService(
         var orders = await Orders.AsNoTracking().Where(x => buyer ? x.BuyerId == id : x.SupplierId == id)
             .ToListAsync(ct);
         var proposals = await db.SupplierProposals.AsNoTracking()
+            .Include(x => x.Lines).ThenInclude(line => line.ProductSku).ThenInclude(sku => sku.Product)
             .Where(x => buyer ? x.BuyerId == id && x.Status != "Draft" : x.SupplierId == id).ToListAsync(ct);
         var contacts = await directory.Users(buyer ? "Supplier" : "PurchasingManager")
             .Select(u => new { u.Id, username = u.UserName, name = u.FullName ?? u.UserName }).ToListAsync(ct);
@@ -132,7 +133,11 @@ public sealed class SupplierPortalService(
             proposals = proposals.OrderByDescending(x => x.UpdatedAt).Select(x => new
             {
                 x.Id, contactId = buyer ? x.SupplierId : x.BuyerId, x.UpdatedAt, x.Status, x.Version,
-                details = JsonSerializer.Deserialize<Offer>(x.Details, Json)
+                details = JsonSerializer.Deserialize<Offer>(x.Details, Json),
+                lines = x.Lines.OrderBy(line => line.SkuSnapshot).Select(line => new SupplierProposalLineView(
+                    line.ProductSkuId, line.ProductSku.VariantId, line.SkuSnapshot, line.ProductNameSnapshot,
+                    line.UnitNameSnapshot, line.ProposedOrderQuantity, line.UnitPrice,
+                    line.MinimumOrderQuantity, line.AvailableQuantity))
             }),
             drafts = buyer ? await PublishableAsync(id, ct) : null
         };
