@@ -86,3 +86,57 @@ Builds retained the repository’s existing Vite warning about a JavaScript chun
 ## Git status
 
 The implementation is on `feature/supplier-delivery-documents`. Code and focused tests were committed locally as `36bf130` (`feat(supplier): persist printable delivery notes`). This report is a separate local documentation commit. No existing untracked report was staged or changed. No remote action is authorized or planned in this milestone.
+
+## Final migration and compatibility update — 20 December 2026
+
+This update supersedes earlier verification and remote-status statements above where they conflict.
+
+### Owner-executed verification results
+
+The owner reports these results as completed after the previous report. They were not rerun during this turn:
+
+| Check | Owner-reported result |
+|---|---|
+| Full frontend unit suite | **271 passed, 0 failed, 0 skipped.** |
+| SQLite Supplier browser acceptance | **Passed.** |
+| Verified isolated PostgreSQL Supplier browser acceptance | **Passed.** |
+| Combined browser acceptance | **2 passed, 0 failed, 0 skipped.** |
+| Real Mode frontend production build | **Passed.** |
+| Release backend build | **Passed.** |
+
+These are owner-executed results as supplied; no new logs were available to independently inspect.
+
+### PostgreSQL migration verification
+
+Inspection of `20261220093824_SupplierDeliveryNotes` shows an additive migration creating `SupplierDeliveryNotes` and `SupplierDeliveryNoteLines`, with required PKs, positive-quantity and reference checks, a unique document reference, a unique note/revision-line pair, and FKs to Supplier orders, delivery notes, and purchase-order revision lines. No prior table or column is altered by the migration.
+
+Added `SupplierDeliveryMigrationCompatibilityTests` as an opt-in harness. It refuses connections unless the parsed host is the literal `127.0.0.1` and port is `55432`; then checks PostgreSQL `data_directory` equals `%LOCALAPPDATA%\Temp\aurevix-pg-utf8-4701b7ad3cc54829a9cda3c8167fc6a1` before creating anything. It creates a GUID-named database with a fixed prefix, migrates to `20261217021000_AddSharedChatClearCursor`, seeds existing Supplier, Purchasing, Warehouse and related records, snapshots their selected persisted values, applies the delivery-note migration, and checks the snapshot, migration history, tables, constraints, unique indexes and persisted note. A `finally` block drops only the validated database name created by that invocation. It also stages same-version concurrent delivery notes whose combined attempted quantity would exceed the remaining PO quantity and asserts only one save succeeds, with persisted totals capped at the PO quantity.
+
+The connection variable `AUREVIX_TEST_POSTGRES_CONNECTION` was unavailable in this session. The harness compiled successfully, but its filtered test was **skipped** because explicit opt-in was not set; it has not performed a real PostgreSQL upgrade or concurrency run. No database was created or migrated. After setting `AUREVIX_TEST_POSTGRES_CONNECTION` to the owner’s dedicated isolated local administrative connection, run this exact PowerShell command from the repository root:
+
+```powershell
+if ([string]::IsNullOrWhiteSpace($env:AUREVIX_TEST_POSTGRES_CONNECTION)) { throw 'Set AUREVIX_TEST_POSTGRES_CONNECTION to the dedicated isolated 127.0.0.1:55432 test server first.' }
+$env:AUREVIX_SUPPLIER_MIGRATION_VERIFY = '1'
+try {
+    dotnet test src/backend/Aurevix.Api.Tests/Aurevix.Api.Tests.csproj --configuration Release --no-restore --filter FullyQualifiedName~SupplierDeliveryMigrationCompatibilityTests --logger "console;verbosity=normal"
+}
+finally {
+    Remove-Item Env:AUREVIX_SUPPLIER_MIGRATION_VERIFY -ErrorAction SilentlyContinue
+}
+```
+
+The command and test will not fall back to Neon or another server. Actual upgrade, schema, data-preservation, persistence and concurrent-write status remains **pending owner execution**.
+
+### Partial delivery and concurrency compatibility
+
+Warehouse receiving supports multiple partial receipts and validates the cumulative received amount against outstanding quantities. The Supplier shipment eligibility and delivery-note endpoint currently stop further Supplier shipment/document submissions after Warehouse receipt has started. Therefore, a Supplier cannot currently create a later delivery note for the remaining quantity after an earlier partial Warehouse receipt.
+
+The repository SRS source available here does not contain the exact FR-SUP-010 text, and `docs/open-decisions.md` leaves partial receipts and PO closure unresolved under TBD-13. No approved source establishes whether Supplier submissions should continue after the first Warehouse receipt. This is recorded as an unresolved cross-module compatibility question; no fulfilment behavior was changed.
+
+Existing service validation calculates cumulative delivery-note quantities against issued PO line quantities, and the Supplier order version is used as an optimistic concurrency token. Existing Supplier API tests cover stale duplicate replay. The new PostgreSQL harness adds a real-provider concurrent save check, but since it has not run here, concurrent PostgreSQL enforcement remains unverified. No code change was justified from the available evidence.
+
+### Remote and local Git status
+
+`origin/main` was fetched and is at `ee3e89e8847bfcb5e74484b51a534d9179ab7156` (PR #60 merge). At fetch time `feature/supplier-delivery-documents` had 8 commits ahead and 0 behind; this harness/report commit makes the current count **9 ahead, 0 behind**. The Supplier acceptance branch tip is not an ancestor of fetched main, so its commits are not integrated into current main. The live GitHub PR object’s open/closed state could not be checked because `gh` is unavailable and GitHub API access failed; no claim about that PR’s UI state is made.
+
+No rebase, merge, push, PR creation, shared Neon operation or source change to Supplier UI, the eight sidebar entries, shared Chat, Purchasing UI or Warehouse workflow was made in this update. The nine pre-existing untracked Supplier reports were left untouched. The harness source and this report update are the only intended files for the next local commits.
