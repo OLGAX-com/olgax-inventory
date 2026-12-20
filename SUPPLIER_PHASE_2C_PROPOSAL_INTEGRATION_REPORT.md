@@ -93,5 +93,5 @@ The harness rejects any other host/port, verifies PostgreSQL’s data directory 
 
 - Fetched `origin`; `origin/feature/supplier-delivery-documents` was at `e44fba7`, matching the Phase 2B verified tip stated by the owner. `origin/feature/supplier-rfq-quotation` is an ancestor of that Phase 2B branch.
 - Created `feature/supplier-proposal-integration` from `e44fba7`. Phase 2C depends on the Phase 2B branch and its Phase 2A history. The owner states Phase 2A PR #61 is awaiting integration and that Phase 2B has a dependent PR; both existing branches are preserved. No remote PR state was independently queried in this task.
-- Nine pre-existing untracked Supplier reports were preserved and not staged. New local commits are to include only Phase 2C source, migration, focused tests, browser acceptance, and this report.
+- Implementation commit `25a92fe` contains only Phase 2C source, migration, focused tests, browser acceptance, and this report. Nine pre-existing untracked Supplier reports remain untouched and unstaged.
 - No push, PR creation, merge, rebase, shared database operation, UI redesign, or shared Chat change was performed.
