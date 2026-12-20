@@ -892,6 +892,68 @@ namespace Aurevix.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Opportunities.LowStockOpportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProductSkuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PurchasingManagerId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("RequiredQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SupplierId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ProductSkuId", "SupplierId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Active'");
+
+                    b.HasIndex("PurchasingManagerId", "Status", "CreatedAtUtc");
+
+                    b.HasIndex("SupplierId", "Status", "CreatedAtUtc");
+
+                    b.ToTable("LowStockOpportunities", t =>
+                        {
+                            t.HasCheckConstraint("CK_LowStockOpportunities_RequiredQuantity", "\"RequiredQuantity\" > 0");
+
+                            t.HasCheckConstraint("CK_LowStockOpportunities_Status", "\"Status\" IN ('Active', 'Withdrawn')");
+
+                            t.HasCheckConstraint("CK_LowStockOpportunities_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Orders.PurchaseOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4242,6 +4304,33 @@ namespace Aurevix.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ProductSku");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Opportunities.LowStockOpportunity", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Admin.MasterData.ProductSku", "ProductSku")
+                        .WithMany()
+                        .HasForeignKey("ProductSkuId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", "PurchasingManager")
+                        .WithMany()
+                        .HasForeignKey("PurchasingManagerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Auth.ApplicationUser", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProductSku");
+
+                    b.Navigation("PurchasingManager");
+
+                    b.Navigation("Supplier");
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Orders.PurchaseOrder", b =>

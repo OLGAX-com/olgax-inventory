@@ -1,4 +1,4 @@
-import type { BranchDemand, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService, SupplierPublishedOfferPage, SupplierPublishedOfferRevision } from '../types/domain.ts'
+import type { BranchDemand, LowStockOpportunity, LowStockSupplierChoice, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService, SupplierPublishedOfferPage, SupplierPublishedOfferRevision } from '../types/domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -70,6 +70,10 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   getSupplierOfferHistory(id: string): Promise<SupplierPublishedOfferRevision[]>
   getPurchasingPreferences(): Promise<PurchasingPreferences>
   savePurchasingPreferences(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
+  getEligibleLowStockSuppliers(productSkuId: string): Promise<LowStockSupplierChoice[]>
+  getLowStockOpportunities(): Promise<LowStockOpportunity[]>
+  shareLowStockOpportunity(input: { productSkuId: string; supplierId: string; requiredQuantity: number }): Promise<LowStockOpportunity>
+  withdrawLowStockOpportunity(id: string): Promise<void>
 } {
   let choices: ReferenceChoices | null = null
   const revisions = new Map<string, number>()
@@ -110,6 +114,14 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
       return apiAt<PurchasingPreferences>(token, '/api/purchasing/preferences', '', { method: 'PUT', body: JSON.stringify(input) })
     },
     getStockPositions: () => api<PurchasingStockPosition[]>(token, '/stock-positions'),
+    getEligibleLowStockSuppliers: (productSkuId: string) => apiAt<LowStockSupplierChoice[]>(token,
+      '/api/purchasing/low-stock-opportunities', `/eligible-suppliers?productSkuId=${encodeURIComponent(productSkuId)}`),
+    getLowStockOpportunities: () => apiAt<LowStockOpportunity[]>(token, '/api/purchasing/low-stock-opportunities', ''),
+    shareLowStockOpportunity: (input: { productSkuId: string; supplierId: string; requiredQuantity: number }) =>
+      apiAt<LowStockOpportunity>(token, '/api/purchasing/low-stock-opportunities', '', { method: 'POST', body: JSON.stringify(input) }),
+    async withdrawLowStockOpportunity(id: string) {
+      await apiAt<void>(token, '/api/purchasing/low-stock-opportunities', `/${encodeURIComponent(id)}/withdraw`, { method: 'POST' })
+    },
     getBranchRequests: () => api<BranchDemand[]>(token, '/branch-requests'),
     async getWarehouseReceipts() {
       return api<PurchasingWarehouseReceipt[]>(token, '/receipts')

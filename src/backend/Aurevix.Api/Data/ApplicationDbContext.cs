@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Admin.Access;
 using Aurevix.Api.Modules.Purchasing.Orders;
+using Aurevix.Api.Modules.Purchasing.Opportunities;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
 using Aurevix.Api.Modules.Warehouse.Domain;
@@ -54,6 +55,7 @@ public class ApplicationDbContext
     public DbSet<PurchasingQuotationLine> PurchasingQuotationLines => Set<PurchasingQuotationLine>();
     public DbSet<PurchasingQuotationHistory> PurchasingQuotationHistory => Set<PurchasingQuotationHistory>();
     public DbSet<PurchasingQuotationHistoryLine> PurchasingQuotationHistoryLines => Set<PurchasingQuotationHistoryLine>();
+    public DbSet<LowStockOpportunity> LowStockOpportunities => Set<LowStockOpportunity>();
     public DbSet<PurchasingUserPreference> PurchasingUserPreferences => Set<PurchasingUserPreference>();
     public DbSet<EmailOutboxMessage> EmailOutboxMessages => Set<EmailOutboxMessage>();
     public DbSet<WarehouseZone> WarehouseZones => Set<WarehouseZone>();
@@ -170,6 +172,7 @@ public class ApplicationDbContext
         ConfigurePurchasing(builder);
         ConfigurePurchasingQuotations(builder);
         SupplierModel.Configure(builder);
+        LowStockOpportunityModel.Configure(builder);
         ConfigurePurchasingPreferences(builder);
         ConfigureEmailOutbox(builder);
         ConfigureMasterData(builder);

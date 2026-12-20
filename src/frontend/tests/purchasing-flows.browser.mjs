@@ -14,6 +14,7 @@ async function check(mode) {
   const server = await preview({ configFile: false, build: { outDir: 'dist/' + mode + '-review' },
     preview: { host: '127.0.0.1', port: 0, proxy: { '/api': { target: api.origin, changeOrigin: true } } } })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  let supplierPage
   page.setDefaultTimeout(5000)
   const errors = []
   const supplierOnlyOfferCalls = []
@@ -82,6 +83,7 @@ async function check(mode) {
       assert.equal(await page.locator('.portal-nav-label:visible').count(), routes.length)
       await go(route)
       await page.locator('.portal-sidebar').waitFor({ state: 'hidden' })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, `real mobile ${route} does not overflow`)
     }
     if (real) {
       await page.setViewportSize({ width: 1440, height: 950 })
@@ -91,6 +93,32 @@ async function check(mode) {
       await page.locator('.p01-header-search input').fill('nonmatching')
       await page.getByText('No positions match these filters.').waitFor()
       await page.locator('.p01-header-search input').fill('TEA')
+      await page.getByRole('combobox', { name: 'Supplier', exact: true }).selectOption(env.TEST_SUPPLIER_ID)
+      await page.getByLabel('Buyer-confirmed required quantity').fill('18')
+      const opportunityResponse = page.waitForResponse(response => response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/purchasing/low-stock-opportunities')
+      await button('Share requirement').click()
+      assert.equal((await opportunityResponse).status(), 201)
+      await page.getByText(/Visible to .*: 18 Pack\./).waitFor()
+
+      supplierPage = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+      supplierPage.setDefaultTimeout(5000)
+      let proposalPosts = 0
+      supplierPage.on('request', request => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/supplier/proposals') proposalPosts++
+      })
+      await supplierPage.goto(server.resolvedUrls.local[0])
+      await supplierPage.locator('#username').fill(env.TEST_SUPPLIER)
+      await supplierPage.locator('#password').fill(env.TEST_PASSWORD)
+      await supplierPage.locator('#password').press('Enter')
+      await supplierPage.locator('.sp-low-stock-opportunities').getByText('TEA', { exact: false }).waitFor()
+      await supplierPage.getByRole('button', { name: 'Prepare proposal', exact: true }).click()
+      await supplierPage.locator('.srm-page.srm-proposals').waitFor()
+      assert.equal(await supplierPage.locator('.srm-proposal-form select').nth(1).inputValue(), env.TEST_SKU_ID)
+      assert.equal(await supplierPage.locator('.srm-proposal-form input[type=number]').nth(0).inputValue(), '18')
+      assert.equal(proposalPosts, 0, 'Opening a low-stock opportunity does not automatically submit a Supplier proposal.')
+
+      await go('P02')
       await button('Create purchase draft').click()
       await page.locator('.p-draft-form select').first().selectOption(env.TEST_SUPPLIER_ID)
       await page.getByLabel('Quantity line 1').fill('0')
@@ -166,6 +194,7 @@ async function check(mode) {
     console.error(mode, new URL(page.url()).hash, errors, await page.locator('[role=alert]').allTextContents())
     throw error
   } finally {
+    await supplierPage?.close()
     await page.close()
     await server.close()
   }

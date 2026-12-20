@@ -116,9 +116,14 @@ export type Workspace = {
   }[]
   orders: PortalOrder[]
   proposals: Proposal[]
+  opportunities: SupplierLowStockOpportunity[] | null
   drafts:
     | { id: string; revision: number; reference: string; supplier: string; warehouse: string; lines: Line[] }[]
     | null
+}
+export type SupplierLowStockOpportunity = {
+  id: string; reference: string; productSkuId: string; variantId: string | null; sku: string
+  productName: string; unitName: string; requiredQuantity: number; createdAtUtc: string; status: 'Active'
 }
 export type SupplierOfferProduct = { productSkuId: string; variantId: string | null; sku: string; productName: string; unitId: string; unitCode: string; unitName: string }
 export type SupplierOffer = {

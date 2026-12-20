@@ -437,7 +437,8 @@ public class AuthenticationTests
             "20261216113624_SupplierProductOffers",
             "20261217021000_AddSharedChatClearCursor",
             "20261220093824_SupplierDeliveryNotes",
-            "20261220113207_SupplierProposalLines"
+            "20261220113207_SupplierProposalLines",
+            "20261220123656_SupplierLowStockOpportunities"
         }, database.Database.GetMigrations());
     }
 

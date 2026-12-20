@@ -14,7 +14,7 @@ import {
   ModalButtons,
   Note,
 } from './SupplierRemainingPages'
-import type { Offer, Portal, PortalOrder, Proposal, ProposalLine, ProposalLineDraft } from '../types/portal'
+import type { Offer, Portal, PortalOrder, Proposal, ProposalLine, ProposalLineDraft, SupplierLowStockOpportunity } from '../types/portal'
 import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers, formatCount } from '../services/presentation'
 import { formatLocalDateTime, preserveUnchangedDateTimeUtc, utcToLocalDateTimeInput } from '../../../utils/dateTime'
 
@@ -91,7 +91,7 @@ export function OfferDetails({ offer }: { offer: Offer }) {
     </dl>
   )
 }
-export function LiveProposals({ portal, search }: Props) {
+export function LiveProposals({ portal, search, opportunity }: Props & { opportunity?: SupplierLowStockOpportunity | null }) {
   const [section, setSection] = useState<'proposals' | 'offers'>('proposals')
   const { profile, proposals, contacts } = portal.data
   const [editing, setEditing] = useState<Proposal>()
@@ -107,6 +107,18 @@ export function LiveProposals({ portal, search }: Props) {
   const [review, setReview] = useState(false)
   const [selected, setSelected] = useState<Proposal>()
   const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!opportunity) return
+    setEditing(undefined)
+    setProposalType('catalogue')
+    setLines([])
+    setLineSkuId(opportunity.productSkuId)
+    setLineQuantity(String(opportunity.requiredQuantity))
+    setLinePrice('')
+    setLineMinimum('1')
+    setLineAvailable('')
+    setNotice(`Requirement ${opportunity.reference} is preselected. Enter your unit price and minimum order quantity to add a proposal line; nothing has been sent.`)
+  }, [opportunity?.id])
   const change = (key: keyof Offer, value: string) => {
     setF({ ...f, [key]: value })
     setNotice('')

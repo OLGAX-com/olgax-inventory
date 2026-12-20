@@ -143,3 +143,4 @@
 .sp-shell .srm-page.srm-supplier-offers .srm-offer-pagination{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:12px;margin:12px 0 4px;color:var(--sr-muted)}
 .sp-shell .srm-page.srm-supplier-offers .srm-offer-pagination button:focus-visible{outline:3px solid var(--sr-blue);outline-offset:2px}
 @media(max-width:700px){.sp-shell .srm-page.srm-supplier-offers .srm-offer-list-filters{grid-template-columns:minmax(0,1fr)}}
+.sp-low-stock-opportunities{margin:18px 0}.sp-low-stock-opportunity{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--sp-border,#e6eaf0)}.sp-low-stock-opportunity>div{display:grid;gap:4px}.sp-low-stock-opportunity small{color:var(--sp-muted,#68758a)}.sp-low-stock-opportunity button{white-space:nowrap}@media(max-width:640px){.sp-low-stock-opportunity{align-items:flex-start;flex-direction:column}}

@@ -4,6 +4,7 @@ using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Warehouse;
 using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Modules.Purchasing.Orders;
+using Aurevix.Api.Modules.Purchasing.Opportunities;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
 using Aurevix.Api.Modules.Purchasing.Notifications;
@@ -250,6 +251,7 @@ public partial class Program
             builder.Services.AddHostedService<EmailOutboxDeliveryWorker>();
         builder.Services.AddScoped<IPurchasingReferenceCatalog, SupplierPurchasingCatalog>();
         builder.Services.AddScoped<PurchasingDemandService>();
+        builder.Services.AddScoped<PurchasingLowStockOpportunityService>();
         builder.Services.AddControllers();
         builder.Services.AddProblemDetails();
         builder.Services.AddEndpointsApiExplorer();

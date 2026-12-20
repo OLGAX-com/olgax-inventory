@@ -3,6 +3,7 @@ using Aurevix.Api.Modules.Admin.Access;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Modules.Warehouse.Domain;
+using Aurevix.Api.Modules.Supplier;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,10 @@ public sealed class PurchasingBrowserTests
             {
                 Id = Guid.NewGuid(), WarehouseCode = site.Code, ZoneId = zone.Id, Sku = sku.Sku,
                 NormalizedSku = sku.Sku, Name = product.Name, StockQty = 2, ReorderLevel = 5, MasterProductSkuId = sku.Id
+            }, new SupplierOffer
+            {
+                SupplierId = supplier.Id, ProductSkuId = sku.Id, UnitPrice = 10m, AvailableQuantity = 12m,
+                CurrencyCode = "LKR", Status = "Active", CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow
             }, new BranchEntry
             {
                 Id = Guid.NewGuid(), Kind = "Warehouse request", RequestGroupId = Guid.NewGuid(), LocationId = branch.Id,
