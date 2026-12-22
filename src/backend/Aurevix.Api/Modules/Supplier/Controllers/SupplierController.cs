@@ -71,14 +71,56 @@ public sealed class SupplierController(
     [HttpPost("proposals"), Authorize(Roles = Seller)]
     public async Task<IActionResult> Proposal(ProposalInput input, CancellationToken ct)
     {
-        if (!SupplierPortalService.ValidOffer(input.Details, input.Submit))
-            return BadRequest(new { message = "Check the required proposal fields, positive price, minimum quantity and stock." });
+        var hasStructuredLines = input.Lines is { Length: > 0 };
+        var details = input.Details ?? new Offer("", "", "", "", "", "", "", "", "", "", "", "", "", "");
+        if (!hasStructuredLines && (input.Details is null || !SupplierPortalService.ValidOffer(details, input.Submit)))
+            return BadRequest(new { message = "Check the required new-product proposal fields, positive price, minimum quantity and stock." });
+        if (input.Lines is { Length: > 0 } lines &&
+            (lines.Length > 50 || lines.Any(line => line.ProductSkuId == Guid.Empty || line.ProposedOrderQuantity <= 0 ||
+                line.MinimumOrderQuantity <= 0 || line.UnitPrice <= 0 || line.UnitPrice >= 1000000000000m ||
+                decimal.Round(line.UnitPrice, 2) != line.UnitPrice ||
+                line.AvailableQuantity is < 0 or >= 10000000000000m ||
+                line.AvailableQuantity.HasValue && decimal.Round(line.AvailableQuantity.Value, 3) != line.AvailableQuantity.Value) ||
+             lines.Select(line => line.ProductSkuId).Distinct().Count() != lines.Length))
+            return BadRequest(new { message = "Use distinct active product SKUs and valid order quantity, price, minimum quantity and availability values." });
         if (input.BuyerId != null && !await directory.Users(Buyer).AnyAsync(u => u.Id == input.BuyerId, ct) ||
             input.Submit && input.BuyerId == null) return BadRequest(new { message = "Select an active Purchasing Manager." });
+
+        var catalogueLines = new List<SupplierProposalLine>();
+        if (hasStructuredLines)
+        {
+            var submittedLines = input.Lines!;
+            var skuIds = submittedLines.Select(line => line.ProductSkuId).ToArray();
+            var products = await db.ProductSkus.AsNoTracking()
+                .Where(sku => skuIds.Contains(sku.Id) && sku.Product.Status == "Active" && sku.Product.BaseUnit.Status == "Active")
+                .Select(sku => new
+                {
+                    sku.Id, sku.VariantId, sku.Sku, Product = sku.Product.Name, Unit = sku.Product.BaseUnit.Name
+                }).ToDictionaryAsync(product => product.Id, ct);
+            if (products.Count != skuIds.Length)
+                return BadRequest(new { message = "Select only active product SKUs from the catalogue." });
+            catalogueLines = submittedLines.Select(line =>
+            {
+                var product = products[line.ProductSkuId];
+                return new SupplierProposalLine
+                {
+                    ProductSkuId = product.Id,
+                    SkuSnapshot = product.Sku,
+                    ProductNameSnapshot = product.Product,
+                    UnitNameSnapshot = product.Unit,
+                    ProposedOrderQuantity = line.ProposedOrderQuantity,
+                    UnitPrice = line.UnitPrice,
+                    MinimumOrderQuantity = line.MinimumOrderQuantity,
+                    AvailableQuantity = line.AvailableQuantity
+                };
+            }).ToList();
+        }
+
         SupplierProposal? item;
         if (input.Id.HasValue)
         {
-            item = await db.SupplierProposals.SingleOrDefaultAsync(x => x.SupplierId == Actor && x.Id == input.Id, ct);
+            item = await db.SupplierProposals.Include(x => x.Lines)
+                .SingleOrDefaultAsync(x => x.SupplierId == Actor && x.Id == input.Id, ct);
             if (item == null) return NotFound();
             if (item.Status is not ("Draft" or "Revision asked")) return Stale();
         }
@@ -88,7 +130,32 @@ public sealed class SupplierController(
             db.SupplierProposals.Add(item);
         }
         if (item.Version != input.Version) return Stale();
-        item.Details = SupplierPortalService.Serialize(input.Details);
+        item.Details = SupplierPortalService.Serialize(details);
+        if (input.Lines is not null)
+        {
+            var nextSkuIds = catalogueLines.Select(line => line.ProductSkuId).ToHashSet();
+            foreach (var removed in item.Lines.Where(line => !nextSkuIds.Contains(line.ProductSkuId)).ToArray())
+            {
+                item.Lines.Remove(removed);
+                db.SupplierProposalLines.Remove(removed);
+            }
+            foreach (var submitted in catalogueLines)
+            {
+                var existing = item.Lines.SingleOrDefault(line => line.ProductSkuId == submitted.ProductSkuId);
+                if (existing is null)
+                {
+                    item.Lines.Add(submitted);
+                    continue;
+                }
+                existing.SkuSnapshot = submitted.SkuSnapshot;
+                existing.ProductNameSnapshot = submitted.ProductNameSnapshot;
+                existing.UnitNameSnapshot = submitted.UnitNameSnapshot;
+                existing.ProposedOrderQuantity = submitted.ProposedOrderQuantity;
+                existing.UnitPrice = submitted.UnitPrice;
+                existing.MinimumOrderQuantity = submitted.MinimumOrderQuantity;
+                existing.AvailableQuantity = submitted.AvailableQuantity;
+            }
+        }
         item.BuyerId = input.BuyerId;
         item.Status = input.Submit ? "Pending review" : "Draft";
         item.UpdatedAt = portal.Now;
@@ -96,13 +163,14 @@ public sealed class SupplierController(
         if (input.Submit)
         {
             var supplierEvent = portal.RecordBusinessEvent(Actor, item.BuyerId, false, "Proposal",
-                $"PROP-{item.Id:N}"[..13], item.Status, input.Details.Name);
+                $"PROP-{item.Id:N}"[..13], item.Status,
+                string.IsNullOrWhiteSpace(details.Name) ? catalogueLines.FirstOrDefault()?.ProductNameSnapshot ?? "Supplier proposal" : details.Name);
             await emailOutbox.EnqueuePurchasingManagerAsync(supplierEvent,
                 EmailNotificationPreference.SupplierResponses, PurchasingEmailEventType.SupplierProposalSubmitted, ct);
         }
         else
         {
-            portal.Record(Actor, null, false, "Proposal", $"PROP-{item.Id:N}"[..13], item.Status, input.Details.Name);
+            portal.Record(Actor, null, false, "Proposal", $"PROP-{item.Id:N}"[..13], item.Status, details.Name);
         }
         return await Save(ct);
     }

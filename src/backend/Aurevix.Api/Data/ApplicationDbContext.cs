@@ -23,6 +23,7 @@ public class ApplicationDbContext
     public DbSet<SupplierOrderPrice> SupplierOrderPrices => Set<SupplierOrderPrice>();
     public DbSet<SupplierEvent> SupplierEvents => Set<SupplierEvent>();
     public DbSet<SupplierProposal> SupplierProposals => Set<SupplierProposal>();
+    public DbSet<SupplierProposalLine> SupplierProposalLines => Set<SupplierProposalLine>();
     public DbSet<SupplierReturn> SupplierReturns => Set<SupplierReturn>();
     public DbSet<SupplierDeliveryNote> SupplierDeliveryNotes => Set<SupplierDeliveryNote>();
     public DbSet<SupplierDeliveryNoteLine> SupplierDeliveryNoteLines => Set<SupplierDeliveryNoteLine>();

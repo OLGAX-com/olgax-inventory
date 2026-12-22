@@ -17,7 +17,8 @@ public sealed record SupplierOfferUpdateInput(
 
 public sealed record SupplierOfferWithdrawInput([Range(1, int.MaxValue)] int Version);
 
-public sealed record SupplierOfferProductResponse(Guid ProductSkuId, string Sku, string ProductName, Guid UnitId, string UnitCode, string UnitName);
+public sealed record SupplierOfferProductResponse(Guid ProductSkuId, Guid? VariantId, string Sku,
+    string ProductName, Guid UnitId, string UnitCode, string UnitName);
 
 public sealed record SupplierOfferResponse(
     Guid Id, string SupplierId, string SupplierName, Guid ProductSkuId, string Sku, string ProductName,

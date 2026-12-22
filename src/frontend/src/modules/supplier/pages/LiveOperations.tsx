@@ -14,7 +14,7 @@ import {
   ModalButtons,
   Note,
 } from './SupplierRemainingPages'
-import type { Offer, Portal, PortalOrder, Proposal } from '../types/portal'
+import type { Offer, Portal, PortalOrder, Proposal, ProposalLine, ProposalLineDraft } from '../types/portal'
 import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers, formatCount } from '../services/presentation'
 import { formatLocalDateTime, preserveUnchangedDateTimeUtc, utcToLocalDateTimeInput } from '../../../utils/dateTime'
 
@@ -37,7 +37,27 @@ const blank: Offer = {
 }
 const ref = (p: Proposal) => 'PROP-' + p.id.slice(0, 8)
 const price = (o: Offer) => (o.price ? amount(Number(o.price)) : 'Not provided')
+const proposalName = (p: Proposal) => p.lines?.length ? p.lines.map(line => line.product).join(', ') : p.details.name
+const proposalSku = (p: Proposal) => p.lines?.length ? p.lines.map(line => line.sku).join(', ') : p.details.sku
+const proposalPrice = (p: Proposal) => p.lines?.length ? amount(p.lines[0].unitPrice) : price(p.details)
 const count = formatCount
+function ProposalLineDetails({ lines }: { lines: ProposalLine[] }) {
+  return <div className="srm-proposal-lines">{lines.map(line => <div className="srm-proposal-line" key={line.productSkuId}>
+    <span><strong>{line.product} · {line.sku}{line.variantId ? ` · Variant ${line.variantId}` : ''}</strong>
+      <small>{line.unit} · Proposed order quantity: {line.proposedOrderQuantity} · Unit price: LKR {line.unitPrice.toFixed(2)} ·
+        Minimum order quantity: {line.minimumOrderQuantity} · Available stock: {line.availableQuantity ?? 'Not supplied'}</small></span>
+  </div>)}</div>
+}
+function ProposalDraftLineDetails({ lines, products }: { lines: ProposalLineDraft[]; products: Portal['offerProducts'] }) {
+  return <div className="srm-proposal-lines">{lines.map(line => {
+    const product = products.find(item => item.productSkuId === line.productSkuId)
+    return <div className="srm-proposal-line" key={line.productSkuId}><span>
+      <strong>{product?.productName ?? product?.sku ?? 'Catalogue SKU'}</strong>
+      <small>{product?.sku} · Proposed order quantity: {line.proposedOrderQuantity} · Unit price: LKR {line.unitPrice} ·
+        Minimum order quantity: {line.minimumOrderQuantity} · Available stock: {line.availableQuantity || 'Not supplied'}</small>
+    </span></div>
+  })}</div>
+}
 const fields: (readonly [keyof Offer, string, string])[] = [
   ['name', 'PRODUCT NAME *', 'text'],
   ['sku', 'PRODUCT SKU', 'text'],
@@ -76,6 +96,13 @@ export function LiveProposals({ portal, search }: Props) {
   const { profile, proposals, contacts } = portal.data
   const [editing, setEditing] = useState<Proposal>()
   const [f, setF] = useState<Offer>(blank)
+  const [proposalType, setProposalType] = useState<'new-product' | 'catalogue'>('new-product')
+  const [lines, setLines] = useState<ProposalLineDraft[]>([])
+  const [lineSkuId, setLineSkuId] = useState('')
+  const [lineQuantity, setLineQuantity] = useState('1')
+  const [linePrice, setLinePrice] = useState('')
+  const [lineMinimum, setLineMinimum] = useState('1')
+  const [lineAvailable, setLineAvailable] = useState('')
   const [recipient, setRecipient] = useState('')
   const [review, setReview] = useState(false)
   const [selected, setSelected] = useState<Proposal>()
@@ -84,16 +111,34 @@ export function LiveProposals({ portal, search }: Props) {
     setF({ ...f, [key]: value })
     setNotice('')
   }
-  const open = (record?: Proposal) => {
+  const open = (record?: Proposal, nextType?: 'new-product' | 'catalogue') => {
     setEditing(record)
     setF(record?.details ?? blank)
+    const mode = nextType ?? (record?.lines?.length ? 'catalogue' : 'new-product')
+    setProposalType(mode)
+    setLines((record?.lines ?? []).map(line => ({
+      productSkuId: line.productSkuId,
+      proposedOrderQuantity: String(line.proposedOrderQuantity),
+      unitPrice: String(line.unitPrice),
+      minimumOrderQuantity: String(line.minimumOrderQuantity),
+      availableQuantity: line.availableQuantity == null ? '' : String(line.availableQuantity),
+    })))
+    setLineSkuId('')
+    setLineQuantity('1')
+    setLinePrice('')
+    setLineMinimum('1')
+    setLineAvailable('')
     setRecipient(record?.contactId ?? '')
     setSelected(undefined)
     setNotice('')
   }
   const save = async (submit: boolean) => {
-    if (!f.name.trim()) {
+    if (proposalType === 'new-product' && !f.name.trim()) {
       setNotice('Enter a product name to save your draft.')
+      return
+    }
+    if (proposalType === 'catalogue' && !lines.length) {
+      setNotice('Add at least one active catalogue SKU to this proposal.')
       return
     }
     if (
@@ -103,15 +148,42 @@ export function LiveProposals({ portal, search }: Props) {
         details: f,
         buyerId: recipient || null,
         submit,
+        lines: proposalType === 'catalogue' ? lines.map(line => ({
+          productSkuId: line.productSkuId,
+          proposedOrderQuantity: Number(line.proposedOrderQuantity),
+          unitPrice: Number(line.unitPrice),
+          minimumOrderQuantity: Number(line.minimumOrderQuantity),
+          availableQuantity: line.availableQuantity.trim() ? Number(line.availableQuantity) : null,
+        })) : [],
       })
     ) {
-      open()
+      open(undefined, proposalType)
       setReview(false)
       setNotice(submit ? 'Proposal sent for review.' : 'Draft saved. Reopen it in My Proposals to continue.')
     }
   }
+  const addLine = () => {
+    if (!lineSkuId || lines.some(line => line.productSkuId === lineSkuId) ||
+        !Number.isInteger(Number(lineQuantity)) || Number(lineQuantity) <= 0 ||
+        !Number.isFinite(Number(linePrice)) || Number(linePrice) <= 0 ||
+        !Number.isInteger(Number(lineMinimum)) || Number(lineMinimum) <= 0 ||
+        (lineAvailable.trim() !== '' && (!Number.isFinite(Number(lineAvailable)) || Number(lineAvailable) < 0))) {
+      setNotice('Choose a unique SKU and enter a positive proposed quantity, price and minimum quantity. Available quantity is optional.')
+      return
+    }
+    setLines(current => [...current, {
+      productSkuId: lineSkuId, proposedOrderQuantity: lineQuantity, unitPrice: linePrice,
+      minimumOrderQuantity: lineMinimum, availableQuantity: lineAvailable,
+    }])
+    setLineSkuId('')
+    setLineQuantity('1')
+    setLinePrice('')
+    setLineMinimum('1')
+    setLineAvailable('')
+    setNotice('')
+  }
   const beginReview = () => setReview(true)
-  const rows = proposals.filter((p) => match(search, ref(p), p.details.name, p.details.sku, p.status))
+  const rows = proposals.filter((p) => match(search, ref(p), proposalName(p), proposalSku(p), p.status))
   const total = (status: string) => count(proposals.filter((p) => p.status === status).length)
   if (section === 'offers') return <LiveSupplierOffers portal={portal} search={search} onSectionChange={setSection}/>
   return (
@@ -175,44 +247,59 @@ export function LiveProposals({ portal, search }: Props) {
             }}
           >
             <div className="srm-form-divider">PRODUCT INFORMATION</div>
-            <div className="srm-field-grid">
-              {fields.map(([key, label, type]) => (
-                <label key={key} className="srm-field">
-                  <span>{label}</span>
-                  <input
-                    type={type}
-                    value={f[key]}
-                    onChange={(e) => change(key, e.target.value)}
-                    required={label.includes('*')}
-                  />
-                </label>
-              ))}
-            </div>
-            <label className="srm-field srm-field-wide">
-              <span>PRODUCT DESCRIPTION *</span>
-              <textarea
-                rows={3}
-                value={f.description}
-                required
-                onChange={(e) => change('description', e.target.value)}
-              />
-            </label>
-            <div className="srm-form-divider">PRICING &amp; AVAILABILITY</div>
-            <div className="srm-field-grid">
-              {pricefields.map(([key, label, type]) => (
-                <label key={key} className="srm-field">
-                  <span>{label}</span>
-                  <input
-                    step={key === 'price' ? '0.01' : undefined}
-                    type={type}
-                    value={f[key]}
-                    onChange={(e) => change(key, e.target.value)}
-                    min={type === 'number' ? '0' : undefined}
-                    required={label.includes('*')}
-                  />
-                </label>
-              ))}
-            </div>
+            <label className="srm-field srm-field-wide"><span>PROPOSAL TYPE</span><select value={proposalType}
+              onChange={event => { setProposalType(event.target.value as 'new-product' | 'catalogue'); setNotice('') }}>
+              <option value="new-product">New product not in the catalogue</option>
+              <option value="catalogue">Existing catalogue products</option>
+            </select></label>
+            {proposalType === 'new-product' ? <>
+              <div className="srm-field-grid">
+                {fields.map(([key, label, type]) => (
+                  <label key={key} className="srm-field">
+                    <span>{label}</span>
+                    <input type={type} value={f[key]} onChange={(e) => change(key, e.target.value)} required={label.includes('*')} />
+                  </label>
+                ))}
+              </div>
+              <label className="srm-field srm-field-wide"><span>PRODUCT DESCRIPTION *</span>
+                <textarea rows={3} value={f.description} required onChange={(e) => change('description', e.target.value)} />
+              </label>
+              <div className="srm-form-divider">PRICING &amp; AVAILABILITY</div>
+              <div className="srm-field-grid">
+                {pricefields.map(([key, label, type]) => (
+                  <label key={key} className="srm-field">
+                    <span>{label}</span>
+                    <input step={key === 'price' ? '0.01' : undefined} type={type} value={f[key]}
+                      onChange={(e) => change(key, e.target.value)} min={type === 'number' ? '0' : undefined}
+                      required={label.includes('*')} />
+                  </label>
+                ))}
+              </div>
+            </> : <>
+              <p>Each line references an active catalogue SKU. Proposed order quantity, minimum order quantity and available stock are separate values.</p>
+              {portal.offersError && <p role="alert">{portal.offersError}</p>}
+              <div className="srm-field-grid">
+                <label className="srm-field"><span>PRODUCT SKU *</span><select value={lineSkuId} onChange={event => setLineSkuId(event.target.value)}>
+                  <option value="">Select an active product SKU</option>{portal.offerProducts.map(item =>
+                    <option key={item.productSkuId} value={item.productSkuId}>{item.sku} · {item.productName} ({item.unitName})</option>)}
+                </select></label>
+                <label className="srm-field"><span>PROPOSED ORDER QUANTITY *</span><input type="number" min="1" step="1" value={lineQuantity} onChange={event => setLineQuantity(event.target.value)} /></label>
+                <label className="srm-field"><span>PROPOSED UNIT PRICE (LKR) *</span><input type="number" min="0.01" step="0.01" value={linePrice} onChange={event => setLinePrice(event.target.value)} /></label>
+                <label className="srm-field"><span>MINIMUM ORDER QUANTITY *</span><input type="number" min="1" step="1" value={lineMinimum} onChange={event => setLineMinimum(event.target.value)} /></label>
+                <label className="srm-field"><span>AVAILABLE STOCK (OPTIONAL)</span><input type="number" min="0" step="0.001" value={lineAvailable} onChange={event => setLineAvailable(event.target.value)} /></label>
+              </div>
+              <button type="button" className="srm-btn-soft" onClick={addLine}>Add catalogue line</button>
+              {!!lines.length && <div className="srm-proposal-lines"><h3>PROPOSED LINES</h3>{lines.map((line, index) => {
+                const product = portal.offerProducts.find(item => item.productSkuId === line.productSkuId)
+                const historyLine = portal.data.proposals.flatMap(proposal => proposal.lines ?? []).find(item => item.productSkuId === line.productSkuId)
+                const sku = product?.sku ?? historyLine?.sku ?? 'SKU'
+                return <div className="srm-proposal-line" key={line.productSkuId}>
+                  <span><strong>{sku} · {product?.productName ?? historyLine?.product ?? 'Catalogue product'}</strong>
+                    <small>Proposed order quantity: {line.proposedOrderQuantity} · Minimum order quantity: {line.minimumOrderQuantity} · Available stock: {line.availableQuantity === '' ? 'Not supplied' : line.availableQuantity} · LKR {line.unitPrice}</small></span>
+                  <button type="button" aria-label={`Remove ${sku} line`} onClick={() => setLines(current => current.filter((_, lineIndex) => lineIndex !== index))}>Remove</button>
+                </div>
+              })}</div>}
+            </>}
             <div className="srm-form-divider">DELIVERY &amp; ADDITIONAL INFORMATION</div>
             <Note>
               <strong>DELIVERY DESTINATION</strong>
@@ -253,6 +340,19 @@ export function LiveProposals({ portal, search }: Props) {
         </Panel>
         <div className="srm-proposal-side">
           <Panel title="Product Preview" subtitle="How the Purchasing Manager sees your offer">
+            {proposalType === 'catalogue' ? <>
+              <Tag tone="teal">CANONICAL CATALOGUE LINES</Tag>
+              {!lines.length && <p>Add one or more SKUs to preview the proposal.</p>}
+              {lines.map(line => {
+                const product = portal.offerProducts.find(item => item.productSkuId === line.productSkuId)
+                const historyLine = portal.data.proposals.flatMap(proposal => proposal.lines ?? []).find(item => item.productSkuId === line.productSkuId)
+                return <div className="srm-proposal-line" key={line.productSkuId}><span>
+                  <strong>{product?.productName ?? historyLine?.product ?? 'Catalogue product'}</strong>
+                  <small>{product?.sku ?? historyLine?.sku ?? ''} · Order quantity {line.proposedOrderQuantity} · LKR {line.unitPrice}</small>
+                </span></div>
+              })}
+              <small>Available stock and minimum order quantity are separate from proposed order quantity.</small>
+            </> : <>
             <div className="srm-product-showcase">
               <I name="box" size={58} />
             </div>
@@ -263,6 +363,7 @@ export function LiveProposals({ portal, search }: Props) {
             </small>
             <strong className="srm-product-price">{price(f)}</strong>
             <small>Minimum order · {f.moq || 'Not provided'}</small>
+            </>}
             <div className="srm-preview-footer">
               {profile.company || profile.name}
               <br />
@@ -306,8 +407,8 @@ export function LiveProposals({ portal, search }: Props) {
               key={p.id}
               items={[
                 ref(p),
-                <Cell primary={p.details.name} secondary={p.details.sku} />,
-                price(p.details),
+                <Cell primary={proposalName(p)} secondary={proposalSku(p)} />,
+                proposalPrice(p),
                 dateLabel(p.updatedAt),
                 <Tag>{p.status}</Tag>,
                 <Action onClick={() => setSelected(p)}>Details</Action>,
@@ -324,14 +425,14 @@ export function LiveProposals({ portal, search }: Props) {
             title="Review proposal"
             subtitle={contacts.find((c) => c.id === recipient)?.name}
           />
-          <OfferDetails offer={f} />
+          {proposalType === 'catalogue' ? <ProposalDraftLineDetails lines={lines} products={portal.offerProducts} /> : <OfferDetails offer={f} />}
           {portal.error && <p role="alert">{portal.error}</p>}
           {recipient &&
           contacts.some((c) => c.id === recipient) &&
-          f.category.trim() &&
-          f.description.trim() &&
-          Number(f.price) > 0 &&
-          Number(f.moq) > 0 ? (
+          (proposalType === 'catalogue'
+            ? lines.length > 0 && lines.every(line => Number.isInteger(Number(line.proposedOrderQuantity)) && Number(line.proposedOrderQuantity) > 0 &&
+                Number(line.unitPrice) > 0 && Number.isInteger(Number(line.minimumOrderQuantity)) && Number(line.minimumOrderQuantity) > 0)
+            : f.category.trim() && f.description.trim() && Number(f.price) > 0 && Number(f.moq) > 0) ? (
             <ModalButtons
               main="Confirm submission"
               alt="Edit"
@@ -348,8 +449,8 @@ export function LiveProposals({ portal, search }: Props) {
       )}
       {selected && (
         <Modal size="wide" onClose={() => setSelected(undefined)}>
-          <MT eyebrow={ref(selected)} title={selected.details.name} subtitle={selected.status} />
-          <OfferDetails offer={selected.details} />
+          <MT eyebrow={ref(selected)} title={proposalName(selected)} subtitle={selected.status} />
+          {selected.lines?.length ? <ProposalLineDetails lines={selected.lines} /> : <OfferDetails offer={selected.details} />}
           {portal.data.events
             .filter((e) => e.incoming && e.reference === ref(selected))
             .map((e) => (

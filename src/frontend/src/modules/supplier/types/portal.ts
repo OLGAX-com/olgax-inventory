@@ -28,9 +28,28 @@ export type Proposal = {
   id: string
   contactId: string | null
   details: Offer
+  lines?: ProposalLine[]
   updatedAt: string
   status: string
   version: number
+}
+export type ProposalLine = {
+  productSkuId: string
+  variantId: string | null
+  sku: string
+  product: string
+  unit: string
+  proposedOrderQuantity: number
+  unitPrice: number
+  minimumOrderQuantity: number
+  availableQuantity: number | null
+}
+export type ProposalLineDraft = {
+  productSkuId: string
+  proposedOrderQuantity: string
+  unitPrice: string
+  minimumOrderQuantity: string
+  availableQuantity: string
 }
 type Line = { sku: string; product: string; unit: string; quantity: number }
 export type DeliveryNote = {
@@ -101,7 +120,7 @@ export type Workspace = {
     | { id: string; revision: number; reference: string; supplier: string; warehouse: string; lines: Line[] }[]
     | null
 }
-export type SupplierOfferProduct = { productSkuId: string; sku: string; productName: string; unitId: string; unitCode: string; unitName: string }
+export type SupplierOfferProduct = { productSkuId: string; variantId: string | null; sku: string; productName: string; unitId: string; unitCode: string; unitName: string }
 export type SupplierOffer = {
   id: string; supplierId: string; supplierName: string; productSkuId: string; sku: string; productName: string
   unitId: string; unitCode: string; unitName: string; currencyCode: 'LKR'; unitPrice: number

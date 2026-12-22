@@ -28,7 +28,8 @@ export function SupplierInbox({ session, onExpired, search, onSearch, onDraft, o
     }
   }
   const proposals = data.proposals.filter((p) =>
-    (!status || p.status === status) && match(search, p.details.name, p.details.sku, p.status, name(p.contactId)),
+    (!status || p.status === status) && match(search, p.details.name, p.details.sku,
+      ...(p.lines ?? []).flatMap(line => [line.product, line.sku]), p.status, name(p.contactId)),
   )
   const statuses = [...new Set(data.proposals.map(proposal => proposal.status))]
   const updates = data.events.filter(event => (event.incoming || event.kind === 'Chat') &&
@@ -59,9 +60,18 @@ export function SupplierInbox({ session, onExpired, search, onSearch, onDraft, o
         {proposals.map((p) => (
           <details key={p.id}>
             <summary>
-              {p.details.name} · @{name(p.contactId)} · {p.status} · {dateLabel(p.updatedAt)}
+              {p.lines?.length ? p.lines.map(line => line.product).join(', ') : p.details.name} · @{name(p.contactId)} · {p.status} · {dateLabel(p.updatedAt)}
             </summary>
-            <OfferDetails offer={p.details} />
+            {p.lines?.length ? <section aria-label="Catalogue proposal lines">
+              <h3>Catalogue proposal lines</h3>
+              {p.lines.map(line => <article key={line.productSkuId}>
+                <strong>{line.product} · {line.sku}</strong>
+                {line.variantId && <p className="p01-muted">Variant reference: {line.variantId}</p>}
+                <p>{line.unit} · Proposed order quantity: {line.proposedOrderQuantity} · Unit price: LKR {line.unitPrice.toFixed(2)}</p>
+                <p>Minimum order quantity: {line.minimumOrderQuantity} · Available stock: {line.availableQuantity ?? 'Not supplied'}</p>
+              </article>)}
+              {p.details.message && <p>{p.details.message}</p>}
+            </section> : <OfferDetails offer={p.details} />}
             {p.status === 'Pending review' && (
               <form
                 onSubmit={(e) => {
