@@ -154,4 +154,10 @@ export type PurchasingStockPosition = {
   status: 'Out of Stock' | 'Low Stock' | 'In Stock' | 'Quarantined'
   updatedAtUtc: string
 }
+export type LowStockSupplierChoice = { supplierId: string; supplierName: string }
+export type LowStockOpportunity = {
+  id: string; reference: string; productSkuId: string; variantId: string | null; sku: string
+  productName: string; unitName: string; purchasingManagerId: string; supplierId: string
+  supplierName: string; requiredQuantity: number; createdAtUtc: string; status: 'Active' | 'Withdrawn'; version: number
+}
 export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }

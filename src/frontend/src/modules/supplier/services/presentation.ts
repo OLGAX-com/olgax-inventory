@@ -41,6 +41,7 @@ export function dashboard(data: Workspace, search: string) {
     awaiting,
     open,
     proposals,
+    opportunities: (data.opportunities ?? []).filter(item => match(search, item.reference, item.productName, item.sku)),
     deliveries,
     recent: orders
       .slice(0, 4)

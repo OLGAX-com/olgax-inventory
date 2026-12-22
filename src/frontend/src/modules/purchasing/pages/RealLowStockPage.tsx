@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { PurchasingRoute, PurchasingStockPosition } from '../types/domain'
+import type { LowStockOpportunity, LowStockSupplierChoice, PurchasingRoute, PurchasingStockPosition } from '../types/domain'
 import { DefinitionList, Metrics, Panel, RecordButton, RecordList, SelectField } from '../components/WorkspaceUI'
 import { classifyStockPositionFailure, filterStockPositions, isWarehouseLowStock, type RealStockPositionReader, type StockPositionLoadFailure } from '../services/realStockPositionService'
 
@@ -31,6 +31,12 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const [selectedId, setSelectedId] = useState('')
   const [sort, setSort] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [opportunities, setOpportunities] = useState<LowStockOpportunity[]>([])
+  const [eligibleSuppliers, setEligibleSuppliers] = useState<LowStockSupplierChoice[]>([])
+  const [requiredQuantity, setRequiredQuantity] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const [opportunityBusy, setOpportunityBusy] = useState(false)
+  const [opportunityNotice, setOpportunityNotice] = useState('')
 
   useEffect(() => {
     let active = true
@@ -52,6 +58,59 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const selected = visible.find(item => item.id === selectedId) ?? visible[0]
   const options = (labels: string[]) => labels.map(value => ({ value, label: value }))
   const lowCount = state.status === 'ready' ? state.positions.filter(isWarehouseLowStock).length : 0
+  useEffect(() => {
+    let active = true
+    if (!service.getLowStockOpportunities) return () => { active = false }
+    service.getLowStockOpportunities().then(rows => { if (active) setOpportunities(rows) })
+      .catch(() => { if (active) setOpportunityNotice('Shared requirements could not be loaded. Refresh P02 to try again.') })
+    return () => { active = false }
+  }, [service])
+  useEffect(() => {
+    let active = true
+    setEligibleSuppliers([])
+    setSupplierId('')
+    if (!selected?.productId || !isWarehouseLowStock(selected) || !service.getEligibleLowStockSuppliers) return () => { active = false }
+    service.getEligibleLowStockSuppliers(selected.productId).then(rows => {
+      if (!active) return
+      setEligibleSuppliers(rows)
+      setSupplierId(rows[0]?.supplierId ?? '')
+    }).catch(() => { if (active) setOpportunityNotice('Eligible Suppliers could not be loaded for this SKU.') })
+    return () => { active = false }
+  }, [service, selected?.productId, selected?.status])
+  const activeOpportunity = selected?.productId
+    ? opportunities.find(item => item.productSkuId === selected.productId && item.status === 'Active')
+    : undefined
+  const refreshOpportunities = async () => {
+    if (service.getLowStockOpportunities) setOpportunities(await service.getLowStockOpportunities())
+  }
+  const shareOpportunity = async () => {
+    const quantity = Number(requiredQuantity)
+    if (!selected?.productId || !supplierId || !Number.isSafeInteger(quantity) || quantity <= 0 || !service.shareLowStockOpportunity) {
+      setOpportunityNotice('Choose an eligible Supplier and enter the quantity you intend to share.')
+      return
+    }
+    setOpportunityBusy(true)
+    try {
+      await service.shareLowStockOpportunity({ productSkuId: selected.productId, supplierId, requiredQuantity: quantity })
+      setRequiredQuantity('')
+      await refreshOpportunities()
+      setOpportunityNotice('The selected requirement is now visible to the chosen Supplier only.')
+    } catch (error) {
+      setOpportunityNotice(error instanceof Error ? error.message : 'The requirement could not be shared. Refresh P02 and try again.')
+      await refreshOpportunities().catch(() => undefined)
+    } finally { setOpportunityBusy(false) }
+  }
+  const withdrawOpportunity = async (opportunity: LowStockOpportunity) => {
+    if (!service.withdrawLowStockOpportunity) return
+    setOpportunityBusy(true)
+    try {
+      await service.withdrawLowStockOpportunity(opportunity.id)
+      await refreshOpportunities()
+      setOpportunityNotice('The requirement was withdrawn and is no longer available in the Supplier workspace.')
+    } catch (error) {
+      setOpportunityNotice(error instanceof Error ? error.message : 'The requirement could not be withdrawn. Refresh P02 and try again.')
+    } finally { setOpportunityBusy(false) }
+  }
 
   return <>
 
@@ -89,6 +148,26 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
               ['Updated', displayTimestamp(selected.updatedAtUtc)],
             ]} />
             <button onClick={() => navigate({ screen: 'P06', alertId: selected.sku })}>Compare quotations</button>
+            {activeOpportunity ? <div className="p-low-stock-share">
+              <strong>Shared requirement · {activeOpportunity.reference}</strong>
+              <p>Visible to {activeOpportunity.supplierName}: {activeOpportunity.requiredQuantity} {selected.unit}.</p>
+              <button type="button" disabled={opportunityBusy} onClick={() => void withdrawOpportunity(activeOpportunity)}>Withdraw requirement</button>
+            </div> : isWarehouseLowStock(selected) && selected.productId ? <div className="p-low-stock-share">
+              <strong>Share with one Supplier</strong>
+              <p>Only this SKU and the quantity you enter will be shared. Warehouse stock levels and other Suppliers remain private.</p>
+              {eligibleSuppliers.length ? <>
+                <label>Supplier
+                  <select value={supplierId} onChange={event => setSupplierId(event.target.value)}>
+                    {eligibleSuppliers.map(supplier => <option key={supplier.supplierId} value={supplier.supplierId}>{supplier.supplierName}</option>)}
+                  </select>
+                </label>
+                <label>Required quantity ({selected.unit})
+                  <input aria-label="Buyer-confirmed required quantity" inputMode="numeric" type="number" min="1" step="1" value={requiredQuantity} onChange={event => setRequiredQuantity(event.target.value)} />
+                </label>
+                <button type="button" className="p01-primary" disabled={opportunityBusy} onClick={() => void shareOpportunity()}>Share requirement</button>
+              </> : <p>No eligible Supplier currently has an active offer for this exact SKU.</p>}
+            </div> : null}
+            {opportunityNotice && <p role="status" className="p-low-stock-notice">{opportunityNotice}</p>}
             {isWarehouseLowStock(selected) && (selected.productId && selected.warehouseId
               ? <button className="p01-primary" onClick={() => navigate({ screen: 'P04', productId: selected.productId!, warehouseId: selected.warehouseId! })}>Create purchase draft</button>
               : <p>Link the SKU and warehouse to active catalog records before preparing a draft.</p>)}

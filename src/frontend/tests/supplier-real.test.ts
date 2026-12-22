@@ -23,6 +23,7 @@ const workspace: Workspace = {
   },
   contacts: [],
   proposals: [],
+  opportunities: [],
   orders: [],
   events: [],
   drafts: null,
@@ -158,4 +159,14 @@ test('Dashboard counts come from private records and filtering never changes tot
   const d = dashboard({ ...workspace, orders: [order, received] }, 'one')
   assert.deepEqual([d.open, d.awaiting, d.deliveries, d.recent.length], [1, 1, 1, 1])
   assert.equal(d.recent[0].qty, '5 units')
+})
+
+test('Supplier dashboard only presents requirements returned for the authenticated Supplier workspace', () => {
+  const opportunity = {
+    id: 'opportunity-1', reference: 'LSO-20261220-ABC12345', productSkuId: 'sku-1', variantId: 'variant-1',
+    sku: 'TEA-1', productName: 'Tea', unitName: 'Pack', requiredQuantity: 18,
+    createdAtUtc: '2026-12-20T10:00:00Z', status: 'Active' as const,
+  }
+  assert.deepEqual(dashboard({ ...workspace, opportunities: [opportunity] }, '').opportunities, [opportunity])
+  assert.deepEqual(dashboard({ ...workspace, opportunities: [opportunity] }, 'unrelated').opportunities, [])
 })

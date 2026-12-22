@@ -1,9 +1,13 @@
 import { PurchasingApiError } from './realPurchasingService.ts'
-import type { PurchasingStockPosition } from '../types/domain.ts'
+import type { LowStockOpportunity, LowStockSupplierChoice, PurchasingStockPosition } from '../types/domain.ts'
 
 /** Purchasing-side seam for a Warehouse-approved, read-only stock feed. */
 export type RealStockPositionReader = {
   getStockPositions?: () => Promise<PurchasingStockPosition[]>
+  getEligibleLowStockSuppliers?: (productSkuId: string) => Promise<LowStockSupplierChoice[]>
+  getLowStockOpportunities?: () => Promise<LowStockOpportunity[]>
+  shareLowStockOpportunity?: (input: { productSkuId: string; supplierId: string; requiredQuantity: number }) => Promise<LowStockOpportunity>
+  withdrawLowStockOpportunity?: (id: string) => Promise<void>
 }
 
 export type StockPositionLoadFailure =

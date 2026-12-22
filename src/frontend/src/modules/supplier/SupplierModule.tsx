@@ -4,6 +4,7 @@ import { SharedNotifications } from '../shared/navigation/SharedNotifications'
 import type { PortalIconName } from '../shared/navigation/PortalIcon'
 import { useSupplier } from './services/useSupplier'
 import type { Portal } from './types/portal'
+import type { SupplierLowStockOpportunity } from './types/portal'
 import { dashboard, formatCount } from './services/presentation'
 import { SharedPrivateChatPage } from '../shared/chat/SharedPrivateChatPage'
 import { LiveAccount } from './pages/LiveAccount'
@@ -17,6 +18,7 @@ import './styles/supplier.css'
 import { SupplierProposals, SupplierHistory, SupplierTracking } from './pages/SupplierRemainingPages'
 import { SupplierSharedChat, SupplierSharedProfile, SupplierSharedSettings } from './pages/SupplierSharedPages'
 import SupplierPurchaseOrders from './pages/SupplierPurchaseOrders'
+import { LowStockOpportunityCard } from './components/LowStockOpportunityCard'
 
 type Theme = 'light' | 'dark'
 type Screen = 'home' | 'orders' | 'proposal' | 'history' | 'tracking' | 'chat' | 'profile' | 'settings'
@@ -81,6 +83,7 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
   const home = live && dashboard(live.data, search)
   const [demoProfile,setProfile]=useState(live ? live.data.profile : {name:'Amaya Senadheera',email:'supplier@example.com',phone:'+94 77 000 0000',company:'AUREVIX Demo Supplier'})
   const [notice,setNotice]=useState('')
+  const [proposalOpportunity,setProposalOpportunity]=useState<SupplierLowStockOpportunity|null>(null)
   const profile = live ? live.data.profile : demoProfile
   const [demoNotifications,setNotifications]=useState(live ? [] : [
     {id:'purchase',title:'Purchase order awaiting response',description:'PO-2401 · Fresh Milk 1L · 240 units',label:'ACTION REQUIRED',icon:'clipboard'},
@@ -88,7 +91,8 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
   ])
   const notifications = home ? home.alerts : demoNotifications
   const [dialog,setDialog]=useState<{title:string;body:string;run?:()=>void;action?:string}|null>(null)
-  const go=(next:Screen)=>{setScreen(next);setSearch('');setMobileOpen(false);setNotice('')}
+  const go=(next:Screen)=>{setScreen(next);setSearch('');setMobileOpen(false);setNotice('');if(next!=='proposal')setProposalOpportunity(null)}
+  const prepareOpportunity=(opportunity:SupplierLowStockOpportunity)=>{setProposalOpportunity(opportunity);go('proposal')}
   const pageName=navigation.find(n=>n.id===screen)?.name||'Supplier Portal'
   return <div className={`portal-chrome portal-chrome--${theme} sp-shell sp-${theme}`}>
     <SharedSidebar role="Supplier" items={navigation.map(item => ({
@@ -137,6 +141,11 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
               <strong>{item.number}</strong><small>{item.hint}</small>
           </article>)}
         </section>
+        {live && <section className="sp-figma-card sp-low-stock-opportunities" aria-label="Shared product requirements">
+          <div className="sp-figma-card-heading"><div><h2>Product requirements shared with you</h2><p>Purchasing requirements selected for your Supplier account</p></div></div>
+          {!home?.opportunities.length && <p className="sp-live-empty">No shared product requirements are available.</p>}
+          {home?.opportunities.map(opportunity=><LowStockOpportunityCard key={opportunity.id} opportunity={opportunity} onPrepare={prepareOpportunity}/>) }
+        </section>}
         <div className="sp-figma-middle">
           <section className="sp-figma-card sp-orders-card">
             <div className="sp-figma-card-heading"><div><h2>Recent Purchase Orders</h2><p>Monitor incoming orders and response statuses</p></div><button className="sp-view-all" onClick={()=>go('orders')}>VIEW ALL&nbsp; →</button></div>
@@ -175,7 +184,7 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
         </section>
       </>}
       {screen==='orders'&&<SupplierPurchaseOrders search={search} live={live}/>}
-      {screen==='proposal'&&(live ? <LiveProposals portal={live} search={search}/> : <SupplierProposals search={search}/>)}
+      {screen==='proposal'&&(live ? <LiveProposals portal={live} search={search} opportunity={proposalOpportunity}/> : <SupplierProposals search={search}/>)}
       {screen==='history'&&(live ? <LiveHistory portal={live} search={search}/> : <SupplierHistory search={search}/>)}
       {screen==='tracking'&&(live ? <LiveTracking portal={live} search={search}/> : <SupplierTracking search={search}/>)}
       {screen==='chat'&&(session.mode === 'real' ? <SharedPrivateChatPage session={session} search={search} onReauthenticate={onLogout}/> : <SupplierSharedChat/>)}

@@ -5,6 +5,7 @@ using Aurevix.Api.Modules.Warehouse;
 using Aurevix.Api.Modules.Warehouse.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Aurevix.Api.Modules.Purchasing.Notifications;
+using Aurevix.Api.Modules.Purchasing.Opportunities;
 using Aurevix.Api.Shared.Email;
 
 namespace Aurevix.Api.Modules.Supplier;
@@ -139,6 +140,13 @@ public sealed class SupplierPortalService(
                     line.UnitNameSnapshot, line.ProposedOrderQuantity, line.UnitPrice,
                     line.MinimumOrderQuantity, line.AvailableQuantity))
             }),
+            opportunities = buyer ? null : await db.LowStockOpportunities.AsNoTracking()
+                .Where(x => x.SupplierId == id && x.Status == "Active")
+                .OrderBy(x => x.Reference)
+                .Select(x => new SupplierLowStockOpportunityView(x.Id, x.Reference, x.ProductSkuId,
+                    x.ProductSku.VariantId, x.ProductSku.Sku, x.ProductSku.Product.Name,
+                    x.ProductSku.Product.BaseUnit.Name, x.RequiredQuantity, x.CreatedAtUtc, x.Status))
+                .ToArrayAsync(ct),
             drafts = buyer ? await PublishableAsync(id, ct) : null
         };
     }
