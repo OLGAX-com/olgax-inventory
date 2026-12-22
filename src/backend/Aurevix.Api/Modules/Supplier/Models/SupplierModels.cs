@@ -41,6 +41,32 @@ public sealed class SupplierOrderPrice
     [Precision(14,2)] public decimal UnitPrice { get; set; }
 }
 
+// Supplier-issued delivery notes are order linked; their quantities are the
+// supplier's declaration and never participate in Warehouse receipt posting.
+public sealed class SupplierDeliveryNote
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PurchaseOrderId { get; set; }
+    public SupplierOrder Order { get; set; } = null!;
+    [MaxLength(40)] public string Reference { get; set; } = "";
+    public DateTimeOffset IssuedAt { get; set; }
+    [MaxLength(160)] public string SupplierName { get; set; } = "";
+    [MaxLength(160)] public string WarehouseName { get; set; } = "";
+    public List<SupplierDeliveryNoteLine> Lines { get; set; } = [];
+}
+
+public sealed class SupplierDeliveryNoteLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DeliveryNoteId { get; set; }
+    public SupplierDeliveryNote DeliveryNote { get; set; } = null!;
+    public Guid RevisionLineId { get; set; }
+    [MaxLength(80)] public string Sku { get; set; } = "";
+    [MaxLength(160)] public string ProductName { get; set; } = "";
+    [MaxLength(60)] public string Unit { get; set; } = "";
+    public int Quantity { get; set; }
+}
+
 public sealed class SupplierReturn
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -91,6 +117,15 @@ internal static class SupplierModel
         order.HasOne<PurchaseOrder>().WithOne().HasForeignKey<SupplierOrder>(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
         order.HasOne(x => x.Revision).WithOne().HasForeignKey<SupplierOrder>(x => x.RevisionId).OnDelete(DeleteBehavior.Restrict);
         order.HasMany(x => x.Prices).WithOne().HasForeignKey(x => x.OrderId);
+        var deliveryNote = model.Entity<SupplierDeliveryNote>();
+        deliveryNote.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        deliveryNote.HasIndex(x => x.Reference).IsUnique();
+        deliveryNote.HasMany(x => x.Lines).WithOne(x => x.DeliveryNote).HasForeignKey(x => x.DeliveryNoteId).OnDelete(DeleteBehavior.Cascade);
+        deliveryNote.ToTable(t => t.HasCheckConstraint("CK_SupplierDeliveryNotes_Reference", "length(\"Reference\") > 0"));
+        var deliveryLine = model.Entity<SupplierDeliveryNoteLine>();
+        deliveryLine.HasOne<PurchaseOrderRevisionLine>().WithMany().HasForeignKey(x => x.RevisionLineId).OnDelete(DeleteBehavior.Restrict);
+        deliveryLine.HasIndex(x => new { x.DeliveryNoteId, x.RevisionLineId }).IsUnique();
+        deliveryLine.ToTable(t => t.HasCheckConstraint("CK_SupplierDeliveryNoteLines_Quantity", "\"Quantity\" > 0"));
         model.Entity<SupplierOrderPrice>().HasOne<PurchaseOrderRevisionLine>().WithOne().HasForeignKey<SupplierOrderPrice>(x => x.RevisionLineId).OnDelete(DeleteBehavior.Restrict);
         var returns = model.Entity<SupplierReturn>();
         returns.HasOne<SupplierOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);

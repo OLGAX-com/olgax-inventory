@@ -24,6 +24,8 @@ public class ApplicationDbContext
     public DbSet<SupplierEvent> SupplierEvents => Set<SupplierEvent>();
     public DbSet<SupplierProposal> SupplierProposals => Set<SupplierProposal>();
     public DbSet<SupplierReturn> SupplierReturns => Set<SupplierReturn>();
+    public DbSet<SupplierDeliveryNote> SupplierDeliveryNotes => Set<SupplierDeliveryNote>();
+    public DbSet<SupplierDeliveryNoteLine> SupplierDeliveryNoteLines => Set<SupplierDeliveryNoteLine>();
     public DbSet<SupplierOffer> SupplierOffers => Set<SupplierOffer>();
     public DbSet<SupplierOfferRevision> SupplierOfferRevisions => Set<SupplierOfferRevision>();
     public DbSet<AuthenticationSession> AuthenticationSessions => Set<AuthenticationSession>();

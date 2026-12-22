@@ -76,6 +76,8 @@ public sealed class SupplierPortalService(
         var receipts = await db.WarehouseGoodsReceipts.AsNoTracking().Include(r => r.Lines)
             .Where(r => r.PurchaseOrderId.HasValue && ids.Contains(r.PurchaseOrderId.Value)).ToListAsync(ct);
         var returned = await db.SupplierReturns.AsNoTracking().Where(r => ids.Contains(r.OrderId)).ToListAsync(ct);
+        var notes = await db.SupplierDeliveryNotes.AsNoTracking().Include(x => x.Lines)
+            .Where(x => ids.Contains(x.PurchaseOrderId)).ToListAsync(ct);
         return orders.Select(o =>
         {
             var revision = o.Revision;
@@ -93,11 +95,16 @@ public sealed class SupplierPortalService(
                 join d in detail on r.ReceiptLineId equals d.Line.Id
                 select new ReturnView(r.Id, d.Line.ProductName, d.Line.Sku, d.Receipt.ReceiptCode, r.Quantity, r.Reason, r.Note, r.CreatedAt)).ToArray();
             var received = lines.Length > 0 && lines.All(x => x.Received == x.Quantity);
+            var deliveryNotes = notes.Where(x => x.PurchaseOrderId == o.PurchaseOrderId).OrderBy(x => x.IssuedAt).Select(document =>
+                new DeliveryNoteView(document.Id, document.Reference, revision.Reference,
+                document.IssuedAt, document.SupplierName, document.WarehouseName,
+                document.Lines.OrderBy(x => x.Sku).Select(x => new DeliveryNoteLineView(
+                    x.Sku, x.ProductName, x.Unit, x.Quantity)).ToArray())).ToArray();
             return new PortalOrder(o.PurchaseOrderId, revision.Reference, revision.SupplierNameSnapshot,
                 revision.WarehouseNameSnapshot, revision.ExpectedDeliveryDate, o.IssuedAt, o.Response, o.Shipment, o.Note,
                 o.Version, lines, deliveries, returns, received, o.InvoicedAt, lines.Sum(x => x.UnitPrice * x.Quantity),
                 Responses(o, detail.Count > 0), Shipments(o, detail.Count > 0),
-                received && o.Response == "Accepted" && returns.Length == 0 && o.InvoicedAt == null);
+                received && o.Response == "Accepted" && returns.Length == 0 && o.InvoicedAt == null, deliveryNotes);
         }).ToArray();
     }
 

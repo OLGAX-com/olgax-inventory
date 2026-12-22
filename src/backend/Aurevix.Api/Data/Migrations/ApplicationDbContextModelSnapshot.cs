@@ -17,7 +17,7 @@ namespace Aurevix.Api.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1453,6 +1453,89 @@ namespace Aurevix.Api.Data.Migrations
                             t.HasCheckConstraint("CK_PurchasingQuotationLines_QuotedQuantity_Positive", "\"QuotedQuantity\" > 0");
 
                             t.HasCheckConstraint("CK_PurchasingQuotationLines_UnitPrice_NonNegative", "\"UnitPrice\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierDeliveryNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("SupplierName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("WarehouseName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.ToTable("SupplierDeliveryNotes", t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplierDeliveryNotes_Reference", "length(\"Reference\") > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierDeliveryNoteLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DeliveryNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RevisionLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionLineId");
+
+                    b.HasIndex("DeliveryNoteId", "RevisionLineId")
+                        .IsUnique();
+
+                    b.ToTable("SupplierDeliveryNoteLines", t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplierDeliveryNoteLines_Quantity", "\"Quantity\" > 0");
                         });
                 });
 
@@ -3667,11 +3750,11 @@ namespace Aurevix.Api.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("character varying(450)");
 
-                    b.Property<DateTimeOffset>("JoinedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<long>("ClearedThroughSequence")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("JoinedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("LastReadSequence")
                         .HasColumnType("bigint");
@@ -4212,6 +4295,34 @@ namespace Aurevix.Api.Data.Migrations
                     b.Navigation("Quotation");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierDeliveryNote", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Supplier.SupplierOrder", "Order")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierDeliveryNoteLine", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Supplier.SupplierDeliveryNote", "DeliveryNote")
+                        .WithMany("Lines")
+                        .HasForeignKey("DeliveryNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Aurevix.Api.Modules.Purchasing.Orders.PurchaseOrderRevisionLine", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DeliveryNote");
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierEvent", b =>
                 {
                     b.HasOne("Aurevix.Api.Auth.ApplicationUser", null)
@@ -4531,6 +4642,11 @@ namespace Aurevix.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Purchasing.Quotations.PurchasingQuotationHistory", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Supplier.SupplierDeliveryNote", b =>
                 {
                     b.Navigation("Lines");
                 });

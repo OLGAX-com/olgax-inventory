@@ -143,6 +143,60 @@ public sealed class SupplierController(
     [HttpPost("orders/{id:guid}/shipment"), Authorize(Roles = Seller)]
     public Task<IActionResult> Ship(Guid id, DecisionInput input, CancellationToken ct) => Update(id, input, true, ct);
 
+    [HttpPost("orders/{id:guid}/delivery-note"), Authorize(Roles = Seller)]
+    public async Task<IActionResult> DeliveryNote(Guid id, DeliveryNoteInput input, CancellationToken ct)
+    {
+        var order = await portal.Orders.SingleOrDefaultAsync(o => o.SupplierId == Actor && o.PurchaseOrderId == id, ct);
+        if (order == null) return NotFound();
+        var view = (await portal.ViewsAsync([order], ct)).Single();
+        if (order.Version != input.Version) return Stale();
+        if (order.Response != "Accepted" || view.Receipts.Length > 0)
+            return Conflict(new { message = "A delivery note is unavailable for this order." });
+
+        var lines = input.Lines;
+        if (lines.Length == 0 || lines.Select(x => x.Sku.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != lines.Length)
+            return BadRequest(new { message = "Add each purchase order line at most once." });
+        var orderLines = order.Revision.Lines.ToDictionary(x => x.ProductCodeSnapshot, StringComparer.OrdinalIgnoreCase);
+        var priorQuantities = await db.SupplierDeliveryNoteLines.Where(x => x.DeliveryNote.PurchaseOrderId == id)
+            .GroupBy(x => x.RevisionLineId).Select(group => new { RevisionLineId = group.Key, Quantity = group.Sum(x => x.Quantity) })
+            .ToDictionaryAsync(x => x.RevisionLineId, x => x.Quantity, ct);
+        if (lines.Any(x => string.IsNullOrWhiteSpace(x.Sku) || x.Quantity < 1 ||
+            !orderLines.ContainsKey(x.Sku.Trim()) || x.Quantity > orderLines[x.Sku.Trim()].Quantity -
+                priorQuantities.GetValueOrDefault(orderLines[x.Sku.Trim()].Id)))
+            return BadRequest(new { message = "Delivery quantities must be positive and cannot exceed the issued order quantities." });
+
+        var noteId = Guid.NewGuid();
+        var document = new SupplierDeliveryNote
+        {
+            Id = noteId,
+            PurchaseOrderId = order.PurchaseOrderId,
+            Reference = $"DN-{noteId:N}".ToUpperInvariant(),
+            IssuedAt = portal.Now,
+            SupplierName = view.Supplier,
+            WarehouseName = view.Warehouse,
+            Lines = lines.Select(line =>
+            {
+                var poLine = orderLines[line.Sku.Trim()];
+                return new SupplierDeliveryNoteLine
+                {
+                    RevisionLineId = poLine.Id,
+                    Sku = poLine.ProductCodeSnapshot,
+                    ProductName = poLine.ProductNameSnapshot,
+                    Unit = poLine.UnitSnapshot,
+                    Quantity = line.Quantity
+                };
+            }).ToList()
+        };
+        db.SupplierDeliveryNotes.Add(document);
+        order.Version++;
+        portal.Record(order.SupplierId, order.BuyerId, false, "Delivery note", view.Reference,
+            document.Reference, $"Supplier delivery note {document.Reference} issued.");
+        var result = await Save(ct);
+        if (result is not NoContentResult) return result;
+        return Ok(new DeliveryNoteView(document.Id, document.Reference, view.Reference, document.IssuedAt, document.SupplierName,
+            document.WarehouseName, document.Lines.Select(x => new DeliveryNoteLineView(x.Sku, x.ProductName, x.Unit, x.Quantity)).ToArray()));
+    }
+
     private async Task<IActionResult> Update(Guid id, DecisionInput input, bool shipping, CancellationToken ct)
     {
         var order = await portal.Orders.SingleOrDefaultAsync(o => o.SupplierId == Actor && o.PurchaseOrderId == id, ct);

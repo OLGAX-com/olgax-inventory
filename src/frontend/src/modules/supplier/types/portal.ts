@@ -33,6 +33,15 @@ export type Proposal = {
   version: number
 }
 type Line = { sku: string; product: string; unit: string; quantity: number }
+export type DeliveryNote = {
+  id: string
+  reference: string
+  purchaseOrderReference: string
+  issuedAt: string
+  supplier: string
+  warehouse: string
+  lines: { sku: string; product: string; unit: string; quantity: number }[]
+}
 export type PortalOrder = {
   id: string
   reference: string
@@ -69,6 +78,7 @@ export type PortalOrder = {
   responses: string[]
   shipments: string[]
   canInvoice: boolean
+  deliveryNotes: DeliveryNote[]
 }
 export type Workspace = {
   profile: SupplierProfile

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { RealSession } from '../../../services/auth'
 import { useSupplier } from '../services/useSupplier'
 import { dateLabel, match, stage } from '../services/presentation'
-import { OfferDetails, Invoice } from './LiveOperations'
+import { OfferDetails, Invoice, DeliveryNoteDocument } from './LiveOperations'
 import { Metrics, Panel, SearchField, SelectField } from '../../purchasing/components/WorkspaceUI'
 import '../styles/supplier-live.css'
 
@@ -176,6 +176,7 @@ export function SupplierInbox({ session, onExpired, search, onSearch, onDraft, o
               {o.reference} · @{o.supplier} · {stage(o)} {o.invoicedAt && '· Invoice received'}
             </summary>
             <p>{o.note}</p>
+            {o.deliveryNotes.map(document => <DeliveryNoteDocument key={document.id} document={document} />)}
             <Invoice order={o} />
           </details>
         ))}

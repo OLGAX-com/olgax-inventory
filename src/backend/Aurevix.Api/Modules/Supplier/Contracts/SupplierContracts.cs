@@ -32,6 +32,13 @@ public sealed record MessageInput([Required, MaxLength(450)] string ContactId, [
 public sealed record InvoiceInput(int Version);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DeliveryNoteInput(int Version, [Required, MinLength(1), MaxLength(50)] DeliveryNoteLineInput[] Lines);
+public sealed record DeliveryNoteLineInput([Required, MaxLength(80)] string Sku, [Range(1, int.MaxValue)] int Quantity);
+public sealed record DeliveryNoteLineView(string Sku, string Product, string Unit, int Quantity);
+public sealed record DeliveryNoteView(Guid Id, string Reference, string PurchaseOrderReference, DateTimeOffset IssuedAt, string Supplier,
+    string Warehouse, DeliveryNoteLineView[] Lines);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReturnInput(Guid ReceiptLineId, [Range(1, int.MaxValue)] int Quantity,
     [Required] string Reason, [Required, MaxLength(500)] string Note);
 
@@ -41,4 +48,4 @@ public sealed record ReturnView(Guid Id, string Product, string Sku, string Rece
 public sealed record PortalOrder(Guid Id, string Reference, string Supplier, string Warehouse, DateOnly? Due,
     DateTimeOffset IssuedAt, string Response, string? Shipment, string Note, int Version, PortalLine[] Lines,
     ReceiptView[] Receipts, ReturnView[] Returns, bool Received, DateTimeOffset? InvoicedAt,
-    decimal Total, string[] Responses, string[] Shipments, bool CanInvoice);
+    decimal Total, string[] Responses, string[] Shipments, bool CanInvoice, DeliveryNoteView[] DeliveryNotes);
