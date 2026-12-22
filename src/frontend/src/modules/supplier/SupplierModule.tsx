@@ -4,7 +4,7 @@ import { SharedNotifications } from '../shared/navigation/SharedNotifications'
 import type { PortalIconName } from '../shared/navigation/PortalIcon'
 import { useSupplier } from './services/useSupplier'
 import type { Portal } from './types/portal'
-import { dashboard } from './services/presentation'
+import { dashboard, formatCount } from './services/presentation'
 import { SharedPrivateChatPage } from '../shared/chat/SharedPrivateChatPage'
 import { LiveAccount } from './pages/LiveAccount'
 import { LiveProposals, LiveHistory, LiveTracking } from './pages/LiveOperations'
@@ -128,10 +128,10 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
         </section>
         <section className="sp-figma-kpis" aria-label="Supplier metrics">
           {[
-            {title:'OPEN PURCHASE ORDERS',number:home ? String(home.open).padStart(2,'0') : '07',hint:'Currently active orders',icon:'orders',tone:'blue'},
-            {title:'AWAITING RESPONSE',number:home ? String(home.awaiting).padStart(2,'0') : '03',hint:'Need your attention',icon:'clipboard',tone:'amber'},
-            {title:'ACTIVE PROPOSALS',number:home ? String(home.proposals).padStart(2,'0') : '06',hint:'Under negotiation',icon:'proposal',tone:'teal'},
-            {title:'DELIVERIES',number:home ? String(home.deliveries).padStart(2,'0') : '04',hint:'Dispatched or scheduled',icon:'tracking',tone:'green'},
+            {title:'OPEN PURCHASE ORDERS',number:home ? formatCount(home.open) : '07',hint:'Currently active orders',icon:'orders',tone:'blue'},
+            {title:'AWAITING RESPONSE',number:home ? formatCount(home.awaiting) : '03',hint:'Need your attention',icon:'clipboard',tone:'amber'},
+            {title:'ACTIVE PROPOSALS',number:home ? formatCount(home.proposals) : '06',hint:'Under negotiation',icon:'proposal',tone:'teal'},
+            {title:'DELIVERIES',number:home ? formatCount(home.deliveries) : '04',hint:'Dispatched or scheduled',icon:'tracking',tone:'green'},
           ].map(item=><article className={`sp-figma-kpi sp-kpi-${item.tone}`} key={item.title}>
               <span className="sp-kpi-label">{item.title}</span><span className="sp-kpi-icon"><SupplierIcon name={item.icon} size={22}/></span>
               <strong>{item.number}</strong><small>{item.hint}</small>
@@ -168,7 +168,7 @@ function SupplierShell({session,theme,onThemeChange,onLogout,live}: Props & {liv
           <div className="sp-figma-quick-grid">
             {[
               {title:'Review Purchase Orders',desc:'Respond to incoming orders',link:'Open Purchase Order',tone:'blue',icon:'orders',target:'orders' as Screen},
-              {title:'Create a Proposal',desc:'Submit pricing or stock offers',link:'Open Proposal',tone:'teal',icon:'proposal',target:'proposal' as Screen},
+              {title:'Create a Proposal',desc:'Suggest a new product for review',link:'Open Proposal',tone:'teal',icon:'proposal',target:'proposal' as Screen},
               {title:'Track an Order',desc:'Share dispatch and tracking status',link:'Open Order Tracking',tone:'green',icon:'tracking',target:'tracking' as Screen},
             ].map(item=><button type="button" className="sp-quick-tile" key={item.title} onClick={()=>go(item.target)}><span className={`sp-quick-icon sp-kpi-${item.tone}`}><SupplierIcon name={item.icon} size={22}/></span><span className="sp-quick-copy"><strong>{item.title}</strong><small>{item.desc}</small><em className={`sp-txt-${item.tone}`}>{item.link} &nbsp; →</em></span></button>)}
           </div>

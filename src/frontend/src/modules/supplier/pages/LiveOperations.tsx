@@ -15,7 +15,7 @@ import {
   Note,
 } from './SupplierRemainingPages'
 import type { Offer, Portal, PortalOrder, Proposal } from '../types/portal'
-import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers } from '../services/presentation'
+import { dateLabel, amount, product, stage, match, quantity, filterSupplierOffers, formatCount } from '../services/presentation'
 import { formatLocalDateTime, preserveUnchangedDateTimeUtc, utcToLocalDateTimeInput } from '../../../utils/dateTime'
 
 type Props = { portal: Portal; search: string }
@@ -37,7 +37,7 @@ const blank: Offer = {
 }
 const ref = (p: Proposal) => 'PROP-' + p.id.slice(0, 8)
 const price = (o: Offer) => (o.price ? amount(Number(o.price)) : 'Not provided')
-const count = (n: number) => String(n).padStart(2, '0')
+const count = formatCount
 const fields: (readonly [keyof Offer, string, string])[] = [
   ['name', 'PRODUCT NAME *', 'text'],
   ['sku', 'PRODUCT SKU', 'text'],

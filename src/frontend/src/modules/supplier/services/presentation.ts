@@ -28,6 +28,7 @@ export const stage = (o: PortalOrder) =>
   o.received ? 'Received' : o.receipts.length ? 'Partially received' : (o.shipment ?? o.response)
 export const amount = (price: number) =>
   'LKR ' + price.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const formatCount = (value: number) => String(value).padStart(2, '0')
 export function dashboard(data: Workspace, search: string) {
   const awaiting = data.orders.filter((o) => o.response === 'Awaiting reply').length
   const open = data.orders.filter((o) => !o.received && o.response !== 'Unable to fulfil').length
