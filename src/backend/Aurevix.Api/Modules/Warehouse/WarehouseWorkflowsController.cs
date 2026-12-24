@@ -33,6 +33,23 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         [FromBody] CreateReplenishmentRequestInput input, CancellationToken ct) =>
         Ok(await service.CreateReplenishmentRequestAsync(input, CurrentUsername(), ct));
 
+    [HttpPost("regular-purchases")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<RegularPurchaseScheduleDto>> CreateRegularPurchase(
+        [FromBody] UpsertRegularPurchaseInput input, CancellationToken ct) =>
+        Ok(await service.CreateRegularPurchaseAsync(input, CurrentUsername(), ct));
+
+    [HttpPut("regular-purchases/{scheduleCode}")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<RegularPurchaseScheduleDto>> UpdateRegularPurchase(
+        string scheduleCode, [FromBody] UpsertRegularPurchaseInput input, CancellationToken ct) =>
+        Ok(await service.UpdateRegularPurchaseAsync(scheduleCode, input, CurrentUsername(), ct));
+
+    [HttpDelete("regular-purchases/{scheduleCode}")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> DeleteRegularPurchase(string scheduleCode, CancellationToken ct) =>
+        await RunAction(() => service.DeleteRegularPurchaseAsync(scheduleCode, CurrentUsername(), ct));
+
     [HttpPost("inbound-orders/receive")]
     public async Task<ActionResult<GoodsReceiptDto>> ReceiveInboundGoods(
         [FromBody] ReceiveInboundGoodsInput input, [FromServices] Supplier.SupplierPortalService suppliers, CancellationToken ct)
@@ -60,14 +77,28 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
 
     [HttpPost("requests/{requestCode}/approve")]
     [Authorize(Roles = "WarehouseManager")]
-    public async Task<IActionResult> ApproveRequest(string requestCode, CancellationToken ct) =>
-        await RunAction(() => service.ApproveBranchRequestAsync(requestCode, CurrentUsername(), ct));
+    public async Task<IActionResult> ApproveRequest(string requestCode, CancellationToken ct)
+    {
+        string? assignedStaff = Request.Query["assignedStaff"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(assignedStaff) && Request.HasJsonContentType() && (Request.ContentLength is null or > 0))
+        {
+            var body = await Request.ReadFromJsonAsync<ApproveBranchRequestInput>(ct);
+            assignedStaff = body?.AssignedStaff;
+        }
+        return await RunAction(() => service.ApproveBranchRequestAsync(requestCode, CurrentUsername(), ct, assignedStaff));
+    }
 
     [HttpPost("requests/{requestCode}/reject")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> RejectRequest(
         string requestCode, [FromBody] RejectBranchRequestInput input, CancellationToken ct) =>
         await RunAction(() => service.RejectBranchRequestAsync(requestCode, input.Reason, CurrentUsername(), ct));
+
+    [HttpPost("requests/{requestCode}/adjust-quantity")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> AdjustRequestQuantity(
+        string requestCode, [FromBody] AdjustBranchRequestQuantityInput input, CancellationToken ct) =>
+        await RunAction(() => service.AdjustBranchRequestQuantityAsync(requestCode, input, CurrentUsername(), ct));
 
     [HttpPost("requests/{requestCode}/picking-list")]
     [Authorize(Roles = "WarehouseManager")]

@@ -335,6 +335,32 @@ export type InboundPurchaseOrderApi = {
   }[]
 }
 
+export type RegularPurchaseScheduleApi = {
+  id: string
+  itemSku: string
+  itemName: string
+  quantity: number
+  unit: string
+  frequencyDays: number
+  lastDeliveryStatus: string
+  lastDeliveryDate: string
+  purchasingOfficer: string
+  purchasingStatus: string
+  notes: string
+  updatedBy: string
+}
+
+export type UpsertRegularPurchaseInput = {
+  itemSku: string
+  itemName: string
+  quantity: number
+  unit: string
+  frequencyDays: number
+  lastDeliveryStatus: string
+  lastDeliveryDate?: string
+  notes?: string
+}
+
 export type KpiRevisionRequestApi = {
   id: string
   kpiCode: string
@@ -408,6 +434,7 @@ export type WarehouseFullWorkspaceApi = {
   kpiRevisionRequests?: KpiRevisionRequestApi[]
   supplyAdjustments?: SupplyAdjustmentRequestApi[]
   sopChecklist?: SopChecklistItemApi[]
+  regularPurchases?: RegularPurchaseScheduleApi[]
 }
 
 export type CreateShelfLocationInput = {
@@ -544,14 +571,27 @@ export const warehouseService = {
     }, 'Failed to add scanned product to inventory.')
   },
 
-  approveBranchRequest(accessToken: string, requestCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/approve`, accessToken, { method: 'POST' })
+  approveBranchRequest(accessToken: string, requestCode: string, assignedStaff?: string): Promise<void> {
+    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/approve`, accessToken, assignedStaff
+      ? { method: 'POST', body: JSON.stringify({ assignedStaff }) }
+      : { method: 'POST' })
   },
 
   rejectBranchRequest(accessToken: string, requestCode: string, reason: string): Promise<void> {
     return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/reject`, accessToken, {
       method: 'POST',
       body: JSON.stringify({ reason }),
+    })
+  },
+
+  adjustBranchRequestQuantity(
+    accessToken: string,
+    requestCode: string,
+    payload: { items: { sku: string; quantity: number }[]; reason: string; note?: string }
+  ): Promise<void> {
+    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/adjust-quantity`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     })
   },
 
@@ -734,6 +774,33 @@ export const warehouseService = {
     return apiRequest('/api/warehouse/replenishment-requests', accessToken, {
       method: 'POST',
       body: JSON.stringify(payload),
+    })
+  },
+
+  createRegularPurchase(
+    accessToken: string,
+    payload: UpsertRegularPurchaseInput
+  ): Promise<RegularPurchaseScheduleApi> {
+    return apiRequest('/api/warehouse/regular-purchases', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateRegularPurchase(
+    accessToken: string,
+    scheduleCode: string,
+    payload: UpsertRegularPurchaseInput
+  ): Promise<RegularPurchaseScheduleApi> {
+    return apiRequest(`/api/warehouse/regular-purchases/${encodeURIComponent(scheduleCode)}`, accessToken, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteRegularPurchase(accessToken: string, scheduleCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/regular-purchases/${encodeURIComponent(scheduleCode)}`, accessToken, {
+      method: 'DELETE',
     })
   },
 

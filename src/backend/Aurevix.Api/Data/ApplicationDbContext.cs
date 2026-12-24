@@ -76,6 +76,7 @@ public class ApplicationDbContext
     public DbSet<WarehouseKpiRevisionRequest> WarehouseKpiRevisionRequests => Set<WarehouseKpiRevisionRequest>();
     public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests => Set<WarehouseSupplyAdjustmentRequest>();
     public DbSet<WarehouseSopChecklistItem> WarehouseSopChecklistItems => Set<WarehouseSopChecklistItem>();
+    public DbSet<WarehouseRegularPurchaseSchedule> WarehouseRegularPurchaseSchedules => Set<WarehouseRegularPurchaseSchedule>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -893,6 +894,24 @@ public class ApplicationDbContext
             entity.Property(x => x.Description).HasMaxLength(500).IsRequired();
             entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
             entity.HasIndex(x => new { x.WarehouseCode, x.Code }).IsUnique();
+        });
+
+        builder.Entity<WarehouseRegularPurchaseSchedule>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ScheduleCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ItemSku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ItemName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 2);
+            entity.Property(x => x.Unit).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.LastDeliveryStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.LastDeliveryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PurchasingOfficer).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.PurchasingStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.ScheduleCode }).IsUnique();
         });
     }
 

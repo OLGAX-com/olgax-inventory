@@ -5,7 +5,7 @@ import { useWarehouse, type BranchRequest, type WarehouseProduct } from '../data
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { RequestFulfillmentManagement } from '../components/RequestFulfillmentManagement'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
-import type { InboundPurchaseOrderApi } from '../../../services/api/warehouseService'
+import type { InboundPurchaseOrderApi, RegularPurchaseScheduleApi } from '../../../services/api/warehouseService'
 
 const replenishmentRows = [
   { id: 'RPL-2042', items: 'Araliya Rice 5kg, Kotmale Milk 1L', qty: '150 units', date: '18 Oct 2026', to: 'Sakith Wijesinghe', status: 'Approved' },
@@ -24,6 +24,31 @@ const dispatchRows = [
   { ref: 'DSP-1041', branch: 'BR-010 / Kandy', code: 'BR-010', items: 'White Sugar 1kg, Zesta Tea 200g', qty: '95 units · 60 units', date: '20 Oct 2026', linked: 'BRQ-1041', status: 'In Transit' },
   { ref: 'DSP-1040', branch: 'BR-007 / Galle', code: 'BR-007', items: 'Wheat Flour 1kg, Eggs 10pk', qty: '90 units, ...', date: '19 Oct 2026', linked: 'BRQ-1040', status: 'Delivered' },
 ]
+
+const QUANTITY_CHANGE_REASONS = [
+  'Low stock in central warehouse',
+  'Damaged stock in storage',
+  'Expired batch removed',
+  'Partial allocation for branch balance',
+  'Pending supplier replenishment',
+  'Quality hold / Quarantine',
+  'Other',
+] as const
+
+function resolveRequestItemDisplay(
+  item: { sku: string; name: string },
+  products: WarehouseProduct[]
+) {
+  const exact = products.find((p) => p.sku.toLowerCase() === item.sku.toLowerCase())
+  if (exact) return { sku: exact.sku, name: exact.name }
+  if (item.sku.toUpperCase() === 'SAMPLE-RICE-01') {
+    const riceMatch = products.find(
+      (p) => p.sku.toUpperCase() === 'SKU-R25' || p.name.toLowerCase().includes('keeri samba rice')
+    )
+    if (riceMatch) return { sku: riceMatch.sku, name: riceMatch.name }
+  }
+  return { sku: item.sku, name: item.name }
+}
 
 type PaginatedResult<T> = {
   safePage: number
@@ -107,17 +132,60 @@ function RequestTablePagination({
   )
 }
 
+function getProductSuggestions(
+  products: WarehouseProduct[],
+  query: string,
+  excludeNames: Set<string> = new Set()
+): WarehouseProduct[] {
+  const normalizedQuery = query.trim().toLowerCase()
+  const matches = products.filter((p) => {
+    if (excludeNames.has(p.name.toLowerCase())) return false
+    if (!normalizedQuery) return true
+    return (
+      p.name.toLowerCase().includes(normalizedQuery) ||
+      p.sku.toLowerCase().includes(normalizedQuery) ||
+      p.category.toLowerCase().includes(normalizedQuery)
+    )
+  })
+  return matches
+    .sort((a, b) => {
+      const aStarts = normalizedQuery && a.name.toLowerCase().startsWith(normalizedQuery) ? 0 : 1
+      const bStarts = normalizedQuery && b.name.toLowerCase().startsWith(normalizedQuery) ? 0 : 1
+      if (aStarts !== bStarts) return aStarts - bStarts
+      const aLow = a.status === 'Out of Stock' ? 0 : a.status === 'Low Stock' ? 1 : 2
+      const bLow = b.status === 'Out of Stock' ? 0 : b.status === 'Low Stock' ? 1 : 2
+      if (aLow !== bLow) return aLow - bLow
+      return a.name.localeCompare(b.name)
+    })
+    .slice(0, 8)
+}
+
+function getDeliveryStatusPillClass(status: string): string {
+  if (status === 'Arrived') return 'wm-status-pill--approved'
+  if (status === 'Not Arrived' || status === 'Delayed') return 'wm-status-pill--rejected'
+  if (status === 'Pending Delivery') return 'wm-status-pill--pending'
+  if (status === 'New Product') return 'wm-status-pill--blue'
+  return 'wm-status-pill--blue'
+}
+
 export function RequestsPage() {
   const {
     requests,
     pickingTasks,
     products,
+    staff,
+    assignableStaff = [],
     replenishments,
+    regularPurchases = [],
     goodsReceipts,
     inboundPurchaseOrders,
     approveBranchRequest,
     rejectBranchRequest,
+    adjustBranchRequestQuantity,
     createReplenishmentRequest,
+    createRegularPurchase,
+    updateRegularPurchase,
+    deleteRegularPurchase,
     receiveInboundGoods,
     isRealMode,
   } = useWarehouse()
@@ -126,10 +194,13 @@ export function RequestsPage() {
   const [branchFilter, setBranchFilter] = useState('All')
   const [filterStatus, setFilterStatus] = useState<string>('All')
   const [rplStatus, setRplStatus] = useState('All')
+  const [regStatus, setRegStatus] = useState('All')
   const [rcvStatus, setRcvStatus] = useState('All')
   const [dspStatus, setDspStatus] = useState('All')
   const [incomingPage, setIncomingPage] = useState(1)
   const [incomingRowsPerPage, setIncomingRowsPerPage] = useState(8)
+  const [regPage, setRegPage] = useState(1)
+  const [regRowsPerPage, setRegRowsPerPage] = useState(8)
   const [rplPage, setRplPage] = useState(1)
   const [rplRowsPerPage, setRplRowsPerPage] = useState(8)
   const [rcvPage, setRcvPage] = useState(1)
@@ -138,8 +209,14 @@ export function RequestsPage() {
   const [dspRowsPerPage, setDspRowsPerPage] = useState(8)
 
   const [selectedRequest, setSelectedRequest] = useState<BranchRequest | null>(null)
+  const [approveAssignee, setApproveAssignee] = useState('')
   const [rejectingRequest, setRejectingRequest] = useState<BranchRequest | null>(null)
   const [rejectReason, setRejectReason] = useState(isRealMode ? '' : 'Stock balance insufficient in central staging.')
+  const [adjustingRequest, setAdjustingRequest] = useState<BranchRequest | null>(null)
+  const [adjustQtys, setAdjustQtys] = useState<Record<string, string>>({})
+  const [adjustReason, setAdjustReason] = useState<string>(QUANTITY_CHANGE_REASONS[0])
+  const [adjustNote, setAdjustNote] = useState('')
+  const [submittingAdjust, setSubmittingAdjust] = useState(false)
   const [confirmationNotice, setConfirmationNotice] = useState<{ title: string; desc: string } | null>(null)
   const [newRplOpen, setNewRplOpen] = useState(false)
   const [rplItemsInput, setRplItemsInput] = useState('')
@@ -148,6 +225,20 @@ export function RequestsPage() {
   const [rplQtyNumber, setRplQtyNumber] = useState(isRealMode ? '' : '100')
   const [rplQtyUnit, setRplQtyUnit] = useState('units')
   const [rplNotesInput, setRplNotesInput] = useState('')
+  const [regModalOpen, setRegModalOpen] = useState(false)
+  const [editingReg, setEditingReg] = useState<RegularPurchaseScheduleApi | null>(null)
+  const [removingReg, setRemovingReg] = useState<RegularPurchaseScheduleApi | null>(null)
+  const [regItemSku, setRegItemSku] = useState('')
+  const [regItemName, setRegItemName] = useState('')
+  const [regSuggestOpen, setRegSuggestOpen] = useState(false)
+  const [regActiveIdx, setRegActiveIdx] = useState(0)
+  const [regQty, setRegQty] = useState('')
+  const [regUnit, setRegUnit] = useState('units')
+  const [regFrequencyDays, setRegFrequencyDays] = useState('7')
+  const [regLastStatus, setRegLastStatus] = useState('New Product')
+  const [regLastDate, setRegLastDate] = useState('')
+  const [regNotes, setRegNotes] = useState('')
+  const [submittingReg, setSubmittingReg] = useState(false)
   const [receiveModalOpen, setReceiveModalOpen] = useState(false)
   const [receiveRef, setReceiveRef] = useState('')
   const [receiveSupplier, setReceiveSupplier] = useState(isRealMode ? '' : 'Araliya Agro Mills')
@@ -201,27 +292,135 @@ export function RequestsPage() {
 
   const rplSuggestions = useMemo(() => {
     const chosenNames = new Set(rplPrefixItems.map((name) => name.toLowerCase()))
-    const matches = products.filter((p) => {
-      if (chosenNames.has(p.name.toLowerCase())) return false
-      if (!rplActiveQuery) return true
-      return (
-        p.name.toLowerCase().includes(rplActiveQuery) ||
-        p.sku.toLowerCase().includes(rplActiveQuery) ||
-        p.category.toLowerCase().includes(rplActiveQuery)
-      )
-    })
-    return matches
-      .sort((a, b) => {
-        const aStarts = rplActiveQuery && a.name.toLowerCase().startsWith(rplActiveQuery) ? 0 : 1
-        const bStarts = rplActiveQuery && b.name.toLowerCase().startsWith(rplActiveQuery) ? 0 : 1
-        if (aStarts !== bStarts) return aStarts - bStarts
-        const aLow = a.status === 'Out of Stock' ? 0 : a.status === 'Low Stock' ? 1 : 2
-        const bLow = b.status === 'Out of Stock' ? 0 : b.status === 'Low Stock' ? 1 : 2
-        if (aLow !== bLow) return aLow - bLow
-        return a.name.localeCompare(b.name)
-      })
-      .slice(0, 8)
+    return getProductSuggestions(products, rplActiveQuery, chosenNames)
   }, [products, rplActiveQuery, rplPrefixItems])
+
+  const regSuggestions = useMemo(
+    () => getProductSuggestions(products, regItemName || regItemSku),
+    [products, regItemName, regItemSku]
+  )
+
+  const openNewRegularModal = () => {
+    setEditingReg(null)
+    setRegItemSku('')
+    setRegItemName('')
+    setRegQty('')
+    setRegUnit('units')
+    setRegFrequencyDays('7')
+    setRegLastStatus('New Product')
+    setRegLastDate('')
+    setRegNotes('')
+    setRegSuggestOpen(false)
+    setRegActiveIdx(0)
+    setRegModalOpen(true)
+  }
+
+  const openEditRegularModal = (schedule: RegularPurchaseScheduleApi) => {
+    setEditingReg(schedule)
+    setRegItemSku(schedule.itemSku)
+    setRegItemName(schedule.itemName)
+    setRegQty(String(schedule.quantity))
+    setRegUnit(schedule.unit || 'units')
+    setRegFrequencyDays(String(schedule.frequencyDays))
+    setRegLastStatus(schedule.lastDeliveryStatus || 'Scheduled')
+    setRegLastDate(schedule.lastDeliveryDate || '')
+    setRegNotes(schedule.notes || '')
+    setRegSuggestOpen(false)
+    setRegActiveIdx(0)
+    setRegModalOpen(true)
+  }
+
+  const applyRegularSuggestion = (product: WarehouseProduct) => {
+    setRegItemSku(product.sku)
+    setRegItemName(product.name)
+    setRegSuggestOpen(false)
+    setRegActiveIdx(0)
+  }
+
+  const handleRegularItemKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!regSuggestOpen || regSuggestions.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setRegActiveIdx((idx) => (idx + 1) % regSuggestions.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setRegActiveIdx((idx) => (idx - 1 + regSuggestions.length) % regSuggestions.length)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const picked = regSuggestions[Math.min(regActiveIdx, regSuggestions.length - 1)]
+      if (picked) applyRegularSuggestion(picked)
+    } else if (e.key === 'Escape') {
+      setRegSuggestOpen(false)
+    }
+  }
+
+  const regQtyNum = Number(regQty)
+  const regFreqNum = Number(regFrequencyDays)
+  const validRegularForm = Boolean(
+    regItemSku.trim() &&
+    regItemName.trim() &&
+    Number.isFinite(regQtyNum) &&
+    regQtyNum > 0 &&
+    Number.isInteger(regFreqNum) &&
+    regFreqNum >= 1 &&
+    regFreqNum <= 3650
+  )
+
+  const handleSaveRegularPurchase = async () => {
+    if (!validRegularForm || submittingReg) return
+    const payload = {
+      itemSku: regItemSku.trim(),
+      itemName: regItemName.trim(),
+      quantity: regQtyNum,
+      unit: regUnit,
+      frequencyDays: regFreqNum,
+      lastDeliveryStatus: regLastStatus,
+      lastDeliveryDate: regLastDate.trim() || undefined,
+      notes: regNotes.trim() || undefined,
+    }
+    setSubmittingReg(true)
+    try {
+      if (editingReg) {
+        if (!updateRegularPurchase) return
+        await updateRegularPurchase(editingReg.id, payload)
+        setConfirmationNotice({
+          title: 'Regular Purchasing Updated',
+          desc: `Updated ${payload.itemSku} / ${payload.itemName} (${payload.quantity} ${payload.unit} every ${payload.frequencyDays} days) and synced with Purchasing Manager.`,
+        })
+      } else {
+        if (!createRegularPurchase) return
+        await createRegularPurchase(payload)
+        setConfirmationNotice({
+          title: 'Regular Purchasing Item Added',
+          desc: `Added ${payload.itemSku} / ${payload.itemName} (${payload.quantity} ${payload.unit} every ${payload.frequencyDays} days) and sent to Purchasing Manager.`,
+        })
+      }
+      setRegModalOpen(false)
+      setEditingReg(null)
+    } catch {
+      // Provider surfaces errors while keeping modal open.
+    } finally {
+      setSubmittingReg(false)
+    }
+  }
+
+  const handleConfirmDeleteRegular = async () => {
+    if (!removingReg || !deleteRegularPurchase || submittingReg) return
+    setSubmittingReg(true)
+    try {
+      await deleteRegularPurchase(removingReg.id)
+      const label = `${removingReg.itemSku} / ${removingReg.itemName}`
+      setRemovingReg(null)
+      setConfirmationNotice({
+        title: 'Regular Purchasing Item Removed',
+        desc: `Removed ${label} from the regular purchasing schedule.`,
+      })
+    } catch {
+      // Provider surfaces errors.
+    } finally {
+      setSubmittingReg(false)
+    }
+  }
 
   const applyReplenishmentSuggestion = (product: WarehouseProduct) => {
     const nextItems = [...rplPrefixItems, product.name].join(', ')
@@ -319,32 +518,52 @@ export function RequestsPage() {
   }
 
   const filteredRequests = useMemo(() => {
+    const q = incomingSearch.trim().toLowerCase()
     return requests.filter((r) => {
       const matchSearch =
-        incomingSearch === '' ||
-        r.id.toLowerCase().includes(incomingSearch.toLowerCase()) ||
-        r.branchName.toLowerCase().includes(incomingSearch.toLowerCase())
+        q === '' ||
+        r.id.toLowerCase().includes(q) ||
+        r.branchName.toLowerCase().includes(q) ||
+        r.branchCode.toLowerCase().includes(q) ||
+        r.items.some((item) => {
+          const resolved = resolveRequestItemDisplay(item, products)
+          return (
+            resolved.sku.toLowerCase().includes(q) ||
+            resolved.name.toLowerCase().includes(q) ||
+            item.sku.toLowerCase().includes(q) ||
+            item.name.toLowerCase().includes(q)
+          )
+        })
       const matchBranch = branchFilter === 'All' || r.branchName === branchFilter
       const matchStatus = filterStatus === 'All' || r.status === filterStatus
       return matchSearch && matchBranch && matchStatus
     })
-  }, [requests, incomingSearch, branchFilter, filterStatus])
+  }, [requests, incomingSearch, branchFilter, filterStatus, products])
 
+  const visibleRegularPurchases = regularPurchases.filter((r) => regStatus === 'All' || r.lastDeliveryStatus === regStatus)
   const visibleReplenishments = displayReplenishments.filter((r) => rplStatus === 'All' || r.status === rplStatus)
   const visibleReceived = displayReceived.filter((r) => rcvStatus === 'All' || r.status === rcvStatus)
   const visibleDispatches = displayDispatches.filter((r) => dspStatus === 'All' || r.status === dspStatus)
   const { pagedItems: pagedRequests } = paginateRows(filteredRequests, incomingPage, incomingRowsPerPage)
+  const { pagedItems: pagedRegularPurchases } = paginateRows(visibleRegularPurchases, regPage, regRowsPerPage)
   const { pagedItems: pagedReplenishments } = paginateRows(visibleReplenishments, rplPage, rplRowsPerPage)
   const { pagedItems: pagedReceived } = paginateRows(visibleReceived, rcvPage, rcvRowsPerPage)
   const { pagedItems: pagedDispatches } = paginateRows(visibleDispatches, dspPage, dspRowsPerPage)
   const pendingCount = requests.filter((r) => r.status === 'Pending').length
 
+  const staffAssigneeOptions = isRealMode
+    ? assignableStaff.map((member) => ({ value: `@${member.username}`, label: `${member.displayName} (@${member.username})` }))
+    : staff.map((member) => ({ value: member.name, label: `${member.name} · ${member.zone}` }))
+  const effectiveApproveAssignee = approveAssignee || staffAssigneeOptions[0]?.value || ''
+
   const handleApprove = async (req: BranchRequest) => {
-    if (await approveBranchRequest(req.id) === false) return
+    const assignee = effectiveApproveAssignee || undefined
+    if (await approveBranchRequest(req.id, assignee) === false) return
     setSelectedRequest(null)
+    setApproveAssignee('')
     setConfirmationNotice({
-      title: 'Branch Replenishment Approved',
-      desc: `Approved ${req.totalUnits} units for ${req.branchName} (${req.id}). Review the picking list.`,
+      title: 'Branch Request Approved',
+      desc: `Approved ${req.totalUnits} units for ${req.branchName} (${req.id}).${assignee ? ` Assigned to ${assignee} for picking & packing.` : ' Added to Picking & Packing.'}`,
     })
   }
 
@@ -356,6 +575,55 @@ export function RequestsPage() {
       title: 'Requisition Rejected',
       desc: `Marked ${rejectingRequest.id} as rejected: ${rejectReason}`,
     })
+  }
+
+  const handleOpenAdjustQuantity = (req: BranchRequest) => {
+    const initial: Record<string, string> = {}
+    for (const item of req.items) initial[item.sku] = String(item.qty)
+    setAdjustQtys(initial)
+    setAdjustReason(QUANTITY_CHANGE_REASONS[0])
+    setAdjustNote('')
+    setSelectedRequest(null)
+    setAdjustingRequest(req)
+  }
+
+  const adjustItemsPayload = adjustingRequest
+    ? adjustingRequest.items.map((item) => ({
+        sku: item.sku,
+        quantity: Number(adjustQtys[item.sku] ?? item.qty),
+      }))
+    : []
+
+  const validAdjustInput = Boolean(
+    adjustingRequest &&
+    adjustItemsPayload.length > 0 &&
+    adjustItemsPayload.every((line) => Number.isSafeInteger(line.quantity) && line.quantity >= 1) &&
+    adjustReason.trim() !== '' &&
+    (adjustReason !== 'Other' || adjustNote.trim() !== '')
+  )
+
+  const handleConfirmAdjustQuantity = async () => {
+    if (!adjustingRequest || !validAdjustInput || submittingAdjust) return
+    setSubmittingAdjust(true)
+    try {
+      const ok = await adjustBranchRequestQuantity(
+        adjustingRequest.id,
+        adjustItemsPayload,
+        adjustReason,
+        adjustNote.trim() || undefined
+      )
+      if (ok === false) return
+      const nextTotal = adjustItemsPayload.reduce((sum, item) => sum + item.quantity, 0)
+      const reasonLabel = adjustNote.trim() ? `${adjustReason} — ${adjustNote.trim()}` : adjustReason
+      const reqId = adjustingRequest.id
+      setAdjustingRequest(null)
+      setConfirmationNotice({
+        title: 'Supply Quantity Updated',
+        desc: `Updated ${reqId} supply quantity to ${nextTotal} units (${reasonLabel}). You can now approve the request.`,
+      })
+    } finally {
+      setSubmittingAdjust(false)
+    }
   }
 
   return (
@@ -567,7 +835,14 @@ export function RequestsPage() {
                     <small className="wm-d-block wm-td-muted">{req.destinationBay}</small>
                   </td>
                   <td>
-                    <strong>{req.items.map((i) => i.name).join(', ')}</strong>
+                    <strong>
+                      {req.items
+                        .map((i) => {
+                          const resolved = resolveRequestItemDisplay(i, products)
+                          return `${resolved.sku} / ${resolved.name}`
+                        })
+                        .join(', ')}
+                    </strong>
                     <small className="wm-d-block wm-td-muted">{req.totalUnits} units total</small>
                   </td>
                   <td className="wm-td-muted">{req.requestedDate}</td>
@@ -610,6 +885,164 @@ export function RequestsPage() {
           page={incomingPage}
           onRowsPerPageChange={setIncomingRowsPerPage}
           onPageChange={setIncomingPage}
+        />
+      </section>
+
+      {/* Regular Purchasing Schedule (between Branch Requests & Replenishment Requests) */}
+      <section className="wm-card">
+        <div className="wm-card-head">
+          <div>
+            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Regular Purchasing Schedule</h3>
+            <p>Recurring warehouse product orders sent to Purchasing Manager with delivery cycle (days) and previous arrival status.</p>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="wm-btn wm-btn--outline wm-btn--sm"
+              onClick={() => {
+                downloadWarehouseCsv(
+                  `warehouse-regular-purchasing-${new Date().toISOString().slice(0, 10)}.csv`,
+                  ['Schedule ID', 'Item ID / SKU', 'Item Name', 'Quantity', 'Every (Days)', 'Previous Delivery Status', 'Last Delivery Date', 'Purchasing Status', 'Purchasing Officer'],
+                  visibleRegularPurchases.map((r) => [
+                    r.id,
+                    r.itemSku,
+                    r.itemName,
+                    `${r.quantity} ${r.unit}`,
+                    `Every ${r.frequencyDays} days`,
+                    r.lastDeliveryStatus,
+                    r.lastDeliveryDate || '—',
+                    r.purchasingStatus,
+                    r.purchasingOfficer || 'Purchasing Team',
+                  ])
+                )
+                setConfirmationNotice({ title: 'Regular Purchasing CSV Exported', desc: 'Regular purchasing schedule exported to CSV.' })
+              }}
+            >
+              <WarehouseIcon name="download" size={14} />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              className="wm-btn wm-btn--primary wm-btn--sm"
+              onClick={openNewRegularModal}
+            >
+              + Add Regular Item
+            </button>
+          </div>
+        </div>
+
+        <div className="wm-status-strip">
+          <div className="wm-pill-tabs">
+            {['All', 'New Product', 'Scheduled', 'Arrived', 'Pending Delivery', 'Not Arrived', 'Delayed'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={`wm-pill-tab ${regStatus === st ? 'active' : ''}`}
+                onClick={() => setRegStatus(st)}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <span className="wm-strip-note">Synced with Purchasing Manager · Editable by Warehouse Manager</span>
+        </div>
+
+        <div className="wm-table-wrap">
+          <table className="wm-table">
+            <thead>
+              <tr>
+                <th>Item ID / SKU</th>
+                <th>Item Name</th>
+                <th>Quantity</th>
+                <th>Cycle (Days)</th>
+                <th>Previous Delivery</th>
+                <th>Purchasing Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRegularPurchases.length === 0 && (
+                <tr>
+                  <td className="wm-empty-cell" colSpan={7}>
+                    No regular purchasing schedules match this view. Click &ldquo;+ Add Regular Item&rdquo; to schedule recurring stock.
+                  </td>
+                </tr>
+              )}
+              {pagedRegularPurchases.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <strong>{row.itemSku}</strong>
+                    <small className="wm-d-block wm-td-muted">{row.id}</small>
+                  </td>
+                  <td>
+                    <strong>{row.itemName}</strong>
+                    {row.notes && <small className="wm-d-block wm-td-muted">{row.notes}</small>}
+                  </td>
+                  <td>
+                    <strong>{row.quantity} {row.unit}</strong>
+                  </td>
+                  <td>
+                    <strong>Every {row.frequencyDays} {row.frequencyDays === 1 ? 'day' : 'days'}</strong>
+                  </td>
+                  <td>
+                    <span className={`wm-status-pill ${getDeliveryStatusPillClass(row.lastDeliveryStatus)}`}>
+                      <span className="wm-status-dot" />
+                      {row.lastDeliveryStatus}
+                    </span>
+                    <small className="wm-d-block wm-td-muted">
+                      {row.lastDeliveryDate
+                        ? `Last: ${row.lastDeliveryDate}`
+                        : row.lastDeliveryStatus === 'New Product'
+                        ? 'New item · awaiting first delivery'
+                        : 'No arrival date recorded'}
+                    </small>
+                  </td>
+                  <td>
+                    <span
+                      className={`wm-status-pill ${
+                        row.purchasingStatus === 'Approved'
+                          ? 'wm-status-pill--approved'
+                          : row.purchasingStatus === 'In Progress'
+                          ? 'wm-status-pill--pending'
+                          : 'wm-status-pill--blue'
+                      }`}
+                    >
+                      <span className="wm-status-dot" />
+                      {row.purchasingStatus}
+                    </span>
+                    <small className="wm-d-block wm-td-muted">{row.purchasingOfficer || 'Purchasing Team'}</small>
+                  </td>
+                  <td>
+                    <div style={{ display: 'inline-flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--outline wm-btn--xs"
+                        onClick={() => openEditRegularModal(row)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--danger wm-btn--xs"
+                        onClick={() => setRemovingReg(row)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <RequestTablePagination
+          totalItems={visibleRegularPurchases.length}
+          itemLabel="schedules"
+          rowsPerPage={regRowsPerPage}
+          page={regPage}
+          onRowsPerPageChange={setRegRowsPerPage}
+          onPageChange={setRegPage}
         />
       </section>
 
@@ -941,20 +1374,49 @@ export function RequestsPage() {
             </div>
 
             <div className="wm-callout-box">
-              {selectedRequest.items.map((item) => (
-                <div key={item.sku} className="wm-callout-row">
-                  <span>{item.name} ({item.sku})</span>
-                  <strong>{item.qty} units</strong>
-                </div>
-              ))}
+              {selectedRequest.items.map((item) => {
+                const resolved = resolveRequestItemDisplay(item, products)
+                return (
+                  <div key={item.sku} className="wm-callout-row">
+                    <span>{resolved.name} ({resolved.sku})</span>
+                    <strong>{item.qty} units</strong>
+                  </div>
+                )
+              })}
             </div>
+
+            {selectedRequest.remarks && (
+              <div className="wm-request-remark-note">
+                <strong>Note:</strong> {selectedRequest.remarks}
+              </div>
+            )}
+
+            {selectedRequest.status === 'Pending' && (
+              <label className="wm-label">
+                ASSIGN PICKING &amp; PACKING STAFF
+                <select
+                  className="wm-select"
+                  value={effectiveApproveAssignee}
+                  onChange={(e) => setApproveAssignee(e.target.value)}
+                >
+                  {staffAssigneeOptions.length === 0 && (
+                    <option value="">Unassigned (assign in Picking &amp; Packing)</option>
+                  )}
+                  {staffAssigneeOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <div className="wm-modal-btn-row">
               {selectedRequest.status === 'Pending' && (
                 <>
                   <button
                     type="button"
-                    className="wm-btn wm-btn--outline"
+                    className="wm-btn wm-btn--danger"
                     onClick={() => {
                       const req = selectedRequest
                       setSelectedRequest(null)
@@ -965,10 +1427,17 @@ export function RequestsPage() {
                   </button>
                   <button
                     type="button"
-                    className="wm-btn wm-btn--primary"
+                    className="wm-btn wm-btn--warning"
+                    onClick={() => handleOpenAdjustQuantity(selectedRequest)}
+                  >
+                    Change Quantity
+                  </button>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--success"
                     onClick={() => handleApprove(selectedRequest)}
                   >
-                    Approve & Dispatch
+                    Approve
                   </button>
                 </>
               )}
@@ -1018,6 +1487,112 @@ export function RequestsPage() {
                 onClick={handleConfirmReject}
               >
                 Confirm Rejection
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change Supply Quantity Modal */}
+      {adjustingRequest && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setAdjustingRequest(null)}
+        >
+          <div className="wm-modal-card" role="dialog" aria-label="Change Supply Quantity">
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setAdjustingRequest(null)}
+            >
+              ×
+            </button>
+            <div className="wm-modal-title-row">
+              <div className="wm-modal-icon-badge">
+                <WarehouseIcon name="adjustments" size={20} />
+              </div>
+              <div>
+                <h2>Change Supply Quantity · {adjustingRequest.id}</h2>
+                <p className="wm-modal-sub">
+                  {adjustingRequest.branchName} ({adjustingRequest.branchCode}) · Enter the quantity warehouse can supply
+                </p>
+              </div>
+            </div>
+
+            <div className="wm-adjust-qty-list">
+              {adjustingRequest.items.map((item) => {
+                const resolved = resolveRequestItemDisplay(item, products)
+                return (
+                  <div key={item.sku} className="wm-adjust-qty-row">
+                    <div className="wm-adjust-qty-info">
+                      <strong>{resolved.name} ({resolved.sku})</strong>
+                      <small>Branch requested: {item.qty} units</small>
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      className="wm-input"
+                      aria-label={`Supply quantity for ${resolved.name}`}
+                      value={adjustQtys[item.sku] ?? String(item.qty)}
+                      onChange={(e) =>
+                        setAdjustQtys((prev) => ({
+                          ...prev,
+                          [item.sku]: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                )
+              })}
+            </div>
+
+            <label className="wm-label">
+              REASON FOR QUANTITY CHANGE
+              <select
+                className="wm-select"
+                value={adjustReason}
+                onChange={(e) => setAdjustReason(e.target.value)}
+              >
+                {QUANTITY_CHANGE_REASONS.map((reasonOption) => (
+                  <option key={reasonOption} value={reasonOption}>
+                    {reasonOption}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="wm-label">
+              {adjustReason === 'Other' ? 'SPECIFY REASON (REQUIRED)' : 'ADDITIONAL NOTE (OPTIONAL)'}
+              <textarea
+                rows={2}
+                className="wm-textarea"
+                placeholder="Add details for the branch manager..."
+                value={adjustNote}
+                onChange={(e) => setAdjustNote(e.target.value)}
+              />
+            </label>
+
+            <div className="wm-modal-btn-row">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => {
+                  const req = adjustingRequest
+                  setAdjustingRequest(null)
+                  setSelectedRequest(req)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--warning"
+                disabled={!validAdjustInput || submittingAdjust}
+                onClick={() => void handleConfirmAdjustQuantity()}
+              >
+                {submittingAdjust ? 'Saving…' : 'Save'}
               </button>
             </div>
           </div>
@@ -1194,6 +1769,234 @@ export function RequestsPage() {
           backLabel="Done"
           onClose={() => setConfirmationNotice(null)}
         />
+      )}
+
+      {regModalOpen && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setRegModalOpen(false)}
+        >
+          <div className="wm-modal-card" role="dialog" aria-label={editingReg ? 'Edit Regular Purchasing Item' : 'Add Regular Purchasing Item'}>
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setRegModalOpen(false)}
+            >
+              ×
+            </button>
+            <div className="wm-modal-title-row">
+              <div className="wm-modal-icon-badge">
+                <WarehouseIcon name="request" size={20} />
+              </div>
+              <div>
+                <h2>{editingReg ? `Edit Regular Schedule · ${editingReg.id}` : 'Add Regular Purchasing Item'}</h2>
+                <p className="wm-modal-sub">
+                  Schedule recurring deliveries and sync directly with Purchasing Manager
+                </p>
+              </div>
+            </div>
+
+            <div className="wm-label">
+              <span>PRODUCT NAME (SEARCH &amp; PRESS ENTER TO AUTO-FILL SKU)</span>
+              <div className="wm-autocomplete-wrap">
+                <input
+                  type="text"
+                  className="wm-input"
+                  role="combobox"
+                  aria-expanded={regSuggestOpen && regSuggestions.length > 0}
+                  aria-autocomplete="list"
+                  aria-controls="wm-reg-suggestions"
+                  placeholder="Type product name or SKU, press Enter to auto-fill"
+                  value={regItemName}
+                  onFocus={() => setRegSuggestOpen(true)}
+                  onBlur={() => setRegSuggestOpen(false)}
+                  onKeyDown={handleRegularItemKeyDown}
+                  onChange={(e) => {
+                    setRegItemName(e.target.value)
+                    setRegSuggestOpen(true)
+                    setRegActiveIdx(0)
+                  }}
+                />
+                {regSuggestOpen && regSuggestions.length > 0 && (
+                  <div id="wm-reg-suggestions" role="listbox" className="wm-autocomplete-menu">
+                    {regSuggestions.map((product, idx) => (
+                      <button
+                        key={product.sku}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === regActiveIdx}
+                        className={`wm-autocomplete-item ${idx === regActiveIdx ? 'active' : ''}`}
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          applyRegularSuggestion(product)
+                        }}
+                      >
+                        <span className="wm-autocomplete-main">
+                          <strong>{product.name}</strong>
+                          <small>{product.sku} · {product.category} · {product.stock} in stock</small>
+                        </span>
+                        <span className="wm-autocomplete-meta">
+                          {idx === regActiveIdx && <span className="wm-autocomplete-hint">Enter ↵</span>}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <label className="wm-label">
+              ITEM ID / SKU
+              <input
+                type="text"
+                className="wm-input"
+                placeholder="e.g. SKU-R25"
+                value={regItemSku}
+                onChange={(e) => setRegItemSku(e.target.value)}
+              />
+            </label>
+
+            <div className="wm-label">
+              <span>QUANTITY &amp; UNIT</span>
+              <div className="wm-qty-unit-row">
+                <input
+                  type="number"
+                  min={0.01}
+                  step="any"
+                  className="wm-input"
+                  aria-label="Regular purchase quantity"
+                  placeholder="e.g. 150"
+                  value={regQty}
+                  onChange={(e) => setRegQty(e.target.value)}
+                />
+                <select
+                  className="wm-select"
+                  aria-label="Regular purchase unit"
+                  value={regUnit}
+                  onChange={(e) => setRegUnit(e.target.value)}
+                >
+                  <option value="units">units</option>
+                  <option value="kg">kg</option>
+                  <option value="g">g</option>
+                  <option value="L">L</option>
+                  <option value="mL">mL</option>
+                  <option value="packs">packs</option>
+                  <option value="boxes">boxes</option>
+                  <option value="bottles">bottles</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="wm-label">
+              <span>DELIVERY FREQUENCY (EVERY HOW MANY DAYS)</span>
+              <div className="wm-qty-unit-row">
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  className="wm-input"
+                  aria-label="Frequency in days"
+                  value={regFrequencyDays}
+                  onChange={(e) => setRegFrequencyDays(e.target.value)}
+                />
+                <select
+                  className="wm-select"
+                  aria-label="Preset days"
+                  value={['3', '7', '14', '30'].includes(regFrequencyDays) ? regFrequencyDays : ''}
+                  onChange={(e) => { if (e.target.value) setRegFrequencyDays(e.target.value) }}
+                >
+                  <option value="">Custom days</option>
+                  <option value="3">Every 3 days</option>
+                  <option value="7">Every 7 days</option>
+                  <option value="14">Every 14 days</option>
+                  <option value="30">Every 30 days</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="wm-qty-unit-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <label className="wm-label">
+                {editingReg ? 'PREVIOUS DELIVERY ARRIVAL STATUS' : 'PRODUCT & DELIVERY STATUS'}
+                <select
+                  className="wm-select"
+                  value={regLastStatus}
+                  onChange={(e) => setRegLastStatus(e.target.value)}
+                >
+                  <option value="New Product">New Product</option>
+                  <option value="Scheduled">Scheduled</option>
+                  <option value="Arrived">Arrived</option>
+                  <option value="Pending Delivery">Pending Delivery</option>
+                  <option value="Not Arrived">Not Arrived</option>
+                  <option value="Delayed">Delayed</option>
+                </select>
+              </label>
+              <label className="wm-label">
+                LAST DELIVERY DATE
+                <input
+                  type="date"
+                  className="wm-input"
+                  value={regLastDate}
+                  onChange={(e) => setRegLastDate(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <label className="wm-label">
+              NOTES FOR PURCHASING
+              <textarea
+                rows={2}
+                className="wm-textarea"
+                placeholder="Supplier preference, delivery window, or arrival remarks..."
+                value={regNotes}
+                onChange={(e) => setRegNotes(e.target.value)}
+              />
+            </label>
+
+            <div className="wm-modal-btn-row">
+              <button type="button" className="wm-btn wm-btn--outline" onClick={() => setRegModalOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--primary"
+                disabled={!validRegularForm || submittingReg}
+                onClick={() => void handleSaveRegularPurchase()}
+              >
+                {submittingReg ? 'Saving…' : editingReg ? 'Save Changes' : 'Send to Purchasing'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {removingReg && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setRemovingReg(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--sm" style={{ textAlign: 'left', alignItems: 'stretch' }}>
+            <h2>Remove Regular Schedule?</h2>
+            <p className="wm-modal-sub">
+              Remove <strong>{removingReg.itemSku} / {removingReg.itemName}</strong> ({removingReg.quantity} {removingReg.unit} every {removingReg.frequencyDays} days) from the regular purchasing list?
+            </p>
+            <div className="wm-modal-btn-row">
+              <button type="button" className="wm-btn wm-btn--outline" onClick={() => setRemovingReg(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--danger"
+                disabled={submittingReg}
+                onClick={() => void handleConfirmDeleteRegular()}
+              >
+                {submittingReg ? 'Removing…' : 'Remove'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

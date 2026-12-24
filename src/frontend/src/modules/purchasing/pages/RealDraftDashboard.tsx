@@ -29,6 +29,7 @@ export function RealDraftDashboard({ data, filters, onFiltersChange, navigate, s
   const { month, search, supplierId, status } = filters
   const [lowStock, setLowStock] = useState<number>()
   const [pendingReplenishments, setPendingReplenishments] = useState<number>()
+  const [regularSchedulesCount, setRegularSchedulesCount] = useState<number>()
   useEffect(() => {
     let active = true
     service.getStockPositions?.().then(positions => {
@@ -37,6 +38,9 @@ export function RealDraftDashboard({ data, filters, onFiltersChange, navigate, s
     service.getReplenishmentRequests?.().then(rows => {
       if (active) setPendingReplenishments(rows.filter(r => r.status === 'Pending' || r.status === 'In Progress').length)
     }).catch(() => { if (active) setPendingReplenishments(undefined) })
+    service.getRegularPurchases?.().then(rows => {
+      if (active) setRegularSchedulesCount(rows.length)
+    }).catch(() => { if (active) setRegularSchedulesCount(undefined) })
     return () => { active = false }
   }, [service])
   const { state: quotationState, retry } = useRealQuotations(service)
@@ -80,6 +84,7 @@ export function RealDraftDashboard({ data, filters, onFiltersChange, navigate, s
     { label: 'Supplier replies', value: workspace?.orders.filter(order => order.response !== 'Awaiting reply').length, note: 'Check responses and changes', screen: 'P11' },
     { label: 'Low-stock candidates', value: lowStock, note: 'Compare warehouse availability', screen: 'P02' },
     { label: 'Warehouse replenishments', value: pendingReplenishments, note: 'Requests submitted by warehouse', screen: 'P02' },
+    { label: 'Regular purchasing schedules', value: regularSchedulesCount, note: 'Recurring warehouse deliveries', screen: 'P02' },
     { label: 'Pending receipts', value: workspace?.orders.filter(order => order.shipment && !order.received).length, note: 'Warehouse confirmation needed', screen: 'P11' },
   ] as const
   return <>

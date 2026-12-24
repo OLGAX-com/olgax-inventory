@@ -197,6 +197,54 @@ public sealed class PurchasingWarehouseReceiptTests
             Status = "Invalid",
         });
         Assert.Equal(HttpStatusCode.BadRequest, badResp.StatusCode);
+
+        var regCreate = await warehouseClient.PostAsJsonAsync("/api/warehouse/regular-purchases", new
+        {
+            ItemSku = "SKU-R25",
+            ItemName = "Keeri Samba Rice 5kg",
+            Quantity = 150,
+            Unit = "kg",
+            FrequencyDays = 7,
+            LastDeliveryStatus = "Arrived",
+            LastDeliveryDate = "2026-12-18",
+            Notes = "Weekly rice schedule",
+        });
+        regCreate.EnsureSuccessStatusCode();
+
+        var schedules = await buyer.GetFromJsonAsync<WarehouseRegularPurchaseDemand[]>(root + "regular-purchases");
+        var schedule = Assert.Single(schedules!);
+        Assert.Equal("SKU-R25", schedule.ItemSku);
+        Assert.Equal(150, schedule.Quantity);
+        Assert.Equal(7, schedule.FrequencyDays);
+        Assert.Equal("Arrived", schedule.LastDeliveryStatus);
+
+        var regApprove = await buyer.PostAsJsonAsync(root + $"regular-purchases/{schedule.Id}/status", new
+        {
+            Status = "Approved",
+        });
+        regApprove.EnsureSuccessStatusCode();
+        Assert.Equal("Approved", (await regApprove.Content.ReadFromJsonAsync<WarehouseRegularPurchaseDemand>())!.PurchasingStatus);
+
+        var regEdit = await warehouseClient.PutAsJsonAsync($"/api/warehouse/regular-purchases/{schedule.ScheduleCode}", new
+        {
+            ItemSku = "SKU-R25",
+            ItemName = "Keeri Samba Rice 5kg",
+            Quantity = 200,
+            Unit = "kg",
+            FrequencyDays = 10,
+            LastDeliveryStatus = "Not Arrived",
+            LastDeliveryDate = "2026-12-23",
+            Notes = "Missed cycle",
+        });
+        regEdit.EnsureSuccessStatusCode();
+
+        var afterEdit = Assert.Single((await buyer.GetFromJsonAsync<WarehouseRegularPurchaseDemand[]>(root + "regular-purchases"))!);
+        Assert.Equal(200, afterEdit.Quantity);
+        Assert.Equal(10, afterEdit.FrequencyDays);
+        Assert.Equal("Not Arrived", afterEdit.LastDeliveryStatus);
+
+        (await warehouseClient.DeleteAsync($"/api/warehouse/regular-purchases/{schedule.ScheduleCode}")).EnsureSuccessStatusCode();
+        Assert.Empty((await buyer.GetFromJsonAsync<WarehouseRegularPurchaseDemand[]>(root + "regular-purchases"))!);
     }
 
     private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,

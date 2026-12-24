@@ -1,4 +1,4 @@
-import type { BranchDemand, PurchasingReplenishmentRequest, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService } from '../types/domain.ts'
+import type { BranchDemand, PurchasingRegularPurchase, PurchasingReplenishmentRequest, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService } from '../types/domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -100,6 +100,12 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     updateReplenishmentStatus: (id, status) => api<PurchasingReplenishmentRequest>(
       token,
       `/replenishment-requests/${encodeURIComponent(id)}/status`,
+      { method: 'POST', body: JSON.stringify({ status }) },
+    ),
+    getRegularPurchases: () => api<PurchasingRegularPurchase[]>(token, '/regular-purchases'),
+    updateRegularPurchaseStatus: (id, status) => api<PurchasingRegularPurchase>(
+      token,
+      `/regular-purchases/${encodeURIComponent(id)}/status`,
       { method: 'POST', body: JSON.stringify({ status }) },
     ),
     async getWarehouseReceipts() {

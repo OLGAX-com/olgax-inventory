@@ -17,12 +17,27 @@ public sealed class WarehouseWorkflowService(
         string currentUsername, string currentRole, CancellationToken ct)
     {
         if (currentRole == "WarehouseManager") await SyncBranchEntriesAsync(ct);
+        await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, DefaultWarehouseCode, ct);
 
         var manager = currentRole == "WarehouseManager";
         var assignments = manager ? Array.Empty<string>() : await AssignmentKeysAsync(currentUsername, ct);
         var overview = await workspaceService.GetOverviewAsync(ct, manager ? null : currentUsername);
         var assignees = manager ? await StaffAccounts().OrderBy(u => u.UserName)
             .Select(u => new WarehouseAssigneeDto(u.UserName!, u.FullName ?? u.UserName!)).ToListAsync(ct) : [];
+
+        var inventoryBySku = overview.Inventory.ToDictionary(i => i.Sku, StringComparer.OrdinalIgnoreCase);
+        var riceFallback = overview.Inventory.FirstOrDefault(i =>
+            string.Equals(i.Sku, "SKU-R25", StringComparison.OrdinalIgnoreCase) ||
+            i.Name.Contains("Keeri Samba Rice", StringComparison.OrdinalIgnoreCase));
+
+        (string Sku, string Name) DisplayItem(WarehouseBranchRequestItem item)
+        {
+            if (inventoryBySku.TryGetValue(item.Sku, out var exact))
+                return (exact.Sku, exact.Name);
+            if (string.Equals(item.Sku, "SAMPLE-RICE-01", StringComparison.OrdinalIgnoreCase) && riceFallback is not null)
+                return (riceFallback.Sku, riceFallback.Name);
+            return (item.Sku, item.ProductName);
+        }
 
         var requests = (await db.WarehouseBranchRequests
             .AsNoTracking()
@@ -35,7 +50,11 @@ public sealed class WarehouseWorkflowService(
                 r.BranchName,
                 r.BranchCode,
                 r.RequestedDateLabel,
-                r.Items.Select(i => new BranchRequestItemDto(i.Sku, i.ProductName, i.Quantity)).ToList(),
+                r.Items.Select(i =>
+                {
+                    var resolved = DisplayItem(i);
+                    return new BranchRequestItemDto(resolved.Sku, resolved.Name, i.Quantity);
+                }).ToList(),
                 r.TotalUnits,
                 r.Priority,
                 r.Status,
@@ -290,15 +309,28 @@ public sealed class WarehouseWorkflowService(
                 c.UpdatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm")))
             .ToList();
 
+        var regularPurchases = new List<RegularPurchaseScheduleDto>();
+        if (manager)
+        {
+            await WarehouseRegularPurchaseSchema.EnsureDefaultSchedulesAsync(db, DefaultWarehouseCode, "Warehouse System", ct);
+            regularPurchases = (await db.WarehouseRegularPurchaseSchedules
+                .AsNoTracking()
+                .Where(r => r.WarehouseCode == DefaultWarehouseCode)
+                .ToListAsync(ct))
+                .OrderByDescending(r => r.UpdatedAtUtc)
+                .Select(ToRegularPurchaseDto)
+                .ToList();
+        }
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
-            supplyAdjustments, sopChecklist, assignees);
+            supplyAdjustments, sopChecklist, assignees, regularPurchases);
     }
 
-    public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct)
+    public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct, string? assignedStaff = null)
     {
         var req = await db.WarehouseBranchRequests
             .Include(r => r.Items)
@@ -307,6 +339,10 @@ public sealed class WarehouseWorkflowService(
 
         RequireState(req.Status == "Pending", "Only pending requests can be approved.");
         RequireState(req.Items.Count != 0 && req.Items.All(line => line.Quantity > 0), "Check the request lines.");
+        string? resolvedAssignee = null;
+        if (!string.IsNullOrWhiteSpace(assignedStaff))
+            resolvedAssignee = await ResolveAssigneeAsync(assignedStaff, ct);
+
         req.Status = "Approved";
         req.Version++;
 
@@ -324,8 +360,13 @@ public sealed class WarehouseWorkflowService(
         foreach (var line in req.Items)
         {
             idx++;
-            var stock = stockItems.FirstOrDefault(s => string.Equals(s.Sku, line.Sku, StringComparison.OrdinalIgnoreCase))
+            var stock = ResolveWarehouseStockForRequestLine(stockItems, line.Sku)
                 ?? throw new WarehouseValidationException("sku", $"No warehouse stock record exists for {line.Sku}.");
+            if (!string.Equals(line.Sku, stock.Sku, StringComparison.OrdinalIgnoreCase))
+            {
+                line.Sku = stock.Sku;
+                line.ProductName = stock.Name;
+            }
             RequireState(!stock.IsQuarantined && stock.StockQty >= line.Quantity,
                 $"Insufficient available stock for {line.Sku}. Review inventory before approving.");
             stock.StockQty -= line.Quantity;
@@ -338,7 +379,7 @@ public sealed class WarehouseWorkflowService(
             }
 
             if (existingPicking.Count == 0)
-                AddPickingTask(req, line, stock, idx, null);
+                AddPickingTask(req, line, stock, idx, resolvedAssignee);
         }
 
         await SyncLinkedBranchEntriesAsync(req, "Approved", creditBranchStock: false, ct);
@@ -362,6 +403,129 @@ public sealed class WarehouseWorkflowService(
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task AdjustBranchRequestQuantityAsync(
+        string requestCode,
+        AdjustBranchRequestQuantityInput input,
+        string actor,
+        CancellationToken ct)
+    {
+        var req = await db.WarehouseBranchRequests
+            .Include(r => r.Items)
+            .SingleOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.RequestCode == requestCode, ct)
+            ?? throw new WarehouseNotFoundException($"Branch request '{requestCode}' was not found.");
+
+        RequireState(req.Status == "Pending", "Only pending requests can have quantities adjusted.");
+        if (string.IsNullOrWhiteSpace(input.Reason))
+            throw new WarehouseValidationException(nameof(input.Reason), "Select a reason for changing the quantity.");
+        if (input.Items.Count == 0)
+            throw new WarehouseValidationException(nameof(input.Items), "Specify at least one item quantity.");
+
+        var itemUpdates = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in input.Items)
+        {
+            var skuKey = line.Sku.Trim();
+            if (!itemUpdates.TryAdd(skuKey, line.Quantity))
+                throw new WarehouseValidationException(nameof(input.Items), $"Duplicate SKU '{skuKey}' in adjustment.");
+        }
+
+        var stockItems = await db.WarehouseStockItems
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+
+        var changes = new List<string>();
+        var matchedInputSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var existing in req.Items)
+        {
+            var resolvedStock = ResolveWarehouseStockForRequestLine(stockItems, existing.Sku);
+            if (resolvedStock is not null && !string.Equals(existing.Sku, resolvedStock.Sku, StringComparison.OrdinalIgnoreCase))
+            {
+                existing.Sku = resolvedStock.Sku;
+                existing.ProductName = resolvedStock.Name;
+            }
+
+            int nextQty;
+            if (itemUpdates.TryGetValue(existing.Sku, out nextQty))
+            {
+                matchedInputSkus.Add(existing.Sku);
+            }
+            else if (resolvedStock is not null && itemUpdates.TryGetValue(resolvedStock.Sku, out nextQty))
+            {
+                matchedInputSkus.Add(resolvedStock.Sku);
+            }
+            else if (string.Equals(existing.Sku, "SKU-R25", StringComparison.OrdinalIgnoreCase) &&
+                     itemUpdates.TryGetValue("SAMPLE-RICE-01", out nextQty))
+            {
+                matchedInputSkus.Add("SAMPLE-RICE-01");
+            }
+            else
+            {
+                continue;
+            }
+
+            if (nextQty <= 0)
+                throw new WarehouseValidationException(nameof(input.Items), $"Supply quantity for {existing.Sku} must be at least 1.");
+            if (existing.Quantity != nextQty)
+                changes.Add($"{existing.ProductName}: {existing.Quantity} -> {nextQty}");
+            existing.Quantity = nextQty;
+        }
+
+        foreach (var skuKey in itemUpdates.Keys)
+        {
+            if (!matchedInputSkus.Contains(skuKey))
+                throw new WarehouseValidationException(nameof(input.Items), $"Item SKU '{skuKey}' is not part of this branch request.");
+        }
+
+        var reasonText = string.IsNullOrWhiteSpace(input.Note)
+            ? input.Reason.Trim()
+            : $"{input.Reason.Trim()} — {input.Note.Trim()}";
+        var summaryChanges = changes.Count > 0 ? string.Join(", ", changes) : $"{req.Items.Sum(i => i.Quantity)} units confirmed";
+
+        req.TotalUnits = req.Items.Sum(i => i.Quantity);
+        req.Remarks = Limit($"Qty adjusted ({summaryChanges}). Reason: {reasonText}", 500);
+        req.Version++;
+
+        if (req.BranchEntryGroupId.HasValue)
+        {
+            var groupId = req.BranchEntryGroupId.Value;
+            var linkedEntries = await db.BranchEntries
+                .Where(e => e.Kind == "Warehouse request" && (e.RequestGroupId == groupId || e.Id == groupId))
+                .ToListAsync(ct);
+            var skuIds = linkedEntries
+                .Where(e => e.ProductSkuId.HasValue)
+                .Select(e => e.ProductSkuId!.Value)
+                .Distinct()
+                .ToList();
+            var skuMap = skuIds.Count == 0
+                ? new Dictionary<Guid, string>()
+                : await db.ProductSkus.AsNoTracking()
+                    .Where(s => skuIds.Contains(s.Id))
+                    .ToDictionaryAsync(s => s.Id, s => s.Sku, ct);
+
+            foreach (var entry in linkedEntries)
+            {
+                if (entry.ProductSkuId.HasValue && skuMap.TryGetValue(entry.ProductSkuId.Value, out var entrySku))
+                {
+                    var matchingLine = req.Items.FirstOrDefault(i =>
+                        string.Equals(i.Sku, entrySku, StringComparison.OrdinalIgnoreCase) ||
+                        (string.Equals(entrySku, "SAMPLE-RICE-01", StringComparison.OrdinalIgnoreCase) &&
+                         string.Equals(i.Sku, "SKU-R25", StringComparison.OrdinalIgnoreCase)));
+                    if (matchingLine is not null)
+                    {
+                        var previousQty = entry.Quantity;
+                        entry.Quantity = matchingLine.Quantity;
+                        entry.Note = Limit(
+                            $"Warehouse supply updated ({previousQty} -> {matchingLine.Quantity} units). Reason: {reasonText}",
+                            1000);
+                    }
+                }
+            }
+        }
+
+        AddAudit("Request", requestCode, $"Adjusted supply quantity for {requestCode} to {req.TotalUnits} units. Reason: {reasonText}", actor, req.DestinationBay);
+        AddNotification("All", $"Branch Request {requestCode} Quantity Updated", $"Adjusted {req.BranchName} supply to {req.TotalUnits} units ({reasonText}).", "amber", "◈", "#d97706", "requests");
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task CreatePickingListAsync(string requestCode, string? assignedStaff, string actor, CancellationToken ct)
     {
         var req = await db.WarehouseBranchRequests
@@ -379,12 +543,24 @@ public sealed class WarehouseWorkflowService(
         foreach (var line in req.Items)
         {
             idx++;
-            var stock = stockItems.FirstOrDefault(s => string.Equals(s.Sku, line.Sku, StringComparison.OrdinalIgnoreCase))
+            var stock = ResolveWarehouseStockForRequestLine(stockItems, line.Sku)
                 ?? throw new WarehouseValidationException("sku", $"No warehouse stock record exists for {line.Sku}.");
             AddPickingTask(req, line, stock, idx, assignedStaff);
         }
         AddAudit("Dispatch", requestCode, $"Created picking list for {requestCode}.", actor, req.DestinationBay);
         await db.SaveChangesAsync(ct);
+    }
+
+    private static WarehouseStockItem? ResolveWarehouseStockForRequestLine(
+        IReadOnlyCollection<WarehouseStockItem> stockItems,
+        string requestedSku)
+    {
+        var exact = stockItems.FirstOrDefault(s => string.Equals(s.Sku, requestedSku, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null) return exact;
+        if (string.Equals(requestedSku, "SAMPLE-RICE-01", StringComparison.OrdinalIgnoreCase))
+            return stockItems.FirstOrDefault(s => string.Equals(s.Sku, "SKU-R25", StringComparison.OrdinalIgnoreCase))
+                ?? stockItems.FirstOrDefault(s => s.Name.Contains("Keeri Samba Rice", StringComparison.OrdinalIgnoreCase));
+        return null;
     }
 
     private static void RequireState(bool allowed, string message)
@@ -521,7 +697,12 @@ public sealed class WarehouseWorkflowService(
                 break;
             case "complete_packing":
                 task.Status = "Packed";
-                task.PackingSlipId ??= $"PSL-{Guid.NewGuid().ToString("N")[..16]}";
+                task.PackingSlipId ??= await NextCodeAsync(
+                    "PSL-",
+                    db.WarehousePickingTasks
+                        .Where(p => p.WarehouseCode == DefaultWarehouseCode && p.PackingSlipId != null)
+                        .Select(p => p.PackingSlipId!),
+                    1001, 4, ct);
                 break;
             case "ready_dispatch":
                 task.Status = "Ready for Dispatch";
@@ -584,7 +765,10 @@ public sealed class WarehouseWorkflowService(
         var tone = input.Tone.Trim().ToLowerInvariant() is "blue" or "amber" or "green" or "red"
             ? input.Tone.Trim().ToLowerInvariant()
             : "blue";
-        var code = $"TSK-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var code = await NextCodeAsync(
+            "TSK-",
+            db.WarehouseStaffTasks.Where(t => t.WarehouseCode == DefaultWarehouseCode).Select(t => t.TaskCode),
+            105, 3, ct);
         var entity = new WarehouseStaffTask
         {
             Id = Guid.NewGuid(),
@@ -623,7 +807,10 @@ public sealed class WarehouseWorkflowService(
 
         var assignee = await ResolveAssigneeAsync(input.AssignedStaff, ct);
         var tone = input.PriorityTone.Trim().ToLowerInvariant() is "amber" or "blue" ? input.PriorityTone.Trim().ToLowerInvariant() : "blue";
-        var code = $"REL-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var code = await NextCodeAsync(
+            "REL-",
+            db.WarehouseRelocationTasks.Where(t => t.WarehouseCode == DefaultWarehouseCode).Select(t => t.TaskCode),
+            203, 3, ct);
         var source = $"{stock.Zone.Code} / {stock.Bin}";
         var dest = $"{shelf.Zone.Code} / {shelf.LocationCode}";
         var title = string.IsNullOrWhiteSpace(input.Title)
@@ -680,7 +867,10 @@ public sealed class WarehouseWorkflowService(
             x => x.WarehouseCode == DefaultWarehouseCode && x.NormalizedSku == sku, ct)
             ?? throw new WarehouseValidationException("sku", "Select an existing warehouse SKU.");
         RequireState(input.RecordedQty == current.StockQty, "Stock has changed. Refresh before recording a count.");
-        var code = $"ADJ-WH-{Guid.NewGuid().ToString("N")[..16]}";
+        var code = await NextCodeAsync(
+            "ADJ-WH-",
+            db.WarehouseStockAdjustments.Where(a => a.WarehouseCode == DefaultWarehouseCode).Select(a => a.AdjustmentCode),
+            82, 3, ct);
         var entity = new WarehouseStockAdjustment
         {
             Id = Guid.NewGuid(),
@@ -755,7 +945,10 @@ public sealed class WarehouseWorkflowService(
             input.Product = stock.Name;
             input.Sku = stock.Sku;
         }
-        var code = $"EXC-{Guid.NewGuid().ToString("N")[..16]}";
+        var code = await NextCodeAsync(
+            "EXC-",
+            db.WarehouseExceptionRecords.Where(e => e.WarehouseCode == DefaultWarehouseCode).Select(e => e.ExceptionCode),
+            913, 4, ct);
         var entity = new WarehouseExceptionRecord
         {
             Id = Guid.NewGuid(),
@@ -838,7 +1031,10 @@ public sealed class WarehouseWorkflowService(
         var tone = input.Tone.Trim().ToLowerInvariant() is "blue" or "red" or "amber"
             ? input.Tone.Trim().ToLowerInvariant()
             : "amber";
-        var code = $"INS-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        var code = await NextCodeAsync(
+            "INS-",
+            db.WarehouseManagerInstructions.Where(i => i.WarehouseCode == DefaultWarehouseCode).Select(i => i.InstructionCode),
+            101, 3, ct);
         var entity = new WarehouseManagerInstruction
         {
             Id = Guid.NewGuid(),
@@ -989,7 +1185,10 @@ public sealed class WarehouseWorkflowService(
         if (string.IsNullOrWhiteSpace(input.Product))
             throw new WarehouseValidationException(nameof(input.Product), "Select a product.");
 
-        var code = "SUP-" + Guid.NewGuid().ToString("N")[..16];
+        var code = await NextCodeAsync(
+            "SUP-",
+            db.WarehouseSupplyAdjustmentRequests.Where(s => s.WarehouseCode == DefaultWarehouseCode).Select(s => s.RequestCode),
+            101, 3, ct);
         var entity = new WarehouseSupplyAdjustmentRequest
         {
             Id = Guid.NewGuid(),
@@ -1021,7 +1220,10 @@ public sealed class WarehouseWorkflowService(
         if (string.IsNullOrWhiteSpace(input.Items))
             throw new WarehouseValidationException(nameof(input.Items), "Specify items to replenish.");
 
-        var code = "RPL-" + Guid.NewGuid().ToString("N")[..16];
+        var code = await NextCodeAsync(
+            "RPL-",
+            db.WarehouseReplenishmentRequests.Where(r => r.WarehouseCode == DefaultWarehouseCode).Select(r => r.ReplenishmentCode),
+            2043, 4, ct);
         var entity = new WarehouseReplenishmentRequest
         {
             Id = Guid.NewGuid(),
@@ -1043,6 +1245,141 @@ public sealed class WarehouseWorkflowService(
         return new ReplenishmentRequestDto(
             entity.ReplenishmentCode, entity.ItemsSummary, entity.QuantitiesSummary, entity.DateLabel,
             entity.PurchasingOfficer, entity.Status, entity.Notes);
+    }
+
+    private static readonly HashSet<string> AllowedRegularDeliveryStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "New Product", "Scheduled", "Arrived", "Pending Delivery", "Not Arrived", "Delayed"
+    };
+
+    private async Task<string> NextCodeAsync(
+        string prefix,
+        IQueryable<string?> existingCodesQuery,
+        int startNumber,
+        int padDigits,
+        CancellationToken ct)
+    {
+        var existing = await existingCodesQuery.ToListAsync(ct);
+        return WarehouseShortCodeUtility.NextSequentialCode(prefix, existing, startNumber, padDigits);
+    }
+
+    private static string NormalizeRegularDeliveryStatus(string? status, string defaultStatus = "Scheduled")
+    {
+        var trimmed = string.IsNullOrWhiteSpace(status) ? defaultStatus : status.Trim();
+        var matched = AllowedRegularDeliveryStatuses.FirstOrDefault(s => string.Equals(s, trimmed, StringComparison.OrdinalIgnoreCase));
+        if (matched is null)
+            throw new WarehouseValidationException("lastDeliveryStatus", "Choose a valid previous delivery status.");
+        return matched;
+    }
+
+    private static RegularPurchaseScheduleDto ToRegularPurchaseDto(WarehouseRegularPurchaseSchedule entity) =>
+        new(
+            entity.ScheduleCode,
+            entity.ItemSku,
+            entity.ItemName,
+            entity.Quantity,
+            entity.Unit,
+            entity.FrequencyDays,
+            entity.LastDeliveryStatus,
+            entity.LastDeliveryDate,
+            entity.PurchasingOfficer,
+            entity.PurchasingStatus,
+            entity.Notes,
+            entity.UpdatedBy);
+
+    public async Task<RegularPurchaseScheduleDto> CreateRegularPurchaseAsync(
+        UpsertRegularPurchaseInput input, string actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.ItemSku))
+            throw new WarehouseValidationException(nameof(input.ItemSku), "Enter an item SKU or ID.");
+        if (string.IsNullOrWhiteSpace(input.ItemName))
+            throw new WarehouseValidationException(nameof(input.ItemName), "Enter an item name.");
+        if (input.Quantity <= 0)
+            throw new WarehouseValidationException(nameof(input.Quantity), "Quantity must be greater than zero.");
+        if (input.FrequencyDays < 1)
+            throw new WarehouseValidationException(nameof(input.FrequencyDays), "Frequency days must be at least 1.");
+
+        await WarehouseRegularPurchaseSchema.EnsureTableAsync(db, ct);
+        var deliveryStatus = NormalizeRegularDeliveryStatus(input.LastDeliveryStatus, "New Product");
+        var unit = string.IsNullOrWhiteSpace(input.Unit) ? "units" : input.Unit.Trim();
+        var code = await NextCodeAsync(
+            "REG-",
+            db.WarehouseRegularPurchaseSchedules.Where(r => r.WarehouseCode == DefaultWarehouseCode).Select(r => r.ScheduleCode),
+            101, 3, ct);
+        var now = DateTimeOffset.UtcNow;
+
+        var entity = new WarehouseRegularPurchaseSchedule
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            ScheduleCode = code,
+            ItemSku = input.ItemSku.Trim(),
+            ItemName = input.ItemName.Trim(),
+            Quantity = decimal.Round(input.Quantity, 2),
+            Unit = unit,
+            FrequencyDays = input.FrequencyDays,
+            LastDeliveryStatus = deliveryStatus,
+            LastDeliveryDate = input.LastDeliveryDate?.Trim() ?? string.Empty,
+            PurchasingOfficer = string.Empty,
+            PurchasingStatus = "Sent to Purchasing",
+            Notes = input.Notes?.Trim() ?? string.Empty,
+            UpdatedBy = actor,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+        };
+
+        db.WarehouseRegularPurchaseSchedules.Add(entity);
+        AddAudit("Request", code, $"Added regular purchase schedule {code} for {entity.ItemSku} / {entity.ItemName} ({entity.Quantity} {entity.Unit} every {entity.FrequencyDays} days).", actor, "Central Warehouse");
+        AddNotification("All", $"Regular Purchase Added ({code})", $"Scheduled {entity.Quantity} {entity.Unit} of {entity.ItemName} every {entity.FrequencyDays} days for Purchasing.", "blue", "◈", "#2563eb", "requests");
+        await db.SaveChangesAsync(ct);
+
+        return ToRegularPurchaseDto(entity);
+    }
+
+    public async Task<RegularPurchaseScheduleDto> UpdateRegularPurchaseAsync(
+        string scheduleCode, UpsertRegularPurchaseInput input, string actor, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(input.ItemSku))
+            throw new WarehouseValidationException(nameof(input.ItemSku), "Enter an item SKU or ID.");
+        if (string.IsNullOrWhiteSpace(input.ItemName))
+            throw new WarehouseValidationException(nameof(input.ItemName), "Enter an item name.");
+        if (input.Quantity <= 0)
+            throw new WarehouseValidationException(nameof(input.Quantity), "Quantity must be greater than zero.");
+        if (input.FrequencyDays < 1)
+            throw new WarehouseValidationException(nameof(input.FrequencyDays), "Frequency days must be at least 1.");
+
+        await WarehouseRegularPurchaseSchema.EnsureTableAsync(db, ct);
+        var entity = await db.WarehouseRegularPurchaseSchedules
+            .SingleOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.ScheduleCode == scheduleCode, ct)
+            ?? throw new WarehouseNotFoundException($"Regular purchase schedule '{scheduleCode}' was not found.");
+
+        entity.ItemSku = input.ItemSku.Trim();
+        entity.ItemName = input.ItemName.Trim();
+        entity.Quantity = decimal.Round(input.Quantity, 2);
+        entity.Unit = string.IsNullOrWhiteSpace(input.Unit) ? "units" : input.Unit.Trim();
+        entity.FrequencyDays = input.FrequencyDays;
+        entity.LastDeliveryStatus = NormalizeRegularDeliveryStatus(input.LastDeliveryStatus);
+        entity.LastDeliveryDate = input.LastDeliveryDate?.Trim() ?? string.Empty;
+        entity.Notes = input.Notes?.Trim() ?? string.Empty;
+        entity.UpdatedBy = actor;
+        entity.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+        AddAudit("Request", scheduleCode, $"Updated regular purchase {scheduleCode} ({entity.ItemSku} · {entity.Quantity} {entity.Unit} every {entity.FrequencyDays} days, delivery: {entity.LastDeliveryStatus}).", actor, "Central Warehouse");
+        await db.SaveChangesAsync(ct);
+
+        return ToRegularPurchaseDto(entity);
+    }
+
+    public async Task DeleteRegularPurchaseAsync(string scheduleCode, string actor, CancellationToken ct)
+    {
+        await WarehouseRegularPurchaseSchema.EnsureTableAsync(db, ct);
+        var entity = await db.WarehouseRegularPurchaseSchedules
+            .SingleOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.ScheduleCode == scheduleCode, ct)
+            ?? throw new WarehouseNotFoundException($"Regular purchase schedule '{scheduleCode}' was not found.");
+
+        db.WarehouseRegularPurchaseSchedules.Remove(entity);
+        AddAudit("Request", scheduleCode, $"Removed regular purchase schedule {scheduleCode} ({entity.ItemSku} / {entity.ItemName}).", actor, "Central Warehouse");
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<GoodsReceiptDto> ReceiveInboundGoodsAsync(
@@ -1129,7 +1466,10 @@ public sealed class WarehouseWorkflowService(
                 StringComparison.OrdinalIgnoreCase)).Sum(l => l.ReceivedQty) < line.Quantity);
         }
         var status = partial ? "Partially Received" : "Received";
-        var receiptCode = "RCV-" + Guid.NewGuid().ToString("N")[..16];
+        var receiptCode = await NextCodeAsync(
+            "RCV-",
+            db.WarehouseGoodsReceipts.Where(r => r.WarehouseCode == receivingCode).Select(r => r.ReceiptCode),
+            2043, 4, ct);
         var dateLabel = DateTimeOffset.UtcNow.ToLocalTime().ToString("dd MMM yyyy");
 
         var receipt = new WarehouseGoodsReceipt
@@ -1345,21 +1685,34 @@ public sealed class WarehouseWorkflowService(
         var locations = await db.Locations.AsNoTracking().ToDictionaryAsync(l => l.Id, ct);
         var skus = await db.ProductSkus.AsNoTracking().ToDictionaryAsync(s => s.Id, ct);
         var products = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        var warehouseStockItems = await db.WarehouseStockItems.AsNoTracking()
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+
+        var existingRequestCodes = await db.WarehouseBranchRequests
+            .AsNoTracking()
+            .Where(r => r.WarehouseCode == DefaultWarehouseCode)
+            .Select(r => r.RequestCode)
+            .ToListAsync(ct);
 
         foreach (var group in groups)
         {
             var first = group.First();
             if (!locations.TryGetValue(first.LocationId, out var branchLoc)) continue;
-            var shortCode = group.Key.ToString("N")[..16].ToUpperInvariant();
+            var requestCode = Domain.WarehouseShortCodeUtility.NextSequentialCode("BREQ-", existingRequestCodes, 1049, 4);
+            existingRequestCodes.Add(requestCode);
             var items = new List<WarehouseBranchRequestItem>();
             foreach (var line in group)
             {
                 if (!line.ProductSkuId.HasValue || !skus.TryGetValue(line.ProductSkuId.Value, out var sku)) continue;
-                var productName = products.TryGetValue(sku.ProductId, out var prod) ? prod.Name : sku.Sku;
+                var matchedStock = ResolveWarehouseStockForRequestLine(warehouseStockItems, sku.Sku);
+                var itemSku = matchedStock?.Sku ?? sku.Sku;
+                var productName = matchedStock?.Name
+                    ?? (products.TryGetValue(sku.ProductId, out var prod) ? prod.Name : sku.Sku);
                 items.Add(new WarehouseBranchRequestItem
                 {
                     Id = Guid.NewGuid(),
-                    Sku = sku.Sku,
+                    Sku = itemSku,
                     ProductName = productName,
                     Quantity = line.Quantity,
                 });
@@ -1377,7 +1730,7 @@ public sealed class WarehouseWorkflowService(
             {
                 Id = Guid.NewGuid(),
                 WarehouseCode = DefaultWarehouseCode,
-                RequestCode = $"BREQ-{shortCode}",
+                RequestCode = requestCode,
                 BranchName = branchLoc.Name,
                 BranchCode = branchLoc.Code,
                 RequestedDateLabel = first.CreatedUtc.ToLocalTime().ToString("dd MMM · HH:mm"),
@@ -1391,7 +1744,7 @@ public sealed class WarehouseWorkflowService(
                 CreatedAtUtc = new DateTimeOffset(DateTime.SpecifyKind(first.CreatedUtc, DateTimeKind.Utc)),
                 Items = items,
             });
-            AddNotification("All", $"Branch Request BREQ-{shortCode}", $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests");
+            AddNotification("All", $"Branch Request {requestCode}", $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests");
         }
 
         await db.SaveChangesAsync(ct);

@@ -34,6 +34,27 @@ public sealed record ReplenishmentStatusUpdateResult(
     ReplenishmentStatusUpdateOutcome Outcome,
     WarehouseReplenishmentDemand? Replenishment = null);
 
+public sealed record WarehouseRegularPurchaseDemand(
+    Guid Id,
+    string ScheduleCode,
+    string WarehouseCode,
+    string WarehouseName,
+    string ItemSku,
+    string ItemName,
+    decimal Quantity,
+    string Unit,
+    int FrequencyDays,
+    string LastDeliveryStatus,
+    string LastDeliveryDate,
+    string PurchasingOfficer,
+    string PurchasingStatus,
+    string Notes,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record RegularPurchaseStatusUpdateResult(
+    ReplenishmentStatusUpdateOutcome Outcome,
+    WarehouseRegularPurchaseDemand? Schedule = null);
+
 // Cross-site inventory visibility for Purchasing. Never invoke the Warehouse workspace
 // initializer or expose staff comments, supplier prices, or internal storage details.
 public sealed class PurchasingDemandService(ApplicationDbContext db)
@@ -83,6 +104,7 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
 
     public async Task<WarehouseReplenishmentDemand[]> ReplenishmentsAsync(CancellationToken ct)
     {
+        await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, "WH_001", ct);
         var rows = await (
             from rpl in db.WarehouseReplenishmentRequests.AsNoTracking()
             join location in db.Locations.Where(l => l.Type == "Warehouse" && l.Status == "Active")
@@ -109,12 +131,7 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
         string actorUserId,
         CancellationToken ct)
     {
-        var normalized = requestedStatus?.Trim() switch
-        {
-            var s when string.Equals(s, "In Progress", StringComparison.OrdinalIgnoreCase) => "In Progress",
-            var s when string.Equals(s, "Approved", StringComparison.OrdinalIgnoreCase) => "Approved",
-            _ => null,
-        };
+        var normalized = NormalizePurchasingDecision(requestedStatus);
         if (normalized is null)
             return new ReplenishmentStatusUpdateResult(ReplenishmentStatusUpdateOutcome.InvalidStatus);
 
@@ -124,39 +141,19 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
         if (string.Equals(entity.Status, "Received", StringComparison.OrdinalIgnoreCase))
             return new ReplenishmentStatusUpdateResult(ReplenishmentStatusUpdateOutcome.AlreadyReceived);
 
-        var actor = await db.Users.AsNoTracking()
-            .Where(u => u.Id == actorUserId)
-            .Select(u => new { u.FullName, u.UserName })
-            .SingleOrDefaultAsync(ct);
-        var officerName = !string.IsNullOrWhiteSpace(actor?.FullName)
-            ? actor.FullName.Trim()
-            : actor?.UserName?.Trim() ?? "Purchasing Manager";
-
+        var officerName = await ResolveOfficerNameAsync(actorUserId, ct);
         entity.Status = normalized;
         entity.PurchasingOfficer = officerName;
 
-        var summary = $"Purchasing Manager ({officerName}) marked {entity.ItemsSummary} ({entity.QuantitiesSummary}) as {normalized}.";
-        db.WarehouseNotifications.Add(new WarehouseNotificationRecord
-        {
-            Id = Guid.NewGuid(),
-            WarehouseCode = entity.WarehouseCode,
-            TargetRole = "All",
-            Title = $"Replenishment {normalized} ({entity.ReplenishmentCode})",
-            Detail = summary.Length <= 500 ? summary : summary[..500],
-            TimeLabel = "Just now",
-            Tone = normalized == "Approved" ? "green" : "blue",
-            Symbol = normalized == "Approved" ? "✓" : "◈",
-            CategoryAccent = normalized == "Approved" ? "#16a34a" : "#2563eb",
-            TargetPage = "requests",
-            CreatedAtUtc = DateTimeOffset.UtcNow,
-        });
+        AddWarehouseDecisionNotification(
+            entity.WarehouseCode,
+            $"Replenishment {normalized} ({entity.ReplenishmentCode})",
+            $"Purchasing Manager ({officerName}) marked {entity.ItemsSummary} ({entity.QuantitiesSummary}) as {normalized}.",
+            normalized);
 
         await db.SaveChangesAsync(ct);
 
-        var warehouseName = await db.Locations.AsNoTracking()
-            .Where(l => l.Type == "Warehouse" && l.Status == "Active" && l.Code == entity.WarehouseCode)
-            .Select(l => l.Name)
-            .FirstOrDefaultAsync(ct) ?? entity.WarehouseCode;
+        var warehouseName = await ResolveWarehouseNameAsync(entity.WarehouseCode, ct);
 
         return new ReplenishmentStatusUpdateResult(
             ReplenishmentStatusUpdateOutcome.Updated,
@@ -172,5 +169,124 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
                 entity.Status,
                 entity.Notes,
                 entity.CreatedAtUtc));
+    }
+
+    public async Task<WarehouseRegularPurchaseDemand[]> RegularPurchasesAsync(CancellationToken ct)
+    {
+        await WarehouseRegularPurchaseSchema.EnsureDefaultSchedulesAsync(db, "WH_001", "Warehouse System", ct);
+        await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, "WH_001", ct);
+        var rows = await (
+            from schedule in db.WarehouseRegularPurchaseSchedules.AsNoTracking()
+            join location in db.Locations.Where(l => l.Type == "Warehouse" && l.Status == "Active")
+                on schedule.WarehouseCode equals location.Code into sites
+            from site in sites.DefaultIfEmpty()
+            select new WarehouseRegularPurchaseDemand(
+                schedule.Id,
+                schedule.ScheduleCode,
+                schedule.WarehouseCode,
+                site != null ? site.Name : schedule.WarehouseCode,
+                schedule.ItemSku,
+                schedule.ItemName,
+                schedule.Quantity,
+                schedule.Unit,
+                schedule.FrequencyDays,
+                schedule.LastDeliveryStatus,
+                schedule.LastDeliveryDate,
+                schedule.PurchasingOfficer,
+                schedule.PurchasingStatus,
+                schedule.Notes,
+                schedule.UpdatedAtUtc)).ToListAsync(ct);
+        return rows.OrderByDescending(r => r.UpdatedAtUtc).ThenBy(r => r.Id).ToArray();
+    }
+
+    public async Task<RegularPurchaseStatusUpdateResult> UpdateRegularPurchaseStatusAsync(
+        Guid id,
+        string requestedStatus,
+        string actorUserId,
+        CancellationToken ct)
+    {
+        var normalized = NormalizePurchasingDecision(requestedStatus);
+        if (normalized is null)
+            return new RegularPurchaseStatusUpdateResult(ReplenishmentStatusUpdateOutcome.InvalidStatus);
+
+        await WarehouseRegularPurchaseSchema.EnsureTableAsync(db, ct);
+        var entity = await db.WarehouseRegularPurchaseSchedules.SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (entity is null)
+            return new RegularPurchaseStatusUpdateResult(ReplenishmentStatusUpdateOutcome.NotFound);
+
+        var officerName = await ResolveOfficerNameAsync(actorUserId, ct);
+        entity.PurchasingStatus = normalized;
+        entity.PurchasingOfficer = officerName;
+
+        AddWarehouseDecisionNotification(
+            entity.WarehouseCode,
+            $"Regular Purchase {normalized} ({entity.ScheduleCode})",
+            $"Purchasing Manager ({officerName}) marked regular schedule {entity.ItemSku} / {entity.ItemName} ({entity.Quantity} {entity.Unit} every {entity.FrequencyDays} days) as {normalized}.",
+            normalized);
+
+        await db.SaveChangesAsync(ct);
+        var warehouseName = await ResolveWarehouseNameAsync(entity.WarehouseCode, ct);
+
+        return new RegularPurchaseStatusUpdateResult(
+            ReplenishmentStatusUpdateOutcome.Updated,
+            new WarehouseRegularPurchaseDemand(
+                entity.Id,
+                entity.ScheduleCode,
+                entity.WarehouseCode,
+                warehouseName,
+                entity.ItemSku,
+                entity.ItemName,
+                entity.Quantity,
+                entity.Unit,
+                entity.FrequencyDays,
+                entity.LastDeliveryStatus,
+                entity.LastDeliveryDate,
+                entity.PurchasingOfficer,
+                entity.PurchasingStatus,
+                entity.Notes,
+                entity.UpdatedAtUtc));
+    }
+
+    private static string? NormalizePurchasingDecision(string? requestedStatus) =>
+        requestedStatus?.Trim() switch
+        {
+            var s when string.Equals(s, "In Progress", StringComparison.OrdinalIgnoreCase) => "In Progress",
+            var s when string.Equals(s, "Approved", StringComparison.OrdinalIgnoreCase) => "Approved",
+            _ => null,
+        };
+
+    private async Task<string> ResolveOfficerNameAsync(string actorUserId, CancellationToken ct)
+    {
+        var actor = await db.Users.AsNoTracking()
+            .Where(u => u.Id == actorUserId)
+            .Select(u => new { u.FullName, u.UserName })
+            .SingleOrDefaultAsync(ct);
+        return !string.IsNullOrWhiteSpace(actor?.FullName)
+            ? actor.FullName.Trim()
+            : actor?.UserName?.Trim() ?? "Purchasing Manager";
+    }
+
+    private async Task<string> ResolveWarehouseNameAsync(string warehouseCode, CancellationToken ct) =>
+        await db.Locations.AsNoTracking()
+            .Where(l => l.Type == "Warehouse" && l.Status == "Active" && l.Code == warehouseCode)
+            .Select(l => l.Name)
+            .FirstOrDefaultAsync(ct) ?? warehouseCode;
+
+    private void AddWarehouseDecisionNotification(string warehouseCode, string title, string detail, string normalized)
+    {
+        db.WarehouseNotifications.Add(new WarehouseNotificationRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = warehouseCode,
+            TargetRole = "All",
+            Title = title.Length <= 160 ? title : title[..160],
+            Detail = detail.Length <= 500 ? detail : detail[..500],
+            TimeLabel = "Just now",
+            Tone = normalized == "Approved" ? "green" : "blue",
+            Symbol = normalized == "Approved" ? "✓" : "◈",
+            CategoryAccent = normalized == "Approved" ? "#16a34a" : "#2563eb",
+            TargetPage = "requests",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        });
     }
 }

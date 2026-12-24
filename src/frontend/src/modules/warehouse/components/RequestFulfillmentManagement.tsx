@@ -363,15 +363,18 @@ export function RequestFulfillmentManagement() {
                       <td>
                         <button
                           type="button"
-                          className="wm-btn wm-btn--primary wm-btn--xs"
+                          className="wm-btn wm-btn--success wm-btn--xs"
                           onClick={async () => {
-                            if (await approveBranchRequest(req.id) === false) return
+                            const defaultAssignee = assignableStaff[0] ? `@${assignableStaff[0].username}` : undefined
+                            if (await approveBranchRequest(req.id, defaultAssignee) === false) return
+                            setSearchQuery(req.id)
+                            setActiveTab('picking')
                             setActionSuccessNotice(
                               `Approved ${req.id} for ${req.branchName} and created picking list tasks.`
                             )
                           }}
                         >
-                          Approve & Reserve
+                          Approve
                         </button>
                       </td>
                     </tr>

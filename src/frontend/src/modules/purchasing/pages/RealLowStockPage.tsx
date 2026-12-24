@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { PurchasingReplenishmentRequest, PurchasingRoute, PurchasingStockPosition } from '../types/domain'
+import type { PurchasingRegularPurchase, PurchasingReplenishmentRequest, PurchasingRoute, PurchasingStockPosition } from '../types/domain'
 import { DefinitionList, Metrics, Panel, RecordButton, RecordList, SelectField } from '../components/WorkspaceUI'
 import { classifyStockPositionFailure, filterStockPositions, isWarehouseLowStock, type RealStockPositionReader, type StockPositionLoadFailure } from '../services/realStockPositionService'
 
 type RealLowStockReader = RealStockPositionReader & {
   getReplenishmentRequests?: () => Promise<PurchasingReplenishmentRequest[]>
   updateReplenishmentStatus?: (id: string, status: 'In Progress' | 'Approved') => Promise<PurchasingReplenishmentRequest>
+  getRegularPurchases?: () => Promise<PurchasingRegularPurchase[]>
+  updateRegularPurchaseStatus?: (id: string, status: 'In Progress' | 'Approved') => Promise<PurchasingRegularPurchase>
 }
 
 type LoadState =
@@ -41,6 +43,11 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const [selectedRplId, setSelectedRplId] = useState('')
   const [rplError, setRplError] = useState('')
   const [rplBusy, setRplBusy] = useState(false)
+  const [regularSchedules, setRegularSchedules] = useState<PurchasingRegularPurchase[]>([])
+  const [regDeliveryFilter, setRegDeliveryFilter] = useState('')
+  const [selectedRegId, setSelectedRegId] = useState('')
+  const [regError, setRegError] = useState('')
+  const [regBusy, setRegBusy] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -67,6 +74,22 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
     return () => { active = false }
   }, [service, attempt])
 
+  useEffect(() => {
+    let active = true
+    if (!service.getRegularPurchases) return () => { active = false }
+    service.getRegularPurchases()
+      .then(rows => {
+        if (active) {
+          setRegularSchedules(rows)
+          setRegError('')
+        }
+      })
+      .catch(() => {
+        if (active) setRegError('Regular purchasing schedules could not be loaded.')
+      })
+    return () => { active = false }
+  }, [service, attempt])
+
   const handleUpdateReplenishmentStatus = async (id: string, nextStatus: 'In Progress' | 'Approved') => {
     if (!service.updateReplenishmentStatus || rplBusy) return
     setRplBusy(true)
@@ -78,6 +101,20 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       setRplError(error instanceof Error ? error.message : 'Could not update replenishment request status.')
     } finally {
       setRplBusy(false)
+    }
+  }
+
+  const handleUpdateRegularStatus = async (id: string, nextStatus: 'In Progress' | 'Approved') => {
+    if (!service.updateRegularPurchaseStatus || regBusy) return
+    setRegBusy(true)
+    setRegError('')
+    try {
+      const updated = await service.updateRegularPurchaseStatus(id, nextStatus)
+      setRegularSchedules(prev => prev.map(item => (item.id === updated.id ? updated : item)))
+    } catch (error) {
+      setRegError(error instanceof Error ? error.message : 'Could not update regular purchasing status.')
+    } finally {
+      setRegBusy(false)
     }
   }
 
@@ -105,6 +142,17 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       selectedRpl.itemsSummary.toLowerCase().includes(pos.sku.toLowerCase())
     )
     : undefined
+  const visibleRegularSchedules = regularSchedules.filter(row =>
+    (!regDeliveryFilter || row.lastDeliveryStatus === regDeliveryFilter) &&
+    (!rplQuery || [row.scheduleCode, row.itemSku, row.itemName, row.warehouseName, row.purchasingStatus, row.lastDeliveryStatus, row.notes].join(' ').toLowerCase().includes(rplQuery))
+  )
+  const selectedReg = visibleRegularSchedules.find(item => item.id === selectedRegId) ?? visibleRegularSchedules[0]
+  const matchedStockForReg = selectedReg && state.status === 'ready'
+    ? state.positions.find(pos =>
+      pos.sku.toLowerCase() === selectedReg.itemSku.toLowerCase() ||
+      pos.productName.toLowerCase() === selectedReg.itemName.toLowerCase()
+    )
+    : undefined
 
   return <>
 
@@ -120,6 +168,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
         { label: 'Out of stock', value: state.positions.filter(item => item.status === 'Out of Stock').length, note: 'No physical stock remaining' },
         { label: 'Stock positions', value: state.positions.length, note: 'Across all warehouses' },
         { label: 'Warehouse replenishments', value: pendingRplCount, note: `${replenishments.length} total from warehouse` },
+        { label: 'Regular schedules', value: regularSchedules.length, note: `${regularSchedules.filter(r => r.lastDeliveryStatus === 'Not Arrived' || r.lastDeliveryStatus === 'Delayed').length} attention needed` },
       ]} />
       <div className="p-filter-bar">
         <SelectField label="Warehouse" value={warehouseId} options={warehouses} onChange={setWarehouseId} />
@@ -211,6 +260,73 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
                 </button>
               </div>
             </> : <p>Select a replenishment request to review its details.</p>}
+          </Panel>
+        </div>
+      </>}
+      {service.getRegularPurchases && <>
+        <div className="p-filter-bar" style={{ marginTop: '20px' }}>
+          <SelectField label="Previous delivery" value={regDeliveryFilter} options={options(['Arrived', 'Pending Delivery', 'Not Arrived', 'Delayed', 'Scheduled'])} onChange={setRegDeliveryFilter} />
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>Refresh regular schedules</button>
+        </div>
+        {regError && <p role="alert" className="p-field-error">{regError}</p>}
+        <div className="p01-columns p-two-column">
+          <Panel title="Regular purchasing schedules" subtitle="Recurring warehouse orders managed by the Warehouse Manager.">
+            <RecordList
+              key={JSON.stringify([regDeliveryFilter, search])}
+              records={visibleRegularSchedules}
+              empty={regularSchedules.length ? 'No regular schedules match these filters.' : 'No regular purchasing schedules configured yet.'}
+              render={item => (
+                <RecordButton
+                  selected={item.id === selectedReg?.id}
+                  title={`${item.itemSku} · ${item.itemName}`}
+                  note={`${item.quantity} ${item.unit} · Every ${item.frequencyDays} days · Prev: ${item.lastDeliveryStatus}`}
+                  status={item.purchasingStatus}
+                  onClick={() => setSelectedRegId(item.id)}
+                />
+              )}
+            />
+          </Panel>
+          <Panel title="Selected regular schedule details">
+            {selectedReg ? <>
+              <DefinitionList items={[
+                ['Schedule code', selectedReg.scheduleCode],
+                ['Warehouse', `${selectedReg.warehouseName} (${selectedReg.warehouseCode})`],
+                ['Item ID / SKU', selectedReg.itemSku],
+                ['Item name', selectedReg.itemName],
+                ['Regular quantity', `${selectedReg.quantity} ${selectedReg.unit}`],
+                ['Delivery cycle', `Every ${selectedReg.frequencyDays} ${selectedReg.frequencyDays === 1 ? 'day' : 'days'}`],
+                ['Previous delivery', `${selectedReg.lastDeliveryStatus}${selectedReg.lastDeliveryDate ? ` (${selectedReg.lastDeliveryDate})` : ''}`],
+                ['Purchasing status', selectedReg.purchasingStatus],
+                ['Purchasing officer', selectedReg.purchasingOfficer || 'Unassigned'],
+                ['Notes', selectedReg.notes || '—'],
+              ]} />
+              <div className="p-inline-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+                {service.updateRegularPurchaseStatus && <>
+                  {selectedReg.purchasingStatus === 'Sent to Purchasing' && (
+                    <button type="button" disabled={regBusy} onClick={() => void handleUpdateRegularStatus(selectedReg.id, 'In Progress')}>
+                      Mark In Progress
+                    </button>
+                  )}
+                  {selectedReg.purchasingStatus !== 'Approved' && (
+                    <button type="button" disabled={regBusy} onClick={() => void handleUpdateRegularStatus(selectedReg.id, 'Approved')}>
+                      Approve Schedule
+                    </button>
+                  )}
+                </>}
+                <button
+                  type="button"
+                  className="p01-primary"
+                  onClick={() => navigate({
+                    screen: 'P04',
+                    alertId: `${selectedReg.scheduleCode} (${selectedReg.itemSku})`,
+                    ...(matchedStockForReg?.productId ? { productId: matchedStockForReg.productId } : {}),
+                    ...(matchedStockForReg?.warehouseId ? { warehouseId: matchedStockForReg.warehouseId } : {}),
+                  })}
+                >
+                  Create purchase draft
+                </button>
+              </div>
+            </> : <p>Select a regular purchasing schedule to review its details.</p>}
           </Panel>
         </div>
       </>}

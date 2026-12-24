@@ -1,3 +1,6 @@
+using Aurevix.Api.Data;
+using Microsoft.EntityFrameworkCore;
+
 namespace Aurevix.Api.Modules.Warehouse.Domain;
 
 public sealed class WarehouseBranchRequest
@@ -370,4 +373,158 @@ public sealed class WarehouseSopChecklistItem
     public string UpdatedBy { get; set; } = string.Empty;
     public int SortOrder { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WarehouseRegularPurchaseSchedule
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string ScheduleCode { get; set; } = string.Empty;
+    public string ItemSku { get; set; } = string.Empty;
+    public string ItemName { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public string Unit { get; set; } = "units";
+    public int FrequencyDays { get; set; } = 7;
+    public string LastDeliveryStatus { get; set; } = "Scheduled";
+    public string LastDeliveryDate { get; set; } = string.Empty;
+    public string PurchasingOfficer { get; set; } = string.Empty;
+    public string PurchasingStatus { get; set; } = "Sent to Purchasing";
+    public string Notes { get; set; } = string.Empty;
+    public string UpdatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal static class WarehouseRegularPurchaseSchema
+{
+    private sealed record DefaultRegularPurchaseSeed(
+        string ScheduleCode,
+        string ItemSku,
+        string ItemName,
+        decimal Quantity,
+        string Unit,
+        int FrequencyDays,
+        string LastDeliveryStatus,
+        string LastDeliveryDate,
+        string PurchasingStatus,
+        string Notes);
+
+    private static readonly IReadOnlyList<DefaultRegularPurchaseSeed> DefaultSchedules =
+    [
+        new("REG-101", "SKU-YGT", "Kotmale Set Yoghurt 80ml (8-pack)", 80m, "packs", 2, "Arrived", "2026-12-23", "Approved", "Chilled dairy shelf replenishment every 2 days."),
+        new("REG-102", "SKU-KLK", "Highland Kalkiri Flavoured Milk 180ml", 120m, "units", 3, "Pending Delivery", "2026-12-22", "In Progress", "High-demand kalkiri allocation for beverage and chilled bay."),
+        new("REG-103", "SKU-WTL", "Ceylon Classic Watalappan 500g", 45m, "units", 5, "Arrived", "2026-12-21", "Approved", "Chilled Sri Lankan dessert tub schedule."),
+        new("REG-104", "SKU-CAR", "Fresh Organic Carrots 1kg", 90m, "kg", 2, "Arrived", "2026-12-23", "Approved", "Upcountry fresh produce morning crate dispatch."),
+        new("REG-105", "SKU-TOM", "Upcountry Red Tomatoes 1kg", 85m, "kg", 2, "Pending Delivery", "2026-12-22", "In Progress", "Frequent fresh vegetable intake for Zone A bins."),
+        new("REG-106", "SKU-APP", "Crisp Royal Gala Apples (Box 5kg)", 35m, "boxes", 4, "Arrived", "2026-12-21", "Approved", "Cold-chain fresh fruit allocation for Zone A."),
+        new("REG-107", "SKU-M01", "Rich Life Fresh Milk 1L", 120m, "L", 3, "Pending Delivery", "2026-12-22", "In Progress", "Chilled morning van delivery to Zone D."),
+        new("REG-108", "SKU-BTR", "Highland Salted Butter 200g", 60m, "packs", 7, "Arrived", "2026-12-19", "Approved", "Weekly chilled butter stock cycle."),
+        new("REG-109", "SKU-EGG", "Fresh Farm Brown Eggs (10-pack)", 110m, "packs", 3, "Delayed", "2026-12-21", "Sent to Purchasing", "Supplier farm transport delayed — prioritize morning drop."),
+        new("REG-110", "SKU-R25", "Keeri Samba Rice 5kg", 150m, "kg", 7, "Arrived", "2026-12-18", "Approved", "Weekly central grain allocation."),
+        new("REG-111", "SKU-SUG", "White Sugar 1kg Pack", 100m, "kg", 14, "Not Arrived", "2026-12-20", "Sent to Purchasing", "Previous batch missed scheduled slot — follow up with Purchasing."),
+        new("REG-112", "SKU-FLR", "Prima Superior Wheat Flour 1kg", 140m, "kg", 10, "Arrived", "2026-12-17", "Approved", "Dry staple & bakery flour replenishment."),
+        new("REG-113", "SKU-OIL", "Fortune Cooking Oil 1L Bottle", 95m, "bottles", 14, "Scheduled", "", "Sent to Purchasing", "Bi-weekly edible oil pallet order."),
+        new("REG-114", "SKU-DHL", "Red Split Dhal (Mysore) 1kg", 125m, "kg", 10, "Arrived", "2026-12-18", "Approved", "High-turnover dry pulses replenishment."),
+        new("REG-115", "SKU-CHK", "Freezer Fresh Whole Chicken 1kg", 75m, "kg", 3, "Arrived", "2026-12-22", "Approved", "Chilled poultry cold-truck intake for Zone B."),
+        new("REG-116", "SKU-PRW", "Fresh Jumbo Prawns 500g", 40m, "packs", 4, "Pending Delivery", "2026-12-21", "In Progress", "Coastal seafood supplier lot for Zone B."),
+        new("REG-117", "SKU-FSH", "Ocean Fresh Sailfish Slices 500g", 55m, "kg", 5, "Arrived", "2026-12-20", "Approved", "Blast-frozen fish fillet replenishment."),
+        new("REG-118", "SKU-ICE", "Elephant House Vanilla Ice Cream 1L", 50m, "units", 7, "Scheduled", "", "Sent to Purchasing", "Weekly frozen dessert freezer bay fill."),
+        new("REG-119", "SKU-BRD", "Whole Wheat Sandwich Bread 450g", 130m, "units", 2, "Arrived", "2026-12-23", "Approved", "Every-2-day bakery loaf intake for Zone F."),
+        new("REG-120", "SKU-TEA", "Zesta Premium BOPF Tea 200g", 70m, "packs", 14, "Arrived", "2026-12-16", "Approved", "Bi-weekly Ceylon tea beverage restock.")
+    ];
+
+    public static async Task EnsureTableAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql()) return;
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseRegularPurchaseSchedules" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "ScheduleCode" character varying(32) NOT NULL,
+                "ItemSku" character varying(64) NOT NULL,
+                "ItemName" character varying(200) NOT NULL,
+                "Quantity" numeric(18,2) NOT NULL,
+                "Unit" character varying(24) NOT NULL,
+                "FrequencyDays" integer NOT NULL,
+                "LastDeliveryStatus" character varying(32) NOT NULL,
+                "LastDeliveryDate" character varying(32) NOT NULL,
+                "PurchasingOfficer" character varying(120) NOT NULL,
+                "PurchasingStatus" character varying(32) NOT NULL,
+                "Notes" character varying(500) NOT NULL,
+                "UpdatedBy" character varying(120) NOT NULL,
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                "UpdatedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_WarehouseRegularPurchaseSchedules" PRIMARY KEY ("Id")
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_WarehouseRegularPurchaseSchedules_WarehouseCode_ScheduleCode"
+            ON "WarehouseRegularPurchaseSchedules" ("WarehouseCode", "ScheduleCode");
+            """, ct);
+    }
+
+    public static async Task EnsureDefaultSchedulesAsync(
+        ApplicationDbContext db,
+        string warehouseCode,
+        string actor,
+        CancellationToken ct)
+    {
+        await EnsureTableAsync(db, ct);
+
+        // Seed the 20 baseline regular purchase products once after real warehouse SKUs exist
+        // so manual rows added earlier still keep the baseline set, and deletions stay deleted.
+        var hasCatalogStock = await db.WarehouseStockItems
+            .AnyAsync(i => i.WarehouseCode == warehouseCode && i.Sku == "SKU-YGT", ct);
+        if (!hasCatalogStock)
+            return;
+
+        if (await db.WarehouseAuditLogs.AnyAsync(l => l.WarehouseCode == warehouseCode && l.Reference == "REG-SEED", ct))
+            return;
+
+        var existingSkus = (await db.WarehouseRegularPurchaseSchedules
+            .AsNoTracking()
+            .Where(r => r.WarehouseCode == warehouseCode)
+            .Select(r => new { r.ScheduleCode, r.ItemSku })
+            .ToListAsync(ct));
+        var existingCodes = existingSkus.Select(x => x.ScheduleCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingItemSkus = existingSkus.Select(x => x.ItemSku).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var now = DateTimeOffset.UtcNow;
+        var officer = "Sakith Wijesinghe";
+        var entities = DefaultSchedules
+            .Where(seed => !existingCodes.Contains(seed.ScheduleCode) && !existingItemSkus.Contains(seed.ItemSku))
+            .Select((seed, idx) => new WarehouseRegularPurchaseSchedule
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = warehouseCode,
+                ScheduleCode = seed.ScheduleCode,
+                ItemSku = seed.ItemSku,
+                ItemName = seed.ItemName,
+                Quantity = seed.Quantity,
+                Unit = seed.Unit,
+                FrequencyDays = seed.FrequencyDays,
+                LastDeliveryStatus = seed.LastDeliveryStatus,
+                LastDeliveryDate = seed.LastDeliveryDate,
+                PurchasingOfficer = officer,
+                PurchasingStatus = seed.PurchasingStatus,
+                Notes = seed.Notes,
+                UpdatedBy = actor,
+                CreatedAtUtc = now.AddMinutes(-(DefaultSchedules.Count - idx)),
+                UpdatedAtUtc = now.AddMinutes(-(DefaultSchedules.Count - idx))
+            }).ToList();
+
+        if (entities.Count > 0)
+            db.WarehouseRegularPurchaseSchedules.AddRange(entities);
+        db.WarehouseAuditLogs.Add(new Domain.WarehouseAuditLog
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = warehouseCode,
+            Type = "regular-purchase",
+            Reference = "REG-SEED",
+            Detail = $"Initialized {entities.Count} baseline regular purchasing schedules.",
+            Actor = actor,
+            Location = warehouseCode,
+            CreatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync(ct);
+    }
 }

@@ -7,9 +7,9 @@ import type { PickingTaskApi } from '../../../services/api/warehouseService'
 export function PickingPanel() {
   const { live, refreshStaffWarehouse } = useWarehouseStaff()
   if (!live) return null
-  return <WarehouseStaffPanel title="My picking & packing" description="Assigned request lines · Quantities are cumulative"
+  return <WarehouseStaffPanel title="Picking & Packing · Approved Branch Requests" description="Approved branch requests assigned for picking and packing · Quantities are cumulative"
     extra={<button type="button" className="ws-btn-secondary" onClick={() => void refreshStaffWarehouse()}>Refresh</button>}>
-    {!live.pickingTasks.length && <p>No picking tasks assigned.</p>}
+    {!live.pickingTasks.length && <p>No approved picking &amp; packing tasks assigned yet.</p>}
     {live.pickingTasks.map(task => <Pick key={task.id + task.status + task.pickedQty} task={task} live={live} />)}
   </WarehouseStaffPanel>
 }
@@ -26,7 +26,7 @@ function Pick({ task, live }: { task: PickingTaskApi; live: StaffOperations }) {
       <span className="ws-pill ws-pill--blue">{status}</span>
     </div>
     <small>{id} · {task.requestId} · {task.branchName} · {pickedQty} of {approvedQty} picked</small>
-    <p>{[task.storageLocation, task.rackShelf, task.batchNumber, task.expiryDate, task.packingSlipId].filter(Boolean).join(' · ')}</p>
+    <p>{[task.barcode ? `Barcode: ${task.barcode}` : '', task.storageLocation, task.rackShelf, task.batchNumber, task.expiryDate, task.packingSlipId].filter(Boolean).join(' · ')}</p>
     {task.discrepancyNote && <p>Discrepancy — {task.discrepancyNote}</p>}
     {(status === 'Pending' || status === 'Discrepancy') &&
       <button className="ws-btn-primary" onClick={() => void live.startPicking(id)}>

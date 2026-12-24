@@ -221,7 +221,22 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null,
     IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
     IReadOnlyList<SopChecklistItemDto>? SopChecklist = null,
-    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null);
+    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null,
+    IReadOnlyList<RegularPurchaseScheduleDto>? RegularPurchases = null);
+
+public sealed record RegularPurchaseScheduleDto(
+    string Id,
+    string ItemSku,
+    string ItemName,
+    decimal Quantity,
+    string Unit,
+    int FrequencyDays,
+    string LastDeliveryStatus,
+    string LastDeliveryDate,
+    string PurchasingOfficer,
+    string PurchasingStatus,
+    string Notes,
+    string UpdatedBy);
 
 public sealed record WarehouseAssigneeDto(string Username, string DisplayName);
 
@@ -314,10 +329,37 @@ public sealed record WarehouseReportsDto(
     IReadOnlyList<WarehouseReportCategoryDto> CategoryBreakdown,
     IReadOnlyList<WarehouseReportSnapshotDto> Snapshots);
 
+public sealed class ApproveBranchRequestInput
+{
+    [MaxLength(120)]
+    public string? AssignedStaff { get; set; }
+}
+
 public sealed class RejectBranchRequestInput
 {
     [Required, MaxLength(500)]
     public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class AdjustBranchRequestQuantityLineInput
+{
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Quantity { get; set; }
+}
+
+public sealed class AdjustBranchRequestQuantityInput
+{
+    [Required, MinLength(1), MaxLength(50)]
+    public List<AdjustBranchRequestQuantityLineInput> Items { get; set; } = new();
+
+    [Required, MaxLength(200)]
+    public string Reason { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
 }
 
 public sealed class CreatePickingListInput
@@ -538,6 +580,33 @@ public sealed class CreateReplenishmentRequestInput
 
     [MaxLength(120)]
     public string PurchasingOfficer { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+public sealed class UpsertRegularPurchaseInput
+{
+    [Required, MaxLength(64)]
+    public string ItemSku { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string ItemName { get; set; } = string.Empty;
+
+    [Range(0.01, 1_000_000)]
+    public decimal Quantity { get; set; }
+
+    [Required, MaxLength(24)]
+    public string Unit { get; set; } = "units";
+
+    [Range(1, 3650)]
+    public int FrequencyDays { get; set; } = 7;
+
+    [MaxLength(32)]
+    public string LastDeliveryStatus { get; set; } = "Scheduled";
+
+    [MaxLength(32)]
+    public string? LastDeliveryDate { get; set; }
 
     [MaxLength(500)]
     public string? Notes { get; set; }

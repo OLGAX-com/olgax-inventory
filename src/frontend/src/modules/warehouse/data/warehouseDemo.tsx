@@ -4,8 +4,10 @@ import {
   type GoodsReceiptApi,
   type InboundPurchaseOrderApi,
   type KpiRevisionRequestApi,
+  type RegularPurchaseScheduleApi,
   type ReplenishmentRequestApi,
   type SupplyAdjustmentRequestApi,
+  type UpsertRegularPurchaseInput,
   type WarehouseReportsApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
@@ -1512,6 +1514,7 @@ export type WarehouseStore = {
   inboundPurchaseOrders: InboundPurchaseOrderApi[]
   kpiRevisionRequests: KpiRevisionRequestApi[]
   supplyAdjustments: SupplyAdjustmentRequestApi[]
+  regularPurchases?: RegularPurchaseScheduleApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -1532,8 +1535,14 @@ export type WarehouseStore = {
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
   updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
-  approveBranchRequest: (requestId: string) => CommandResult
+  approveBranchRequest: (requestId: string, assignedStaff?: string) => CommandResult
   rejectBranchRequest: (requestId: string, reason: string) => CommandResult
+  adjustBranchRequestQuantity: (
+    requestId: string,
+    items: { sku: string; quantity: number }[],
+    reason: string,
+    note?: string
+  ) => CommandResult
   createStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'date' | 'status'>) => CommandResult
   approveStockAdjustment: (adjId: string) => CommandResult
   rejectStockAdjustment: (adjId: string) => CommandResult
@@ -1556,6 +1565,9 @@ export type WarehouseStore = {
   completeFulfillmentTask: (taskId: string) => CommandResult
   fetchReports: (params: { period?: string; reportType?: string; category?: string }) => Promise<WarehouseReportsApi | null>
   createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
+  createRegularPurchase?: (payload: UpsertRegularPurchaseInput) => Promise<void>
+  updateRegularPurchase?: (scheduleCode: string, payload: UpsertRegularPurchaseInput) => Promise<void>
+  deleteRegularPurchase?: (scheduleCode: string) => Promise<void>
   receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
   createKpiRevisionRequest: (payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }) => Promise<void>
   createSupplyAdjustment: (payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }) => Promise<void>
@@ -1563,6 +1575,34 @@ export type WarehouseStore = {
   requestSopFollowUp: () => Promise<void>
 }
 
+
+function nextDemoCode(
+  prefix: string,
+  existingCodes: (string | undefined)[],
+  startNumber: number,
+  padDigits: number
+): string {
+  const used = new Set<string>()
+  let maxNum = startNumber - 1
+  for (const raw of existingCodes) {
+    if (!raw) continue
+    const code = raw.trim()
+    used.add(code.toUpperCase())
+    if (!code.toUpperCase().startsWith(prefix.toUpperCase())) continue
+    const suffix = code.slice(prefix.length)
+    if (/^\d+$/.test(suffix)) {
+      const parsed = Number(suffix)
+      if (parsed > maxNum) maxNum = parsed
+    }
+  }
+  let candidateNum = maxNum + 1
+  let candidate: string
+  do {
+    candidate = `${prefix}${String(candidateNum).padStart(padDigits, '0')}`
+    candidateNum++
+  } while (used.has(candidate.toUpperCase()))
+  return candidate
+}
 
 const initialShelfRows: WarehouseShelfRow[] = [
   // Zone A · Fruits & Vegetables (4 total: 3 occupied, 1 available)
@@ -1666,6 +1706,288 @@ export function WarehouseProvider({
   const [inboundPurchaseOrders] = useState<InboundPurchaseOrderApi[]>([])
   const [kpiRevisionRequests, setKpiRevisionRequests] = useState<KpiRevisionRequestApi[]>([])
   const [supplyAdjustments, setSupplyAdjustments] = useState<SupplyAdjustmentRequestApi[]>([])
+  const [regularPurchases, setRegularPurchases] = useState<RegularPurchaseScheduleApi[]>([
+    {
+      id: 'REG-101',
+      itemSku: 'SKU-YGT',
+      itemName: 'Kotmale Set Yoghurt 80ml (8-pack)',
+      quantity: 80,
+      unit: 'packs',
+      frequencyDays: 2,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-23',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Chilled dairy shelf replenishment every 2 days.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-102',
+      itemSku: 'SKU-KLK',
+      itemName: 'Highland Kalkiri Flavoured Milk 180ml',
+      quantity: 120,
+      unit: 'units',
+      frequencyDays: 3,
+      lastDeliveryStatus: 'Pending Delivery',
+      lastDeliveryDate: '2026-12-22',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'In Progress',
+      notes: 'High-demand kalkiri allocation for beverage and chilled bay.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-103',
+      itemSku: 'SKU-WTL',
+      itemName: 'Ceylon Classic Watalappan 500g',
+      quantity: 45,
+      unit: 'units',
+      frequencyDays: 5,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-21',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Chilled Sri Lankan dessert tub schedule.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-104',
+      itemSku: 'SKU-CAR',
+      itemName: 'Fresh Organic Carrots 1kg',
+      quantity: 90,
+      unit: 'kg',
+      frequencyDays: 2,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-23',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Upcountry fresh produce morning crate dispatch.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-105',
+      itemSku: 'SKU-TOM',
+      itemName: 'Upcountry Red Tomatoes 1kg',
+      quantity: 85,
+      unit: 'kg',
+      frequencyDays: 2,
+      lastDeliveryStatus: 'Pending Delivery',
+      lastDeliveryDate: '2026-12-22',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'In Progress',
+      notes: 'Frequent fresh vegetable intake for Zone A bins.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-106',
+      itemSku: 'SKU-APP',
+      itemName: 'Crisp Royal Gala Apples (Box 5kg)',
+      quantity: 35,
+      unit: 'boxes',
+      frequencyDays: 4,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-21',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Cold-chain fresh fruit allocation for Zone A.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-107',
+      itemSku: 'SKU-M01',
+      itemName: 'Rich Life Fresh Milk 1L',
+      quantity: 120,
+      unit: 'L',
+      frequencyDays: 3,
+      lastDeliveryStatus: 'Pending Delivery',
+      lastDeliveryDate: '2026-12-22',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'In Progress',
+      notes: 'Chilled morning van delivery to Zone D.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-108',
+      itemSku: 'SKU-BTR',
+      itemName: 'Highland Salted Butter 200g',
+      quantity: 60,
+      unit: 'packs',
+      frequencyDays: 7,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-19',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Weekly chilled butter stock cycle.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-109',
+      itemSku: 'SKU-EGG',
+      itemName: 'Fresh Farm Brown Eggs (10-pack)',
+      quantity: 110,
+      unit: 'packs',
+      frequencyDays: 3,
+      lastDeliveryStatus: 'Delayed',
+      lastDeliveryDate: '2026-12-21',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Sent to Purchasing',
+      notes: 'Supplier farm transport delayed — prioritize morning drop.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-110',
+      itemSku: 'SKU-R25',
+      itemName: 'Keeri Samba Rice 5kg',
+      quantity: 150,
+      unit: 'kg',
+      frequencyDays: 7,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-18',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Weekly central grain allocation.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-111',
+      itemSku: 'SKU-SUG',
+      itemName: 'White Sugar 1kg Pack',
+      quantity: 100,
+      unit: 'kg',
+      frequencyDays: 14,
+      lastDeliveryStatus: 'Not Arrived',
+      lastDeliveryDate: '2026-12-20',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Sent to Purchasing',
+      notes: 'Previous batch missed scheduled slot — follow up with Purchasing.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-112',
+      itemSku: 'SKU-FLR',
+      itemName: 'Prima Superior Wheat Flour 1kg',
+      quantity: 140,
+      unit: 'kg',
+      frequencyDays: 10,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-17',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Dry staple & bakery flour replenishment.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-113',
+      itemSku: 'SKU-OIL',
+      itemName: 'Fortune Cooking Oil 1L Bottle',
+      quantity: 95,
+      unit: 'bottles',
+      frequencyDays: 14,
+      lastDeliveryStatus: 'Scheduled',
+      lastDeliveryDate: '',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Sent to Purchasing',
+      notes: 'Bi-weekly edible oil pallet order.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-114',
+      itemSku: 'SKU-DHL',
+      itemName: 'Red Split Dhal (Mysore) 1kg',
+      quantity: 125,
+      unit: 'kg',
+      frequencyDays: 10,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-18',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'High-turnover dry pulses replenishment.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-115',
+      itemSku: 'SKU-CHK',
+      itemName: 'Freezer Fresh Whole Chicken 1kg',
+      quantity: 75,
+      unit: 'kg',
+      frequencyDays: 3,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-22',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Chilled poultry cold-truck intake for Zone B.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-116',
+      itemSku: 'SKU-PRW',
+      itemName: 'Fresh Jumbo Prawns 500g',
+      quantity: 40,
+      unit: 'packs',
+      frequencyDays: 4,
+      lastDeliveryStatus: 'Pending Delivery',
+      lastDeliveryDate: '2026-12-21',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'In Progress',
+      notes: 'Coastal seafood supplier lot for Zone B.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-117',
+      itemSku: 'SKU-FSH',
+      itemName: 'Ocean Fresh Sailfish Slices 500g',
+      quantity: 55,
+      unit: 'kg',
+      frequencyDays: 5,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-20',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Blast-frozen fish fillet replenishment.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-118',
+      itemSku: 'SKU-ICE',
+      itemName: 'Elephant House Vanilla Ice Cream 1L',
+      quantity: 50,
+      unit: 'units',
+      frequencyDays: 7,
+      lastDeliveryStatus: 'Scheduled',
+      lastDeliveryDate: '',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Sent to Purchasing',
+      notes: 'Weekly frozen dessert freezer bay fill.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-119',
+      itemSku: 'SKU-BRD',
+      itemName: 'Whole Wheat Sandwich Bread 450g',
+      quantity: 130,
+      unit: 'units',
+      frequencyDays: 2,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-23',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Every-2-day bakery loaf intake for Zone F.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+    {
+      id: 'REG-120',
+      itemSku: 'SKU-TEA',
+      itemName: 'Zesta Premium BOPF Tea 200g',
+      quantity: 70,
+      unit: 'packs',
+      frequencyDays: 14,
+      lastDeliveryStatus: 'Arrived',
+      lastDeliveryDate: '2026-12-16',
+      purchasingOfficer: 'Sakith Wijesinghe',
+      purchasingStatus: 'Approved',
+      notes: 'Bi-weekly Ceylon tea beverage restock.',
+      updatedBy: 'Sahiru Sheyan',
+    },
+  ])
 
   useEffect(() => {
     try {
@@ -1730,6 +2052,7 @@ export function WarehouseProvider({
       inboundPurchaseOrders,
       kpiRevisionRequests,
       supplyAdjustments,
+      regularPurchases,
       isRealMode: false,
       realSummary: null,
       shelfLocations,
@@ -1789,7 +2112,7 @@ export function WarehouseProvider({
         throw new Error('Password changes are unavailable in Demo mode.')
       },
 
-      approveBranchRequest(requestId) {
+      approveBranchRequest(requestId, assignedStaff) {
         setRequests((prev) =>
           prev.map((r) => (r.id === requestId ? { ...r, status: 'Approved' } : r))
         )
@@ -1830,7 +2153,7 @@ export function WarehouseProvider({
             const newTasks: PickingTask[] = target.items.map((item, idx) => {
               const matchedProd = products.find((p) => p.sku === item.sku)
               const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Products'
-              const assignedStaffName = staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
+              const assignedStaffName = assignedStaff || staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
               return {
                 id: `PKL-${target.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
                 requestId: target.id,
@@ -1944,7 +2267,7 @@ export function WarehouseProvider({
       },
 
       completePackingTask(taskId) {
-        const slipId = `PSL-${Date.now().toString().slice(-4)}`
+        const slipId = nextDemoCode('PSL-', pickingTasks.map((t) => t.packingSlipId), 1001, 4)
         setPickingTasks((prev) =>
           prev.map((t) =>
             t.id === taskId
@@ -1977,8 +2300,40 @@ export function WarehouseProvider({
         )
       },
 
+      adjustBranchRequestQuantity(requestId, items, reason, note) {
+        const qtyMap = new Map(items.map((item) => [item.sku.toLowerCase(), Math.max(1, Math.round(item.quantity))]))
+        const reasonSummary = note?.trim() ? `${reason.trim()} — ${note.trim()}` : reason.trim()
+        const target = requests.find((r) => r.id === requestId)
+        if (!target) return
+        const nextItems = target.items.map((item) => ({
+          ...item,
+          qty: qtyMap.get(item.sku.toLowerCase()) ?? item.qty,
+        }))
+        const nextTotal = nextItems.reduce((sum, item) => sum + item.qty, 0)
+        const changes = target.items
+          .filter((item) => qtyMap.has(item.sku.toLowerCase()) && qtyMap.get(item.sku.toLowerCase()) !== item.qty)
+          .map((item) => `${item.name}: ${item.qty} -> ${qtyMap.get(item.sku.toLowerCase())}`)
+        const remarkText = `Qty adjusted (${changes.length > 0 ? changes.join(', ') : `${nextTotal} units confirmed`}). Reason: ${reasonSummary}`
+
+        setRequests((prev) =>
+          prev.map((r) => (r.id === requestId ? { ...r, items: nextItems, totalUnits: nextTotal, remarks: remarkText } : r))
+        )
+        setLogs((prev) => [
+          {
+            id: `LOG-${Date.now()}`,
+            timestamp: 'Just now',
+            type: 'Request',
+            reference: target.id,
+            detail: `Adjusted supply quantity for ${target.id} to ${nextTotal} units (${reasonSummary}).`,
+            actor: 'Sahiru Sheyan',
+            location: target.destinationBay,
+          },
+          ...prev,
+        ])
+      },
+
       createStockAdjustment(adj) {
-        const id = `ADJ-WH-${Date.now().toString().slice(-3)}`
+        const id = nextDemoCode('ADJ-WH-', adjustments.map((a) => a.id), 82, 3)
         const date = 'Today · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         const record: StockAdjustment = { ...adj, id, date, status: 'Pending Review' }
         setAdjustments((prev) => [record, ...prev])
@@ -2115,7 +2470,7 @@ export function WarehouseProvider({
       async createReplenishmentRequest(payload) {
         setReplenishments((prev) => [
           {
-            id: `RPL-${2043 + prev.length}`,
+            id: nextDemoCode('RPL-', prev.map((r) => r.id), 2043, 4),
             items: payload.items,
             qty: payload.quantities,
             date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -2127,11 +2482,57 @@ export function WarehouseProvider({
         ])
       },
 
+      async createRegularPurchase(payload) {
+        const nextCode = nextDemoCode('REG-', regularPurchases.map((r) => r.id), 101, 3)
+        setRegularPurchases((prev) => [
+          {
+            id: nextCode,
+            itemSku: payload.itemSku,
+            itemName: payload.itemName,
+            quantity: payload.quantity,
+            unit: payload.unit,
+            frequencyDays: payload.frequencyDays,
+            lastDeliveryStatus: payload.lastDeliveryStatus || 'New Product',
+            lastDeliveryDate: payload.lastDeliveryDate || '',
+            purchasingOfficer: 'Sakith Wijesinghe',
+            purchasingStatus: 'Sent to Purchasing',
+            notes: payload.notes || '',
+            updatedBy: profile.displayName,
+          },
+          ...prev,
+        ])
+      },
+
+      async updateRegularPurchase(scheduleCode, payload) {
+        setRegularPurchases((prev) =>
+          prev.map((item) =>
+            item.id === scheduleCode
+              ? {
+                  ...item,
+                  itemSku: payload.itemSku,
+                  itemName: payload.itemName,
+                  quantity: payload.quantity,
+                  unit: payload.unit,
+                  frequencyDays: payload.frequencyDays,
+                  lastDeliveryStatus: payload.lastDeliveryStatus,
+                  lastDeliveryDate: payload.lastDeliveryDate || '',
+                  notes: payload.notes || '',
+                  updatedBy: profile.displayName,
+                }
+              : item
+          )
+        )
+      },
+
+      async deleteRegularPurchase(scheduleCode) {
+        setRegularPurchases((prev) => prev.filter((item) => item.id !== scheduleCode))
+      },
+
       async receiveInboundGoods(payload) {
         const total = payload.lines.reduce((s, l) => s + l.receivedQty, 0)
         setGoodsReceipts((prev) => [
           {
-            ref: `RCV-${2043 + prev.length}`,
+            ref: nextDemoCode('RCV-', prev.map((r) => r.ref), 2043, 4),
             linked: payload.linkedReference,
             supplier: payload.supplierName,
             items: payload.lines.map((l) => l.productName).join(', '),
@@ -2147,7 +2548,7 @@ export function WarehouseProvider({
       async createKpiRevisionRequest(payload) {
         setKpiRevisionRequests((prev) => [
           {
-            id: `KPI-REQ-${Date.now()}`,
+            id: nextDemoCode('KREV-', prev.map((k) => k.id), 101, 3),
             kpiCode: payload.kpiCode,
             kpiName: payload.kpiName,
             currentTarget: payload.currentTarget,
@@ -2164,7 +2565,7 @@ export function WarehouseProvider({
       async createSupplyAdjustment(payload) {
         setSupplyAdjustments((prev) => [
           {
-            id: `SUP-2026-${String(15 + prev.length).padStart(3, '0')}`,
+            id: nextDemoCode('SUP-', prev.map((s) => s.id), 101, 3),
             product: payload.product,
             current: payload.currentQty || '200 units',
             requested: payload.requestedQty,
@@ -2181,7 +2582,7 @@ export function WarehouseProvider({
       async initializeSopAudit() {},
       async requestSopFollowUp() {},
     }),
-    [profile, products, requests, adjustments, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]
+    [profile, products, requests, adjustments, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, regularPurchases, unreadNotificationsCount, username, notificationsEnabled]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

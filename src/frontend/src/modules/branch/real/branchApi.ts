@@ -25,6 +25,15 @@ export type Entry = {
   reviewedUtc: string | null
   reviewedById: string | null
 }
+export type WarehouseCatalogItem = {
+  warehouseId: string
+  skuId: string | null
+  sku: string
+  name: string
+  category: string
+  stockQty: number
+  status: string
+}
 export type Workspace = {
   member: {
     locationId: string
@@ -36,6 +45,7 @@ export type Workspace = {
     theme: 'light' | 'dark'
   }
   warehouses: { id: string; name: string }[]
+  warehouseCatalog?: WarehouseCatalogItem[]
   stocks: Stock[]
   catalog: CatalogItem[]
   entries: Entry[]
