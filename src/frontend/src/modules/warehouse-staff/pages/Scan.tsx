@@ -9,10 +9,13 @@ import { useWarehouseStaff } from '../data/warehouseStaffStore'
 import {
   WAREHOUSE_DEPARTMENTS,
   classifyProductDepartmentAndZone,
+  getProductNameCatalogSuggestions,
   identifyProduct,
   parseScannedPayload,
   pickAvailableShelfForZone,
+  resolveScannedProductByName,
   resolveScannedProductMetadata,
+  type ProductNameSuggestion,
   type WarehouseDepartment,
 } from '../data/stockLookup'
 import { AdjustmentPanel, PickingPanel, ReceivingPanel } from '../components/StaffOperations'
@@ -83,7 +86,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
   const [affected, setAffected] = useState('')
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraStatus, setCameraStatus] = useState('')
-  const [scannerMode, setScannerMode] = useState<'camera' | 'barcode'>('camera')
+  const [scannerMode, setScannerMode] = useState<'camera' | 'barcode' | 'name'>('camera')
+  const [productNameInput, setProductNameInput] = useState('')
+  const [nameSuggestOpen, setNameSuggestOpen] = useState(false)
   const [newProductOpen, setNewProductOpen] = useState(false)
   const [newBarcode, setNewBarcode] = useState('')
   const [newSku, setNewSku] = useState('')
@@ -124,8 +129,10 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
   const streamRef = useRef<MediaStream | null>(null)
   const scanTimerRef = useRef<number | null>(null)
   const barcodeInputRef = useRef<HTMLInputElement | null>(null)
+  const nameInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeProduct = isRealMode ? snapshot : products.find(p => p.sku === selectedSku) || products[0]
+  const nameSuggestions = getProductNameCatalogSuggestions(products, productNameInput)
   const changed = isRealMode && activeProduct && products.find(p => p.sku === activeProduct.sku)?.version !== activeProduct.version
   const availableZones = zones.length > 0 ? zones : STANDARD_ZONE_OPTIONS
   const effectiveShelves = shelfLocations.length > 0 ? shelfLocations : DEMO_FALLBACK_SHELVES
@@ -295,6 +302,44 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       return
     }
     processScannedCode(barcodeInput)
+  }
+
+  function processProductName(rawName: string, explicitProduct?: WarehouseProduct) {
+    const trimmed = rawName.trim()
+    if (!trimmed) {
+      setErrorMessage('Enter or select a product name first.')
+      return
+    }
+    setErrorMessage('')
+    setNameSuggestOpen(false)
+    setProductNameInput('')
+
+    if (explicitProduct) {
+      choose(explicitProduct)
+      openScanIntakeAlert(explicitProduct.barcode || explicitProduct.sku, explicitProduct)
+      return
+    }
+
+    const resolved = resolveScannedProductByName(trimmed, products)
+    if (resolved.matched) {
+      choose(resolved.matched)
+      openScanIntakeAlert(resolved.payload, resolved.matched)
+    } else if (resolved.payload) {
+      if (isRealMode) setSnapshot(undefined)
+      setCameraStatus(`Product "${trimmed}" loaded. Enter expiry date & quantity in the popup to save into inventory.`)
+      openScanIntakeAlert(resolved.payload)
+    }
+  }
+
+  function handleSelectNameSuggestion(item: ProductNameSuggestion) {
+    const matched = item.source === 'inventory'
+      ? products.find((p) => p.sku === item.sku || p.name.toLowerCase() === item.name.toLowerCase())
+      : undefined
+    processProductName(item.name, matched)
+  }
+
+  function handleIdentifyByName() {
+    processProductName(productNameInput)
   }
 
   async function toggleCamera() {
@@ -721,7 +766,10 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             <button
               type="button"
               className={scannerMode === 'camera' ? 'active' : ''}
-              onClick={() => setScannerMode('camera')}
+              onClick={() => {
+                setErrorMessage('')
+                setScannerMode('camera')
+              }}
             >
               ▣ &nbsp; Camera Scan
             </button>
@@ -730,11 +778,25 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               className={scannerMode === 'barcode' ? 'active' : ''}
               onClick={() => {
                 stopCamera()
+                setErrorMessage('')
                 setScannerMode('barcode')
                 window.setTimeout(() => barcodeInputRef.current?.focus(), 0)
               }}
             >
               ⌕ &nbsp; Enter Barcode Number
+            </button>
+            <button
+              type="button"
+              className={scannerMode === 'name' ? 'active' : ''}
+              onClick={() => {
+                stopCamera()
+                setErrorMessage('')
+                setScannerMode('name')
+                setNameSuggestOpen(true)
+                window.setTimeout(() => nameInputRef.current?.focus(), 0)
+              }}
+            >
+              ✎ &nbsp; Enter by Product Name
             </button>
           </div>
 
@@ -800,7 +862,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 <span>Camera permission required for live scanning.</span>
               </div>
             </>
-          ) : (
+          ) : scannerMode === 'barcode' ? (
             <div className="ws-manual-barcode-box">
               <div className="ws-manual-barcode-icon">⌕</div>
               <strong>Enter Barcode Number</strong>
@@ -817,6 +879,59 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                   aria-label="Enter barcode number"
                 />
                 <button type="button" className="ws-btn-primary" onClick={handleIdentify}>
+                  Identify Product
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="ws-manual-barcode-box">
+              <div className="ws-manual-barcode-icon">✎</div>
+              <strong>Enter by Product Name</strong>
+              <p>
+                Type a product name to see inventory suggestions or add a new item using the same intake popup, storage placement, and expiry monitoring flow.
+              </p>
+              <div className="ws-barcode-input-row" style={{ width: '100%', marginTop: '4px', alignItems: 'flex-start' }}>
+                <div className="ws-name-suggest-wrap">
+                  <input
+                    ref={nameInputRef}
+                    value={productNameInput}
+                    onFocus={() => setNameSuggestOpen(true)}
+                    onBlur={() => window.setTimeout(() => setNameSuggestOpen(false), 140)}
+                    onChange={(e) => {
+                      setProductNameInput(e.target.value)
+                      setNameSuggestOpen(true)
+                      if (isRealMode) setSnapshot(undefined)
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && handleIdentifyByName()}
+                    placeholder="Type product name (e.g. Keeri Samba Rice 5kg, Fresh Milk...)"
+                    aria-label="Enter by product name"
+                    style={{ width: '100%' }}
+                  />
+                  {nameSuggestOpen && nameSuggestions.length > 0 && (
+                    <div className="ws-name-suggest-menu" role="listbox" aria-label="Product name suggestions">
+                      {nameSuggestions.map((item) => (
+                        <button
+                          key={`${item.source}-${item.sku}-${item.name}`}
+                          type="button"
+                          role="option"
+                          className="ws-name-suggest-item"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            handleSelectNameSuggestion(item)
+                          }}
+                        >
+                          <span>
+                            <strong>{item.name}</strong>
+                          </span>
+                          <span className="ws-name-suggest-meta">
+                            {item.sku} · {item.source === 'inventory' ? `${item.stock ?? 0} in stock` : item.category}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button type="button" className="ws-btn-primary" onClick={handleIdentifyByName}>
                   Identify Product
                 </button>
               </div>

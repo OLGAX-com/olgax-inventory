@@ -232,7 +232,7 @@ export function classifyProductDepartmentAndZone(
   if (/(detergent|dishwash|vim|sunlight|cleaner|bleach|household|tissue|mop|disinfect)/.test(text)) {
     return { department: 'Dry department', zoneCode: 'ZONE-I', category: 'Household Products' }
   }
-  if (/(rice|sugar|flour|oil|dhal|lentil|biscuit|noodle|spice|curry|salt|dry|grocery|samba)/.test(text)) {
+  if (/(rice|sugar|flour|oil|dhal|lentil|biscuit|noodle|spice|curry|cinnamon|pepper|turmeric|chili|salt|dry|grocery|samba)/.test(text)) {
     return { department: 'Dry department', zoneCode: 'ZONE-C', category: 'Grocery & Dry Products' }
   }
 
@@ -406,5 +406,133 @@ export function resolveScannedProductMetadata(
     supplier: manufacturer || brandName,
     department: resolvedDepartment,
     zoneCode: resolvedZone,
+  }
+}
+
+export type ProductNameSuggestion = {
+  name: string
+  sku: string
+  barcode: string
+  category: string
+  zoneCode: string
+  source: 'inventory' | 'catalog'
+  stock?: number
+}
+
+function buildSyntheticBarcodeFromName(name: string): string {
+  const normalized = name.trim().toLowerCase()
+  let hash = 0
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) % 1000000000
+  }
+  const body = String(Math.abs(hash)).padStart(10, '0')
+  return `479${body}`
+}
+
+export function getProductNameCatalogSuggestions(
+  products: WarehouseProduct[],
+  query: string,
+  limit = 8
+): ProductNameSuggestion[] {
+  const needle = query.trim().toLowerCase()
+  const seenNames = new Set<string>()
+  const combined: ProductNameSuggestion[] = []
+
+  for (const p of products) {
+    const key = p.name.trim().toLowerCase()
+    if (!key || seenNames.has(key)) continue
+    seenNames.add(key)
+    combined.push({
+      name: p.name,
+      sku: p.sku,
+      barcode: p.barcode || p.sku,
+      category: p.category || classifyProductDepartmentAndZone(p.name).category,
+      zoneCode: p.zoneCode || classifyProductDepartmentAndZone(p.name).zoneCode,
+      source: 'inventory',
+      stock: p.stock,
+    })
+  }
+
+  for (const [barcode, preset] of Object.entries(KNOWN_BARCODE_PRESETS)) {
+    const name = preset.name?.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seenNames.has(key)) continue
+    seenNames.add(key)
+    const placement = classifyProductDepartmentAndZone(name, preset.category)
+    combined.push({
+      name,
+      sku: suggestSkuFromBarcode(barcode),
+      barcode,
+      category: preset.category || placement.category,
+      zoneCode: placement.zoneCode,
+      source: 'catalog',
+    })
+  }
+
+  if (!needle) return combined.slice(0, limit)
+
+  const startsWithMatches: ProductNameSuggestion[] = []
+  const partialMatches: ProductNameSuggestion[] = []
+  for (const item of combined) {
+    const lowerName = item.name.toLowerCase()
+    const lowerSku = item.sku.toLowerCase()
+    if (lowerName.startsWith(needle) || lowerSku.startsWith(needle)) {
+      startsWithMatches.push(item)
+    } else if (lowerName.includes(needle) || lowerSku.includes(needle)) {
+      partialMatches.push(item)
+    }
+  }
+
+  return [...startsWithMatches, ...partialMatches].slice(0, limit)
+}
+
+export function resolveScannedProductByName(
+  productName: string,
+  products: WarehouseProduct[]
+): { matched?: WarehouseProduct; payload: string; isExisting: boolean } {
+  const trimmed = productName.trim()
+  const lower = trimmed.toLowerCase()
+  if (!lower) {
+    return { payload: '', isExisting: false }
+  }
+
+  const exactInventory = products.find((p) => p.name.trim().toLowerCase() === lower)
+  if (exactInventory) {
+    return {
+      matched: exactInventory,
+      payload: exactInventory.barcode || exactInventory.sku,
+      isExisting: true,
+    }
+  }
+
+  const partialInventory = products.filter((p) => p.name.trim().toLowerCase().includes(lower))
+  if (partialInventory.length === 1) {
+    const single = partialInventory[0]
+    return {
+      matched: single,
+      payload: single.barcode || single.sku,
+      isExisting: true,
+    }
+  }
+
+  const presetMatch = Object.entries(KNOWN_BARCODE_PRESETS).find(
+    ([, preset]) => preset.name?.trim().toLowerCase() === lower
+  )
+  if (presetMatch) {
+    return {
+      payload: presetMatch[0],
+      isExisting: false,
+    }
+  }
+
+  const syntheticBarcode = buildSyntheticBarcodeFromName(trimmed)
+  return {
+    payload: JSON.stringify({
+      barcode: syntheticBarcode,
+      sku: suggestSkuFromBarcode(syntheticBarcode),
+      name: trimmed,
+    }),
+    isExisting: false,
   }
 }

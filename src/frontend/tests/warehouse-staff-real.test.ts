@@ -4,10 +4,12 @@ import { randomUUID } from 'node:crypto'
 import { warehouseService as api } from '../src/services/api/warehouseService.ts'
 import {
   classifyProductDepartmentAndZone,
+  getProductNameCatalogSuggestions,
   identifyProduct,
   inferCountryFromBarcode,
   parseScannedPayload,
   pickAvailableShelfForZone,
+  resolveScannedProductByName,
   resolveScannedProductMetadata,
   suggestSkuFromBarcode,
 } from '../src/modules/warehouse-staff/data/stockLookup.ts'
@@ -125,4 +127,35 @@ test('Staff barcode resolver infers brand, country, department, zone, and availa
   ], 'ZONE-D')
   assert.equal(shelfPick.locationCode, 'D-R04-S03')
   assert.equal(shelfPick.autoSelected, true)
+})
+
+test('Product name suggestions and lookup resolve existing inventory, presets, and custom items for intake popup', () => {
+  const sampleInventory = [
+    {
+      sku: 'SKU-R25',
+      barcode: '4790123456796',
+      name: 'Keeri Samba Rice 5kg',
+      category: 'Grocery & Dry Products',
+      zoneCode: 'ZONE-C',
+      stock: 42,
+    } as WarehouseProduct,
+  ]
+
+  const suggestions = getProductNameCatalogSuggestions(sampleInventory, 'Milk')
+  assert.ok(suggestions.some((item) => item.name === 'Highland Kalkiri Flavoured Milk 180ml' && item.source === 'catalog'))
+
+  const existing = resolveScannedProductByName('keeri samba', sampleInventory)
+  assert.equal(existing.isExisting, true)
+  assert.equal(existing.matched?.sku, 'SKU-R25')
+  assert.equal(existing.payload, '4790123456796')
+
+  const custom = resolveScannedProductByName('Ceylon Cinnamon Powder 250g', sampleInventory)
+  assert.equal(custom.isExisting, false)
+  const customMeta = resolveScannedProductMetadata(custom.payload)
+  assert.equal(customMeta.name, 'Ceylon Cinnamon Powder 250g')
+  assert.equal(customMeta.netWeight, '250g')
+  assert.equal(customMeta.countryOfRegistration, 'Sri Lanka')
+  assert.equal(customMeta.zoneCode, 'ZONE-C')
+  assert.ok(customMeta.barcode.startsWith('479'))
+  assert.ok(customMeta.sku.startsWith('SKU-'))
 })
