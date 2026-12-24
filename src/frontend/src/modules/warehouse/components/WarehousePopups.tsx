@@ -62,8 +62,9 @@ export function AllZonesModal({
             const totalShelves = zone.totalShelves ?? zoneShelves.length
             const occupiedShelves = zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
             const availableShelves = zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
+            const zoneKey = zone.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')
             return (
-            <div key={zone.id} className="wm-zone-card">
+            <div key={zone.id} className={`wm-zone-card wm-zone-tint--${zoneKey}`}>
               <div className="wm-zone-card-head">
                 <div>
                   <strong>{zone.emoji ? `${zone.emoji} ` : ''}{zone.name}</strong>

@@ -151,6 +151,12 @@ public sealed class UpdateWarehouseStockRequest
     [MaxLength(200)]
     public string? Reason { get; set; }
 
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
+
+    [MaxLength(120)]
+    public string? Category { get; set; }
+
     [Range(1, int.MaxValue)]
     public int? Version { get; set; }
 }

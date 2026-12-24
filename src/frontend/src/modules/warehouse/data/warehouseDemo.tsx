@@ -11,6 +11,10 @@ import {
   type WarehouseReportsApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
+import {
+  loadDemoScannedInventorySync,
+  type DemoScannedProductSyncRecord,
+} from './expiryRulesAndSpecs'
 
 export type WarehousePage =
   | 'home'
@@ -41,6 +45,14 @@ export type WarehouseProduct = {
   expiry: string
   unitPrice: string
   status: 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Quarantined'
+  barcode?: string
+  brandName?: string
+  manufacturer?: string
+  netWeight?: string
+  variant?: string
+  countryOfRegistration?: string
+  department?: string
+  unitPriceLkr?: number
 }
 
 export type BranchRequest = {
@@ -905,6 +917,19 @@ const initialPickingTasks: PickingTask[] = [
 
 const initialAdjustments: StockAdjustment[] = [
   {
+    id: 'ADJ-WH-082',
+    sku: 'SKU-APP',
+    product: 'Crisp Royal Gala Apples (Box 5kg)',
+    location: 'Inbound Receiving Bay · Zone A',
+    recordedQty: 50,
+    countedQty: 42,
+    variance: -8,
+    reason: 'Missing items',
+    date: 'Today · 10:15 AM',
+    reportedBy: 'Kapila Gamage',
+    status: 'Pending Review',
+  },
+  {
     id: 'ADJ-WH-081',
     sku: 'SKU-M01',
     product: 'Rich Life Fresh Milk 1L',
@@ -1715,6 +1740,48 @@ const initialShelfRows: WarehouseShelfRow[] = [
   { id: 'J-R03-S01', locationCode: 'J-R03-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '03', shelf: '01', bin: 'Bin J03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Chaminda Perera' },
 ]
 
+function mergeSyncedDemoProducts(
+  baseList: WarehouseProduct[],
+  syncedRecords: DemoScannedProductSyncRecord[]
+): WarehouseProduct[] {
+  if (!syncedRecords.length) return baseList
+  const next = [...baseList]
+  for (const rec of syncedRecords) {
+    const skuUpper = rec.sku.trim().toUpperCase()
+    const computedStatus: WarehouseProduct['status'] =
+      rec.stockQty <= 0 ? 'Out of Stock' : rec.stockQty <= rec.reorderLevel ? 'Low Stock' : 'In Stock'
+    const mapped: WarehouseProduct = {
+      sku: skuUpper,
+      name: rec.name,
+      category: rec.category,
+      zone: rec.zoneName,
+      rack: rec.rack,
+      bin: rec.bin,
+      stock: rec.stockQty,
+      reorder: rec.reorderLevel,
+      batch: rec.batchNumber,
+      expiry: rec.expiryDate,
+      unitPrice: `LKR ${rec.unitPriceLkr.toLocaleString()}`,
+      status: computedStatus,
+      barcode: rec.barcode,
+      brandName: rec.brandName,
+      manufacturer: rec.manufacturer,
+      netWeight: rec.netWeight,
+      variant: rec.variant,
+      countryOfRegistration: rec.countryOfRegistration,
+      department: rec.department,
+      unitPriceLkr: rec.unitPriceLkr,
+    }
+    const existingIdx = next.findIndex((p) => p.sku.toUpperCase() === skuUpper)
+    if (existingIdx >= 0) {
+      next[existingIdx] = { ...next[existingIdx], ...mapped }
+    } else {
+      next.unshift(mapped)
+    }
+  }
+  return next
+}
+
 export function WarehouseProvider({
   username = 'demo.pasindu',
   children,
@@ -1727,7 +1794,7 @@ export function WarehouseProvider({
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
   const [profile, setProfile] = useState<WarehouseManagerProfile>(() => loadStorage(prefix + 'profile', initialProfile))
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
-    loadStorage(prefix + 'products', initialProducts)
+    mergeSyncedDemoProducts(loadStorage(prefix + 'products', initialProducts), loadDemoScannedInventorySync())
   )
   const [requests, setRequests] = useState<BranchRequest[]>(() =>
     loadStorage(prefix + 'requests', initialRequests)
@@ -2051,6 +2118,22 @@ export function WarehouseProvider({
       updatedBy: 'Sahiru Sheyan',
     },
   ])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const syncScanned = () => {
+      const synced = loadDemoScannedInventorySync()
+      if (synced.length > 0) {
+        setProducts((prev) => mergeSyncedDemoProducts(prev, synced))
+      }
+    }
+    window.addEventListener('focus', syncScanned)
+    window.addEventListener('storage', syncScanned)
+    return () => {
+      window.removeEventListener('focus', syncScanned)
+      window.removeEventListener('storage', syncScanned)
+    }
+  }, [])
 
   useEffect(() => {
     try {

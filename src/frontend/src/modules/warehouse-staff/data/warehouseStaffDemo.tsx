@@ -901,7 +901,7 @@ export type WarehouseStaffStore = {
   refreshStaffWarehouse: () => Promise<void>
   markNotificationsAllRead: () => void | Promise<boolean>
   dismissNotification: (id: string) => void | Promise<boolean>
-  updateStock: (sku: string, newQty: number, destBin?: string, version?: number) => Promise<boolean | void> | void
+  updateStock: (sku: string, newQty: number, destBin?: string, version?: number, expiryDate?: string, category?: string) => Promise<boolean | void> | void
   addScannedProduct: (input: CreateScannedStockItemInput) => Promise<WarehouseProduct | null>
   toggleTask: (id: string) => void | Promise<boolean>
   acknowledgeInstruction: (id: string) => void | Promise<boolean>
@@ -1244,7 +1244,7 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
         ])
         return created
       },
-      async updateStock(sku: string, newQty: number, destBin?: string) {
+      async updateStock(sku: string, newQty: number, destBin?: string, _version?: number, expiryDate?: string, category?: string) {
         setProducts((prev) =>
           prev.map((p) => {
             if (p.sku === sku) {
@@ -1252,6 +1252,8 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
                 ...p,
                 stock: newQty,
                 bin: destBin || p.bin,
+                expiry: expiryDate || p.expiry,
+                category: category || p.category,
                 status: 'Stored',
               }
             }

@@ -454,6 +454,8 @@ export type UpdateWarehouseStockInput = {
   staffStorageStatus?: 'Stored' | 'Needs Relocation' | 'Awaiting Putaway' | 'Quarantined'
   isQuarantined?: boolean
   reason?: string
+  expiryDate?: string
+  category?: string
   version?: number
 }
 

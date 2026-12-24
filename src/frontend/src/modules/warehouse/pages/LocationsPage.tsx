@@ -372,7 +372,7 @@ export function LocationsPage() {
               <button
                 key={z.code}
                 type="button"
-                className="wm-zone-mini-card"
+                className={`wm-zone-mini-card wm-zone-tint--${z.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                 onClick={() => setZoneFilter(z.code)}
               >
                 <span className="wm-zone-mini-title">{z.icon} {z.label}</span>

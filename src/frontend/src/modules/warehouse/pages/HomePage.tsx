@@ -1,41 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
-import type { WarehouseReportsApi } from '../../../services/api/warehouseService'
-
-const movementDataByPeriod: Record<
-  '10d' | '7d' | '30d',
-  { day: string; received: number; issued: number }[]
-> = {
-  '10d': [
-    { day: 'OCT 13', received: 1050, issued: 1720 },
-    { day: 'OCT 14', received: 1510, issued: 1980 },
-    { day: 'OCT 15', received: 1290, issued: 1020 },
-    { day: 'OCT 16', received: 1980, issued: 1650 },
-    { day: 'OCT 17', received: 1700, issued: 1790 },
-    { day: 'OCT 18', received: 2260, issued: 1960 },
-    { day: 'OCT 19', received: 2060, issued: 1390 },
-    { day: 'OCT 20', received: 2640, issued: 2210 },
-    { day: 'OCT 21', received: 2380, issued: 1750 },
-    { day: 'OCT 22', received: 2500, issued: 2010 },
-  ],
-  '7d': [
-    { day: 'OCT 16', received: 1980, issued: 1650 },
-    { day: 'OCT 17', received: 1700, issued: 1790 },
-    { day: 'OCT 18', received: 2260, issued: 1960 },
-    { day: 'OCT 19', received: 2060, issued: 1390 },
-    { day: 'OCT 20', received: 2640, issued: 2210 },
-    { day: 'OCT 21', received: 2380, issued: 1750 },
-    { day: 'OCT 22', received: 2500, issued: 2010 },
-  ],
-  '30d': [
-    { day: 'WK 1', received: 2150, issued: 1840 },
-    { day: 'WK 2', received: 2480, issued: 2090 },
-    { day: 'WK 3', received: 2310, issued: 1950 },
-    { day: 'WK 4', received: 2790, issued: 2360 },
-  ],
-}
+import {
+  aggregateRequestBasedStockMovement,
+  formatIsoDay,
+  type MovementPeriodKey,
+} from '../data/stockMovementAggregator'
 
 export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
   const {
@@ -44,50 +15,31 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
     adjustments,
     exceptions,
     logs,
-    replenishments,
-    inboundPurchaseOrders,
+    replenishments = [],
+    goodsReceipts = [],
+    inboundPurchaseOrders = [],
+    regularPurchases = [],
     zones,
     isRealMode,
     realSummary,
-    fetchReports,
   } = useWarehouse()
-  const [period, setPeriod] = useState<'10d' | '7d' | '30d'>('10d')
+  const [period, setPeriod] = useState<MovementPeriodKey>('10d')
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 13)
+    return formatIsoDay(d)
+  })
+  const [customEndDate, setCustomEndDate] = useState<string>(() => formatIsoDay(new Date()))
   const [selectedDepartment, setSelectedDepartment] = useState<string>('All')
-  const [reportError, setReportError] = useState('')
-  const [retry, setRetry] = useState(0)
-  const [loadedPeriod, setLoadedPeriod] = useState('')
-  const [realReport, setRealReport] = useState<WarehouseReportsApi | null>(null)
   const [hoveredBar, setHoveredBar] = useState<{
     day: string
     received: number
     issued: number
   } | null>(null)
 
-  useEffect(() => {
-    if (!isRealMode) return
-    let active = true
-    const periodParam = period === '7d' ? 'Last 7 days' : period === '30d' ? 'Last 30 days' : 'Last 10 days'
-    void fetchReports({ period: periodParam })
-      .then((data) => {
-        if (active && data) { setRealReport(data); setLoadedPeriod(period); setReportError('') }
-      })
-      .catch(reason => {
-        if (active) setReportError(reason instanceof Error ? reason.message : 'Could not load stock movement.')
-      })
-    return () => {
-      active = false
-    }
-  }, [isRealMode, period, fetchReports, retry])
-
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending').length
   const lowStockCount = products.filter((p) => p.status === 'Low Stock').length
   const outOfStockCount = products.filter((p) => p.stock === 0).length
-  const bars = isRealMode && realReport && loadedPeriod === period && !reportError
-    ? realReport.movementSeries.map((m) => ({ day: m.day.toUpperCase(), received: m.received, issued: m.dispatched }))
-    : isRealMode ? [] : movementDataByPeriod[period]
-  const chartScaleMax = isRealMode && realReport
-    ? Math.max(300, ...bars.flatMap((b) => [b.received, b.issued]))
-    : 3000
 
   const realAlerts = useMemo(() => {
     if (!isRealMode) return []
@@ -147,6 +99,45 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         p.category.toLowerCase().includes(selectedZone.category.toLowerCase())
     )
   }, [products, selectedZone])
+
+  const movementSummary = useMemo(() => {
+    const scopedSkus = selectedZone
+      ? new Set(deptFilteredProducts.map((p) => p.sku))
+      : null
+    const scopedProductNames = selectedZone
+      ? new Set(deptFilteredProducts.map((p) => p.name.toLowerCase()))
+      : null
+
+    return aggregateRequestBasedStockMovement({
+      period,
+      customStartDate,
+      customEndDate,
+      requests,
+      goodsReceipts,
+      inboundPurchaseOrders,
+      regularPurchases,
+      replenishments,
+      scopedSkus,
+      scopedProductNames,
+      isRealMode,
+    })
+  }, [
+    selectedZone,
+    deptFilteredProducts,
+    period,
+    customStartDate,
+    customEndDate,
+    requests,
+    goodsReceipts,
+    inboundPurchaseOrders,
+    regularPurchases,
+    replenishments,
+    isRealMode,
+  ])
+
+  const bars = movementSummary.bars
+  const rawMaxBar = Math.max(0, ...bars.flatMap((b) => [b.received, b.issued]))
+  const chartScaleMax = Math.max(150, Math.ceil(rawMaxBar / 50) * 50)
 
   const totalSkusDisplay = selectedZone
     ? deptFilteredProducts.length
@@ -389,30 +380,60 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         </button>
       </div>
 
-      {isRealMode && !bars.length && (reportError
-        ? <div role="alert" className="wm-notice-strip">{reportError}
-            <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button>
-          </div>
-        : <p role="status">{loadedPeriod === period ? 'No movements recorded.' : 'Loading stock movements…'}</p>)}
       {/* 3. Warehouse Stock Movement & Alerts (Figma 572:2528 + 572:2509) */}
       <div className="wm-home-main-grid">
         <section className="wm-card" aria-label="Warehouse Stock Movement">
           <div className="wm-card-head">
-            <h3>Warehouse Stock Movement</h3>
+            <div>
+              <h3>Warehouse Stock Movement</h3>
+              <p style={{ marginTop: '4px', fontSize: '12px' }}>
+                Received from <strong>Received Inventory &amp; Inbound POs</strong> ({movementSummary.totalReceived.toLocaleString()} units) · Issued from <strong>Branch Incoming Requests</strong> ({movementSummary.totalIssued.toLocaleString()} units)
+              </p>
+            </div>
             <div className="wm-chart-controls">
               <div className="wm-period-select-wrap">
                 <WarehouseIcon name="calendar" size={20} className="wm-td-muted" />
                 <select
                   className="wm-period-select"
                   value={period}
-                  onChange={(e) => setPeriod(e.target.value as '10d' | '7d' | '30d')}
+                  onChange={(e) => setPeriod(e.target.value as MovementPeriodKey)}
                   aria-label="Select movement timeframe"
                 >
-                  <option value="10d">Last 10 Days</option>
                   <option value="7d">Last 7 Days</option>
+                  <option value="10d">Last 10 Days</option>
+                  <option value="14d">Last 14 Days</option>
                   <option value="30d">Last 30 Days</option>
+                  <option value="6m">Last 6 Months</option>
+                  <option value="1y">Last Year</option>
+                  <option value="custom">Custom</option>
                 </select>
               </div>
+              {period === 'custom' && (
+                <div className="wm-custom-date-row">
+                  <label>
+                    <span>From</span>
+                    <input
+                      type="date"
+                      className="wm-input"
+                      value={customStartDate}
+                      max={customEndDate || undefined}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      aria-label="Movement start date"
+                    />
+                  </label>
+                  <label>
+                    <span>To</span>
+                    <input
+                      type="date"
+                      className="wm-input"
+                      value={customEndDate}
+                      min={customStartDate || undefined}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      aria-label="Movement end date"
+                    />
+                  </label>
+                </div>
+              )}
               <div className="wm-chart-legend-stack">
                 <div className="wm-legend-dot-row">
                   <span className="wm-legend-dot wm-legend-dot--received" />
@@ -430,8 +451,8 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             {hoveredBar && (
               <div className="wm-chart-tooltip">
                 <strong>{hoveredBar.day}</strong>
-                <span>Received: {hoveredBar.received.toLocaleString()} units</span>
-                <span>Issued: {hoveredBar.issued.toLocaleString()} units</span>
+                <span>Received (Inbound PO / GRN): {hoveredBar.received.toLocaleString()} units</span>
+                <span>Issued (Branch Requests): {hoveredBar.issued.toLocaleString()} units</span>
               </div>
             )}
 
@@ -448,28 +469,47 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
               <div className="wm-y-gridline" />
             </div>
 
-            <div className="wm-bars-row">
-              {bars.map((item) => (
-                <div
-                  key={item.day}
-                  className="wm-bar-col"
-                  onMouseEnter={() => setHoveredBar(item)}
-                  onMouseLeave={() => setHoveredBar(null)}
-                >
-                  <div className="wm-bar-pair">
-                    <div
-                      className="wm-bar-seg wm-bar-seg--received"
-                      style={{ height: `${Math.max(item.received > 0 ? 6 : 0, Math.min(198, Math.round((item.received / chartScaleMax) * 198)))}px` }}
-                    />
-                    <div
-                      className="wm-bar-seg wm-bar-seg--issued"
-                      style={{ height: `${Math.max(item.issued > 0 ? 6 : 0, Math.min(198, Math.round((item.issued / chartScaleMax) * 198)))}px` }}
-                    />
+            <div className="wm-bars-scroll">
+              <div
+                className="wm-bars-row"
+                style={bars.length > 14 ? { minWidth: `${bars.length * 42}px` } : undefined}
+              >
+                {bars.map((item) => (
+                  <div
+                    key={item.key}
+                    className="wm-bar-col"
+                    onMouseEnter={() => setHoveredBar(item)}
+                    onMouseLeave={() => setHoveredBar(null)}
+                  >
+                    <div className="wm-bar-pair">
+                      <div
+                        className="wm-bar-seg wm-bar-seg--received"
+                        style={{ height: `${Math.max(item.received > 0 ? 6 : 0, Math.min(198, Math.round((item.received / chartScaleMax) * 198)))}px` }}
+                      />
+                      <div
+                        className="wm-bar-seg wm-bar-seg--issued"
+                        style={{ height: `${Math.max(item.issued > 0 ? 6 : 0, Math.min(198, Math.round((item.issued / chartScaleMax) * 198)))}px` }}
+                      />
+                    </div>
+                    <span className="wm-bar-day-label">{item.day}</span>
                   </div>
-                  <span className="wm-bar-day-label">{item.day}</span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
+          </div>
+
+          <div className="wm-chart-source-footer">
+            <span className="wm-td-muted">
+              Showing <strong>{movementSummary.rangeLabel}</strong> · linked directly with Request Page records.
+            </span>
+            <button
+              type="button"
+              className="wm-link-btn"
+              style={{ fontSize: '12px' }}
+              onClick={() => onNavigate('requests')}
+            >
+              View Request Page Details →
+            </button>
           </div>
         </section>
 

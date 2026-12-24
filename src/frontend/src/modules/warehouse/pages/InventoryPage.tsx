@@ -4,6 +4,11 @@ import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
 import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
+import {
+  evaluateProductExpiryMonitoring,
+  loadNearExpiryRules,
+  resolveInventoryProductSpecs,
+} from '../data/expiryRulesAndSpecs'
 
 export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
   const { products, isRealMode, realSummary, refreshWarehouse, syncLoading, syncError } = useWarehouse()
@@ -32,6 +37,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
       const matchSearch =
         search === '' ||
         p.sku.toLowerCase().includes(search.toLowerCase()) ||
+        (p.barcode || '').toLowerCase().includes(search.toLowerCase()) ||
         p.name.toLowerCase().includes(search.toLowerCase()) ||
         p.zone.toLowerCase().includes(search.toLowerCase()) ||
         p.batch.toLowerCase().includes(search.toLowerCase())
@@ -331,8 +337,10 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                 setPageIdx(1)
               }}
             >
+              <option value={4}>4</option>
               <option value={8}>8</option>
               <option value={12}>12</option>
+              <option value={20}>20</option>
             </select>
             <button
               type="button"
@@ -432,7 +440,10 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
       </section>
 
       {/* Product Details Slide-Over Drawer (Figma 685:10760) */}
-      {selectedProduct && (
+      {selectedProduct && (() => {
+        const specs = resolveInventoryProductSpecs(selectedProduct)
+        const expiryEval = evaluateProductExpiryMonitoring(selectedProduct, loadNearExpiryRules())
+        return (
         <div
           className="wm-drawer-scrim"
           role="presentation"
@@ -472,6 +483,38 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   </span>
                 </div>
                 <div className="wm-callout-row">
+                  <span>Product Name</span>
+                  <strong>{selectedProduct.name}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>SKU / Barcode</span>
+                  <strong>{selectedProduct.sku} · {specs.barcode}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Brand Name</span>
+                  <strong>{specs.brandName}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Manufacturer</span>
+                  <strong>{specs.manufacturer}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Net Weight</span>
+                  <strong>{specs.netWeight}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Product Variant (රසය / වර්ගය)</span>
+                  <strong>{specs.variant}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Country of Registration</span>
+                  <strong>{specs.countryOfRegistration}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Assigned Department</span>
+                  <strong>{specs.department}</strong>
+                </div>
+                <div className="wm-callout-row">
                   <span>Available Stock</span>
                   <strong>{selectedProduct.stock} units</strong>
                 </div>
@@ -493,9 +536,21 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   <span>Expiry Date</span>
                   <strong>{selectedProduct.expiry}</strong>
                 </div>
+                {expiryEval.alertStartDate !== 'N/A' && (
+                  <div className="wm-callout-row">
+                    <span>Near-Expiry Window</span>
+                    <strong>
+                      {expiryEval.alertStartDate} → {expiryEval.expiryDate} ({expiryEval.thresholdLabel})
+                    </strong>
+                  </div>
+                )}
                 <div className="wm-callout-row">
-                  <span>Unit Valuation</span>
-                  <strong>{selectedProduct.unitPrice}</strong>
+                  <span>Price per Unit</span>
+                  <strong>{specs.pricePerUnitFormatted}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Unit Valuation (Total Stock Value)</span>
+                  <strong>{specs.totalValuationFormatted}</strong>
                 </div>
               </div>
 
@@ -514,7 +569,8 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             </div>
           </aside>
         </div>
-      )}
+        )
+      })()}
 
       {adjustModalProduct && (
         <NewAdjustmentModal

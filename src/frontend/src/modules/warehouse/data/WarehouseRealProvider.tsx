@@ -8,6 +8,7 @@ import {
   WarehouseContext, type WarehouseStore, type WarehousePage, type WarehouseAuditLog,
   type WarehouseProduct, type StorageZone, type WarehouseShelfRow, type WarehouseException,
 } from './warehouseStore'
+import { getSavedProductSpecs } from './expiryRulesAndSpecs'
 
 function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
   return overview.zones.map((z) => ({
@@ -31,20 +32,31 @@ function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
 }
 
 function mapOverviewToProducts(overview: WarehouseOverviewApi): WarehouseProduct[] {
-  return overview.inventory.map((i) => ({
-    sku: i.sku,
-    name: i.name,
-    category: i.category,
-    zone: i.zoneName,
-    rack: i.rack,
-    bin: i.bin,
-    stock: i.stockQty,
-    reorder: i.reorderLevel,
-    batch: i.batchNumber,
-    expiry: i.expiryDate,
-    unitPrice: i.unitPriceFormatted,
-    status: i.managerStatus,
-  }))
+  return overview.inventory.map((i) => {
+    const saved = getSavedProductSpecs(i.sku, i.barcode)
+    return {
+      sku: i.sku,
+      name: i.name,
+      category: i.category,
+      zone: i.zoneName,
+      rack: i.rack,
+      bin: i.bin,
+      stock: i.stockQty,
+      reorder: i.reorderLevel,
+      batch: i.batchNumber,
+      expiry: i.expiryDate,
+      unitPrice: i.unitPriceFormatted,
+      status: i.managerStatus,
+      barcode: i.barcode,
+      manufacturer: i.supplier,
+      unitPriceLkr: i.unitPriceLkr,
+      brandName: saved?.brandName,
+      netWeight: saved?.netWeight,
+      variant: saved?.variant,
+      countryOfRegistration: saved?.countryOfRegistration,
+      department: saved?.department,
+    }
+  })
 }
 
 function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow[] {
@@ -138,10 +150,17 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     const timer = window.setInterval(() => {
       if (!document.hidden && !busy.current && !activeRead.current) void reload()
     }, 15000)
+    const onWake = () => {
+      if (!document.hidden && !busy.current && !activeRead.current) void reload()
+    }
+    window.addEventListener('focus', onWake)
+    document.addEventListener('visibilitychange', onWake)
     return () => {
       mounted.current = false
       window.clearTimeout(initial)
       window.clearInterval(timer)
+      window.removeEventListener('focus', onWake)
+      document.removeEventListener('visibilitychange', onWake)
       activeRead.current?.abort()
     }
   }, [reload])

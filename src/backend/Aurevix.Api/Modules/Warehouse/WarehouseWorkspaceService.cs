@@ -410,6 +410,17 @@ public sealed class WarehouseWorkspaceService(
             item.StaffStorageStatus = "Stored";
         }
 
+        if (!string.IsNullOrWhiteSpace(request.ExpiryDate))
+        {
+            if (!DateOnly.TryParse(request.ExpiryDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedExpiry))
+                throw new WarehouseValidationException(nameof(request.ExpiryDate), "Enter a valid expiry date (YYYY-MM-DD).");
+            item.ExpiryDate = parsedExpiry;
+        }
+        if (!string.IsNullOrWhiteSpace(request.Category))
+        {
+            item.Category = request.Category.Trim();
+        }
+
         item.StockQty = request.StockQty;
         item.UpdatedAtUtc = DateTimeOffset.UtcNow;
         item.Version++;

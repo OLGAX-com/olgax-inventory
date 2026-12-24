@@ -2,7 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { warehouseService as api } from '../src/services/api/warehouseService.ts'
-import { identifyProduct, parseScannedPayload, suggestSkuFromBarcode } from '../src/modules/warehouse-staff/data/stockLookup.ts'
+import {
+  classifyProductDepartmentAndZone,
+  identifyProduct,
+  inferCountryFromBarcode,
+  parseScannedPayload,
+  pickAvailableShelfForZone,
+  resolveScannedProductMetadata,
+  suggestSkuFromBarcode,
+} from '../src/modules/warehouse-staff/data/stockLookup.ts'
 import type { WarehouseProduct } from '../src/modules/warehouse-staff/data/warehouseStaffStore.ts'
 
 test('Staff scanning rejects unknown, partial and ambiguous identifiers without selecting the first row', () => {
@@ -93,4 +101,28 @@ test('Staff scanner parses plain barcodes and QR JSON payloads and submits new i
     stockQty: 24,
   })
   assert.equal(created.sku, 'SKU-456999')
+})
+
+test('Staff barcode resolver infers brand, country, department, zone, and available bin automatically', () => {
+  const meta = resolveScannedProductMetadata('{"barcode":"4790999111222","name":"Highland Kalkiri Flavoured Milk 180ml","unitPriceLkr":190}')
+  assert.equal(meta.brandName, 'Highland')
+  assert.equal(meta.manufacturer, 'Milco (Pvt) Ltd')
+  assert.equal(meta.countryOfRegistration, 'Sri Lanka')
+  assert.equal(meta.netWeight, '180ml')
+  assert.equal(meta.department, 'Vegetable & Fresh Foods')
+  assert.equal(meta.zoneCode, 'ZONE-D')
+
+  assert.equal(inferCountryFromBarcode('8901234567890'), 'India')
+  assert.deepEqual(classifyProductDepartmentAndZone('Ocean Fresh Sailfish Frozen 500g'), {
+    department: 'Meat & Seafood',
+    zoneCode: 'ZONE-E',
+    category: 'Frozen Products',
+  })
+
+  const shelfPick = pickAvailableShelfForZone([
+    { locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', bin: 'Bin D01', status: 'Occupied' },
+    { locationCode: 'D-R04-S03', zoneCode: 'ZONE-D', bin: 'Bin D03', status: 'Available' },
+  ], 'ZONE-D')
+  assert.equal(shelfPick.locationCode, 'D-R04-S03')
+  assert.equal(shelfPick.autoSelected, true)
 })
