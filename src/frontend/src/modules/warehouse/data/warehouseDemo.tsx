@@ -81,6 +81,8 @@ export type PickingTask = {
     | 'Packed'
     | 'Discrepancy'
     | 'Ready for Dispatch'
+    | 'On Hold'
+    | 'Rejected'
     | 'Completed'
   progress: number
   fefoCompliant: boolean
@@ -688,6 +690,21 @@ const initialRequests: BranchRequest[] = [
     remarks: 'Scheduled Tuesday delivery transfer.',
   },
   {
+    id: 'BREQ-1050',
+    branchName: 'Panadura Branch',
+    branchCode: 'BR_007',
+    requestedDate: 'Yesterday · 15:00 PM',
+    items: [
+      { sku: 'SKU-YGT', name: 'Kotmale Set Yoghurt 80ml (8-pack)', qty: 30 },
+      { sku: 'SKU-EGG', name: 'Fresh Farm Brown Eggs (10-pack)', qty: 20 },
+    ],
+    totalUnits: 50,
+    priority: 'Standard',
+    status: 'Approved',
+    destinationBay: 'Reefer Bay 02',
+    remarks: 'Approved for afternoon cold-chain dispatch.',
+  },
+  {
     id: 'BREQ-1046',
     branchName: 'Galle Fort Branch',
     branchCode: 'BR_003',
@@ -817,6 +834,50 @@ const initialPickingTasks: PickingTask[] = [
     status: 'Pending',
     progress: 0,
     fefoCompliant: true,
+  },
+  {
+    id: 'PKL-1050-01',
+    requestId: 'BREQ-1050',
+    branchName: 'Panadura Branch',
+    branchCode: 'BR_007',
+    department: 'Zone D · Dairy & Chilled Products',
+    assignedStaff: 'Kapila Gamage',
+    productName: 'Kotmale Set Yoghurt 80ml (8-pack)',
+    sku: 'SKU-YGT',
+    barcode: '890103088121',
+    batchNumber: 'BATCH-2026-12-YG',
+    expiryDate: '2027-01-15',
+    storageLocation: 'Zone D · Dairy & Chilled Products',
+    rackShelf: 'Rack D02 · Bin D03',
+    approvedQty: 30,
+    pickedQty: 30,
+    remainingQty: 0,
+    status: 'Ready for Dispatch',
+    progress: 100,
+    fefoCompliant: true,
+    packingSlipId: 'PSL-1050-A',
+  },
+  {
+    id: 'PKL-1046-02',
+    requestId: 'BREQ-1046',
+    branchName: 'Galle Fort Branch',
+    branchCode: 'BR_003',
+    department: 'Zone E · Frozen Products',
+    assignedStaff: 'Sunil Fernando',
+    productName: 'Ocean Fresh Sailfish Slices 500g',
+    sku: 'SKU-FSH',
+    barcode: '890103099450',
+    batchNumber: 'BATCH-2026-11-FS',
+    expiryDate: '2027-06-15',
+    storageLocation: 'Zone E · Frozen Products',
+    rackShelf: 'Rack E01 · Bin E02',
+    approvedQty: 20,
+    pickedQty: 20,
+    remainingQty: 0,
+    status: 'Completed',
+    progress: 100,
+    fefoCompliant: true,
+    packingSlipId: 'PSL-1046-B',
   },
   {
     id: 'PKL-1046-01',
@@ -1562,6 +1623,8 @@ export type WarehouseStore = {
   startPackingTask: (taskId: string) => CommandResult
   completePackingTask: (taskId: string) => CommandResult
   markReadyForDispatch: (taskId: string) => CommandResult
+  holdDispatchTask?: (taskId: string, reason?: string) => CommandResult
+  rejectDispatchTask?: (taskId: string, reason?: string) => CommandResult
   completeFulfillmentTask: (taskId: string) => CommandResult
   fetchReports: (params: { period?: string; reportType?: string; category?: string }) => Promise<WarehouseReportsApi | null>
   createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
@@ -2280,9 +2343,40 @@ export function WarehouseProvider({
       markReadyForDispatch(taskId) {
         setPickingTasks((prev) =>
           prev.map((t) =>
-            t.id === taskId ? { ...t, status: 'Ready for Dispatch' } : t
+            t.id === taskId ? { ...t, status: 'Ready for Dispatch', discrepancyNote: undefined } : t
           )
         )
+      },
+
+      holdDispatchTask(taskId, reason) {
+        setPickingTasks((prev) =>
+          prev.map((t) => {
+            if (t.id !== taskId) return t
+            if (t.status === 'On Hold') {
+              return { ...t, status: 'Ready for Dispatch', discrepancyNote: undefined }
+            }
+            return {
+              ...t,
+              status: 'On Hold',
+              discrepancyNote: reason?.trim() || 'Placed on hold by Warehouse Manager.',
+            }
+          })
+        )
+      },
+
+      rejectDispatchTask(taskId, reason) {
+        const cleanReason = reason?.trim() || 'Dispatch rejected by Warehouse Manager.'
+        const target = pickingTasks.find((t) => t.id === taskId)
+        setPickingTasks((prev) =>
+          prev.map((t) =>
+            t.id === taskId ? { ...t, status: 'Rejected', discrepancyNote: cleanReason } : t
+          )
+        )
+        if (target) {
+          setRequests((prev) =>
+            prev.map((r) => (r.id === target.requestId ? { ...r, status: 'Rejected', remarks: cleanReason } : r))
+          )
+        }
       },
 
       completeFulfillmentTask(taskId) {

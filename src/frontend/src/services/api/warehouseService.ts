@@ -121,7 +121,7 @@ export type PickingTaskApi = {
   approvedQty: number
   pickedQty: number
   remainingQty: number
-  status: 'Pending' | 'In Progress' | 'Picked' | 'Packing' | 'Packed' | 'Discrepancy' | 'Ready for Dispatch' | 'Completed'
+  status: 'Pending' | 'In Progress' | 'Picked' | 'Packing' | 'Packed' | 'Discrepancy' | 'Ready for Dispatch' | 'On Hold' | 'Rejected' | 'Completed'
   progress: number
   fefoCompliant: boolean
   packingSlipId?: string
@@ -639,8 +639,30 @@ export const warehouseService = {
     return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete-packing`, accessToken, { method: 'POST' })
   },
 
+  reopenPickingPacking(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/reopen-packing`, accessToken, { method: 'POST' })
+  },
+
+  submitPickingToDispatch(accessToken: string, taskCode: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/submit-dispatch`, accessToken, { method: 'POST' })
+  },
+
   markReadyForDispatch(accessToken: string, taskCode: string): Promise<void> {
     return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/ready-dispatch`, accessToken, { method: 'POST' })
+  },
+
+  holdDispatchTask(accessToken: string, taskCode: string, reason?: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/hold-dispatch`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason ?? '' }),
+    })
+  },
+
+  rejectDispatchTask(accessToken: string, taskCode: string, reason?: string): Promise<void> {
+    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/reject-dispatch`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason ?? '' }),
+    })
   },
 
   completeFulfillmentTask(accessToken: string, taskCode: string): Promise<void> {

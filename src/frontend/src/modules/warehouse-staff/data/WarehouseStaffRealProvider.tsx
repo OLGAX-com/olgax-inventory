@@ -202,6 +202,8 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
         discrepancy: (code, note) => command(() => api.reportPickingDiscrepancy(token, code, note)),
         startPacking: code => command(() => api.startPackingTask(token, code)),
         completePacking: code => command(() => api.completePackingTask(token, code)),
+        reopenPacking: code => command(() => api.reopenPickingPacking(token, code)),
+        submitDispatch: code => command(() => api.submitPickingToDispatch(token, code)),
         adjust: input => command(() => api.createAdjustment(token, input)),
         receive: input => command(() => api.receiveInboundGoods(token, input)),
       },

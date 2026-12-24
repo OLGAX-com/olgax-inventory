@@ -9,6 +9,7 @@ import { ZoneFilterModal } from './WarehouseStaffPopups'
 const navigationMenu: readonly PortalNavigationItem<WarehouseStaffPage>[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'scan', label: 'Scan Product', icon: 'scan' },
+  { id: 'requests', label: 'Branch Requests', icon: 'requests' },
   { id: 'sop', label: 'SOP Audits', icon: 'requests' },
   { id: 'kpi', label: 'KPI', icon: 'reports' },
   { id: 'locations', label: 'Locations', icon: 'inventory' },

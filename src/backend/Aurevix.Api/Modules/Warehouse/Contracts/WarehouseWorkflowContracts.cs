@@ -476,6 +476,12 @@ public sealed class CreateStaffTaskInput
     public string? ReferenceCode { get; set; }
 }
 
+public sealed class DispatchDecisionInput
+{
+    [MaxLength(500)]
+    public string? Reason { get; set; }
+}
+
 public sealed class CreateRelocationTaskInput
 {
     [Required, MaxLength(64)]

@@ -120,7 +120,7 @@ test('Warehouse Staff uses the common shell and keeps its role-specific routes i
     assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1)
     const nav = html.match(/<nav[^>]*aria-label="Warehouse Staff navigation"[\s\S]*?<\/nav>/)?.[0] ?? ''
     const labels = [...nav.matchAll(/class="portal-nav-label">(.*?)<\/span>/g)].map(match => match[1])
-    assert.deepEqual(labels, ['Home', 'Scan Product', 'SOP Audits', 'KPI', 'Locations', 'Exceptions', 'Profile', 'Settings', 'Chat'])
+    assert.deepEqual(labels, ['Home', 'Scan Product', 'Branch Requests', 'SOP Audits', 'KPI', 'Locations', 'Exceptions', 'Profile', 'Settings', 'Chat'])
     assert.match(html, /portal-profile-copy[^>]*><strong>staff-test<\/strong><small>Warehouse Staff/)
     assert.match(html, /View Profile<\/button>/)
     assert.match(html, /Private Chat<\/button>/)

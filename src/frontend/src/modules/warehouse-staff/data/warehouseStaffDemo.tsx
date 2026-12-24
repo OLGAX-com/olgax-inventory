@@ -10,7 +10,7 @@ import {
   type WarehouseZoneApi,
 } from '../../../services/api/warehouseService'
 
-export type WarehouseStaffPage = 'home' | 'scan' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
+export type WarehouseStaffPage = 'home' | 'scan' | 'requests' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
 
 export type WarehouseSopFinding = {
   id: string
@@ -867,12 +867,15 @@ export type StaffOperations = Pick<WarehouseFullWorkspaceApi,
   discrepancy: (code: string, note: string) => Promise<boolean>
   startPacking: (code: string) => Promise<boolean>
   completePacking: (code: string) => Promise<boolean>
+  reopenPacking: (code: string) => Promise<boolean>
+  submitDispatch: (code: string) => Promise<boolean>
   adjust: (input: Parameters<WarehouseApi['createAdjustment']>[1]) => Promise<boolean>
   receive: (input: Parameters<WarehouseApi['receiveInboundGoods']>[1]) => Promise<boolean>
 }
 
 export type WarehouseStaffStore = {
   live?: StaffOperations
+  demoPicking?: StaffOperations
   accountActive?: boolean
   products: WarehouseProduct[]
   zones: WarehouseZoneApi[]
@@ -959,6 +962,181 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
     loadStorage(prefix + 'sop-findings', initialSopFindings)
   )
   const [sopChecklist, setSopChecklist] = useState<SopChecklistItemApi[]>([])
+  const [demoPickingTasks, setDemoPickingTasks] = useState<WarehouseFullWorkspaceApi['pickingTasks']>(() => [
+    {
+      id: 'PKL-1053-01',
+      requestId: 'BREQ-1053',
+      branchName: 'Negombo Branch',
+      branchCode: 'BR_005',
+      department: 'Zone C · Grocery & Dry Products',
+      assignedStaff: '@' + username,
+      productName: 'Keeri Samba Rice 5kg',
+      sku: 'SKU-R25',
+      barcode: '4790123456796',
+      batchNumber: 'R-2810',
+      expiryDate: '2027-02-28',
+      storageLocation: 'Zone C · Grocery & Dry Products',
+      rackShelf: 'Rack 04 · Bin C02',
+      approvedQty: 25,
+      pickedQty: 0,
+      remainingQty: 25,
+      status: 'Pending',
+      progress: 0,
+      fefoCompliant: true,
+    },
+    {
+      id: 'PKL-1054-01',
+      requestId: 'BREQ-1054',
+      branchName: 'Kurunegala Branch',
+      branchCode: 'BR_004',
+      department: 'Zone D · Dairy & Chilled Products',
+      assignedStaff: '@' + username,
+      productName: 'Rich Life Fresh Milk 1L',
+      sku: 'SKU-M01',
+      barcode: '4790123456801',
+      batchNumber: 'M-1102',
+      expiryDate: '2027-01-30',
+      storageLocation: 'Zone D · Dairy & Chilled Products',
+      rackShelf: 'Rack 02 · Bin D01',
+      approvedQty: 30,
+      pickedQty: 0,
+      remainingQty: 30,
+      status: 'Pending',
+      progress: 0,
+      fefoCompliant: true,
+    },
+    {
+      id: 'PKL-1055-01',
+      requestId: 'BREQ-1055',
+      branchName: 'Gampaha Branch',
+      branchCode: 'BR_006',
+      department: 'Zone D · Dairy & Chilled Products',
+      assignedStaff: '@' + username,
+      productName: 'Kotmale Set Yoghurt 80ml (8-pack)',
+      sku: 'SKU-YGT',
+      barcode: '4790123456803',
+      batchNumber: 'Y-0912',
+      expiryDate: '2027-01-12',
+      storageLocation: 'Zone D · Dairy & Chilled Products',
+      rackShelf: 'Rack 03 · Bin D04',
+      approvedQty: 40,
+      pickedQty: 25,
+      remainingQty: 15,
+      status: 'In Progress',
+      progress: 63,
+      fefoCompliant: true,
+    },
+    {
+      id: 'PKL-1056-01',
+      requestId: 'BREQ-1056',
+      branchName: 'Panadura Branch',
+      branchCode: 'BR_007',
+      department: 'Zone D · Dairy & Chilled Products',
+      assignedStaff: '@' + username,
+      productName: 'Highland Salted Butter 200g',
+      sku: 'SKU-BTR',
+      barcode: '4790123456802',
+      batchNumber: 'B-0411',
+      expiryDate: '2027-03-10',
+      storageLocation: 'Zone D · Dairy & Chilled Products',
+      rackShelf: 'Rack 01 · Bin D02',
+      approvedQty: 30,
+      pickedQty: 30,
+      remainingQty: 0,
+      status: 'Packed',
+      progress: 100,
+      fefoCompliant: true,
+      packingSlipId: 'PSL-1002',
+    },
+    {
+      id: 'PKL-1057-01',
+      requestId: 'BREQ-1057',
+      branchName: 'Maharagama Branch',
+      branchCode: 'BR_008',
+      department: 'Zone C · Grocery & Dry Products',
+      assignedStaff: '@' + username,
+      productName: 'Prima Superior Wheat Flour 1kg',
+      sku: 'SKU-FLR',
+      barcode: '4790123456798',
+      batchNumber: 'F-1208',
+      expiryDate: '2027-06-15',
+      storageLocation: 'Zone C · Grocery & Dry Products',
+      rackShelf: 'Rack 05 · Bin C08',
+      approvedQty: 35,
+      pickedQty: 35,
+      remainingQty: 0,
+      status: 'Ready for Dispatch',
+      progress: 100,
+      fefoCompliant: true,
+      packingSlipId: 'PSL-1003',
+    },
+    {
+      id: 'PKL-1058-01',
+      requestId: 'BREQ-1058',
+      branchName: 'Matara Branch',
+      branchCode: 'BR_009',
+      department: 'Zone C · Grocery & Dry Products',
+      assignedStaff: '@' + username,
+      productName: 'Fortune Cooking Oil 1L Bottle',
+      sku: 'SKU-OIL',
+      barcode: '4790123456799',
+      batchNumber: 'O-2204',
+      expiryDate: '2027-08-20',
+      storageLocation: 'Zone C · Grocery & Dry Products',
+      rackShelf: 'Rack 02 · Bin C03',
+      approvedQty: 20,
+      pickedQty: 20,
+      remainingQty: 0,
+      status: 'Ready for Dispatch',
+      progress: 100,
+      fefoCompliant: true,
+      packingSlipId: 'PSL-1004',
+    },
+    {
+      id: 'PKL-1059-01',
+      requestId: 'BREQ-1059',
+      branchName: 'Nugegoda Branch',
+      branchCode: 'BR_010',
+      department: 'Zone C · Grocery & Dry Products',
+      assignedStaff: '@' + username,
+      productName: 'Red Split Dhal (Mysore) 1kg',
+      sku: 'SKU-DHL',
+      barcode: '4790123456800',
+      batchNumber: 'D-3105',
+      expiryDate: '2027-07-18',
+      storageLocation: 'Zone C · Grocery & Dry Products',
+      rackShelf: 'Rack 06 · Bin C06',
+      approvedQty: 40,
+      pickedQty: 40,
+      remainingQty: 0,
+      status: 'Completed',
+      progress: 100,
+      fefoCompliant: true,
+      packingSlipId: 'PSL-1005',
+    },
+    {
+      id: 'PKL-1060-01',
+      requestId: 'BREQ-1060',
+      branchName: 'Wattala Branch',
+      branchCode: 'BR_011',
+      department: 'Zone G · Beverages',
+      assignedStaff: '@' + username,
+      productName: 'Zesta Premium BOPF Tea 200g',
+      sku: 'SKU-TEA',
+      barcode: '4790123456808',
+      batchNumber: 'T-1190',
+      expiryDate: '2027-09-25',
+      storageLocation: 'Zone G · Beverages',
+      rackShelf: 'Rack 01 · Bin G01',
+      approvedQty: 25,
+      pickedQty: 25,
+      remainingQty: 0,
+      status: 'Completed',
+      progress: 100,
+      fefoCompliant: true,
+      packingSlipId: 'PSL-1006',
+    },
+  ])
 
   const refreshStaffWarehouse = useCallback(async () => {}, [])
   useEffect(() => {
@@ -1278,6 +1456,58 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
           prev.map((c) => (c.code === code ? { ...c, isChecked: !c.isChecked } : c))
         )
       },
+      demoPicking: {
+        pickingTasks: demoPickingTasks,
+        adjustments: [],
+        goodsReceipts: [],
+        replenishments: [],
+        inboundPurchaseOrders: [],
+        async startPicking(code) {
+          setDemoPickingTasks((prev) => prev.map((t) => (t.id === code ? { ...t, status: 'In Progress' } : t)))
+          return true
+        },
+        async confirmPicked(code, pickedQty) {
+          setDemoPickingTasks((prev) =>
+            prev.map((t) => {
+              if (t.id !== code) return t
+              const clamped = Math.min(t.approvedQty, Math.max(t.pickedQty, pickedQty))
+              const rem = Math.max(0, t.approvedQty - clamped)
+              const prog = t.approvedQty > 0 ? Math.round((clamped / t.approvedQty) * 100) : 100
+              return { ...t, pickedQty: clamped, remainingQty: rem, progress: prog, status: rem === 0 ? 'Picked' : 'In Progress' }
+            })
+          )
+          return true
+        },
+        async discrepancy(code, note) {
+          setDemoPickingTasks((prev) =>
+            prev.map((t) => (t.id === code ? { ...t, status: 'Discrepancy', discrepancyNote: note } : t))
+          )
+          return true
+        },
+        async startPacking(code) {
+          setDemoPickingTasks((prev) => prev.map((t) => (t.id === code ? { ...t, status: 'Packing' } : t)))
+          return true
+        },
+        async completePacking(code) {
+          const slip = `PSL-${1001 + demoPickingTasks.filter((t) => t.packingSlipId).length}`
+          setDemoPickingTasks((prev) =>
+            prev.map((t) => (t.id === code ? { ...t, status: 'Packed', packingSlipId: t.packingSlipId || slip } : t))
+          )
+          return true
+        },
+        async reopenPacking(code) {
+          setDemoPickingTasks((prev) => prev.map((t) => (t.id === code ? { ...t, status: 'Packing' } : t)))
+          return true
+        },
+        async submitDispatch(code) {
+          setDemoPickingTasks((prev) =>
+            prev.map((t) => (t.id === code ? { ...t, status: 'Ready for Dispatch' } : t))
+          )
+          return true
+        },
+        async adjust() { return true },
+        async receive() { return true },
+      },
     }),
     [
       products,
@@ -1301,6 +1531,7 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
       sopScorecards,
       sopFindings,
       sopChecklist,
+      demoPickingTasks,
       refreshStaffWarehouse,
     ]
   )

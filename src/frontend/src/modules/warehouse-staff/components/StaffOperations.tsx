@@ -52,7 +52,13 @@ function Pick({ task, live }: { task: PickingTaskApi; live: StaffOperations }) {
     </form>}
     {status === 'Picked' && <button className="ws-btn-primary" onClick={() => void live.startPacking(id)}>Start packing</button>}
     {status === 'Packing' && <button className="ws-btn-primary" onClick={() => void live.completePacking(id)}>Complete packing</button>}
-    {status === 'Packed' && <p>Awaiting manager dispatch.</p>}
+    {status === 'Packed' && <div className="ws-branch-actions-bar">
+      <button type="button" className="ws-btn-secondary" onClick={() => void live.reopenPacking(id)}>Edit / Cancel</button>
+      <button type="button" className="ws-btn-primary" onClick={() => void live.submitDispatch(id)}>Done · Ready for Dispatch</button>
+    </div>}
+    {status === 'Ready for Dispatch' && <p>Awaiting manager dispatch approval.</p>}
+    {status === 'On Hold' && <p>Dispatch placed on hold by Warehouse Manager.</p>}
+    {status === 'Completed' && <p>Approved and dispatched.</p>}
   </article>
 }
 

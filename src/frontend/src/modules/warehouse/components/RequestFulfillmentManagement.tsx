@@ -21,6 +21,8 @@ export function RequestFulfillmentManagement() {
     startPackingTask,
     completePackingTask,
     markReadyForDispatch,
+    holdDispatchTask,
+    rejectDispatchTask,
     completeFulfillmentTask,
   } = useWarehouse()
 
@@ -50,6 +52,11 @@ export function RequestFulfillmentManagement() {
   const [selectedStaffName, setSelectedStaffName] = useState('')
 
   const [packingSlipTask, setPackingSlipTask] = useState<PickingTask | null>(null)
+  const [dispatchInspectTask, setDispatchInspectTask] = useState<PickingTask | null>(null)
+  const [rejectingDispatchTask, setRejectingDispatchTask] = useState<PickingTask | null>(null)
+  const [dispatchRejectReason, setDispatchRejectReason] = useState('')
+  const [holdingDispatchTask, setHoldingDispatchTask] = useState<PickingTask | null>(null)
+  const [dispatchHoldReason, setDispatchHoldReason] = useState('')
   const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null)
 
   // Derived counts for tabs
@@ -64,7 +71,9 @@ export function RequestFulfillmentManagement() {
       t.status === 'Packed' ||
       t.status === 'Discrepancy'
   ).length
-  const readyDispatchCount = pickingTasks.filter((t) => t.status === 'Ready for Dispatch').length
+  const readyDispatchCount = pickingTasks.filter(
+    (t) => t.status === 'Ready for Dispatch' || t.status === 'On Hold'
+  ).length
   const completedCount = pickingTasks.filter((t) => t.status === 'Completed').length
 
   // Departments list for filter
@@ -96,7 +105,7 @@ export function RequestFulfillmentManagement() {
           task.status === 'Discrepancy'
         if (!isPickingStage) return false
       } else if (activeTab === 'dispatch') {
-        if (task.status !== 'Ready for Dispatch') return false
+        if (task.status !== 'Ready for Dispatch' && task.status !== 'On Hold') return false
       } else if (activeTab === 'completed') {
         if (task.status !== 'Completed') return false
       }
@@ -438,9 +447,23 @@ export function RequestFulfillmentManagement() {
                         <td>{req.destinationBay}</td>
                         <td>
                           {hasTasks ? (
-                            <span className="wm-status-pill wm-status-pill--approved">
-                              Picking List Generated
-                            </span>
+                            (() => {
+                              const reqTasks = pickingTasks.filter((t) => t.requestId === req.id)
+                              const stageBadge = reqTasks.some((t) => t.status === 'On Hold')
+                                ? { cls: 'wm-status-pill--pending', text: 'Dispatch On Hold' }
+                                : reqTasks.some((t) => t.status === 'Ready for Dispatch')
+                                ? { cls: 'wm-status-pill--approved', text: 'Ready for Dispatch' }
+                                : reqTasks.some((t) => t.status === 'Packed')
+                                ? { cls: 'wm-status-pill--blue', text: 'Packed · Staff Final Check' }
+                                : reqTasks.some((t) => t.status === 'In Progress' || t.status === 'Picked' || t.status === 'Packing')
+                                ? { cls: 'wm-status-pill--pending', text: 'Staff Picking & Packing' }
+                                : { cls: 'wm-status-pill--approved', text: 'Assigned to Warehouse Staff' }
+                              return (
+                                <span className={`wm-status-pill ${stageBadge.cls}`}>
+                                  {stageBadge.text}
+                                </span>
+                              )
+                            })()
                           ) : (
                             <span className="wm-status-pill wm-status-pill--pending">
                               Ready for Picking List
@@ -778,7 +801,7 @@ export function RequestFulfillmentManagement() {
                   <th>Destination Branch</th>
                   <th>Item / Quantity</th>
                   <th>Batch & Verification</th>
-                  <th>Staging Bay</th>
+                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -806,7 +829,7 @@ export function RequestFulfillmentManagement() {
                       </td>
                       <td>
                         <strong>{task.productName}</strong>
-                        <small className="wm-d-block wm-td-muted">{task.approvedQty} units</small>
+                        <small className="wm-d-block wm-td-muted">{task.approvedQty} units · {task.assignedStaff || 'Warehouse Staff'}</small>
                       </td>
                       <td>
                         <span className="wm-fefo-badge wm-fefo-badge--ok">
@@ -814,30 +837,60 @@ export function RequestFulfillmentManagement() {
                         </span>
                       </td>
                       <td>
-                        <strong>{isRealMode ? requests.find(r => r.id === task.requestId)?.destinationBay || '—' : 'Dispatch Bay 02'}</strong>
-                        <small className="wm-d-block wm-td-muted">Truck Route #04</small>
+                        <span className={`wm-status-pill ${task.status === 'On Hold' ? 'wm-status-pill--pending' : 'wm-status-pill--blue'}`}>
+                          <span className="wm-status-dot" />
+                          {task.status}
+                        </span>
+                        {task.discrepancyNote && (
+                          <small className="wm-d-block wm-td-muted">{task.discrepancyNote}</small>
+                        )}
                       </td>
                       <td>
                         <div className="wm-btn-cluster">
                           <button
                             type="button"
                             className="wm-btn wm-btn--outline wm-btn--xs"
-                            onClick={() => setPackingSlipTask(task)}
+                            onClick={() => setDispatchInspectTask(task)}
                           >
-                            <WarehouseIcon name="printer" size={12} />
-                            <span>View Slip</span>
+                            View
                           </button>
                           <button
                             type="button"
-                            className="wm-btn wm-btn--primary wm-btn--xs"
+                            className="wm-btn wm-btn--success wm-btn--xs"
                             onClick={async () => {
                               if (await completeFulfillmentTask(task.id) === false) return
                               setActionSuccessNotice(
-                                `Dispatched ${task.id} on delivery truck to ${task.branchName}.`
+                                `Approved & dispatched ${task.id} (${task.productName}) to ${task.branchName}.`
                               )
+                              setActiveTab('completed')
                             }}
                           >
-                            Dispatch Vehicle
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="wm-btn wm-btn--warning wm-btn--xs"
+                            onClick={async () => {
+                              if (task.status === 'On Hold') {
+                                if (await holdDispatchTask?.(task.id, '') === false) return
+                                setActionSuccessNotice(`Resumed dispatch readiness for ${task.id}.`)
+                              } else {
+                                setDispatchHoldReason('')
+                                setHoldingDispatchTask(task)
+                              }
+                            }}
+                          >
+                            {task.status === 'On Hold' ? 'Resume' : 'Hold'}
+                          </button>
+                          <button
+                            type="button"
+                            className="wm-btn wm-btn--danger wm-btn--xs"
+                            onClick={() => {
+                              setDispatchRejectReason('')
+                              setRejectingDispatchTask(task)
+                            }}
+                          >
+                            Reject
                           </button>
                         </div>
                       </td>
@@ -1335,6 +1388,211 @@ export function RequestFulfillmentManagement() {
               >
                 <WarehouseIcon name="printer" size={14} />
                 <span>Print Packing Slip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: Ready Dispatch View & Manager Decision Modal */}
+      {dispatchInspectTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setDispatchInspectTask(null)}
+        >
+          <div className="wm-modal-card" role="dialog" aria-label="Dispatch Review Details">
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setDispatchInspectTask(null)}
+            >
+              ×
+            </button>
+            <div className="wm-modal-title-row">
+              <div className="wm-modal-icon-badge">
+                <WarehouseIcon name="request" size={20} />
+              </div>
+              <div>
+                <h2>{dispatchInspectTask.requestId} · {dispatchInspectTask.branchName}</h2>
+                <p className="wm-modal-sub">
+                  Packing Slip: {dispatchInspectTask.packingSlipId || dispatchInspectTask.id} · Staff: {dispatchInspectTask.assignedStaff || 'Warehouse Staff'} · Status: {dispatchInspectTask.status}
+                </p>
+              </div>
+            </div>
+
+            <div className="wm-callout-box">
+              <div className="wm-callout-row">
+                <span>Product &amp; SKU</span>
+                <strong>{dispatchInspectTask.productName} ({dispatchInspectTask.sku})</strong>
+              </div>
+              <div className="wm-callout-row">
+                <span>Packed Quantity</span>
+                <strong>{dispatchInspectTask.approvedQty} units ({dispatchInspectTask.pickedQty} picked)</strong>
+              </div>
+              <div className="wm-callout-row">
+                <span>Batch / Expiry</span>
+                <strong>{dispatchInspectTask.batchNumber} · Exp {dispatchInspectTask.expiryDate || '—'}</strong>
+              </div>
+              <div className="wm-callout-row">
+                <span>Location / Barcode</span>
+                <strong>{dispatchInspectTask.storageLocation} ({dispatchInspectTask.rackShelf}) · {dispatchInspectTask.barcode}</strong>
+              </div>
+            </div>
+
+            {dispatchInspectTask.discrepancyNote && (
+              <div className="wm-request-remark-note">
+                <strong>Note:</strong> {dispatchInspectTask.discrepancyNote}
+              </div>
+            )}
+
+            <div className="wm-modal-btn-row">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => {
+                  const slipTask = dispatchInspectTask
+                  setDispatchInspectTask(null)
+                  setPackingSlipTask(slipTask)
+                }}
+              >
+                <WarehouseIcon name="printer" size={14} />
+                <span>Packing Slip</span>
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--danger"
+                onClick={() => {
+                  const target = dispatchInspectTask
+                  setDispatchInspectTask(null)
+                  setDispatchRejectReason('')
+                  setRejectingDispatchTask(target)
+                }}
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--warning"
+                onClick={() => {
+                  const target = dispatchInspectTask
+                  setDispatchInspectTask(null)
+                  setDispatchHoldReason('')
+                  setHoldingDispatchTask(target)
+                }}
+              >
+                {dispatchInspectTask.status === 'On Hold' ? 'Resume Dispatch' : 'Hold'}
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--success"
+                onClick={async () => {
+                  const target = dispatchInspectTask
+                  if (await completeFulfillmentTask(target.id) === false) return
+                  setDispatchInspectTask(null)
+                  setActionSuccessNotice(
+                    `Approved & dispatched ${target.id} (${target.productName}) to ${target.branchName}.`
+                  )
+                  setActiveTab('completed')
+                }}
+              >
+                Approve
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 6: Hold Staged Dispatch Modal */}
+      {holdingDispatchTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setHoldingDispatchTask(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--sm" style={{ textAlign: 'left', alignItems: 'stretch' }}>
+            <h2>Hold Dispatch · {holdingDispatchTask.id}</h2>
+            <p className="wm-modal-sub">
+              {holdingDispatchTask.productName} ({holdingDispatchTask.approvedQty} units) for {holdingDispatchTask.branchName}
+            </p>
+            <label className="wm-label">
+              HOLD REASON (OPTIONAL)
+              <textarea
+                rows={3}
+                className="wm-textarea"
+                placeholder="e.g. Awaiting transport vehicle allocation or final dock check..."
+                value={dispatchHoldReason}
+                onChange={(e) => setDispatchHoldReason(e.target.value)}
+              />
+            </label>
+            <div className="wm-modal-btn-row">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => setHoldingDispatchTask(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--warning"
+                onClick={async () => {
+                  const target = holdingDispatchTask
+                  if (await holdDispatchTask?.(target.id, dispatchHoldReason) === false) return
+                  setHoldingDispatchTask(null)
+                  setActionSuccessNotice(`Placed ${target.id} on hold.`)
+                }}
+              >
+                Confirm Hold
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 7: Reject Staged Dispatch Modal */}
+      {rejectingDispatchTask && (
+        <div
+          className="wm-modal-scrim"
+          role="presentation"
+          onMouseDown={(e) => e.target === e.currentTarget && setRejectingDispatchTask(null)}
+        >
+          <div className="wm-modal-card wm-modal-card--sm" style={{ textAlign: 'left', alignItems: 'stretch' }}>
+            <h2>Reject Dispatch · {rejectingDispatchTask.id}</h2>
+            <p className="wm-modal-sub">
+              {rejectingDispatchTask.productName} ({rejectingDispatchTask.approvedQty} units) · Reserved stock will be returned to inventory.
+            </p>
+            <label className="wm-label">
+              REJECTION REASON
+              <textarea
+                rows={3}
+                className="wm-textarea"
+                placeholder="Enter reason for rejecting this dispatch..."
+                value={dispatchRejectReason}
+                onChange={(e) => setDispatchRejectReason(e.target.value)}
+              />
+            </label>
+            <div className="wm-modal-btn-row">
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline"
+                onClick={() => setRejectingDispatchTask(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="wm-btn wm-btn--danger"
+                onClick={async () => {
+                  const target = rejectingDispatchTask
+                  if (await rejectDispatchTask?.(target.id, dispatchRejectReason) === false) return
+                  setRejectingDispatchTask(null)
+                  setActionSuccessNotice(
+                    `Rejected dispatch ${target.id} and restored ${target.approvedQty} units of ${target.sku} to stock.`
+                  )
+                }}
+              >
+                Confirm Rejection
               </button>
             </div>
           </div>

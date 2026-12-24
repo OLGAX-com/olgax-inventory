@@ -139,10 +139,30 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     public async Task<IActionResult> CompletePacking(string taskCode, CancellationToken ct) =>
         await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "complete_packing", null, null, null, CurrentUsername(), ct, CurrentRole));
 
+    [HttpPost("picking-tasks/{taskCode}/reopen-packing")]
+    public async Task<IActionResult> ReopenPacking(string taskCode, CancellationToken ct) =>
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "reopen_packing", null, null, null, CurrentUsername(), ct, CurrentRole));
+
+    [HttpPost("picking-tasks/{taskCode}/submit-dispatch")]
+    public async Task<IActionResult> SubmitDispatch(string taskCode, CancellationToken ct) =>
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "submit_dispatch", null, null, null, CurrentUsername(), ct, CurrentRole));
+
     [HttpPost("picking-tasks/{taskCode}/ready-dispatch")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> ReadyDispatch(string taskCode, CancellationToken ct) =>
         await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "ready_dispatch", null, null, null, CurrentUsername(), ct, CurrentRole));
+
+    [HttpPost("picking-tasks/{taskCode}/hold-dispatch")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> HoldDispatch(
+        string taskCode, [FromBody] DispatchDecisionInput? input, CancellationToken ct) =>
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "hold_dispatch", null, null, input?.Reason, CurrentUsername(), ct, CurrentRole));
+
+    [HttpPost("picking-tasks/{taskCode}/reject-dispatch")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> RejectDispatch(
+        string taskCode, [FromBody] DispatchDecisionInput? input, CancellationToken ct) =>
+        await RunAction(() => service.UpdatePickingTaskAsync(taskCode, "reject_dispatch", null, null, input?.Reason, CurrentUsername(), ct, CurrentRole));
 
     [HttpPost("picking-tasks/{taskCode}/complete")]
     [Authorize(Roles = "WarehouseManager")]

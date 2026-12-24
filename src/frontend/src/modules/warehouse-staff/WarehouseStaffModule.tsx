@@ -7,6 +7,7 @@ import { WarehouseStaffRealProvider } from './data/WarehouseStaffRealProvider'
 import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
+import { BranchRequests } from './pages/BranchRequests'
 import { Sop } from './pages/Sop'
 import { Kpi } from './pages/Kpi'
 import { Exceptions } from './pages/Exceptions'
@@ -104,6 +105,7 @@ export function WarehouseStaffShell({
           {!FACILITY_BANNER_EXCLUSIONS.has(currentPage) && <WarehouseStaffFacilityBanner />}
           {currentPage === 'home' && <Home navigate={navigate} />}
           {currentPage === 'scan' && <Scan key={lookup.sequence} initialSku={lookup.sku} />}
+          {currentPage === 'requests' && <BranchRequests />}
           {currentPage === 'sop' && <Sop onNavigate={navigate} />}
           {currentPage === 'kpi' && <Kpi navigate={navigate} authToken={session.mode === 'real' ? session.accessToken : undefined} onExpired={onExpired} />}
           {currentPage === 'exceptions' && <Exceptions />}

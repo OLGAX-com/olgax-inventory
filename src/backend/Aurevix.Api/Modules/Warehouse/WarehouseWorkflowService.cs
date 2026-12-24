@@ -18,6 +18,7 @@ public sealed class WarehouseWorkflowService(
     {
         if (currentRole == "WarehouseManager") await SyncBranchEntriesAsync(ct);
         await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, DefaultWarehouseCode, ct);
+        await EnsureFulfillmentSamplesAsync(currentUsername, currentRole, ct);
 
         var manager = currentRole == "WarehouseManager";
         var assignments = manager ? Array.Empty<string>() : await AssignmentKeysAsync(currentUsername, ct);
@@ -654,13 +655,14 @@ public sealed class WarehouseWorkflowService(
 
         var allowed = action switch
         {
-            "assign" => task.Status is not ("Completed" or "Ready for Dispatch"),
+            "assign" => task.Status is not ("Completed" or "Ready for Dispatch" or "On Hold" or "Rejected"),
             "start" => task.Status is "Pending" or "Discrepancy",
             "confirm_qty" or "discrepancy" => task.Status is "Pending" or "In Progress",
             "verify" or "start_packing" => task.Status == "Picked" && task.PickedQty == task.ApprovedQty,
-            "complete_packing" => task.Status == "Packing",
-            "ready_dispatch" => task.Status == "Packed",
-            "complete" => task.Status == "Ready for Dispatch",
+            "complete_packing" or "reopen_packing" => (action == "complete_packing" && task.Status == "Packing") ||
+                                                       (action == "reopen_packing" && task.Status == "Packed"),
+            "ready_dispatch" or "submit_dispatch" => task.Status == "Packed",
+            "hold_dispatch" or "reject_dispatch" or "complete" => task.Status is "Ready for Dispatch" or "On Hold",
             _ => false,
         };
         RequireState(allowed, "The task is not at the required stage. Refresh and review its status.");
@@ -704,8 +706,77 @@ public sealed class WarehouseWorkflowService(
                         .Select(p => p.PackingSlipId!),
                     1001, 4, ct);
                 break;
+            case "reopen_packing":
+                task.Status = "Packing";
+                break;
             case "ready_dispatch":
+            case "submit_dispatch":
                 task.Status = "Ready for Dispatch";
+                task.DiscrepancyNote = null;
+                if (action == "submit_dispatch")
+                {
+                    AddNotification("All", $"Ready for Dispatch ({task.PackingSlipId ?? taskCode})",
+                        $"{actor} completed picking & packing for {task.ProductName} ({task.ApprovedQty} units) to {task.BranchName}.",
+                        "blue", "◈", "#2563eb", "requests");
+                }
+                break;
+            case "hold_dispatch":
+                if (task.Status == "On Hold")
+                {
+                    task.Status = "Ready for Dispatch";
+                    task.DiscrepancyNote = null;
+                }
+                else
+                {
+                    task.Status = "On Hold";
+                    task.DiscrepancyNote = string.IsNullOrWhiteSpace(note)
+                        ? "Placed on hold by Warehouse Manager."
+                        : note.Trim();
+                }
+                break;
+            case "reject_dispatch":
+                var rejectReason = string.IsNullOrWhiteSpace(note)
+                    ? "Dispatch rejected by Warehouse Manager."
+                    : note.Trim();
+                task.Status = "Rejected";
+                task.DiscrepancyNote = rejectReason;
+
+                var restoreStock = await db.WarehouseStockItems
+                    .Include(s => s.ShelfLocation)
+                    .FirstOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.Sku == task.Sku, ct);
+                if (restoreStock is not null && task.ApprovedQty > 0)
+                {
+                    restoreStock.StockQty += task.ApprovedQty;
+                    restoreStock.UpdatedAtUtc = DateTimeOffset.UtcNow;
+                    restoreStock.Version++;
+                    if (restoreStock.ShelfLocation is not null)
+                    {
+                        restoreStock.ShelfLocation.Status = restoreStock.StockQty > 0 ? "Occupied" : "Available";
+                        restoreStock.ShelfLocation.Version++;
+                    }
+                }
+
+                var linkedReq = await db.WarehouseBranchRequests.SingleOrDefaultAsync(
+                    r => r.WarehouseCode == DefaultWarehouseCode && r.RequestCode == task.RequestCode, ct);
+                if (linkedReq is not null)
+                {
+                    linkedReq.Version++;
+                    var hasRemainingActive = await db.WarehousePickingTasks.AnyAsync(
+                        other => other.WarehouseCode == DefaultWarehouseCode &&
+                                 other.RequestCode == task.RequestCode &&
+                                 other.Id != task.Id &&
+                                 other.Status != "Rejected",
+                        ct);
+                    if (!hasRemainingActive && linkedReq.Status == "Approved")
+                    {
+                        linkedReq.Status = "Rejected";
+                        linkedReq.Remarks = rejectReason;
+                        await SyncLinkedBranchEntriesAsync(linkedReq, "Rejected", creditBranchStock: false, ct);
+                    }
+                }
+                AddNotification("All", $"Dispatch Rejected ({taskCode})",
+                    $"{actor} rejected dispatch {taskCode} for {task.BranchName}: {rejectReason}",
+                    "amber", "⚠", "#dc2626", "requests");
                 break;
             case "complete":
                 task.Status = "Completed";
@@ -1261,6 +1332,175 @@ public sealed class WarehouseWorkflowService(
     {
         var existing = await existingCodesQuery.ToListAsync(ct);
         return WarehouseShortCodeUtility.NextSequentialCode(prefix, existing, startNumber, padDigits);
+    }
+
+    private async Task EnsureFulfillmentSamplesAsync(string currentUsername, string currentRole, CancellationToken ct)
+    {
+        var hasCatalogStock = await db.WarehouseStockItems
+            .AnyAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.Sku == "SKU-YGT", ct);
+        if (!hasCatalogStock)
+            return;
+
+        if (await db.WarehouseAuditLogs.AnyAsync(l => l.WarehouseCode == DefaultWarehouseCode && l.Reference == "FULFILL-SEED", ct))
+            return;
+
+        if (await db.WarehouseBranchRequests.AnyAsync(
+                r => r.WarehouseCode == DefaultWarehouseCode &&
+                     (r.RequestCode == "BREQ-1048" || r.RequestCode == "BREQ-1051"),
+                ct))
+        {
+            return;
+        }
+
+        var staffUsers = await StaffAccounts().OrderBy(u => u.UserName).ToListAsync(ct);
+        string assignee;
+        var kapilaUser = staffUsers.FirstOrDefault(u =>
+            (u.FullName?.Contains("Kapila", StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (u.UserName?.Contains("kapila", StringComparison.OrdinalIgnoreCase) ?? false));
+        if (kapilaUser?.UserName is { Length: > 0 } kapilaHandle)
+        {
+            assignee = "@" + kapilaHandle;
+        }
+        else if (currentRole == "WarehouseStaff" && !string.IsNullOrWhiteSpace(currentUsername))
+        {
+            assignee = "@" + currentUsername;
+        }
+        else if (staffUsers.FirstOrDefault()?.UserName is { Length: > 0 } firstStaff)
+        {
+            assignee = "@" + firstStaff;
+        }
+        else
+        {
+            return;
+        }
+
+        var stockBySku = (await db.WarehouseStockItems
+            .AsNoTracking()
+            .Include(s => s.Zone)
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct))
+            .ToDictionary(s => s.Sku, StringComparer.OrdinalIgnoreCase);
+
+        if (stockBySku.Count == 0)
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        WarehouseStockItem PickStock(string sku) =>
+            stockBySku.TryGetValue(sku, out var exact) ? exact : stockBySku.Values.First();
+
+        WarehouseBranchRequest MakeReq(
+            string code, string branchName, string branchCode, string dateLabel,
+            string priority, string status, string bay, string remarks, int minutesAgo,
+            params (string Sku, int Qty)[] lines)
+        {
+            var items = lines.Select(line =>
+            {
+                var st = PickStock(line.Sku);
+                return new WarehouseBranchRequestItem
+                {
+                    Id = Guid.NewGuid(),
+                    Sku = st.Sku,
+                    ProductName = st.Name,
+                    Quantity = line.Qty,
+                };
+            }).ToList();
+
+            return new WarehouseBranchRequest
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                RequestCode = code,
+                BranchName = branchName,
+                BranchCode = branchCode,
+                RequestedDateLabel = dateLabel,
+                TotalUnits = items.Sum(i => i.Quantity),
+                Priority = priority,
+                Status = status,
+                DestinationBay = bay,
+                Remarks = remarks,
+                CreatedAtUtc = now.AddMinutes(-minutesAgo),
+                Items = items,
+            };
+        }
+
+        WarehousePickingTask MakeTask(
+            string taskCode, WarehouseBranchRequest req, string sku, int approvedQty, int pickedQty,
+            string status, string? slipId, int minutesAgo)
+        {
+            var st = PickStock(sku);
+            var rem = Math.Max(0, approvedQty - pickedQty);
+            var prog = approvedQty > 0 ? (int)Math.Round(pickedQty * 100.0 / approvedQty) : 100;
+            return new WarehousePickingTask
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                TaskCode = taskCode,
+                RequestCode = req.RequestCode,
+                BranchName = req.BranchName,
+                BranchCode = req.BranchCode,
+                Department = st.Zone?.Name ?? "Central Warehouse",
+                AssignedStaff = assignee,
+                ProductName = st.Name,
+                Sku = st.Sku,
+                Barcode = st.Barcode,
+                BatchNumber = st.BatchNumber,
+                ExpiryDate = st.ExpiryDate?.ToString("yyyy-MM-dd") ?? "",
+                StorageLocation = st.Zone?.Name ?? "Central Warehouse",
+                RackShelf = $"{st.Rack} · {st.Bin}",
+                ApprovedQty = approvedQty,
+                PickedQty = pickedQty,
+                RemainingQty = rem,
+                Status = status,
+                Progress = prog,
+                FefoCompliant = true,
+                PackingSlipId = slipId,
+                UpdatedAtUtc = now.AddMinutes(-minutesAgo),
+            };
+        }
+
+        // 2 Incoming Requests (Pending Manager approval)
+        var req1 = MakeReq("BREQ-1051", "Kandy City Branch", "BR_002", "Today · 09:45", "Urgent", "Pending", "Dispatch Bay 01",
+            "Morning fresh fruit restock.", 15, ("SKU-APP", 25));
+        var req2 = MakeReq("BREQ-1052", "Galle Fort Branch", "BR_003", "Today · 10:15", "Standard", "Pending", "Dispatch Bay 02",
+            "Fresh produce order for weekend rush.", 12, ("SKU-CAR", 35), ("SKU-TOM", 25));
+
+        // 2 Approved Requests ready in Approved tab + awaiting Staff Pick (Pending)
+        var req3 = MakeReq("BREQ-1053", "Negombo Branch", "BR_005", "Today · 08:30", "Urgent", "Approved", "Dispatch Bay 01",
+            "Approved for immediate picking.", 40, ("SKU-R25", 25));
+        var req4 = MakeReq("BREQ-1054", "Kurunegala Branch", "BR_004", "Today · 08:50", "Standard", "Approved", "Reefer Bay 01",
+            "Approved chilled milk transfer.", 35, ("SKU-M01", 30));
+
+        // 2 Approved Requests active in Picking & Packing (In Progress + Packed)
+        var req5 = MakeReq("BREQ-1055", "Gampaha Branch", "BR_006", "Today · 08:10", "Standard", "Approved", "Reefer Bay 02",
+            "Chilled yoghurt batch active on floor.", 55, ("SKU-YGT", 40));
+        var req6 = MakeReq("BREQ-1056", "Panadura Branch", "BR_007", "Yesterday · 16:40", "Urgent", "Approved", "Dispatch Bay 03",
+            "Packed and ready for final staff check.", 70, ("SKU-BTR", 30));
+
+        // 2 Staged in Ready for Dispatch (awaiting Manager Approve / Hold / Reject)
+        var req7 = MakeReq("BREQ-1057", "Maharagama Branch", "BR_008", "Yesterday · 15:20", "Standard", "Approved", "Dispatch Bay 02",
+            "Staged at outbound dock for dispatch check.", 95, ("SKU-FLR", 35));
+        var req8 = MakeReq("BREQ-1058", "Matara Branch", "BR_009", "Yesterday · 14:15", "Standard", "Approved", "Dispatch Bay 04",
+            "Pallet wrapped and slip verified.", 110, ("SKU-OIL", 20));
+
+        // 2 Completed & Dispatched Requests
+        var req9 = MakeReq("BREQ-1059", "Nugegoda Branch", "BR_010", "Yesterday · 11:00", "Standard", "Dispatched", "Dispatch Bay 01",
+            "Approved and dispatched to branch.", 180, ("SKU-DHL", 40));
+        var req10 = MakeReq("BREQ-1060", "Wattala Branch", "BR_011", "Yesterday · 10:15", "Standard", "Dispatched", "Dispatch Bay 02",
+            "Completed branch transfer.", 210, ("SKU-TEA", 25));
+
+        db.WarehouseBranchRequests.AddRange(req1, req2, req3, req4, req5, req6, req7, req8, req9, req10);
+        db.WarehousePickingTasks.AddRange(
+            MakeTask("PKL-1053-01", req3, "SKU-R25", 25, 0, "Pending", null, 38),
+            MakeTask("PKL-1054-01", req4, "SKU-M01", 30, 0, "Pending", null, 33),
+            MakeTask("PKL-1055-01", req5, "SKU-YGT", 40, 25, "In Progress", null, 25),
+            MakeTask("PKL-1056-01", req6, "SKU-BTR", 30, 30, "Packed", "PSL-1002", 20),
+            MakeTask("PKL-1057-01", req7, "SKU-FLR", 35, 35, "Ready for Dispatch", "PSL-1003", 12),
+            MakeTask("PKL-1058-01", req8, "SKU-OIL", 20, 20, "Ready for Dispatch", "PSL-1004", 10),
+            MakeTask("PKL-1059-01", req9, "SKU-DHL", 40, 40, "Completed", "PSL-1005", 170),
+            MakeTask("PKL-1060-01", req10, "SKU-TEA", 25, 25, "Completed", "PSL-1006", 200));
+
+        AddAudit("Dispatch", "FULFILL-SEED", "Seeded sample branch request fulfillment workflows across all stages.", "Warehouse System", DefaultWarehouseCode);
+        await db.SaveChangesAsync(ct);
     }
 
     private static string NormalizeRegularDeliveryStatus(string? status, string defaultStatus = "Scheduled")
