@@ -433,3 +433,89 @@ export function buildAutoExpiryAlerts(
 
   return alerts.sort((a, b) => a.daysRemaining - b.daysRemaining)
 }
+
+export const QUICK_DEAL_DISCOUNTS = [0, 5, 10, 30, 70, 100] as const
+export type QuickDealDiscount = (typeof QUICK_DEAL_DISCOUNTS)[number]
+
+export type QuickDealRecord = {
+  id: string
+  exceptionId: string
+  sku: string
+  productName: string
+  qty: number
+  originalUnitPriceLkr: number
+  discountPercent: QuickDealDiscount
+  discountedUnitPriceLkr: number
+  targetBranch: string
+  reason: string
+  expiryDate: string
+  createdAt: string
+  status: 'Sent to Branches'
+}
+
+export type PurchasingReturnRecord = {
+  id: string
+  exceptionId: string
+  sku: string
+  productName: string
+  qty: number
+  purchasingManager: string
+  reason: string
+  notes: string
+  expiryDate: string
+  createdAt: string
+  status: 'Sent to Purchasing Manager'
+}
+
+export type CharityAllocationRecord = {
+  id: string
+  exceptionId: string
+  sku: string
+  productName: string
+  qty: number
+  organization: string
+  notes: string
+  expiryDate: string
+  createdAt: string
+  status: 'Allocated to Charity'
+}
+
+export type ExceptionDispositionsStore = {
+  quickDeals: QuickDealRecord[]
+  returns: PurchasingReturnRecord[]
+  charities: CharityAllocationRecord[]
+}
+
+const DISPOSITIONS_KEY = 'olgax_warehouse_exception_dispositions_v1'
+
+const EMPTY_DISPOSITIONS: ExceptionDispositionsStore = {
+  quickDeals: [],
+  returns: [],
+  charities: [],
+}
+
+export function loadExceptionDispositions(): ExceptionDispositionsStore {
+  const loaded = readStorageJson<Partial<ExceptionDispositionsStore>>(
+    DISPOSITIONS_KEY,
+    EMPTY_DISPOSITIONS
+  )
+  return {
+    quickDeals: Array.isArray(loaded.quickDeals) ? loaded.quickDeals : [],
+    returns: Array.isArray(loaded.returns) ? loaded.returns : [],
+    charities: Array.isArray(loaded.charities) ? loaded.charities : [],
+  }
+}
+
+export function saveExceptionDispositions(store: ExceptionDispositionsStore): void {
+  writeStorageJson(DISPOSITIONS_KEY, store)
+}
+
+export function computeDiscountedUnitPrice(
+  originalUnitPriceLkr: number,
+  discountPercent: number
+): number {
+  const base = Math.max(0, Number.isFinite(originalUnitPriceLkr) ? originalUnitPriceLkr : 0)
+  const pct = Math.min(100, Math.max(0, discountPercent))
+  return Math.round(base * (1 - pct / 100))
+}
+

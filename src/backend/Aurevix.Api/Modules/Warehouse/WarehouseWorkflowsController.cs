@@ -229,6 +229,18 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         string code, [FromBody] ExceptionTextInput input, CancellationToken ct) =>
         await RunAction(() => service.ResolveExceptionAsync(code, input.Text, CurrentUsername(), ct));
 
+    [HttpPut("expiry-rules/{sku}")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<ProductExpiryRuleDto>> UpsertProductExpiryRule(
+        string sku, [FromBody] UpsertProductExpiryRuleInput input, CancellationToken ct) =>
+        Ok(await service.UpsertProductExpiryRuleAsync(sku, input, CurrentUsername(), ct));
+
+    [HttpPost("exception-dispositions")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<ExceptionDispositionDto>> CreateExceptionDisposition(
+        [FromBody] CreateExceptionDispositionInput input, CancellationToken ct) =>
+        Ok(await service.CreateExceptionDispositionAsync(input, CurrentUsername(), ct));
+
     [HttpPost("instructions")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<ManagerInstructionDto>> CreateInstruction(

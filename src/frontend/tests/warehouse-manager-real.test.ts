@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { WarehouseApiError, warehouseService as api } from '../src/services/api/warehouseService.ts'
 import {
   buildAutoExpiryAlerts,
+  computeDiscountedUnitPrice,
+  QUICK_DEAL_DISCOUNTS,
   resolveInventoryProductSpecs,
   type NearExpiryRuleConfig,
 } from '../src/modules/warehouse/data/expiryRulesAndSpecs.ts'
@@ -234,4 +236,14 @@ test('Warehouse Home movement chart aggregates Issued from Branch Requests and R
     replenishments: [],
   })
   assert.equal(customMonthly.bars.length, 6)
+})
+
+test('Warehouse exception Quick Deal calculates discounted branch prices across 0% to 100%', () => {
+  assert.deepEqual([...QUICK_DEAL_DISCOUNTS], [0, 5, 10, 30, 70, 100])
+  assert.equal(computeDiscountedUnitPrice(1000, 0), 1000)
+  assert.equal(computeDiscountedUnitPrice(1000, 5), 950)
+  assert.equal(computeDiscountedUnitPrice(1000, 10), 900)
+  assert.equal(computeDiscountedUnitPrice(1000, 30), 700)
+  assert.equal(computeDiscountedUnitPrice(1000, 70), 300)
+  assert.equal(computeDiscountedUnitPrice(1000, 100), 0)
 })

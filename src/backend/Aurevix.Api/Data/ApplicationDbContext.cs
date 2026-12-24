@@ -77,6 +77,8 @@ public class ApplicationDbContext
     public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests => Set<WarehouseSupplyAdjustmentRequest>();
     public DbSet<WarehouseSopChecklistItem> WarehouseSopChecklistItems => Set<WarehouseSopChecklistItem>();
     public DbSet<WarehouseRegularPurchaseSchedule> WarehouseRegularPurchaseSchedules => Set<WarehouseRegularPurchaseSchedule>();
+    public DbSet<WarehouseProductExpiryRule> WarehouseProductExpiryRules => Set<WarehouseProductExpiryRule>();
+    public DbSet<WarehouseExceptionDisposition> WarehouseExceptionDispositions => Set<WarehouseExceptionDisposition>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -912,6 +914,36 @@ public class ApplicationDbContext
             entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
             entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
             entity.HasIndex(x => new { x.WarehouseCode, x.ScheduleCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseProductExpiryRule>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.Sku }).IsUnique();
+        });
+
+        builder.Entity<WarehouseExceptionDisposition>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DispositionCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DispositionType).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.ExceptionId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.OriginalUnitPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.DiscountedUnitPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.TargetOrOrganization).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(240).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.ExpiryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DateLabel).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(48).IsRequired();
+            entity.Property(x => x.CreatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.DispositionCode }).IsUnique();
         });
     }
 

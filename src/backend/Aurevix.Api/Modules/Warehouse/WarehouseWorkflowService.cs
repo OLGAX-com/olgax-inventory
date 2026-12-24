@@ -311,6 +311,8 @@ public sealed class WarehouseWorkflowService(
             .ToList();
 
         var regularPurchases = new List<RegularPurchaseScheduleDto>();
+        var expiryRules = new List<ProductExpiryRuleDto>();
+        var exceptionDispositions = new List<ExceptionDispositionDto>();
         if (manager)
         {
             await WarehouseRegularPurchaseSchema.EnsureDefaultSchedulesAsync(db, DefaultWarehouseCode, "Warehouse System", ct);
@@ -321,6 +323,22 @@ public sealed class WarehouseWorkflowService(
                 .OrderByDescending(r => r.UpdatedAtUtc)
                 .Select(ToRegularPurchaseDto)
                 .ToList();
+
+            await WarehouseExpiryMonitoringSchema.EnsureTablesAsync(db, ct);
+            expiryRules = (await db.WarehouseProductExpiryRules
+                .AsNoTracking()
+                .Where(r => r.WarehouseCode == DefaultWarehouseCode)
+                .ToListAsync(ct))
+                .Select(r => new ProductExpiryRuleDto(r.Sku, r.ThresholdDays, r.UpdatedBy, r.UpdatedAtUtc))
+                .ToList();
+
+            exceptionDispositions = (await db.WarehouseExceptionDispositions
+                .AsNoTracking()
+                .Where(d => d.WarehouseCode == DefaultWarehouseCode)
+                .ToListAsync(ct))
+                .OrderByDescending(d => d.CreatedAtUtc)
+                .Select(ToDispositionDto)
+                .ToList();
         }
 
         return new WarehouseFullWorkspaceDto(
@@ -328,7 +346,7 @@ public sealed class WarehouseWorkflowService(
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
-            supplyAdjustments, sopChecklist, assignees, regularPurchases);
+            supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions);
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct, string? assignedStaff = null)
@@ -1621,6 +1639,145 @@ public sealed class WarehouseWorkflowService(
         AddAudit("Request", scheduleCode, $"Removed regular purchase schedule {scheduleCode} ({entity.ItemSku} / {entity.ItemName}).", actor, "Central Warehouse");
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task<ProductExpiryRuleDto> UpsertProductExpiryRuleAsync(
+        string sku, UpsertProductExpiryRuleInput input, string actor, CancellationToken ct)
+    {
+        var normalizedSku = sku.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(normalizedSku))
+            throw new WarehouseValidationException(nameof(sku), "Product SKU is required.");
+        if (input.ThresholdDays < 1 || input.ThresholdDays > 3650)
+            throw new WarehouseValidationException(nameof(input.ThresholdDays), "Threshold days must be between 1 and 3650.");
+
+        var item = await db.WarehouseStockItems
+            .AsNoTracking()
+            .FirstOrDefaultAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == normalizedSku, ct)
+            ?? throw new WarehouseNotFoundException($"Inventory product '{normalizedSku}' was not found.");
+
+        await WarehouseExpiryMonitoringSchema.EnsureTablesAsync(db, ct);
+        var existing = await db.WarehouseProductExpiryRules
+            .SingleOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.Sku == item.Sku, ct);
+
+        var now = DateTimeOffset.UtcNow;
+        if (existing is null)
+        {
+            existing = new WarehouseProductExpiryRule
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                Sku = item.Sku,
+                ThresholdDays = input.ThresholdDays,
+                UpdatedBy = actor,
+                UpdatedAtUtc = now,
+            };
+            db.WarehouseProductExpiryRules.Add(existing);
+        }
+        else
+        {
+            existing.ThresholdDays = input.ThresholdDays;
+            existing.UpdatedBy = actor;
+            existing.UpdatedAtUtc = now;
+        }
+
+        AddAudit("Exception", item.Sku, $"Updated near-expiry alert threshold for {item.Name} ({item.Sku}) to {input.ThresholdDays} day(s) before expiry.", actor, "Exceptions");
+        await db.SaveChangesAsync(ct);
+
+        return new ProductExpiryRuleDto(existing.Sku, existing.ThresholdDays, existing.UpdatedBy, existing.UpdatedAtUtc);
+    }
+
+    public async Task<ExceptionDispositionDto> CreateExceptionDispositionAsync(
+        CreateExceptionDispositionInput input, string actor, CancellationToken ct)
+    {
+        var rawType = input.DispositionType.Trim();
+        var canonicalType = rawType.ToLowerInvariant() switch
+        {
+            "quickdeal" or "quick_deal" => "QuickDeal",
+            "return" => "Return",
+            "charity" => "Charity",
+            _ => throw new WarehouseValidationException(nameof(input.DispositionType), "Choose QuickDeal, Return, or Charity."),
+        };
+        if (input.Qty < 1)
+            throw new WarehouseValidationException(nameof(input.Qty), "Quantity must be at least 1.");
+
+        await WarehouseExpiryMonitoringSchema.EnsureTablesAsync(db, ct);
+        var prefix = canonicalType switch
+        {
+            "QuickDeal" => "QD-",
+            "Return" => "RET-",
+            _ => "CHR-",
+        };
+        var code = await NextCodeAsync(
+            prefix,
+            db.WarehouseExceptionDispositions
+                .Where(d => d.WarehouseCode == DefaultWarehouseCode && d.DispositionType == canonicalType)
+                .Select(d => d.DispositionCode),
+            101, 3, ct);
+
+        var origPrice = Math.Max(0m, decimal.Round(input.OriginalUnitPriceLkr, 2));
+        var discountPct = Math.Clamp(input.DiscountPercent, 0, 100);
+        var dealPrice = canonicalType == "QuickDeal"
+            ? decimal.Round(origPrice * (1m - discountPct / 100m), 0, MidpointRounding.AwayFromZero)
+            : 0m;
+        var status = canonicalType switch
+        {
+            "QuickDeal" => "Sent to Branches",
+            "Return" => "Sent to Purchasing Manager",
+            _ => "Allocated to Charity",
+        };
+        var now = DateTimeOffset.UtcNow;
+        var dateLabel = now.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        var entity = new WarehouseExceptionDisposition
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            DispositionCode = code,
+            DispositionType = canonicalType,
+            ExceptionId = input.ExceptionId.Trim(),
+            Sku = input.Sku.Trim().ToUpperInvariant(),
+            ProductName = input.ProductName.Trim(),
+            Quantity = input.Qty,
+            OriginalUnitPriceLkr = origPrice,
+            DiscountPercent = discountPct,
+            DiscountedUnitPriceLkr = dealPrice,
+            TargetOrOrganization = input.TargetOrOrganization.Trim(),
+            Reason = input.Reason?.Trim() ?? string.Empty,
+            Notes = input.Notes?.Trim() ?? string.Empty,
+            ExpiryDate = input.ExpiryDate?.Trim() ?? "—",
+            DateLabel = dateLabel,
+            Status = status,
+            CreatedBy = actor,
+            CreatedAtUtc = now,
+        };
+
+        db.WarehouseExceptionDispositions.Add(entity);
+        AddAudit("Exception", code, $"{canonicalType} disposition {code} for {entity.ProductName} ({entity.Sku}, {entity.Quantity} units) -> {entity.TargetOrOrganization}.", actor, "Central Warehouse");
+        if (canonicalType == "Return")
+        {
+            AddNotification("All", $"Exception Return Sent ({code})", $"{entity.ProductName} ({entity.Quantity} units) routed to {entity.TargetOrOrganization}.", "amber", "↩", "#d97706", "exceptions");
+        }
+        await db.SaveChangesAsync(ct);
+
+        return ToDispositionDto(entity);
+    }
+
+    private static ExceptionDispositionDto ToDispositionDto(WarehouseExceptionDisposition d) =>
+        new(
+            d.DispositionCode,
+            d.DispositionType,
+            d.ExceptionId,
+            d.Sku,
+            d.ProductName,
+            d.Quantity,
+            d.OriginalUnitPriceLkr,
+            d.DiscountPercent,
+            d.DiscountedUnitPriceLkr,
+            d.TargetOrOrganization,
+            d.Reason,
+            d.Notes,
+            d.ExpiryDate,
+            d.DateLabel,
+            d.Status);
 
     public async Task<GoodsReceiptDto> ReceiveInboundGoodsAsync(
         ReceiveInboundGoodsInput input, string actor, CancellationToken ct, string? supplierSite = null)

@@ -412,6 +412,45 @@ export type WarehouseReportsApi = {
   snapshots: { name: string; period: string; type: string; updated: string; status: string }[]
 }
 
+export type ProductExpiryRuleApi = {
+  sku: string
+  thresholdDays: number
+  updatedBy: string
+  updatedAtUtc: string
+}
+
+export type ExceptionDispositionApi = {
+  id: string
+  dispositionType: 'QuickDeal' | 'Return' | 'Charity'
+  exceptionId: string
+  sku: string
+  productName: string
+  qty: number
+  originalUnitPriceLkr: number
+  discountPercent: number
+  discountedUnitPriceLkr: number
+  targetOrOrganization: string
+  reason: string
+  notes: string
+  expiryDate: string
+  createdAt: string
+  status: string
+}
+
+export type CreateExceptionDispositionInput = {
+  dispositionType: 'QuickDeal' | 'Return' | 'Charity'
+  exceptionId: string
+  sku: string
+  productName: string
+  qty: number
+  originalUnitPriceLkr: number
+  discountPercent: number
+  targetOrOrganization: string
+  reason?: string
+  notes?: string
+  expiryDate?: string
+}
+
 export type WarehouseFullWorkspaceApi = {
   assignableStaff?: { username: string; displayName: string }[]
   overview: WarehouseOverviewApi
@@ -435,6 +474,8 @@ export type WarehouseFullWorkspaceApi = {
   supplyAdjustments?: SupplyAdjustmentRequestApi[]
   sopChecklist?: SopChecklistItemApi[]
   regularPurchases?: RegularPurchaseScheduleApi[]
+  expiryRules?: ProductExpiryRuleApi[]
+  exceptionDispositions?: ExceptionDispositionApi[]
 }
 
 export type CreateShelfLocationInput = {
@@ -913,6 +954,27 @@ export const warehouseService = {
     return apiRequest('/api/warehouse/preferences', accessToken, {
       method: 'PUT',
       body: JSON.stringify(payload),
+    })
+  },
+
+  upsertProductExpiryRule(
+    accessToken: string,
+    sku: string,
+    thresholdDays: number
+  ): Promise<ProductExpiryRuleApi> {
+    return apiRequest(`/api/warehouse/expiry-rules/${encodeURIComponent(sku)}`, accessToken, {
+      method: 'PUT',
+      body: JSON.stringify({ thresholdDays }),
+    })
+  },
+
+  createExceptionDisposition(
+    accessToken: string,
+    input: CreateExceptionDispositionInput
+  ): Promise<ExceptionDispositionApi> {
+    return apiRequest('/api/warehouse/exception-dispositions', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(input),
     })
   },
 

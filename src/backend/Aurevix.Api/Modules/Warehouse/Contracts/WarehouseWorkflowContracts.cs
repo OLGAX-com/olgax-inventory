@@ -222,7 +222,32 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
     IReadOnlyList<SopChecklistItemDto>? SopChecklist = null,
     IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null,
-    IReadOnlyList<RegularPurchaseScheduleDto>? RegularPurchases = null);
+    IReadOnlyList<RegularPurchaseScheduleDto>? RegularPurchases = null,
+    IReadOnlyList<ProductExpiryRuleDto>? ExpiryRules = null,
+    IReadOnlyList<ExceptionDispositionDto>? ExceptionDispositions = null);
+
+public sealed record ProductExpiryRuleDto(
+    string Sku,
+    int ThresholdDays,
+    string UpdatedBy,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record ExceptionDispositionDto(
+    string Id,
+    string DispositionType,
+    string ExceptionId,
+    string Sku,
+    string ProductName,
+    int Qty,
+    decimal OriginalUnitPriceLkr,
+    int DiscountPercent,
+    decimal DiscountedUnitPriceLkr,
+    string TargetOrOrganization,
+    string Reason,
+    string Notes,
+    string ExpiryDate,
+    string CreatedAt,
+    string Status);
 
 public sealed record RegularPurchaseScheduleDto(
     string Id,
@@ -685,4 +710,45 @@ public sealed class CreateSupplyAdjustmentInput
 
     [Required, MaxLength(500)]
     public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class UpsertProductExpiryRuleInput
+{
+    [Range(1, 3650)]
+    public int ThresholdDays { get; set; }
+}
+
+public sealed class CreateExceptionDispositionInput
+{
+    [Required, MaxLength(24)]
+    public string DispositionType { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string ExceptionId { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string ProductName { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Qty { get; set; }
+
+    public decimal OriginalUnitPriceLkr { get; set; }
+
+    [Range(0, 100)]
+    public int DiscountPercent { get; set; }
+
+    [Required, MaxLength(160)]
+    public string TargetOrOrganization { get; set; } = string.Empty;
+
+    [MaxLength(240)]
+    public string? Reason { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
 }

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  type CreateExceptionDispositionInput,
   type CreateShelfLocationInput,
+  type ExceptionDispositionApi,
   type GoodsReceiptApi,
   type InboundPurchaseOrderApi,
   type KpiRevisionRequestApi,
+  type ProductExpiryRuleApi,
   type RegularPurchaseScheduleApi,
   type ReplenishmentRequestApi,
   type SupplyAdjustmentRequestApi,
@@ -1601,6 +1604,8 @@ export type WarehouseStore = {
   kpiRevisionRequests: KpiRevisionRequestApi[]
   supplyAdjustments: SupplyAdjustmentRequestApi[]
   regularPurchases?: RegularPurchaseScheduleApi[]
+  expiryRules?: ProductExpiryRuleApi[]
+  exceptionDispositions?: ExceptionDispositionApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -1661,6 +1666,8 @@ export type WarehouseStore = {
   createSupplyAdjustment: (payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }) => Promise<void>
   initializeSopAudit: () => Promise<void>
   requestSopFollowUp: () => Promise<void>
+  saveProductExpiryRule?: (sku: string, thresholdDays: number) => Promise<void>
+  createExceptionDisposition?: (input: CreateExceptionDispositionInput) => Promise<void>
 }
 
 

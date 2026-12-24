@@ -244,6 +244,8 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       inboundPurchaseOrders: workspace.inboundPurchaseOrders ?? [],
       kpiRevisionRequests: workspace.kpiRevisionRequests ?? [], supplyAdjustments: workspace.supplyAdjustments ?? [],
       regularPurchases: workspace.regularPurchases ?? [],
+      expiryRules: workspace.expiryRules ?? [],
+      exceptionDispositions: workspace.exceptionDispositions ?? [],
       refreshWarehouse: () => reload(), fetchReports,
       initializeZones: () => save(() => api.initializeZones(token)),
       initializeLocationCatalog: () => save(() => api.initializeLocationCatalog(token)),
@@ -304,6 +306,8 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       createSupplyAdjustment: input => save(() => api.createSupplyAdjustment(token, input)),
       initializeSopAudit: () => save(() => api.initializeSopAudit(token)),
       requestSopFollowUp: () => save(() => api.requestSopFollowUp(token)),
+      saveProductExpiryRule: (sku, thresholdDays) => save(() => api.upsertProductExpiryRule(token, sku, thresholdDays)),
+      createExceptionDisposition: input => save(() => api.createExceptionDisposition(token, input)),
     }
   }, [workspace, username, syncError, reload, fetchReports, save, token, onThemeSync, onExpired, onPasswordChanged, command])
 

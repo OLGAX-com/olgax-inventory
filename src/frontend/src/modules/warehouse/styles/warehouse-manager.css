@@ -3805,6 +3805,183 @@
   font-size: 11.5px;
 }
 
+.wm-action-alert-modal {
+  max-width: 600px;
+  width: min(600px, calc(100vw - 24px));
+}
+
+.wm-disposition-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wm-disposition-tab {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--wm-border);
+  background: var(--wm-surface-sub);
+  color: var(--wm-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.wm-disposition-tab.active {
+  background: var(--wm-primary-light);
+  color: var(--wm-primary);
+  border-color: var(--wm-primary);
+  font-weight: 700;
+}
+
+.wm-discount-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wm-discount-btn {
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--wm-border);
+  background: var(--wm-surface-sub);
+  color: var(--wm-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.wm-discount-btn.active {
+  background: var(--wm-primary);
+  color: #ffffff;
+  border-color: var(--wm-primary);
+}
+
+.wm-deal-price-preview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--wm-tint);
+  border: 1px solid var(--wm-border);
+}
+
+.wm-deal-price-preview div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wm-deal-price-preview span {
+  font-size: 11px;
+  color: var(--wm-text-muted);
+}
+
+.wm-deal-price-preview strong {
+  font-size: 13px;
+}
+
+.wm-simple-expiry-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.wm-simple-expiry-row > .wm-field {
+  min-width: 210px;
+}
+
+.wm-product-combo {
+  position: relative;
+  flex: 1.5;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wm-product-combo-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.wm-product-combo-input-wrap .wm-input {
+  padding-right: 34px;
+  width: 100%;
+}
+
+.wm-product-combo-toggle {
+  position: absolute;
+  right: 6px;
+  border: none;
+  background: transparent;
+  color: var(--wm-text-muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.wm-product-combo-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  border-radius: 10px;
+  border: 1px solid var(--wm-border);
+  background: var(--wm-surface);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  z-index: 40;
+  padding: 4px;
+}
+
+.wm-product-combo-option {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: var(--wm-text);
+  font-size: 12.5px;
+}
+
+.wm-product-combo-option:hover,
+.wm-product-combo-option.active {
+  background: var(--wm-primary-light);
+  color: var(--wm-primary);
+}
+
+.wm-product-combo-option small {
+  font-size: 11px;
+  color: var(--wm-text-muted);
+  white-space: nowrap;
+}
+
+.wm-product-combo-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--wm-text-muted);
+}
+
+.wm-filter-grid--4 {
+  grid-template-columns: 1.6fr 1fr 1fr auto;
+}
+
 @media (max-width: 960px) {
   .wm-expiry-rules-grid {
     grid-template-columns: 1fr;
