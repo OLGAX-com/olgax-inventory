@@ -18,6 +18,72 @@ public sealed class SupplierOfferTests
         return client;
     }
 
+    [Fact]
+    public async Task SupplierOfferPaginationHandlesLargeOffsetsAndPreservesScopesAndFilters()
+    {
+        using var factory = new AuthenticationFactory();
+        var supplier = await factory.CreateUserAsync("Supplier");
+        var otherSupplier = await factory.CreateUserAsync("Supplier");
+        var buyer = await factory.CreateUserAsync("PurchasingManager");
+        using var ownerClient = await Login(factory, supplier);
+        using var otherClient = await Login(factory, otherSupplier);
+        using var buyerClient = await Login(factory, buyer);
+
+        var skuIds = Enumerable.Range(1, 3).Select(_ => Guid.NewGuid()).ToArray();
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var category = new Category { Id = Guid.NewGuid(), Name = "Pagination Category", NormalizedName = "PAGINATION CATEGORY", Code = "PAGE", NormalizedCode = "PAGE" };
+            var unit = new Unit { Id = Guid.NewGuid(), Name = "Pagination Unit", NormalizedName = "PAGINATION UNIT", Code = "PU", NormalizedCode = "PU" };
+            db.AddRange(category, unit);
+            for (var index = 0; index < skuIds.Length; index++)
+            {
+                var product = new Product { Id = Guid.NewGuid(), Name = $"Pagination Product {index + 1}", CategoryId = category.Id, Category = category, BaseUnitId = unit.Id, BaseUnit = unit };
+                db.Add(new ProductSku { Id = skuIds[index], ProductId = product.Id, Product = product, Sku = $"PAGE-SKU-{index + 1}", NormalizedSku = $"PAGE-SKU-{index + 1}" });
+            }
+            await db.SaveChangesAsync();
+        });
+
+        foreach (var skuId in skuIds)
+        {
+            var created = await ownerClient.PostAsJsonAsync("/api/supplier/offers", new
+            {
+                productSkuId = skuId,
+                unitPrice = 12.50m,
+                availableQuantity = 8m,
+                validUntilUtc = (DateTimeOffset?)null,
+            });
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        }
+
+        var firstPageResponse = await ownerClient.GetAsync("/api/supplier/offers?page=1&pageSize=2");
+        Assert.Equal(HttpStatusCode.OK, firstPageResponse.StatusCode);
+        var firstPage = await firstPageResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, firstPage.GetProperty("page").GetInt32());
+        Assert.Equal(2, firstPage.GetProperty("pageSize").GetInt32());
+        Assert.Equal(3, firstPage.GetProperty("total").GetInt32());
+        Assert.Equal(2, firstPage.GetProperty("items").GetArrayLength());
+
+        var secondPage = await ownerClient.GetFromJsonAsync<JsonElement>("/api/supplier/offers?page=2&pageSize=2");
+        Assert.Equal(2, secondPage.GetProperty("page").GetInt32());
+        Assert.Equal(1, secondPage.GetProperty("items").GetArrayLength());
+
+        var largePageResponse = await ownerClient.GetAsync("/api/supplier/offers?page=2147483647&pageSize=100");
+        Assert.Equal(HttpStatusCode.OK, largePageResponse.StatusCode);
+        var largePage = await largePageResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(int.MaxValue, largePage.GetProperty("page").GetInt32());
+        Assert.Equal(100, largePage.GetProperty("pageSize").GetInt32());
+        Assert.Equal(3, largePage.GetProperty("total").GetInt32());
+        Assert.Empty(largePage.GetProperty("items").EnumerateArray());
+
+        var otherSupplierPage = await otherClient.GetFromJsonAsync<JsonElement>("/api/supplier/offers?page=1&pageSize=2");
+        Assert.Equal(0, otherSupplierPage.GetProperty("total").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, (await buyerClient.GetAsync("/api/supplier/offers?page=1&pageSize=2")).StatusCode);
+
+        var matching = await buyerClient.GetFromJsonAsync<JsonElement>($"/api/purchasing/supplier-offers?productSkuId={skuIds[1]}&supplierId={supplier.Id}");
+        Assert.Equal(1, matching.GetProperty("total").GetInt32());
+        Assert.Equal(supplier.Id, matching.GetProperty("items")[0].GetProperty("supplierId").GetString());
+    }
+
     [PostgresFact]
     public async Task SupplierOffersArePersistedVersionedAndIsolatedFromOtherSuppliers()
     {
