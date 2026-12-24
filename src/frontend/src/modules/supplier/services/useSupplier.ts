@@ -10,9 +10,7 @@ export function useSupplier(
   onPasswordChanged?: () => void,
 ) {
   const api = useMemo(() => supplierApi(session, buyer), [session, buyer])
-  const offerScope = useMemo(() => ({}), [session, buyer])
-  const currentOfferScope = useRef(offerScope)
-  currentOfferScope.current = offerScope
+  const offerScope = useMemo(() => ({ session, buyer }), [session, buyer])
   const [data, setData] = useState<Workspace | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -74,33 +72,37 @@ export function useSupplier(
     offerRequest.current = controller
     try {
       const [products, allOffers] = await Promise.all([api.loadOfferProducts(controller.signal), api.loadAllOffers(controller.signal)])
-      if (offersSequence.current !== token || currentOfferScope.current !== offerScope) return
+      if (offersSequence.current !== token) return
       setOfferProducts(products)
       setOffers(allOffers)
     } catch (reason) {
-      if (offersSequence.current !== token || currentOfferScope.current !== offerScope) return
+      if (offersSequence.current !== token) return
       if (reason instanceof SessionEnded) onExpired()
       else setOffersError(reason instanceof Error ? reason.message : 'Supplier offers could not be loaded. Please retry.')
     } finally {
       if (offerRequest.current === controller) offerRequest.current = null
-      if (offersSequence.current === token && currentOfferScope.current === offerScope)
-        setOffersLoading(false)
+      if (offersSequence.current === token) setOffersLoading(false)
     }
   }, [api, buyer, offerScope, onExpired])
   useEffect(() => {
     const ctrl = new AbortController()
+    const offerSequenceRef = offersSequence
+    let active = true
     queueMicrotask(() => {
       if (!ctrl.signal.aborted) void reload(ctrl.signal)
     })
-    void reloadOffers()
+    queueMicrotask(() => {
+      if (active) void reloadOffers()
+    })
     const refresh = () => {
       if (!document.hidden && !pending.current) void reload(ctrl.signal)
     }
     const timer = window.setInterval(refresh, 30000)
     window.addEventListener('focus', refresh)
     return () => {
+      active = false
       ctrl.abort()
-      ++offersSequence.current
+      ++offerSequenceRef.current
       offerRequest.current?.abort()
       offerRequest.current = null
       clearInterval(timer)
