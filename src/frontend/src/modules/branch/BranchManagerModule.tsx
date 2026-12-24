@@ -36,7 +36,7 @@ function DemoBranchManagerModule({ session, theme, onThemeChange, onLogout }: {
       <BranchHeader username={session.user.username} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout} onNavigate={setPage} mobileOpen={mobileOpen} onMenuClick={()=>setMobileOpen(true)}/>
       <main className="bm-main">
         {page === 'home' ? <HomePage onNavigate={setPage}/>
-        : page === 'inventory' ? <InventoryPage/>
+        : page === 'inventory' ? <InventoryPage workspace="demo"/>
         : page === 'requests' ? <RequestsPage/>
         : page === 'history' ? <HistoryPage/>
         : page === 'exceptions' ? <ExceptionsPage/>

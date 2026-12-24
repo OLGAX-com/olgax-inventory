@@ -1,74 +1,38 @@
-import { SettingsPage as SharedSettingsPage } from '../../shared'
-import type { SharedSettingsAdapter } from '../../shared'
-import { passwordRules, passwordStrength } from '../../../shared/auth/passwordPolicy'
+import { SettingsPage as DemoSettings, SharedSettingsPage } from '../../shared'
+import type { PersistedTheme } from '../../shared'
 import { useWarehouse } from '../data/warehouseStore'
 
-export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'; onThemeChange: (theme: 'light' | 'dark') => void }) {
-  const {
-    profile,
-    updateProfile,
-    isRealMode,
-    username,
-    notificationsEnabled,
-    updatePreferences,
-    changePassword,
-  } = useWarehouse()
+export function SettingsPage({ theme, onThemeChange }: {
+  theme: PersistedTheme; onThemeChange: (theme: PersistedTheme) => void
+}) {
+  const { profile, username, updateProfile, isRealMode, notificationsEnabled, updatePreferences, changePassword } = useWarehouse()
 
-  const adapter: SharedSettingsAdapter = {
-    accountDescription: isRealMode ? 'Use Email & Security to verify your registered address or register your first email.' : undefined,
+  if (isRealMode) return <SharedSettingsPage
+    theme={theme}
+    onThemeChange={themePreference => updatePreferences({ themePreference })}
+    saveName={async displayName => { await updateProfile({ ...profile, name: displayName, displayName }) }}
+    changePassword={changePassword}
+    notifications={{
+      items: [{ key: 'alerts', label: 'Warehouse notifications', supported: true, enabled: notificationsEnabled }],
+      onChange: (_, enabled) => updatePreferences({ notificationsEnabled: enabled }),
+    }}
+  />
+
+  return <DemoSettings adapter={{
     account: [
       { key: 'name', label: 'Full name', value: profile.displayName, required: true },
-      { key: 'username', label: 'Username', value: isRealMode ? username : 'sahiru.sheyan', readOnly: true },
-      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: !isRealMode, readOnly: isRealMode },
-      { key: 'role', label: 'Account role', value: profile.role, readOnly: true },
+      { key: 'username', label: 'Username', value: username, readOnly: true },
+      { key: 'email', label: 'Email address', value: profile.email, type: 'email', required: true },
+      { key: 'role', label: 'Account role', value: 'Warehouse Manager', readOnly: true },
     ],
-    theme: {
-      value: theme,
-      options: ['light', 'dark'],
-      supported: true,
-      onChange: async value => {
-        const nextTheme = value as 'light' | 'dark'
-        if (!isRealMode) return onThemeChange(nextTheme)
-        await updatePreferences({ themePreference: nextTheme }).catch(() => { /* Provider shows the error. */ })
-      },
-    },
-    notifications: {
-      items: isRealMode
-        ? [{
-            key: 'warehouse-alerts',
-            label: 'Warehouse notifications',
-            description: 'Receive stock, request, exception, and SOP audit alerts.',
-            enabled: notificationsEnabled,
-            supported: true,
-          }]
-        : [{
-            key: 'warehouse-alerts',
-            label: 'Warehouse notifications',
-            description: 'Notification preference storage is not implemented.',
-            supported: false,
-          }],
-      onChange: isRealMode
-        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }).catch(() => { /* Provider shows the error. */ }) }
-        : undefined,
-    },
-    password: isRealMode
-      ? {
-          supported: true,
-          signsOut: true,
-          rules: passwordRules,
-          strength: passwordStrength,
-          changePassword,
-        }
-      : {
-          supported: false,
-          unavailableMessage: 'This Demo portal has no authenticated password service. No password was changed.',
-        },
+    theme: { value: theme, options: ['light', 'dark'], supported: true,
+      onChange: value => onThemeChange(value as PersistedTheme) },
+    password: { supported: false, unavailableMessage: 'Demo mode cannot change login credentials.' },
     onSaveAccount: async values => {
-      const displayName = values.name?.trim() ?? ''
-      const email = values.email?.trim() ?? ''
-      if (!displayName || (!isRealMode && !email.includes('@'))) throw new Error('Enter a valid name and email address.')
+      const displayName = values.name.trim()
+      const email = values.email.trim()
+      if (!displayName || !email.includes('@')) throw new Error('Enter a valid name and email address.')
       await updateProfile({ ...profile, name: displayName, displayName, email })
     },
-  }
-  return <SharedSettingsPage adapter={adapter} description="Manage your warehouse account preferences and appearance."/>
+  }} />
 }

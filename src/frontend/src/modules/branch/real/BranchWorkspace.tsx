@@ -10,7 +10,7 @@ import { branchApi, SessionExpired, type Workspace } from './branchApi'
 import { BranchWorkflow } from './BranchWorkflow'
 import { ManagerNotifications } from './ManagerNotifications'
 import { SharedPrivateChatPage } from '../../shared/chat/SharedPrivateChatPage'
-import { PasswordSettings } from './PasswordSettings'
+import { branchPasswordChange } from './branchPasswordChange'
 import { PersonalProfile } from './PersonalProfile'
 import '../styles/real.css'
 
@@ -76,7 +76,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
     setNotice('')
     try {
       await branchApi(session, path, method, body)
-      setNotice('Saved.')
+      if (page !== 'settings') setNotice('Saved.')
       await refresh()
       return true
     } catch (e) {
@@ -121,6 +121,8 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
   const mine =
     data?.entries.filter((e) => e.actorId === session.user.id && e.createdUtc.startsWith(today)) ??
     []
+  // The inventory route must only show stock returned by this branch's workspace.
+  const PagePreview = manager && page !== 'inventory' ? Preview : null
   const content = page === 'chat' ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} /> : (
     <>
       {error && (
@@ -132,10 +134,10 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
       {!data && !error && <p role="status">Loading branch workspace…</p>}
       {data && (
         <>
-          {manager && Preview && <span className="bm-preview-indicator">Development preview · sample panels are labelled</span>}
-          <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
+          {PagePreview && <span className="bm-preview-indicator">Development preview · sample panels are labelled</span>}
+          {!manager && page !== 'settings' && <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
             Refresh
-          </button>
+          </button>}
           <fieldset className="branch-content" disabled={busy}>
             {page === 'home' ? (
               manager ? (
@@ -188,21 +190,12 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
                   manager={manager}
                   actor={session.user.id}
                   save={save}
-                  passwordPanel={
-                    page === 'settings' ? (
-                      <PasswordSettings
-                        session={session}
-                        onExpired={onExpired}
-                        onPasswordChanged={onPasswordChanged}
-                        manager={manager}
-                      />
-                    ) : undefined
-                  }
+                  changePassword={branchPasswordChange({ session, onExpired, onPasswordChanged })}
                 />
               </div>
             )}
           </fieldset>
-          {manager && Preview && <Suspense fallback={<p role="status">Loading preview…</p>}><Preview key={page} page={page}/></Suspense>}
+          {PagePreview && <Suspense fallback={<p role="status">Loading preview…</p>}><PagePreview key={page} page={page}/></Suspense>}
         </>
       )}
     </>

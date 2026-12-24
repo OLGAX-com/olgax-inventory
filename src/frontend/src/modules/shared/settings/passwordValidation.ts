@@ -1,12 +1,7 @@
 import type { SharedPasswordRule } from './types'
+import { passwordRules } from '../../../shared/auth/passwordPolicy.ts'
 
-export const identityPasswordRules: readonly SharedPasswordRule[] = [
-  { id: 'length', label: 'At least 8 characters', test: value => value.length >= 8 },
-  { id: 'upper', label: 'An uppercase letter', test: value => /[A-Z]/.test(value) },
-  { id: 'lower', label: 'A lowercase letter', test: value => /[a-z]/.test(value) },
-  { id: 'digit', label: 'A number', test: value => /[0-9]/.test(value) },
-  { id: 'symbol', label: 'A special character', test: value => /[^\w]/.test(value) },
-]
+export const identityPasswordRules: readonly SharedPasswordRule[] = passwordRules
 
 export function validatePasswordChange(current: string, next: string, confirmation: string,
   rules: readonly SharedPasswordRule[] = identityPasswordRules): { field: string; message: string } | null {

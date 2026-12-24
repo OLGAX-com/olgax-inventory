@@ -1,6 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Aurevix.Api.Auth;
+using Microsoft.AspNetCore.RateLimiting;
 using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,6 +31,21 @@ public sealed class BranchProfileController(ApplicationDbContext db) : Controlle
         if (member == null) return Forbid();
         var details = member.ProfileDetails == null ? null : JsonSerializer.Deserialize<PersonalDetails>(member.ProfileDetails);
         return Ok(new { details, displayName = member.FullName ?? member.UserName });
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record RenameRequest([Required, MaxLength(120)] string DisplayName);
+
+    // A Settings save must not replace personal details, the photo or the Identity email.
+    [HttpPatch, EnableRateLimiting(AuthenticationPolicies.ProfileUpdateRateLimit)]
+    public async Task<IActionResult> Rename(RenameRequest input, CancellationToken ct)
+    {
+        var member = await Member.Include(x => x.User).SingleOrDefaultAsync(ct);
+        if (member is null) return Forbid();
+        member.User.FullName = input.DisplayName.Trim();
+        // PersonalProfile reads the current display name from Identity, even with no details.
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpPut, RequestSizeLimit(7500000)]

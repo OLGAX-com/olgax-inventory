@@ -14,6 +14,7 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
   const [confirmPassword, setConfirmPassword] = useState('')
   const [resetRevision, setResetRevision] = useState(0)
   const [success, setSuccess] = useState('')
+  const mismatch = confirmPassword.length > 0 && confirmPassword !== newPassword
   const rules = adapter.rules ?? defaultRules
   const strength = adapter.strength?.(newPassword) ?? defaultStrength(newPassword)
 
@@ -50,11 +51,11 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
   return <section className="sp-settings-section"><header><h2>Change password</h2><p>Verify your current password before choosing a replacement.</p></header><form className="sp-password-form" onSubmit={event => void submit(event)}>
     <div className="sp-password-fields">
       <PasswordField key={`current-${resetRevision}`} name="current" label="Current password" current value={currentPassword} onChange={value => { setCurrentPassword(value); if (invalidField === 'current') { setInvalidField(''); setError('') }; setSuccess('') }} disabled={busy} invalid={invalidField === 'current'} fieldClassName="sp-password-field" inputClassName="sp-password-input" />
-      <PasswordField key={`new-${resetRevision}`} name="new" label="New password" value={newPassword} onChange={value => { setNewPassword(value); if (invalidField === 'new') { setInvalidField(''); setError('') }; setSuccess('') }} disabled={busy} invalid={invalidField === 'new'} fieldClassName="sp-password-field" inputClassName="sp-password-input" />
-      <PasswordField key={`confirm-${resetRevision}`} name="confirm" label="Confirm new password" value={confirmPassword} onChange={value => { setConfirmPassword(value); if (invalidField === 'confirm') { setInvalidField(''); setError('') }; setSuccess('') }} disabled={busy} invalid={invalidField === 'confirm'} fieldClassName="sp-password-field" inputClassName="sp-password-input" />
+      <PasswordField key={`new-${resetRevision}`} name="new" label="New password" value={newPassword} onChange={value => { setNewPassword(value); if (invalidField === 'new' || invalidField === 'confirm') { setInvalidField(''); setError('') }; setSuccess('') }} disabled={busy} invalid={invalidField === 'new'} fieldClassName="sp-password-field" inputClassName="sp-password-input" />
+      <PasswordField key={`confirm-${resetRevision}`} name="confirm" label="Confirm new password" value={confirmPassword} onChange={value => { setConfirmPassword(value); if (invalidField === 'confirm') { setInvalidField(''); setError('') }; setSuccess('') }} disabled={busy} invalid={mismatch || invalidField === 'confirm'} fieldClassName="sp-password-field" inputClassName="sp-password-input" />
     </div>
     <PasswordStrengthIndicator value={newPassword} rules={rules} strength={strength} />
-    {error && <p className="sp-profile-error" role="alert">{error}</p>}{success && <p className="sp-profile-feedback" role="status">{success}</p>}
+    {(error || mismatch) && <p className="sp-profile-error" role="alert">{error || 'The new passwords do not match.'}</p>}{success && <p className="sp-profile-feedback" role="status">{success}</p>}
     <footer><small>{adapter.signsOut ? 'Changing your password signs out active sessions.' : 'Your current password is never displayed.'}</small><button className="sp-button-primary" type="submit" disabled={busy}>{busy ? 'Updating password…' : 'Update password'}</button></footer>
   </form></section>
 }

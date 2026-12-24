@@ -1,4 +1,4 @@
-import { ProfilePage, SettingsPage } from '../../shared'
+import { ProfilePage, SharedSettingsPage } from '../../shared'
 import type { Portal } from '../types/portal'
 
 export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' | 'settings' }) {
@@ -34,33 +34,15 @@ export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' 
         description="Manage your supplier contact and business account details."
       />
     )
-  return (
-    <SettingsPage
-      adapter={{
-        account: [name, username, email, company, phone],
-        onSaveAccount: save,
-        theme: {
-          value: p.theme,
-          options: ['light', 'dark'],
-          supported: true,
-          onChange: (value) =>
-            portal.profile({ theme: value === 'dark' ? 'dark' : 'light' }).catch(() => undefined),
-        },
-        notifications: {
-          items: [
-            {
-              key: 'supplier-notifications',
-              label: 'Supplier notifications',
-              description: 'Show incoming updates in the notification menu.',
-              supported: true,
-              enabled: p.notifications,
-            },
-          ],
-          onChange: (_, enabled) => portal.profile({ notifications: enabled }).catch(() => undefined),
-        },
-        password: { supported: true, changePassword: portal.password, signsOut: true },
-      }}
-      description="Manage supplier account information, appearance and security options."
-    />
-  )
+  return <SharedSettingsPage
+    theme={p.theme}
+    onThemeChange={theme => portal.profile({ theme })}
+    saveName={name => portal.profile({ name })}
+    changePassword={portal.password}
+    notifications={{
+      items: [{ key: 'supplier-notifications', label: 'Supplier notifications',
+        description: 'Show incoming updates in the notification menu.', supported: true, enabled: p.notifications }],
+      onChange: (_, enabled) => portal.profile({ notifications: enabled }),
+    }}
+  />
 }

@@ -1,128 +1,201 @@
 import { useMemo, useState } from 'react'
+import { BranchHomeIcon } from '../components/BranchHomeIcon'
 import { BranchIcon } from '../components/BranchIcon'
+import { branchDisplayName } from '../components/branchDisplayName'
+import {
+  branchInventory, filterInventory, inventoryCsvRows, inventoryPage, statuses, stockCounts,
+  type InventoryFilters, type InventoryItem, type StockStatus,
+} from '../data/branchInventory'
+import { demoBranch, demoInventory } from '../data/demoBranch'
+import { saveCsv } from '../data/portalData'
 import { ManagerDialog } from '../real/ManagerDialog'
-import { BranchOverview } from '../components/BranchOverview'
-import type { CatalogItem, Stock, Workspace } from '../real/branchApi'
+import type { Workspace } from '../real/branchApi'
 import '../styles/inventory.css'
 
-/** Figma node 41:1300 — illustrative inventory, not a backend inventory API. */
-type StockStatus = 'Available' | 'Low stock' | 'Out of stock'
-export type InventoryItem = {
-  name: string
-  category: string
-  sku: string
-  status: StockStatus
-  quantity: number
-  notes: string
+const initialFilters: InventoryFilters = { search: '', category: '', status: '' }
+const tones = { 'In Stock': 'green', 'Low Stock': 'amber', 'Out of Stock': 'red' } as const
+
+function InventorySummary({ items }: { items: InventoryItem[] }) {
+  const counts = useMemo(() => stockCounts(items), [items])
+  const cards = [
+    { label: 'Total Stock SKUs', value: items.length, tone: 'blue', note: 'SKUs recorded at this branch',
+      icon: <BranchHomeIcon name="products" size={34} /> },
+    { label: 'In Stock', value: counts['In Stock'], tone: 'green', note: 'Above the reorder level',
+      icon: <BranchIcon name="inventory" size={24} /> },
+    { label: 'Low Stock', value: counts['Low Stock'], tone: 'amber', note: 'At or below the reorder level',
+      icon: <BranchIcon name="exceptions" size={24} /> },
+    { label: 'Out of Stock', value: counts['Out of Stock'], tone: 'red', note: 'No units available',
+      icon: <BranchHomeIcon name="out-stock" size={32} /> },
+  ]
+  return (
+    <section aria-label="Branch stock summary" className="bmi-metrics">
+      {cards.map(card => (
+        <article className="bmi-metric" key={card.label} data-tone={card.tone}>
+          <div><h2>{card.label}</h2><span aria-hidden="true">{card.icon}</span></div>
+          <strong>{card.value}</strong>
+          <small>{card.note}</small>
+        </article>
+      ))}
+    </section>
+  )
 }
 
-const sampleItems: InventoryItem[] = [
-  { name: 'Milk', category: 'Dairy', sku: 'SKU-001', status: 'Low stock', quantity: 2, notes: 'Replenishment needed' },
-  { name: 'Rice', category: 'Grains', sku: 'SKU-002', status: 'Available', quantity: 48, notes: '—' },
-  { name: 'Sugar', category: 'Pantry', sku: 'SKU-003', status: 'Out of stock', quantity: 0, notes: 'Replenishment needed' },
-  { name: 'Tea', category: 'Beverages', sku: 'SKU-004', status: 'Available', quantity: 12, notes: '—' },
-  { name: 'Flour', category: 'Baking', sku: 'SKU-005', status: 'Low stock', quantity: 6, notes: 'Replenishment needed' },
-  { name: 'Eggs', category: 'Dairy', sku: 'SKU-006', status: 'Available', quantity: 24, notes: '—' },
-  { name: 'Oil', category: 'Pantry', sku: 'SKU-007', status: 'Out of stock', quantity: 0, notes: 'Replenishment needed' },
-]
-
-function DownloadIcon() {
-  return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M7 11h10M10 15h4" /></svg>
+function StatusBadge({ status }: { status: StockStatus }) {
+  return <span className="bmi-badge" data-tone={tones[status]}>{status}</span>
 }
 
-function exportCsv(items: InventoryItem[], filename:string) {
-  const headings = ['Item', 'Category', 'SKU', 'Stock status', 'Branch stock (units)', 'Notes']
-  // Quote each column to keep CSV valid if sample data contains commas or quotation marks.
-  const escape = (value: string | number) => `"${String(value).replace(/^[\s]*[=+@-]/, m => "'"+m).replace(/"/g, '""')}"`
-  const records = items.map(item => [item.name, item.category, item.sku, item.status, item.quantity, item.notes])
-  const csv = '\uFEFF' + [headings, ...records].map(row => row.map(escape).join(',')).join('\r\n')
-  const file = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(file)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
+function units(quantity: number | null) {
+  return quantity === null ? 'Not recorded' : quantity + (quantity === 1 ? ' unit' : ' units')
 }
 
-export function InventoryPage({items=sampleItems,branch,workspace}:{items?:InventoryItem[];branch?:string;workspace?:Workspace}={}) {
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
+function ProductDetails({ item, close }: { item: InventoryItem; close: () => void }) {
+  return (
+    <ManagerDialog title="Product details" onClose={close}>
+      <h3>{item.name}</h3>
+      <dl>
+        <div><dt>SKU</dt><dd>{item.sku}</dd></div>
+        <div><dt>Category</dt><dd>{item.category}</dd></div>
+        <div><dt>Barcode</dt><dd>{item.barcode || 'Not provided'}</dd></div>
+        <div><dt>Current branch stock</dt><dd>{units(item.quantity)}</dd></div>
+        <div><dt>Low-stock threshold</dt><dd>{units(item.threshold)}</dd></div>
+        <div><dt>Stock status</dt><dd><StatusBadge status={item.stockStatus} /></dd></div>
+      </dl>
+    </ManagerDialog>
+  )
+}
+
+export function InventoryPage({ workspace }: { workspace: Workspace | 'demo' }) {
+  const demo = workspace === 'demo'
+  const branch = demo ? demoBranch.name : branchDisplayName(workspace.member.name)
+  const items = useMemo(() => workspace === 'demo' ? demoInventory : branchInventory(workspace), [workspace])
+  const categories = useMemo(() => [...new Set(items.map(item => item.category))].sort(), [items])
+  const [filters, setFilters] = useState(initialFilters)
   const [page, setPage] = useState(1)
-  const [detail, showDetail] = useState<string | null>(null)
-  const [status, setStatus] = useState<StockStatus | null>(null)
-  const visibleItems = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase()
-    return items.filter(item => {
-      const matchesQuery = !query || [item.name, item.category, item.sku, item.status, item.notes]
-        .some(value => value.toLocaleLowerCase().includes(query))
-      return (!workspace || !category || category===item.category) && matchesQuery && (!status || item.status === status)
-    })
-  }, [search, status, items, workspace, category])
+  const [size, setSize] = useState(8)
+  const [detail, setDetail] = useState<string | null>(null)
+  const selected = detail && items.find(item => item.id === detail)
+  const filtered = useMemo(() => filterInventory(items, filters), [items, filters])
+  const { current, pages, offset, rows } = inventoryPage(filtered, page, size)
+  const hasFilters = Boolean(filters.search || filters.category || filters.status)
 
-  const pages = Math.max(1, Math.ceil(visibleItems.length/10))
-  const current = Math.min(page,pages)
-  const displayed = workspace ? visibleItems.slice((current-1)*10,current*10) : visibleItems
-  const selected = detail && workspace?.catalog.find(item=>item.sku===detail)
-  return <div className="bm-home bm-inventory-page" aria-label="Branch Manager Inventory Dashboard">
-    {(!branch||workspace) && <BranchOverview workspace={workspace} />}
-    <section className="bm-inventory-card" aria-label="Branch inventory stock table">
-      <div className="bm-inventory-toolbar">
-        <div className="bm-inventory-heading"><h2>Branch inventory</h2><p>Item-level stock</p></div>
-        <div className="bm-inventory-controls">
-          <label className="bm-inventory-search">
-            <BranchIcon name="search" size={20}/>
-            <input aria-label="Search inventory items" placeholder="Search items..." type="search" value={search} onChange={event => {setSearch(event.target.value);setPage(1)}} />
-          </label>
-          {workspace && <select className="bm-inventory-location" aria-label="Inventory category" value={category} onChange={e=>{setCategory(e.target.value);setPage(1)}}>
-            <option value="">All categories</option>{[...new Set(items.map(item=>item.category))].sort().map(name=><option key={name}>{name}</option>)}
-          </select>}
-          <select className="bm-inventory-location" aria-label="Branch location" value={branch??'Moratuwa Branch'} disabled>
-            <option>{branch??'Moratuwa Branch'}</option>
-          </select>
-          <button className="bm-inventory-export" type="button" onClick={() => exportCsv(visibleItems,branch?'branch-inventory.csv':'aurevix-moratuwa-inventory-demo.csv')} title="Export currently displayed inventory rows as CSV">
-            <DownloadIcon /> Export CSV
+  function updateFilters(change: Partial<InventoryFilters>) {
+    setFilters(previous => ({ ...previous, ...change }))
+    setPage(1)
+  }
+
+  return (
+    <div className="bm-inventory-page">
+      <header className="bmi-heading">
+        <div><BranchIcon name="inventory" size={15} />{branch}{demo && ' · Demo data'}</div>
+        <h1>Branch Inventory</h1>
+        <p>Monitor and manage product availability, stock levels and inventory movements across your assigned branch.</p>
+      </header>
+      <InventorySummary items={items} />
+      <section className="bmi-card" aria-label="Branch inventory stock table">
+        <div className="bmi-card-head">
+          <div>
+            <h2>Branch Inventory</h2>
+            <p>Real-time stock availability and product information for your branch.</p>
+          </div>
+          <button type="button" className="bmi-button" disabled={!filtered.length}
+            onClick={() => saveCsv(demo ? 'aurevix-moratuwa-inventory-demo.csv' : 'branch-inventory.csv', inventoryCsvRows(filtered))}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+            </svg>
+            Export CSV
           </button>
         </div>
-      </div>
-      {status && <div className="bm-inventory-active-filter" role="status">Showing: {status}
-        <button type="button" onClick={() => setStatus(null)}>Clear status filter <span aria-hidden="true">×</span></button>
-      </div>}
-      <div className="bm-inventory-table-scroll">
-        <div className="bm-inventory-table" role="table" aria-label={(branch??'Moratuwa Branch demo')+' inventory'}>
-          <div className="bm-inventory-columns" role="row">
-            <span role="columnheader">Item / Category</span><span role="columnheader">SKU</span>
-            <span role="columnheader">Stock status</span><span role="columnheader">Branch stock</span><span role="columnheader">Notes</span>
-          </div>
-          {displayed.map(item => <div className="bm-inventory-row" role="row" key={item.sku}>
-            <span role="cell" className="bm-inventory-product">{workspace?<button className="bm-item-link" onClick={()=>showDetail(item.sku)}>{item.name}</button>:<strong>{item.name}</strong>}<small>{item.category}</small></span>
-            <span role="cell" className="bm-inventory-sku">{item.sku}</span>
-            <span role="cell"><button type="button" title={`Filter by ${item.status}`} onClick={() => {setStatus(previous => previous === item.status ? null : item.status);setPage(1)}}
-              aria-pressed={status === item.status} className={`bm-inventory-status bm-inventory-status--${item.status.toLowerCase().replaceAll(' ', '-')}`}>{item.status}</button></span>
-            <span role="cell" className={item.quantity === 0 ? 'bm-inventory-zero' : ''}>{item.quantity} units</span>
-            <span role="cell" className={item.notes !== '—' ? 'bm-inventory-note-warning' : 'bm-inventory-note-empty'}>{item.notes}</span>
-          </div>)}
-          {visibleItems.length === 0 && <div className="bm-inventory-no-results" role="row"><span role="cell">No matching inventory items. <button type="button" onClick={() => {setSearch('');setStatus(null);setCategory('');setPage(1)}}>Clear filters</button></span></div>}
+        {!demo && items.length < workspace.stocks.length && (
+          <p role="alert">Some stock records are missing product details and are excluded from this view and export.</p>
+        )}
+        <div className="bmi-fields">
+          <label>Search inventory
+            <span className="bmi-search">
+              <BranchIcon name="search" size={16} />
+              <input type="search" placeholder="Search by product, SKU or category" value={filters.search}
+                onChange={event => updateFilters({ search: event.target.value })} />
+            </span>
+          </label>
+          <label>Category
+            <select value={filters.category} onChange={event => updateFilters({ category: event.target.value })}>
+              <option value="">All categories</option>
+              {categories.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
         </div>
-      </div>
-      <footer className="bm-inventory-footer"><span className="bm-inventory-green-dot" aria-hidden="true"/>
-        {branch ? visibleItems.length+" items shown" : <>{visibleItems.length} sample {visibleItems.length === 1 ? 'item' : 'items'} shown · Summary covers 438 SKUs · Pending approval: 3 damaged items</>}
-      </footer>
-    </section>
-    {workspace && pages>1 && <div className="bp-table-footer"><span>Page {current} of {pages}</span><div>
-      <button disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><button disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button>
-    </div></div>}
-    {selected && <ProductDetails product={selected} stock={workspace?.stocks.find(s=>s.skuId===selected.id)} close={()=>showDetail(null)}/>}
-  </div>
-}
-
-function ProductDetails({ product, stock, close }: { product: CatalogItem; stock?: Stock; close: () => void }) {
-  return <ManagerDialog title="Product details" onClose={close}>
-    <h3>{product.name}</h3><p>{product.category}</p>
-    {Object.entries({'SKU':product.sku,'Barcode':product.barcode ?? 'Not provided','Status':product.status,
-      'Branch stock':stock?.quantity ?? 'Not recorded','Low-stock threshold':stock?.threshold ?? 'Not recorded'})
-      .map(([label,value])=><div className="bp-detail" key={label}><small>{label}</small><strong>{value}</strong></div>)}
-  </ManagerDialog>
+        <div className="bmi-strip">
+          <span>Stock Status</span>
+          <div role="group" aria-label="Stock status" className="bmi-tabs">
+            <button type="button" aria-pressed={!filters.status} onClick={() => updateFilters({ status: '' })}>All</button>
+            {statuses.map(status => (
+              <button type="button" key={status} aria-pressed={filters.status === status}
+                onClick={() => updateFilters({ status })}>{status}</button>
+            ))}
+          </div>
+          <button type="button" className="bmi-clear" disabled={!hasFilters}
+            onClick={() => updateFilters(initialFilters)}>Clear filters</button>
+        </div>
+        {rows.length ? (
+          <div className="bmi-scroll" role="region" aria-label="Scrollable inventory" tabIndex={0}>
+            <table aria-label={branch + ' inventory'}>
+              <thead>
+                <tr>
+                  <th scope="col">Product / Category</th><th scope="col">SKU</th>
+                  <th scope="col">Available Stock</th><th scope="col">Reorder Level</th>
+                  <th scope="col">Stock Status</th><th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(item => (
+                  <tr key={item.id}>
+                    <td>
+                      <button type="button" className="bmi-product" onClick={() => setDetail(item.id)}>{item.name}</button>
+                      <small>{item.category}</small>
+                    </td>
+                    <td>{item.sku}</td>
+                    <td><strong data-tone={tones[item.stockStatus]}>{units(item.quantity)}</strong></td>
+                    <td>{units(item.threshold)}</td>
+                    <td>
+                      <button type="button" className="bmi-status" aria-pressed={filters.status === item.stockStatus}
+                        aria-label={'Filter by ' + item.stockStatus}
+                        onClick={() => updateFilters({ status: filters.status === item.stockStatus ? '' : item.stockStatus })}>
+                        <StatusBadge status={item.stockStatus} />
+                      </button>
+                    </td>
+                    <td>
+                      <button type="button" className="bmi-eye" aria-label={'View details for ' + item.name}
+                        title="View details" onClick={() => setDetail(item.id)}>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />
+                        </svg>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="bmi-empty" role="status">
+            {items.length ? 'No inventory items match these filters.' : 'No inventory records to display for this branch.'}
+          </p>
+        )}
+        <footer className="bmi-footer">
+          <span aria-live="polite">Showing {rows.length ? offset + 1 : 0}–{offset + rows.length} of {filtered.length} SKUs</span>
+          <label>Rows per page
+            <select value={size} onChange={event => { setSize(Number(event.target.value)); setPage(1) }}>
+              {[8, 12, 24].map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <div>
+            <button type="button" className="bmi-button" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
+            <strong aria-current="page">{current}</strong> of {pages}
+            <button type="button" className="bmi-button" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
+          </div>
+        </footer>
+      </section>
+      {selected && <ProductDetails item={selected} close={() => setDetail(null)} />}
+    </div>
+  )
 }

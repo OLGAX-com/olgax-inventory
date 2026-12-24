@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { usePersistedTheme } from '../../shared/settings/usePersistedTheme'
 import type { RealSession } from '../../../services/auth'
 import { createRealPurchasingService } from '../services/realPurchasingService'
 import { PurchasingModule } from '../PurchasingModule'
@@ -13,6 +14,8 @@ export function RealPurchasingPilot({ session, theme, onThemeChange, onLogout, o
   onPasswordChanged: () => void
 }) {
   const service = useMemo(() => createRealPurchasingService(session.accessToken), [session.accessToken])
-  return <PurchasingModule session={session} theme={theme} onThemeChange={onThemeChange}
+  // PurchasingPreferences has no theme column. Keep this device preference scoped to the account.
+  const saved = usePersistedTheme(`aurevix:purchasing:appearance:real:${encodeURIComponent(session.user.id)}`, theme, onThemeChange)
+  return <PurchasingModule session={session} theme={saved.theme} onThemeChange={saved.changeTheme}
     onLogout={onLogout} onExpired={onExpired} onPasswordChanged={onPasswordChanged} service={service} pilotOnly />
 }

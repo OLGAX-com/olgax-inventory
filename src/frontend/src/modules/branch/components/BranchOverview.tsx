@@ -1,7 +1,8 @@
 import { pendingRequests } from '../real/managerRecords'
 /** Shared Figma Branch identity and KPI row for the Home and Inventory screens.
- * Uses the existing Home design CSS, metrics, and icon assets; does not alter HomePage.
+ * Shares metrics between Home and Inventory; Home supplies its own identity card.
  */
+import { branchDisplayName } from './branchDisplayName'
 import { demoBranch } from '../data/demoBranch'
 import { BranchHomeIcon, type BranchHomeIconName } from './BranchHomeIcon'
 import type { Workspace } from '../real/branchApi'
@@ -15,7 +16,7 @@ const fields: { label: string; value: string; icon: BranchHomeIconName }[] = [
   { label: 'Opening Hours', value: demoBranch.openingHours, icon: 'clock' },
 ]
 
-export function BranchOverview({workspace, summary=true}:{workspace?:Workspace; summary?:boolean}={}) {
+export function BranchOverview({workspace, summary=true, identity=true}:{workspace?:Workspace; summary?:boolean; identity?:boolean}={}) {
   const manager=workspace?.members.find(x=>x.roles.includes('BranchManager'))?.name??'Unavailable'
   const low=workspace?.stocks.filter(x=>x.quantity>0&&x.quantity<=x.threshold).length??0
   const out=workspace?.stocks.filter(x=>x.quantity===0).length??0
@@ -28,10 +29,10 @@ export function BranchOverview({workspace, summary=true}:{workspace?:Workspace; 
     {label:'Total Staff',value:String(workspace.members.length),icon:'staff' as const},
     {label:'Opening Hours',value:'Unavailable',icon:'clock' as const},
   ]:fields
-  const name=workspace?.member.name??demoBranch.name
+  const name=branchDisplayName(workspace?.member.name??demoBranch.name)
   const code=workspace?.member.code??demoBranch.code
   return <>
-    <section className="bm-branch-banner" aria-label={`${name} information`}>
+    {identity && <section className="bm-branch-banner" aria-label={`${name} information`}>
       <div className="bm-banner-photo-wrap">
         <BranchHomeIcon name="shield" size={15} className="bm-banner-shield" />
         {!workspace?<div className="bm-branch-photo" role="img" aria-label="Branch storefront sample image">
@@ -49,7 +50,7 @@ export function BranchOverview({workspace, summary=true}:{workspace?:Workspace; 
           </div>)}
         </div>
       </div>
-    </section>
+    </section>}
     {summary && <section className="bm-kpi-grid" aria-label="Branch stock summary">
       {demoBranch.metrics.map((metric,index) => <article className={`bm-kpi bm-kpi--${metric.tone}`} key={metric.id}>
         <h2>{metric.label}</h2>

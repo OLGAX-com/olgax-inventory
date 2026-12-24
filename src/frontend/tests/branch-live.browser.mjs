@@ -45,10 +45,14 @@ try {
       const ready = page.waitForResponse((r) => r.url() === base + '/api/branch/workspace')
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
       assert.equal((await ready).status(), 200)
-      await page
-        .locator(shell + ' main')
-        .getByRole('button', { name: 'Refresh', exact: true })
-        .waitFor()
+      const main = page.locator(shell + ' main')
+      const refresh = main.getByRole('button', { name: 'Refresh', exact: true })
+      if (shell === '.bm-shell') {
+        await main.locator('.bm-dashboard-meta').waitFor()
+        assert.equal(await refresh.count(), 0)
+      } else {
+        await refresh.waitFor()
+      }
       for (const title of pages) {
         const managerProfile = title === 'Profile' && shell === '.bm-shell'
         const employmentUrl = base + '/api/branch/me/employment'

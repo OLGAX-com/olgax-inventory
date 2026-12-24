@@ -1,0 +1,239 @@
+/* Limit outer spacing to the active Settings route. No dashboard or navigation resets. */
+.portal-chrome main:has(.sp-settings-page[data-settings-theme]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  padding: 24px 30px 56px;
+  background: #f7f9fc;
+}
+.portal-chrome main:has(.sp-settings-page[data-settings-theme="dark"]) { background: #0f1928; }
+@media (max-width: 900px) {
+  .portal-chrome main:has(.sp-settings-page[data-settings-theme]) { padding: 20px 16px 40px; }
+}
+@media (max-width: 480px) {
+  .portal-chrome main:has(.sp-settings-page[data-settings-theme]) { padding: 16px 12px 32px; }
+}
+/* Keep the existing shared form and preview primitives. Pin their tokens here so
+   each portal's typography, density and custom properties produce the same page. */
+.sp-settings-page[data-settings-theme] {
+  --bm-surface: #fff;
+  --bm-panel: #f1f5f9;
+  --bm-ink: #18263e;
+  --bm-muted: #536781;
+  --bm-border: #d8e4f1;
+  --bm-tint: #edf5ff;
+  --bm-blue: #2255d4;
+  --settings-success: #047857;
+  --settings-error: #b42318;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1300px;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  font: 400 14px/1.5 'Aurevix Inter', Inter, Arial, sans-serif;
+  color: var(--bm-ink);
+  container: settings / inline-size;
+  color-scheme: light;
+}
+.sp-settings-page[data-settings-theme] :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+.sp-settings-page[data-settings-theme="dark"] {
+  --bm-surface: #192537;
+  --bm-panel: #111c2c;
+  --bm-ink: #f1f5ff;
+  --bm-muted: #b7c6db;
+  --bm-border: #374b66;
+  --bm-tint: #203b60;
+  --bm-blue: #91beff;
+  --settings-success: #6ee7b7;
+  --settings-error: #fda4af;
+  color-scheme: dark;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-section {
+  color: var(--bm-ink);
+  background: var(--bm-surface);
+  border-color: var(--bm-border);
+  padding: 17px;
+  border-radius: 10px;
+}
+.sp-settings-page[data-settings-theme] :is(h1, h2, p) {
+  margin: 0;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.sp-settings-page[data-settings-theme] .sp-page-heading { margin-bottom: 13px; }
+.sp-settings-page[data-settings-theme] .sp-page-heading h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--bm-ink);
+}
+.sp-settings-page[data-settings-theme] .sp-page-heading p {
+  color: var(--bm-muted);
+  font-size: 15px;
+  margin-top: 12px;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-section h2 {
+  color: var(--bm-ink);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-section header p {
+  color: var(--bm-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+.sp-settings-page[data-settings-theme] .sp-email-security :is(header p, .sp-email-note) {
+  font-size: 15px;
+  margin-top: 14px;
+}
+.sp-settings-page[data-settings-theme="dark"] .sp-email-badge { color: #fde68a; background: #49341c; }
+.sp-settings-page[data-settings-theme="dark"] .sp-email-badge.is-verified { color: #a7f3d0; background: #13473b; }
+.sp-settings-page[data-settings-theme] :is(.sp-settings-fields, .sp-password-fields) label {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  color: var(--bm-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.sp-settings-page[data-settings-theme] :is(.sp-settings-fields input, .sp-password-input, .sp-email-entry input) {
+  box-sizing: border-box;
+  height: 44px;
+  border-radius: 7px;
+  border: 1px solid var(--bm-border);
+  background: var(--bm-surface);
+  color: var(--bm-ink);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-fields input[readonly] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--bm-panel);
+  color: var(--bm-muted);
+  opacity: 1;
+}
+.sp-settings-page[data-settings-theme] .sp-password-input input {
+  height: 100%;
+  border: 0;
+  color: var(--bm-ink);
+  background: transparent;
+  font-size: 15px;
+}
+.sp-settings-page[data-settings-theme] .sp-password-input button {
+  background: transparent;
+  color: var(--bm-blue);
+  padding: 0 10px;
+  font-weight: 600;
+  min-height: 0;
+}
+.sp-settings-page[data-settings-theme] .sp-password-input:has(input[aria-invalid="true"]) {
+  border-color: var(--settings-error);
+}
+.sp-settings-page[data-settings-theme] :is(.sp-settings-actions, .sp-password-form > footer) .sp-button-primary {
+  height: 42px;
+  width: auto;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sp-settings-page[data-settings-theme] :is(.sp-button-primary, .sp-button-secondary) {
+  display: flex;
+  min-height: 42px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 8px 13px;
+  text-transform: none;
+}
+.sp-settings-page[data-settings-theme] .sp-button-primary {
+  background: #265ee7;
+  color: white;
+  border-color: transparent;
+}
+.sp-settings-page[data-settings-theme] .sp-button-primary:enabled:hover { background: #194ac4; }
+.sp-settings-page[data-settings-theme] :is(button, input, summary):focus-visible {
+  outline: 3px solid var(--bm-blue);
+  outline-offset: 2px;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-themes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sp-settings-page[data-settings-theme] .sp-appearance-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 8px;
+  min-height: 124px;
+  line-height: 1.5;
+}
+.sp-settings-page[data-settings-theme] .sp-password-fields {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.sp-settings-page[data-settings-theme] .sp-password-form > :is(footer, p) {
+  grid-column: 1 / span 2;
+}
+.sp-settings-page[data-settings-theme] .sp-appearance-option.is-selected {
+  border-color: var(--bm-blue);
+  background: var(--bm-tint);
+}
+.sp-settings-page[data-settings-theme] .sp-appearance-option:enabled:hover { border-color: var(--bm-blue); }
+.sp-settings-page[data-settings-theme] :is(.sp-appearance-option small, .sp-password-guidance li, footer small) {
+  font-size: 13px;
+}
+.sp-settings-page[data-settings-theme] :is(.sp-profile-feedback, .sp-password-guidance li.is-met) {
+  color: var(--settings-success);
+}
+.sp-settings-page[data-settings-theme] :is(.sp-profile-error, [role="alert"]) {
+  color: var(--settings-error);
+  overflow-wrap: anywhere;
+}
+.sp-settings-page[data-settings-theme] .sp-account-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sp-settings-page[data-settings-theme="dark"] .sp-account-error { background: #42252b; }
+.sp-settings-page[data-settings-theme] summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bm-blue);
+  padding-block: 10px;
+}
+.sp-settings-preferences, .sp-settings-extra { min-width: 0; }
+.sp-settings-extra[open] { margin-bottom: 12px; }
+@media (max-width: 1100px) {
+  .sp-settings-page[data-settings-theme] .sp-password-form > :is(footer, p) { grid-column: 1; }
+}
+@container settings (max-width: 820px) {
+  .sp-settings-page .sp-password-form { grid-template-columns: minmax(0, 1fr); }
+  .sp-settings-page .sp-password-guidance { grid-column: 1; grid-row: 2; }
+  .sp-settings-page[data-settings-theme] .sp-password-form > :is(footer, p) { grid-column: 1; }
+}
+@container settings (max-width: 560px) {
+  .sp-settings-page[data-settings-theme] .sp-settings-section { padding: 14px; }
+  .sp-settings-page[data-settings-theme] :is(.sp-settings-fields, .sp-password-fields, .sp-settings-themes) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-settings-page[data-settings-theme] .sp-settings-section :is(.sp-button-primary, .sp-button-secondary) { width: 100%; }
+  .sp-settings-page[data-settings-theme] .sp-password-form > footer { flex-direction: column; align-items: stretch; }
+  .sp-settings-page[data-settings-theme] .sp-settings-section input { font-size: 16px; }
+}

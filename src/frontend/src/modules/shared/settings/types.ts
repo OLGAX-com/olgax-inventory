@@ -15,6 +15,11 @@ export type SharedPasswordAdapter = {
 }
 export type SharedSettingsAdapter = {
   account: SharedSettingField[]
+  extraFields?: SharedSettingField[]
+  accountState?: 'loading' | 'error'
+  accountError?: string
+  registeredEmail?: string
+  preferences?: ReactNode
   theme?: { value: string; options: string[]; onChange?: (theme: string) => void | Promise<void>; supported: boolean }
   notifications?: { items: SharedNotificationPreference[]; onChange?: (key: string, enabled: boolean) => void | Promise<void> }
   password?: SharedPasswordAdapter

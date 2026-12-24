@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { tsImport } from 'tsx/esm/api'
+import { branchPasswordChange } from '../src/modules/branch/real/branchPasswordChange.ts'
 import type { RealSession } from '../src/services/auth.ts'
 import { branchManagerPasswordRules, branchManagerPasswordStrength, passwordConfirmationError } from '../src/modules/branch/real/passwordPolicy.ts'
 
@@ -14,16 +15,17 @@ const session: RealSession = {
 
 const css = registerSsrHooks()
 
-const { PasswordSettings } = await tsImport(
-  '../src/modules/branch/real/PasswordSettings.tsx',
+const { SharedSettingsPage } = await tsImport(
+  '../src/modules/shared/settings/SharedSettingsPage.tsx',
   { parentURL: import.meta.url, tsconfig: './tsconfig.app.json' },
 )
 css.deregister()
 
 
 test('Branch Manager form renders each password field, visibility control and policy requirement', () => {
-  const html = renderToStaticMarkup(createElement(PasswordSettings, {
-    session, manager: true, onExpired: () => {}, onPasswordChanged: () => {},
+  const html = renderToStaticMarkup(createElement(SharedSettingsPage, {
+    theme: 'light', onThemeChange: assert.fail,
+    changePassword: branchPasswordChange({ session, onExpired: assert.fail }),
   }))
   assert.match(html, /Change password/)
   assert.match(html, /sp-password-form/)
@@ -53,12 +55,30 @@ test('password confirmation rejects mismatches before the form can submit', () =
 })
 
 test('Branch Staff uses the shared password presentation with its own injected auth endpoint', () => {
-  const html = renderToStaticMarkup(createElement(PasswordSettings, {
-    session: { ...session, user: { ...session.user, roles: ['BranchStaff'] } },
-    manager: false, onExpired: () => {},
+  const html = renderToStaticMarkup(createElement(SharedSettingsPage, {
+    theme: 'light', onThemeChange: assert.fail,
+    changePassword: branchPasswordChange({
+      session: { ...session, user: { ...session.user, roles: ['BranchStaff'] } },
+      onExpired: assert.fail,
+    }),
   }))
   assert.match(html, /sp-password-form/)
   assert.match(html, /Password strength/)
   assert.match(html, /Update password/)
   assert.match(html, /Changing your password signs out active sessions/)
+})
+
+test('the branch manager endpoint keeps its active assignment check and both roles sign out on success', async t => {
+  for (const manager of [true, false]) {
+    const changed = t.mock.fn()
+    const fetch = t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+      assert.equal(path, manager ? '/api/branch/me/change-password' : '/api/auth/change-password')
+      assert.deepEqual(Object.keys(JSON.parse(String(init.body))).sort(), ['currentPassword', 'newPassword'])
+      return new Response(null, { status: 204 })
+    })
+    const actor = manager ? session : { ...session, user: { ...session.user, roles: ['BranchStaff'] } }
+    await branchPasswordChange({ session: actor, onExpired: assert.fail, onPasswordChanged: changed })('old', 'new')
+    assert.equal(changed.mock.callCount(), 1)
+    fetch.mock.restore()
+  }
 })

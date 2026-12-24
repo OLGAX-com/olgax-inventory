@@ -5,6 +5,7 @@ import type { EmailVerificationAdapter, EmailVerificationStatus } from './types'
 
 type Action = 'sending' | 'verifying'
 type SecurityViewProps = {
+  registeredEmail?: string
   status: EmailVerificationStatus | null
   action: Action | null
   code: string
@@ -38,7 +39,7 @@ function instructions(status: EmailVerificationStatus, action: Action | null) {
 }
 
 export function EmailVerificationContent({
-  status, action, code, email, error, onCode, onEmail, onSend, onVerify, onRetry,
+  registeredEmail, status, action, code, email, error, onCode, onEmail, onSend, onVerify, onRetry,
 }: SecurityViewProps) {
   const busy = action !== null
   const cooldown = status?.resendCooldownSeconds ?? 0
@@ -52,7 +53,7 @@ export function EmailVerificationContent({
         <h2 id="sp-email-heading">Email &amp; Security</h2>
         <p>Use your verified work email to recover your password.</p>
       </div>
-      {status?.maskedEmail && <span role="status" className={`sp-email-badge${verified ? ' is-verified' : ''}`}>
+      {status && <span role="status" className={`sp-email-badge${verified ? ' is-verified' : ''}`}>
         <span aria-hidden="true">{verified ? '✓' : '○'}</span>
         {verified ? 'Email Verified' : 'Not verified'}
       </span>}
@@ -60,7 +61,8 @@ export function EmailVerificationContent({
     {!status && !error && <p role="status">Loading email verification status…</p>}
     {status && <div className="sp-email-address">
       <span>{verified ? 'Verified work email' : status.emailRegistered ? 'Registered email' : 'Email to verify'}</span>
-      <strong>{verified ? status.verifiedEmail ?? status.maskedEmail : status.maskedEmail ?? 'Not provided'}</strong>
+      <strong>{verified ? status.verifiedEmail ?? status.maskedEmail
+        : (status.emailRegistered && registeredEmail) || status.maskedEmail || 'Not provided'}</strong>
     </div>}
     {verified && <p className="sp-email-note">You can now use Forgot Password on the sign-in page.</p>}
     {status && !verified && <>
@@ -95,7 +97,7 @@ export function EmailVerificationContent({
         <button type="button" className={status.codePending ? 'sp-button-secondary' : 'sp-button-primary'}
           disabled={busy || cooldown > 0 || !emailValid} onClick={onSend}>
           {action === 'sending' ? 'Sending…' : cooldown > 0 ? `Resend Code in ${cooldown}s`
-            : status.codePending ? 'Resend Code' : 'Send Verification Code'}
+            : status.codePending ? 'Resend Verification Code' : 'Send Verification Code'}
         </button>
       </form>
     </>}
@@ -108,7 +110,7 @@ export function EmailVerificationContent({
   </section>
 }
 
-export function EmailVerificationPanel({ adapter }: { adapter: EmailVerificationAdapter }) {
+export function EmailVerificationPanel({ adapter, registeredEmail }: { adapter: EmailVerificationAdapter; registeredEmail?: string }) {
   const [status, setStatus] = useState<EmailVerificationStatus | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [action, setAction] = useState<Action | null>(null)
@@ -173,7 +175,7 @@ export function EmailVerificationPanel({ adapter }: { adapter: EmailVerification
     }
   }
 
-  return <EmailVerificationContent status={status} code={code} email={email} action={action} error={error}
+  return <EmailVerificationContent registeredEmail={registeredEmail} status={status} code={code} email={email} action={action} error={error}
     onCode={value => { setCode(value); setError('') }}
     onEmail={value => { setEmail(value); setError(''); setCode('') }}
     onSend={() => void perform('sending')}

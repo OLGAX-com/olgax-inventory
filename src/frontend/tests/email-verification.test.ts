@@ -196,6 +196,9 @@ test('security panel renders accessible verification, cooldown, retry, and succe
     onSend: noop, onVerify: noop, onRetry: noop, ...props,
   }))
   assert.match(render({}), /Not verified.*e\*\*\*@example.test.*Send Verification Code/)
+  const unverified = render({ registeredEmail: 'Case.Sensitive@Example.test' })
+  assert.match(unverified, /Not verified.*Registered email.*Case.Sensitive@Example.test/)
+  assert.doesNotMatch(unverified, /Email Verified/)
   assert.match(render({}), /Confirm registered email \(optional\)/)
   assert.doesNotMatch(render({}), /disabled="">Send Verification Code/)
   assert.match(render({ email: 'wrong' }), /valid email address.*disabled="">Send Verification Code/)
@@ -227,7 +230,7 @@ test('security panel renders accessible verification, cooldown, retry, and succe
   assert.match(input, /disabled="">Verify Email.*disabled="">Resend Code in 35s/)
   const ready = render({ status: { ...pending, resendCooldownSeconds: 0 }, code: '012345' })
   assert.doesNotMatch(ready, /disabled=/)
-  assert.match(ready, /Verify Email.*Resend Code/)
+  assert.match(ready, /Verify Email.*Resend Verification Code/)
   assert.match(render({ status: pending, action: 'verifying' }), /Verifying your code.*aria-busy="true"/)
   for (const error of ['Incorrect code', 'Expired code']) {
     assert.match(render({ status: pending, error }), new RegExp('role="alert">' + error + '.*Refresh status'))

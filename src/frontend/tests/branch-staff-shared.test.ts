@@ -25,7 +25,6 @@ test('staff shared profile, settings and chat render role data without manager-o
   const { StaffProfileView } = await tsImport('../src/modules/branch-staff/pages/Profile.tsx', options)
   const { BranchWorkflow } = await tsImport('../src/modules/branch/real/BranchWorkflow.tsx', options)
   const { BranchChat } = await tsImport('../src/modules/branch/real/BranchChat.tsx', options)
-  const { PasswordSettings } = await tsImport('../src/modules/branch/real/PasswordSettings.tsx', options)
   const fail = () => { throw new Error('Render must not write data') }
   const html = render(createElement(StaffProfileView, { profile, onSave: fail, account: { username: 'qa-staff', branch: 'Staff test branch · BR-QA' } }))
   assert.match(html, /sp-profile-page/)
@@ -36,10 +35,12 @@ test('staff shared profile, settings and chat render role data without manager-o
   const demo = render(createElement(StaffProfileView, { profile, onSave: fail, demoUsername: 'demo-staff' }))
   assert.match(demo, /Fictional Demo employment details/)
   assert.match(demo, /demo-staff/)
-  const panel = createElement(PasswordSettings, { session: { mode: 'real', user: { id: 'staff', username: 'qa-staff', roles: ['BranchStaff'] }, accessToken: 'fixture' }, manager: false, onExpired: fail })
-  const settings = render(createElement(BranchWorkflow, { data: workspace, page: 'settings', actor: 'staff', manager: false, save: fail, passwordPanel: panel }))
-  assert.match(settings, /sp-settings-page[\s\S]*Staff test branch · BR-QA[\s\S]*sp-password-form/)
-  assert.match(settings, /qa-staff/)
+  const settings = render(createElement(BranchWorkflow, {
+    data: workspace, page: 'settings', actor: 'staff', manager: false, save: fail, changePassword: fail,
+  }))
+  assert.match(settings, /sp-settings-page[\s\S]*Account information[\s\S]*sp-password-form/)
+  assert.match(settings, /Staff test branch · BR-QA/)
+  assert.doesNotMatch(settings, /qa-other/)
   assert.match(settings, /Not entered/)
   assert.match(settings, /One special character/)
   assert.doesNotMatch(settings, /qa-manager|Manager account/)

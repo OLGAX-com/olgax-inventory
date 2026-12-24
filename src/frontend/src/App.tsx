@@ -1,4 +1,6 @@
 import { WarehouseManagerPortal } from './modules/warehouse';
+import { SettingsAccountContext } from './modules/shared/settings/useSharedSettings'
+import { loadSettingsAccount } from './modules/shared/settings/account'
 import { EmailVerificationContext } from './modules/shared/settings/emailVerificationContext'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import './App.css'
@@ -35,7 +37,7 @@ const dashboardNames: Record<string, string> = {
 function hasRestorableRealSession() {
   if (typeof window === 'undefined') return false
   try {
-    return ['aurevix-admin-user', 'aurevix-branch-user', 'aurevix-warehouse-user', 'aurevix-supplier-user']
+    return ['aurevix-admin-user', 'aurevix-branch-user', 'aurevix-warehouse-user', 'aurevix-supplier-user', 'aurevix-purchasing-user']
       .some(key => Boolean(sessionStorage.getItem(key)))
   } catch {
     return false
@@ -52,7 +54,20 @@ function SettingsAccess({ session, replace, end, children }: {
     next => replace(next, session),
     () => end(session, 'Session expired. Please sign in again.')),
   [session, replace, end])
-  return <EmailVerificationContext.Provider value={adapter}>{children}</EmailVerificationContext.Provider>
+  const account = useMemo(() => session?.mode === 'real' && !session.setupStep ? {
+    id: session.user.id,
+    async load(signal: AbortSignal) {
+      try { return await loadSettingsAccount(session, signal) }
+      catch (error) {
+        if (!signal.aborted && error instanceof AuthServiceError && error.kind === 'authentication')
+          end(session, error.message)
+        throw error
+      }
+    },
+  } : null, [session, end])
+  return <SettingsAccountContext.Provider value={account}>
+    <EmailVerificationContext.Provider value={adapter}>{children}</EmailVerificationContext.Provider>
+  </SettingsAccountContext.Provider>
 }
 
 function App() {
@@ -80,10 +95,12 @@ function App() {
     let expectedBranch: string | null
     let expectedWarehouse: string | null
     let expectedSupplier: string | null
+    let expectedPurchasing: string | null
     try {
       expectedAdmin = sessionStorage.getItem('aurevix-admin-user')
       expectedBranch = sessionStorage.getItem('aurevix-branch-user')
       expectedSupplier = sessionStorage.getItem('aurevix-supplier-user')
+      expectedPurchasing = sessionStorage.getItem('aurevix-purchasing-user')
       expectedWarehouse = sessionStorage.getItem('aurevix-warehouse-user')
     } catch {
       return
@@ -96,7 +113,9 @@ function App() {
         ? { kind: 'other' as const, expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
         : expectedSupplier
           ? { kind: 'other' as const, expected: expectedSupplier, url: '/api/auth/supplier-session', key: 'aurevix-supplier-user' }
-          : null
+          : expectedPurchasing
+            ? { kind: 'other' as const, expected: expectedPurchasing, url: '/api/auth/purchasing-session', key: 'aurevix-purchasing-user' }
+            : null
     if (!target) {
       return
     }
@@ -158,6 +177,8 @@ function App() {
       if (nextSession.mode === 'real' && !nextSession.setupStep && nextSession.user.roles.includes('Admin'))
         sessionStorage.setItem('aurevix-admin-user', nextSession.user.username)
       else sessionStorage.removeItem('aurevix-admin-user')
+      if (role === 'PurchasingManager') sessionStorage.setItem('aurevix-purchasing-user', nextSession.user.username)
+      else sessionStorage.removeItem('aurevix-purchasing-user')
       if (role === 'Supplier') sessionStorage.setItem('aurevix-supplier-user', nextSession.user.username)
       else sessionStorage.removeItem('aurevix-supplier-user')
       if (role && ['BranchStaff', 'BranchManager'].includes(role)) {
@@ -229,6 +250,7 @@ function App() {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
       sessionStorage.removeItem('aurevix-supplier-user')
+      sessionStorage.removeItem('aurevix-purchasing-user')
       sessionStorage.removeItem('aurevix-admin-user')
     } catch { /* Storage is optional. */ }
     logoutStarted.current = true
@@ -253,6 +275,7 @@ function App() {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
       sessionStorage.removeItem('aurevix-supplier-user')
+      sessionStorage.removeItem('aurevix-purchasing-user')
       sessionStorage.removeItem('aurevix-admin-user')
     } catch { /* Storage is optional. */ }
     sessionRef.current = null
@@ -313,7 +336,10 @@ function App() {
   }
 
   if (session && session.user.roles.includes('Admin')) {
-    return withSettings(<AdminDashboard session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />)
+    return withSettings(<AdminDashboard session={session} theme={theme} onPasswordChanged={() => {
+      endSessionLocally(session)
+      setNotice('Password changed. Sign in with your new password.')
+    }} onThemeChange={setTheme} onLogout={() => { void signOut() }} onSessionEnded={endSessionLocally} />)
   }
 
   if (session?.mode === 'real' && session.user.roles.includes('PurchasingManager')) {

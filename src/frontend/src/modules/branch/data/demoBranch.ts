@@ -39,3 +39,14 @@ export const thirtyDayTrend = [
   })),
   ...tenDayTrend,
 ]
+
+// The original demo records do not include barcodes or reorder levels.
+export const demoInventory = ([
+  { name: 'Milk', category: 'Dairy', sku: 'SKU-001', stockStatus: 'Low Stock', quantity: 2 },
+  { name: 'Rice', category: 'Grains', sku: 'SKU-002', stockStatus: 'In Stock', quantity: 48 },
+  { name: 'Sugar', category: 'Pantry', sku: 'SKU-003', stockStatus: 'Out of Stock', quantity: 0 },
+  { name: 'Tea', category: 'Beverages', sku: 'SKU-004', stockStatus: 'In Stock', quantity: 12 },
+  { name: 'Flour', category: 'Baking', sku: 'SKU-005', stockStatus: 'Low Stock', quantity: 6 },
+  { name: 'Eggs', category: 'Dairy', sku: 'SKU-006', stockStatus: 'In Stock', quantity: 24 },
+  { name: 'Oil', category: 'Pantry', sku: 'SKU-007', stockStatus: 'Out of Stock', quantity: 0 },
+] as const).map(item => ({ ...item, id: item.sku, barcode: null, threshold: null }))

@@ -35,12 +35,13 @@ import type { AuditViewState } from '../types/auditTypes'
 
 type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: AdminDashboardData }
 
-export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSessionEnded, service }: {
+export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSessionEnded, onPasswordChanged, service }: {
   session: Session
   theme: DashboardTheme
   onThemeChange: (theme: DashboardTheme) => void
   onLogout: () => void
   onSessionEnded?: (expectedSession: Session) => void
+  onPasswordChanged?: () => void
   service?: AdminDashboardService
 }) {
   const endCurrentSession = useCallback(() => onSessionEnded?.(session), [onSessionEnded, session])
@@ -96,7 +97,7 @@ export function AdminDashboard({ session, theme, onThemeChange, onLogout, onSess
       : page === 'audit-logs' ? <AdminAuditLogs service={auditService} theme={theme} view={auditView} onViewChange={setAuditView}
         onReports={() => navigate('reports')} onSessionRejected={endCurrentSession} />
       : page === 'reports' ? <AdminReports service={reportService} theme={theme} filters={reportFilters} onFiltersChange={setReportFilters} onAudit={() => navigate('audit-logs')} />
-      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} onPasswordChanged={endCurrentSession} onAuthenticationFailure={endCurrentSession} />
+      : page === 'settings' ? <AdminAccountSettings service={settingsService} theme={theme} appearance={appearance} onAppearanceChange={chooseAppearance} draft={settingsDraft} onDraftChange={setSettingsDraft} onPasswordChanged={onPasswordChanged ?? endCurrentSession} onAuthenticationFailure={endCurrentSession} />
       : page === 'branches' ? <AdminLocations service={locationService} theme={theme} />
       : page === 'products' ? <AdminProductCatalog service={productService} theme={theme} onReferences={() => navigate('references')} />
       : page === 'references' ? <AdminReferences service={productService} theme={theme} onCatalog={() => navigate('products')} />

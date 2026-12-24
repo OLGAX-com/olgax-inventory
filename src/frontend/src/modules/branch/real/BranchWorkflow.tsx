@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
+import { SharedSettingsPage } from '../../shared'
 import { StaffPanel, StaffPill } from '../../branch-staff/components/StaffChrome'
 import { StaffExceptionView } from '../../branch-staff/pages/Exceptions'
 import { StaffRequestView } from '../../branch-staff/pages/Requests'
@@ -11,12 +12,11 @@ import { RealManagerRequests } from './RealManagerRequests'
 import { RealManagerHistory } from './RealManagerHistory'
 import { RealManagerExceptions } from './RealManagerExceptions'
 import { RealManagerStaffDetails } from './RealManagerStaffDetails'
-import { RealBranchSettings } from './RealBranchSettings'
 
 type Save = (path: string, method: string, body: unknown) => Promise<boolean>
-type Props = { data: Workspace; page: string; manager: boolean; actor: string; save: Save; passwordPanel?: ReactNode }
+type Props = { data: Workspace; page: string; manager: boolean; actor: string; save: Save; changePassword: (current: string, next: string) => Promise<void> }
 
-export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel }: Props) {
+export function BranchWorkflow({ data, page, manager, actor, save, changePassword }: Props) {
   const [skuId, setSkuId] = useState('')
   const [recipient, setRecipient] = useState('')
   const [status, setStatus] = useState('')
@@ -72,7 +72,17 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
   if (manager && page === 'history') return <RealManagerHistory data={data} save={save} />
   if (manager && page === 'exceptions') return <RealManagerExceptions data={data} save={save} />
   if (manager && page === 'staff') return <RealManagerStaffDetails data={data} save={save} actor={actor} />
-  if (page === 'settings') return <RealBranchSettings data={data} manager={manager} actorId={actor} save={save} passwordPanel={passwordPanel} />
+  if (page === 'settings') return <SharedSettingsPage
+    theme={data.member.theme}
+    onThemeChange={async theme => {
+      if (!await save('settings', 'PUT', { theme })) throw new Error('Theme was not saved.')
+    }}
+    saveName={async displayName => {
+      if (!await save('personal-details', 'PATCH', { displayName })) throw new Error('Name was not saved.')
+    }}
+    changePassword={changePassword}
+    preferences={<p>Assigned branch · {data.member.name} · {data.member.code}</p>}
+  />
   const available = data.catalog.filter(
     (x) =>
       x.status === 'Active' &&
@@ -261,26 +271,7 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
     return (
       <>
         {manager ? (
-          <InventoryPage
-            branch={data.member.name}
-            workspace={data}
-            items={data.stocks.map((s) => {
-              const item = data.catalog.find((x) => x.id === s.skuId)!
-              return {
-                name: item.name,
-                sku: item.sku,
-                category: item.category,
-                quantity: s.quantity,
-                status:
-                  s.quantity === 0
-                    ? 'Out of stock'
-                    : s.quantity <= s.threshold
-                    ? 'Low stock'
-                    : 'Available',
-                notes: s.quantity <= s.threshold ? 'Replenishment needed' : '—',
-              }
-            })}
-          />
+          <InventoryPage key={data.member.locationId} workspace={data} />
         ) : (
           <RealStaffScan
             branch={data.member.name}
@@ -320,8 +311,8 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
             {productSelect}
             {selected && (
               <p>
-                {selected.category} · {selected.barcode || selected.sku} · {stock?.quantity ?? 0}{' '}
-                units on hand
+                {selected.category} · {selected.barcode || selected.sku} ·{' '}
+                {stock ? stock.quantity + ' units on hand' : 'No count recorded at this branch'}
               </p>
             )}
             <label>

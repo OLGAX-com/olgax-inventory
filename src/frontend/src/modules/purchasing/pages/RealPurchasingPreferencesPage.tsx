@@ -3,7 +3,7 @@ import type { Theme } from '../types/types'
 import type { FormEvent } from 'react'
 import type { PurchasingPreferences, PurchasingPreferencesDraft, PurchasingWorkspaceService } from '../types/domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
-import { ProfilePage, SettingsPage } from '../../shared'
+import { ProfilePage, SharedSettingsPage } from '../../shared'
 import { PurchasingApiError } from '../services/realPurchasingService'
 import type { RealSession } from '../../../services/auth'
 import { AuthServiceError } from '../../../services/auth'
@@ -129,15 +129,11 @@ export function RealPurchasingPreferencesPage({ onDirty, theme, onThemeChange, p
       </ActionBar>
     </form>}
   </>
-  return <SettingsPage adapter={{
-    theme: { value: theme, options: ['light', 'dark'], supported: true, onChange: value => onThemeChange(value as Theme) },
-    account: [
-    { key: 'username', label: 'Username', value: session.user.username, readOnly: true },
-    { key: 'role', label: 'Role', value: 'Purchasing Manager', readOnly: true },
-  ], accountTitle: 'Your profile', accountDescription: 'Signed-in account. Identity changes are managed by Administration.', password: {
-    supported: true,
-    signsOut: true,
-    changePassword: async (currentPassword, newPassword) => {
+  return <SharedSettingsPage
+    theme={theme}
+    onThemeChange={onThemeChange}
+    preferences={preferences}
+    changePassword={async (currentPassword, newPassword) => {
       try {
         await realAccountSecurity.changePassword(session, currentPassword, newPassword)
       } catch (reason) {
@@ -145,6 +141,6 @@ export function RealPurchasingPreferencesPage({ onDirty, theme, onThemeChange, p
         throw reason
       }
       onPasswordChanged()
-    },
-  }, extension: preferences }} title="Purchasing settings" description="Manage preferences for your authenticated Purchasing account."/>
+    }}
+  />
 }

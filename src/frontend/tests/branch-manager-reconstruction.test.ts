@@ -55,7 +55,7 @@ test('manager operational screens render the assigned branch and keep examples s
   const {BranchChat}=await tsImport('../src/modules/branch/real/BranchChat.tsx',options)
   const {default:Preview}=await tsImport('../src/modules/branch/real/preview/ManagerPreview.tsx',options)
   const fail=()=>{throw new Error('Rendering must not perform mutations')}
-  for(const [page,title] of Object.entries({inventory:'Branch inventory',requests:'Staff stock requests',history:'Branch activity',
+  for(const [page,title] of Object.entries({inventory:'Branch Inventory',requests:'Staff stock requests',history:'Branch activity',
     exceptions:'Quick staff messages',reports:'Report highlights',staff:'Assigned tasks',settings:'Appearance &amp; theme'})){
     const html=render(element(BranchWorkflow,{data,page,manager:true,actor:'m',save:fail}))
     assert.ok(html.includes(title),page)
@@ -71,4 +71,32 @@ test('manager operational screens render the assigned branch and keep examples s
     assert.doesNotMatch(html,/Approve<|Remove<|Send request|Named test branch/)
   }
   for(const page of ['chat','profile','settings']) assert.equal(render(element(Preview,{page})),'')
+})
+
+
+test('Home uses the Moratuwa display alias and illustrative photo without changing branch identity', async t => {
+  const css=registerSsrHooks()
+  t.after(()=>css.deregister())
+  const options={parentURL:import.meta.url,tsconfig:'./tsconfig.app.json'}
+  const {HomePage}=await tsImport('../src/modules/branch/pages/HomePage.tsx',options)
+  const {branchDisplayName}=await tsImport('../src/modules/branch/components/branchDisplayName.ts',options)
+  const moratuwa: Workspace={...data,member:{...data.member,name:'Moratuwa Test Branch',code:'BR-TEST-01'}}
+  const html=render(element(HomePage,{workspace:moratuwa}))
+  assert.match(html,/<h1>Moratuwa Branch<\/h1>/)
+  assert.match(html,/Branch ID: BR-TEST-01</)
+  assert.doesNotMatch(html,/Real Mode|bm-dashboard-mode/)
+  assert.match(html,/moratuwa-branch-illustration\.webp/)
+  assert.match(html,/Illustrative image/)
+  assert.match(html,/Test address/)
+  assert.match(html,/Current branch records/)
+  assert.doesNotMatch(html,/Moratuwa Test Branch|aurevix-logo\.png|DEMO DATA/)
+  assert.equal(moratuwa.member.name,'Moratuwa Test Branch')
+  assert.equal(branchDisplayName(' MORATUWA TEST BRANCH '),'Moratuwa Branch')
+  const other=render(element(HomePage,{workspace:data}))
+  assert.match(other,/Named test branch/)
+  assert.match(other,/Branch ID: BR-T</)
+  assert.doesNotMatch(other,/Moratuwa|moratuwa-branch-illustration|Real Mode|bm-dashboard-mode/)
+  const demo=render(element(HomePage,{}))
+  assert.match(demo,/Demo Mode/)
+  assert.match(demo,/DEMO DATA/)
 })

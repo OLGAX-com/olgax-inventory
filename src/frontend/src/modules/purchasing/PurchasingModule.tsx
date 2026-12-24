@@ -221,7 +221,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
             await refresh()
           } : undefined} />}
       {route.screen === 'P10Settings' && session.mode === 'real' && <>
-        <AccountSections section={route.section ?? 'security'} theme={theme} navigate={navigate} />
+        {route.section === 'profile' && <AccountSections section={route.section} theme={theme} navigate={navigate} />}
         <RealPurchasingPreferencesPage onDirty={onAccountDirty} theme={theme} onThemeChange={onThemeChange} profile={route.section === 'profile'} key={routeHash(route)} session={session} service={adapter} onPreferencesChange={onPreferencesChange} onExpired={onExpired ?? onLogout} onPasswordChanged={onPasswordChanged ?? onLogout} />
       </>}
       {route.screen === 'P09' && <SharedPrivateChatPage key={`${session.mode}:${session.user.id}:${session.user.username}`} session={session} search={search} onReauthenticate={onLogout} />}

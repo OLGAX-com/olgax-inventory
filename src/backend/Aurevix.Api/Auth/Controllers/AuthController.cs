@@ -63,6 +63,11 @@ public class AuthController(
     internal static IActionResult SessionResponse(HttpResponse response, LoginResponse? login)
     {
         if (login is null) return new ObjectResult(new { message = "Please sign in again." }) { StatusCode = 503 };
+        if (login.SetupStep is null && login.User.Roles is ["PurchasingManager"])
+            response.Cookies.Append(PurchasingCookie, login.AccessToken, PurchasingCookieOptions());
+        else
+            response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
+
         if (login.SetupStep is null && login.User.Roles is ["Supplier"])
             response.Cookies.Append(SupplierCookie, login.AccessToken, SupplierCookieOptions());
         else
@@ -90,6 +95,14 @@ public class AuthController(
         }
         return new OkObjectResult(login);
     }
+
+    internal const string PurchasingCookie = "aurevix-purchasing-session";
+    private static CookieOptions PurchasingCookieOptions() => new() {
+        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/purchasing-session"
+    };
+
+    [HttpPost("purchasing-session"), Authorize(Roles = "PurchasingManager")]
+    public IActionResult RestorePurchasingSession() => RestoreSession(PurchasingCookie);
 
     internal const string BranchCookie = "aurevix-branch-session";
     internal const string SupplierCookie = "aurevix-supplier-session";
@@ -136,6 +149,17 @@ public class AuthController(
     [Authorize]
     public IActionResult GetCurrentUser() => sessions.CurrentUser is { } user ? Ok(user) : Unauthorized();
 
+    // Private Identity fields belong only on the signed-in user's Settings screen.
+    [HttpGet("me/settings"), Authorize]
+    public async Task<IActionResult> GetMySettings()
+    {
+        if (sessions.CurrentUser is not { } actor ||
+            await users.FindByIdAsync(actor.Id) is not { IsActive: true, AccountSetup: AccountSetupState.Complete } user)
+            return Unauthorized();
+
+        return Ok(new { actor.Id, actor.Username, actor.Roles, fullName = user.FullName ?? "", email = user.Email ?? "" });
+    }
+
     [HttpPost("logout"), AllowSetup]
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
@@ -144,6 +168,7 @@ public class AuthController(
         Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
         Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
         Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
+        Response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }
@@ -186,6 +211,7 @@ public class AuthController(
             Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
             Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
             Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
+            Response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
             return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
                 ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
         }

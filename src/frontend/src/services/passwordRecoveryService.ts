@@ -78,7 +78,10 @@ export function createAccountSecurityService(mode: AppMode) {
 
       let response: Response
       try {
-        response = await fetch('/api/auth/change-password', {
+        // Branch Managers must retain the extra active-branch membership check.
+        const endpoint = session.user.roles.includes('BranchManager')
+          ? '/api/branch/me/change-password' : '/api/auth/change-password'
+        response = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
