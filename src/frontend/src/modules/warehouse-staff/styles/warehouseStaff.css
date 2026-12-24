@@ -3075,16 +3075,34 @@
 
 /* Scan Intake Alert Modal */
 .ws-scan-alert-card {
-  max-width: 720px !important;
-  max-height: 90vh;
+  width: min(760px, calc(100vw - 32px));
+  max-width: 760px;
+  max-height: 90dvh;
+  overflow-x: hidden;
   overflow-y: auto;
+  box-sizing: border-box;
   text-align: left !important;
+}
+.ws-scan-alert-card .ws-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ws-scan-alert-card .ws-form-grid label,
+.ws-scan-alert-card .ws-form-grid input,
+.ws-scan-alert-card .ws-form-grid select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ws-scan-alert-card .ws-form-grid input,
+.ws-scan-alert-card .ws-form-grid select {
+  width: 100%;
 }
 .ws-scan-alert-head {
   display: flex;
   align-items: flex-start;
   gap: 14px;
   margin-bottom: 14px;
+  padding-right: 36px;
 }
 .ws-scan-alert-icon {
   width: 44px;
@@ -3099,7 +3117,7 @@
 }
 .ws-scan-spec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 10px;
   padding: 12px 14px;
   border-radius: 10px;
@@ -3112,6 +3130,7 @@
   flex-direction: column;
   gap: 2px;
   font-size: 12px;
+  min-width: 0;
 }
 .ws-scan-spec-item small {
   font-size: 10px;
@@ -3122,6 +3141,12 @@
 .ws-scan-spec-item strong {
   color: var(--ws-fg);
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .ws-scan-alert-card .ws-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .ws-scan-placement-banner {
   padding: 10px 12px;
