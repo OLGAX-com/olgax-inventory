@@ -1,5 +1,6 @@
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Warehouse;
+using Aurevix.Api.Modules.Warehouse.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Modules.Purchasing.Orders;
@@ -11,6 +12,27 @@ public sealed record StockPosition(Guid Id, Guid? ProductId, string ProductName,
 public sealed record BranchDemand(Guid Id, string Branch, string Warehouse, DateTime CreatedUtc,
     string Status, IReadOnlyList<BranchDemandLine> Lines);
 public sealed record BranchDemandLine(string Sku, string Product, int Quantity);
+
+public sealed record WarehouseReplenishmentDemand(
+    Guid Id,
+    string ReplenishmentCode,
+    string WarehouseCode,
+    string WarehouseName,
+    string ItemsSummary,
+    string QuantitiesSummary,
+    string DateLabel,
+    string PurchasingOfficer,
+    string Status,
+    string Notes,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record UpdateReplenishmentStatusRequest(string Status);
+
+public enum ReplenishmentStatusUpdateOutcome { Updated, NotFound, InvalidStatus, AlreadyReceived }
+
+public sealed record ReplenishmentStatusUpdateResult(
+    ReplenishmentStatusUpdateOutcome Outcome,
+    WarehouseReplenishmentDemand? Replenishment = null);
 
 // Cross-site inventory visibility for Purchasing. Never invoke the Warehouse workspace
 // initializer or expose staff comments, supplier prices, or internal storage details.
@@ -57,5 +79,98 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
             string.Join(", ", group.Select(x => x.Status).Distinct().Order()),
             group.OrderBy(x => x.Sku).Select(x => new BranchDemandLine(x.Sku, x.Name, x.Quantity)).ToArray()))
             .OrderByDescending(x => x.CreatedUtc).ThenBy(x => x.Id).ToArray();
+    }
+
+    public async Task<WarehouseReplenishmentDemand[]> ReplenishmentsAsync(CancellationToken ct)
+    {
+        var rows = await (
+            from rpl in db.WarehouseReplenishmentRequests.AsNoTracking()
+            join location in db.Locations.Where(l => l.Type == "Warehouse" && l.Status == "Active")
+                on rpl.WarehouseCode equals location.Code into sites
+            from site in sites.DefaultIfEmpty()
+            select new WarehouseReplenishmentDemand(
+                rpl.Id,
+                rpl.ReplenishmentCode,
+                rpl.WarehouseCode,
+                site != null ? site.Name : rpl.WarehouseCode,
+                rpl.ItemsSummary,
+                rpl.QuantitiesSummary,
+                rpl.DateLabel,
+                rpl.PurchasingOfficer,
+                rpl.Status,
+                rpl.Notes,
+                rpl.CreatedAtUtc)).ToListAsync(ct);
+        return rows.OrderByDescending(r => r.CreatedAtUtc).ThenBy(r => r.Id).ToArray();
+    }
+
+    public async Task<ReplenishmentStatusUpdateResult> UpdateReplenishmentStatusAsync(
+        Guid id,
+        string requestedStatus,
+        string actorUserId,
+        CancellationToken ct)
+    {
+        var normalized = requestedStatus?.Trim() switch
+        {
+            var s when string.Equals(s, "In Progress", StringComparison.OrdinalIgnoreCase) => "In Progress",
+            var s when string.Equals(s, "Approved", StringComparison.OrdinalIgnoreCase) => "Approved",
+            _ => null,
+        };
+        if (normalized is null)
+            return new ReplenishmentStatusUpdateResult(ReplenishmentStatusUpdateOutcome.InvalidStatus);
+
+        var entity = await db.WarehouseReplenishmentRequests.SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (entity is null)
+            return new ReplenishmentStatusUpdateResult(ReplenishmentStatusUpdateOutcome.NotFound);
+        if (string.Equals(entity.Status, "Received", StringComparison.OrdinalIgnoreCase))
+            return new ReplenishmentStatusUpdateResult(ReplenishmentStatusUpdateOutcome.AlreadyReceived);
+
+        var actor = await db.Users.AsNoTracking()
+            .Where(u => u.Id == actorUserId)
+            .Select(u => new { u.FullName, u.UserName })
+            .SingleOrDefaultAsync(ct);
+        var officerName = !string.IsNullOrWhiteSpace(actor?.FullName)
+            ? actor.FullName.Trim()
+            : actor?.UserName?.Trim() ?? "Purchasing Manager";
+
+        entity.Status = normalized;
+        entity.PurchasingOfficer = officerName;
+
+        var summary = $"Purchasing Manager ({officerName}) marked {entity.ItemsSummary} ({entity.QuantitiesSummary}) as {normalized}.";
+        db.WarehouseNotifications.Add(new WarehouseNotificationRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = entity.WarehouseCode,
+            TargetRole = "All",
+            Title = $"Replenishment {normalized} ({entity.ReplenishmentCode})",
+            Detail = summary.Length <= 500 ? summary : summary[..500],
+            TimeLabel = "Just now",
+            Tone = normalized == "Approved" ? "green" : "blue",
+            Symbol = normalized == "Approved" ? "✓" : "◈",
+            CategoryAccent = normalized == "Approved" ? "#16a34a" : "#2563eb",
+            TargetPage = "requests",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        });
+
+        await db.SaveChangesAsync(ct);
+
+        var warehouseName = await db.Locations.AsNoTracking()
+            .Where(l => l.Type == "Warehouse" && l.Status == "Active" && l.Code == entity.WarehouseCode)
+            .Select(l => l.Name)
+            .FirstOrDefaultAsync(ct) ?? entity.WarehouseCode;
+
+        return new ReplenishmentStatusUpdateResult(
+            ReplenishmentStatusUpdateOutcome.Updated,
+            new WarehouseReplenishmentDemand(
+                entity.Id,
+                entity.ReplenishmentCode,
+                entity.WarehouseCode,
+                warehouseName,
+                entity.ItemsSummary,
+                entity.QuantitiesSummary,
+                entity.DateLabel,
+                entity.PurchasingOfficer,
+                entity.Status,
+                entity.Notes,
+                entity.CreatedAtUtc));
     }
 }

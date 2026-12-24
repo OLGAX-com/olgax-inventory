@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { PurchasingRoute, PurchasingStockPosition } from '../types/domain'
+import type { PurchasingReplenishmentRequest, PurchasingRoute, PurchasingStockPosition } from '../types/domain'
 import { DefinitionList, Metrics, Panel, RecordButton, RecordList, SelectField } from '../components/WorkspaceUI'
 import { classifyStockPositionFailure, filterStockPositions, isWarehouseLowStock, type RealStockPositionReader, type StockPositionLoadFailure } from '../services/realStockPositionService'
+
+type RealLowStockReader = RealStockPositionReader & {
+  getReplenishmentRequests?: () => Promise<PurchasingReplenishmentRequest[]>
+  updateReplenishmentStatus?: (id: string, status: 'In Progress' | 'Approved') => Promise<PurchasingReplenishmentRequest>
+}
 
 type LoadState =
   | { status: 'loading' }
@@ -17,7 +22,7 @@ function displayTimestamp(value: string): string {
 }
 
 export function RealLowStockPage({ service, search, navigate, onReauthenticate, onBack }: {
-  service: RealStockPositionReader
+  service: RealLowStockReader
   navigate: (route: PurchasingRoute) => void
   search: string
   onReauthenticate: () => void
@@ -31,6 +36,11 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const [selectedId, setSelectedId] = useState('')
   const [sort, setSort] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [replenishments, setReplenishments] = useState<PurchasingReplenishmentRequest[]>([])
+  const [rplStatusFilter, setRplStatusFilter] = useState('')
+  const [selectedRplId, setSelectedRplId] = useState('')
+  const [rplError, setRplError] = useState('')
+  const [rplBusy, setRplBusy] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -40,6 +50,36 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       .catch((error: unknown) => { if (active) setState(classifyStockPositionFailure(error)) })
     return () => { active = false }
   }, [service, attempt])
+
+  useEffect(() => {
+    let active = true
+    if (!service.getReplenishmentRequests) return () => { active = false }
+    service.getReplenishmentRequests()
+      .then(rows => {
+        if (active) {
+          setReplenishments(rows)
+          setRplError('')
+        }
+      })
+      .catch(() => {
+        if (active) setRplError('Warehouse replenishment requests could not be loaded.')
+      })
+    return () => { active = false }
+  }, [service, attempt])
+
+  const handleUpdateReplenishmentStatus = async (id: string, nextStatus: 'In Progress' | 'Approved') => {
+    if (!service.updateReplenishmentStatus || rplBusy) return
+    setRplBusy(true)
+    setRplError('')
+    try {
+      const updated = await service.updateReplenishmentStatus(id, nextStatus)
+      setReplenishments(prev => prev.map(item => (item.id === updated.id ? updated : item)))
+    } catch (error) {
+      setRplError(error instanceof Error ? error.message : 'Could not update replenishment request status.')
+    } finally {
+      setRplBusy(false)
+    }
+  }
 
   const warehouses = useMemo(() => state.status === 'ready'
     ? [...new Map(state.positions.map(position => [position.warehouseId ?? position.warehouseName, position.warehouseName])).entries()]
@@ -52,6 +92,19 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const selected = visible.find(item => item.id === selectedId) ?? visible[0]
   const options = (labels: string[]) => labels.map(value => ({ value, label: value }))
   const lowCount = state.status === 'ready' ? state.positions.filter(isWarehouseLowStock).length : 0
+  const rplQuery = search.trim().toLowerCase()
+  const visibleReplenishments = replenishments.filter(row =>
+    (!rplStatusFilter || row.status === rplStatusFilter) &&
+    (!rplQuery || [row.replenishmentCode, row.itemsSummary, row.quantitiesSummary, row.warehouseName, row.purchasingOfficer, row.notes].join(' ').toLowerCase().includes(rplQuery))
+  )
+  const selectedRpl = visibleReplenishments.find(item => item.id === selectedRplId) ?? visibleReplenishments[0]
+  const pendingRplCount = replenishments.filter(item => item.status === 'Pending' || item.status === 'In Progress').length
+  const matchedStockForRpl = selectedRpl && state.status === 'ready'
+    ? state.positions.find(pos =>
+      selectedRpl.itemsSummary.toLowerCase().includes(pos.productName.toLowerCase()) ||
+      selectedRpl.itemsSummary.toLowerCase().includes(pos.sku.toLowerCase())
+    )
+    : undefined
 
   return <>
 
@@ -66,6 +119,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
         { label: 'Low-stock alerts', value: lowCount, note: 'Low or out of stock' },
         { label: 'Out of stock', value: state.positions.filter(item => item.status === 'Out of Stock').length, note: 'No physical stock remaining' },
         { label: 'Stock positions', value: state.positions.length, note: 'Across all warehouses' },
+        { label: 'Warehouse replenishments', value: pendingRplCount, note: `${replenishments.length} total from warehouse` },
       ]} />
       <div className="p-filter-bar">
         <SelectField label="Warehouse" value={warehouseId} options={warehouses} onChange={setWarehouseId} />
@@ -95,6 +149,71 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
           </> : <p>Select a stock position to see details.</p>}
         </Panel>
       </div>
+      {service.getReplenishmentRequests && <>
+        <div className="p-filter-bar" style={{ marginTop: '20px' }}>
+          <SelectField label="Replenishment status" value={rplStatusFilter} options={options(['Pending', 'In Progress', 'Approved', 'Received'])} onChange={setRplStatusFilter} />
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>Refresh replenishments</button>
+        </div>
+        {rplError && <p role="alert" className="p-field-error">{rplError}</p>}
+        <div className="p01-columns p-two-column">
+          <Panel title="Warehouse replenishment requests" subtitle="Requisitions submitted by the Warehouse Manager for Purchasing review.">
+            <RecordList
+              key={JSON.stringify([rplStatusFilter, search])}
+              records={visibleReplenishments}
+              empty={replenishments.length ? 'No replenishment requests match these filters.' : 'No warehouse replenishment requests received yet.'}
+              render={item => (
+                <RecordButton
+                  selected={item.id === selectedRpl?.id}
+                  title={`${item.replenishmentCode} · ${item.itemsSummary}`}
+                  note={`${item.warehouseName} · ${item.quantitiesSummary} · ${item.dateLabel}`}
+                  status={item.status}
+                  onClick={() => setSelectedRplId(item.id)}
+                />
+              )}
+            />
+          </Panel>
+          <Panel title="Selected replenishment details">
+            {selectedRpl ? <>
+              <DefinitionList items={[
+                ['Request code', selectedRpl.replenishmentCode],
+                ['Warehouse', `${selectedRpl.warehouseName} (${selectedRpl.warehouseCode})`],
+                ['Items requested', selectedRpl.itemsSummary],
+                ['Requested quantity', selectedRpl.quantitiesSummary],
+                ['Date submitted', selectedRpl.dateLabel],
+                ['Status', selectedRpl.status],
+                ['Purchasing officer', selectedRpl.purchasingOfficer || 'Unassigned'],
+                ['Warehouse notes', selectedRpl.notes || '—'],
+              ]} />
+              <div className="p-inline-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+                {service.updateReplenishmentStatus && selectedRpl.status !== 'Received' && <>
+                  {selectedRpl.status === 'Pending' && (
+                    <button type="button" disabled={rplBusy} onClick={() => void handleUpdateReplenishmentStatus(selectedRpl.id, 'In Progress')}>
+                      Mark In Progress
+                    </button>
+                  )}
+                  {selectedRpl.status !== 'Approved' && (
+                    <button type="button" disabled={rplBusy} onClick={() => void handleUpdateReplenishmentStatus(selectedRpl.id, 'Approved')}>
+                      Approve Request
+                    </button>
+                  )}
+                </>}
+                <button
+                  type="button"
+                  className="p01-primary"
+                  onClick={() => navigate({
+                    screen: 'P04',
+                    alertId: selectedRpl.replenishmentCode,
+                    ...(matchedStockForRpl?.productId ? { productId: matchedStockForRpl.productId } : {}),
+                    ...(matchedStockForRpl?.warehouseId ? { warehouseId: matchedStockForRpl.warehouseId } : {}),
+                  })}
+                >
+                  Create purchase draft
+                </button>
+              </div>
+            </> : <p>Select a replenishment request to review its details.</p>}
+          </Panel>
+        </div>
+      </>}
     </>}
   </>
 }

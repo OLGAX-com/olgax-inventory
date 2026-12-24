@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
-import { useWarehouse, type BranchRequest } from '../data/warehouseStore'
+import { useWarehouse, type BranchRequest, type WarehouseProduct } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { RequestFulfillmentManagement } from '../components/RequestFulfillmentManagement'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
@@ -25,6 +25,88 @@ const dispatchRows = [
   { ref: 'DSP-1040', branch: 'BR-007 / Galle', code: 'BR-007', items: 'Wheat Flour 1kg, Eggs 10pk', qty: '90 units, ...', date: '19 Oct 2026', linked: 'BRQ-1040', status: 'Delivered' },
 ]
 
+type PaginatedResult<T> = {
+  safePage: number
+  totalPages: number
+  pagedItems: T[]
+}
+
+function paginateRows<T>(items: T[], page: number, rowsPerPage: number): PaginatedResult<T> {
+  const totalPages = Math.max(1, Math.ceil(items.length / rowsPerPage))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * rowsPerPage
+  return {
+    safePage,
+    totalPages,
+    pagedItems: items.slice(start, start + rowsPerPage),
+  }
+}
+
+interface RequestTablePaginationProps {
+  totalItems: number
+  itemLabel: string
+  rowsPerPage: number
+  page: number
+  onRowsPerPageChange: (nextRows: number) => void
+  onPageChange: (nextPage: number) => void
+}
+
+function RequestTablePagination({
+  totalItems,
+  itemLabel,
+  rowsPerPage,
+  page,
+  onRowsPerPageChange,
+  onPageChange,
+}: RequestTablePaginationProps) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+
+  return (
+    <div className="wm-pagination-bar">
+      <span>
+        Showing {totalItems === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
+        {Math.min(safePage * rowsPerPage, totalItems)} of {totalItems} {itemLabel}
+      </span>
+      <div className="wm-pagination-controls">
+        <span>Rows per page</span>
+        <select
+          className="wm-select"
+          style={{ width: '64px', height: '30px' }}
+          aria-label={`Rows per page for ${itemLabel}`}
+          value={rowsPerPage}
+          onChange={(e) => {
+            onRowsPerPageChange(Number(e.target.value))
+            onPageChange(1)
+          }}
+        >
+          <option value={8}>8</option>
+          <option value={12}>12</option>
+          <option value={20}>20</option>
+        </select>
+        <button
+          type="button"
+          className="wm-btn wm-btn--outline wm-btn--sm"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(Math.max(1, safePage - 1))}
+        >
+          Previous
+        </button>
+        <span className="wm-page-num">{safePage}</span>
+        <span>of {totalPages}</span>
+        <button
+          type="button"
+          className="wm-btn wm-btn--outline wm-btn--sm"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function RequestsPage() {
   const {
     requests,
@@ -46,6 +128,14 @@ export function RequestsPage() {
   const [rplStatus, setRplStatus] = useState('All')
   const [rcvStatus, setRcvStatus] = useState('All')
   const [dspStatus, setDspStatus] = useState('All')
+  const [incomingPage, setIncomingPage] = useState(1)
+  const [incomingRowsPerPage, setIncomingRowsPerPage] = useState(8)
+  const [rplPage, setRplPage] = useState(1)
+  const [rplRowsPerPage, setRplRowsPerPage] = useState(8)
+  const [rcvPage, setRcvPage] = useState(1)
+  const [rcvRowsPerPage, setRcvRowsPerPage] = useState(8)
+  const [dspPage, setDspPage] = useState(1)
+  const [dspRowsPerPage, setDspRowsPerPage] = useState(8)
 
   const [selectedRequest, setSelectedRequest] = useState<BranchRequest | null>(null)
   const [rejectingRequest, setRejectingRequest] = useState<BranchRequest | null>(null)
@@ -53,7 +143,10 @@ export function RequestsPage() {
   const [confirmationNotice, setConfirmationNotice] = useState<{ title: string; desc: string } | null>(null)
   const [newRplOpen, setNewRplOpen] = useState(false)
   const [rplItemsInput, setRplItemsInput] = useState('')
-  const [rplQtyInput, setRplQtyInput] = useState(isRealMode ? '' : '100 units')
+  const [rplSuggestOpen, setRplSuggestOpen] = useState(false)
+  const [rplActiveIdx, setRplActiveIdx] = useState(0)
+  const [rplQtyNumber, setRplQtyNumber] = useState(isRealMode ? '' : '100')
+  const [rplQtyUnit, setRplQtyUnit] = useState('units')
   const [rplNotesInput, setRplNotesInput] = useState('')
   const [receiveModalOpen, setReceiveModalOpen] = useState(false)
   const [receiveRef, setReceiveRef] = useState('')
@@ -61,6 +154,15 @@ export function RequestsPage() {
   const [receiveSku, setReceiveSku] = useState(products[0]?.sku || (isRealMode ? '' : 'SKU-R25'))
   const [receiveQty, setReceiveQty] = useState(isRealMode ? '' : '50')
   const [submittingInbound, setSubmittingInbound] = useState(false)
+
+  const branchRequestsSectionRef = useRef<HTMLElement | null>(null)
+  const replenishmentsSectionRef = useRef<HTMLElement | null>(null)
+  const receivedSectionRef = useRef<HTMLElement | null>(null)
+  const stockSentSectionRef = useRef<HTMLElement | null>(null)
+
+  const scrollToSection = (ref: { current: HTMLElement | null }) => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const displayReplenishments = isRealMode || replenishments.length > 0 ? replenishments : replenishmentRows
   const displayReceived = isRealMode || goodsReceipts.length > 0 ? goodsReceipts : receivedRows
@@ -93,22 +195,81 @@ export function RequestsPage() {
     setReceiveModalOpen(true)
   }
 
+  const rplSegments = rplItemsInput.split(',')
+  const rplPrefixItems = rplSegments.slice(0, -1).map((s) => s.trim()).filter(Boolean)
+  const rplActiveQuery = (rplSegments[rplSegments.length - 1] ?? '').trim().toLowerCase()
+
+  const rplSuggestions = useMemo(() => {
+    const chosenNames = new Set(rplPrefixItems.map((name) => name.toLowerCase()))
+    const matches = products.filter((p) => {
+      if (chosenNames.has(p.name.toLowerCase())) return false
+      if (!rplActiveQuery) return true
+      return (
+        p.name.toLowerCase().includes(rplActiveQuery) ||
+        p.sku.toLowerCase().includes(rplActiveQuery) ||
+        p.category.toLowerCase().includes(rplActiveQuery)
+      )
+    })
+    return matches
+      .sort((a, b) => {
+        const aStarts = rplActiveQuery && a.name.toLowerCase().startsWith(rplActiveQuery) ? 0 : 1
+        const bStarts = rplActiveQuery && b.name.toLowerCase().startsWith(rplActiveQuery) ? 0 : 1
+        if (aStarts !== bStarts) return aStarts - bStarts
+        const aLow = a.status === 'Out of Stock' ? 0 : a.status === 'Low Stock' ? 1 : 2
+        const bLow = b.status === 'Out of Stock' ? 0 : b.status === 'Low Stock' ? 1 : 2
+        if (aLow !== bLow) return aLow - bLow
+        return a.name.localeCompare(b.name)
+      })
+      .slice(0, 8)
+  }, [products, rplActiveQuery, rplPrefixItems])
+
+  const applyReplenishmentSuggestion = (product: WarehouseProduct) => {
+    const nextItems = [...rplPrefixItems, product.name].join(', ')
+    setRplItemsInput(nextItems)
+    setRplSuggestOpen(false)
+    setRplActiveIdx(0)
+  }
+
+  const handleReplenishmentItemKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!rplSuggestOpen || rplSuggestions.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setRplActiveIdx((idx) => (idx + 1) % rplSuggestions.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setRplActiveIdx((idx) => (idx - 1 + rplSuggestions.length) % rplSuggestions.length)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const picked = rplSuggestions[Math.min(rplActiveIdx, rplSuggestions.length - 1)]
+      if (picked) applyReplenishmentSuggestion(picked)
+    } else if (e.key === 'Escape') {
+      setRplSuggestOpen(false)
+    }
+  }
+
+  const rplQtyNumValue = Number(rplQtyNumber)
+  const validReplenishmentQty = rplQtyNumber.trim() !== '' && Number.isFinite(rplQtyNumValue) && rplQtyNumValue > 0
+
   const handleSubmitReplenishment = async () => {
-    if (!rplItemsInput.trim() || !rplQtyInput.trim() || submittingInbound) return
+    if (!rplItemsInput.trim() || !validReplenishmentQty || submittingInbound) return
+    const formattedQty = `${rplQtyNumber.trim()} ${rplQtyUnit}`
     setSubmittingInbound(true)
     try {
       await createReplenishmentRequest({
         items: rplItemsInput.trim(),
-        quantities: rplQtyInput.trim(),
+        quantities: formattedQty,
         purchasingOfficer: isRealMode ? undefined : 'Sakith Wijesinghe',
         notes: rplNotesInput.trim(),
       })
       setNewRplOpen(false)
       setRplItemsInput('')
+      setRplQtyNumber(isRealMode ? '' : '100')
+      setRplQtyUnit('units')
       setRplNotesInput('')
+      setRplSuggestOpen(false)
       setConfirmationNotice({
-        title: 'Replenishment Request Recorded',
-        desc: 'The requisition is available in warehouse replenishment history.',
+        title: 'Replenishment Request Sent',
+        desc: 'Sent to Purchasing Manager and recorded in warehouse replenishment history.',
       })
     } catch {
       // The provider reports the failure. Leave the form and its draft open.
@@ -172,6 +333,10 @@ export function RequestsPage() {
   const visibleReplenishments = displayReplenishments.filter((r) => rplStatus === 'All' || r.status === rplStatus)
   const visibleReceived = displayReceived.filter((r) => rcvStatus === 'All' || r.status === rcvStatus)
   const visibleDispatches = displayDispatches.filter((r) => dspStatus === 'All' || r.status === dspStatus)
+  const { pagedItems: pagedRequests } = paginateRows(filteredRequests, incomingPage, incomingRowsPerPage)
+  const { pagedItems: pagedReplenishments } = paginateRows(visibleReplenishments, rplPage, rplRowsPerPage)
+  const { pagedItems: pagedReceived } = paginateRows(visibleReceived, rcvPage, rcvRowsPerPage)
+  const { pagedItems: pagedDispatches } = paginateRows(visibleDispatches, dspPage, dspRowsPerPage)
   const pendingCount = requests.filter((r) => r.status === 'Pending').length
 
   const handleApprove = async (req: BranchRequest) => {
@@ -252,45 +417,65 @@ export function RequestsPage() {
           <span className="wm-metric-foot">SKUs with zero available stock</span>
         </div>
 
-        <div className="wm-metric-card wm-metric-card--blue">
+        <button
+          type="button"
+          className="wm-metric-card wm-metric-card--blue wm-metric-card--clickable"
+          style={{ textAlign: 'left' }}
+          onClick={() => scrollToSection(branchRequestsSectionRef)}
+        >
           <div className="wm-metric-head">
             <span className="wm-metric-title">Branch Requests</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="request" size={22} /></span>
           </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{String(isRealMode ? pendingCount : pendingCount + 10)}</span></div>
           <span className="wm-metric-foot">Incoming requests from branches</span>
-        </div>
+        </button>
 
-        <div className="wm-metric-card wm-metric-card--teal">
+        <button
+          type="button"
+          className="wm-metric-card wm-metric-card--teal wm-metric-card--clickable"
+          style={{ textAlign: 'left' }}
+          onClick={() => scrollToSection(replenishmentsSectionRef)}
+        >
           <div className="wm-metric-head">
             <span className="wm-metric-title">Replenishment Requests</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="staff" size={22} /></span>
           </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? replenishments.length : '30'}</span></div>
           <span className="wm-metric-foot">{isRealMode ? 'Recorded for purchasing' : 'Sent to Purchasing Manager'}</span>
-        </div>
+        </button>
 
-        <div className="wm-metric-card wm-metric-card--green">
+        <button
+          type="button"
+          className="wm-metric-card wm-metric-card--green wm-metric-card--clickable"
+          style={{ textAlign: 'left' }}
+          onClick={() => scrollToSection(receivedSectionRef)}
+        >
           <div className="wm-metric-head">
             <span className="wm-metric-title">Received Inventory</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? goodsReceipts.length : '05'}</span></div>
           <span className="wm-metric-foot">Stock received via Purchasing Manager</span>
-        </div>
+        </button>
 
-        <div className="wm-metric-card wm-metric-card--blue">
+        <button
+          type="button"
+          className="wm-metric-card wm-metric-card--blue wm-metric-card--clickable"
+          style={{ textAlign: 'left' }}
+          onClick={() => scrollToSection(stockSentSectionRef)}
+        >
           <div className="wm-metric-head">
             <span className="wm-metric-title">Stock Sent</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="locations" size={22} /></span>
           </div>
           <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? displayDispatches.length : '09'}</span></div>
           <span className="wm-metric-foot">Dispatched to branch destinations</span>
-        </div>
+        </button>
       </div>
 
       {/* Section 1: Branch Incoming Requests */}
-      <section className="wm-card">
+      <section ref={branchRequestsSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Branch Incoming Requests</h3>
@@ -374,7 +559,7 @@ export function RequestsPage() {
             </thead>
             <tbody>
               {isRealMode && filteredRequests.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No branch requests match this view.</td></tr>}
-              {filteredRequests.map((req) => (
+              {pagedRequests.map((req) => (
                 <tr key={req.id}>
                   <td><strong>{req.id}</strong></td>
                   <td>
@@ -417,10 +602,19 @@ export function RequestsPage() {
             </tbody>
           </table>
         </div>
+
+        <RequestTablePagination
+          totalItems={filteredRequests.length}
+          itemLabel="requests"
+          rowsPerPage={incomingRowsPerPage}
+          page={incomingPage}
+          onRowsPerPageChange={setIncomingRowsPerPage}
+          onPageChange={setIncomingPage}
+        />
       </section>
 
       {/* Section 2: Replenishment Requests to Purchasing Manager */}
-      <section className="wm-card">
+      <section ref={replenishmentsSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Replenishment Requests to Purchasing Manager</h3>
@@ -465,7 +659,7 @@ export function RequestsPage() {
               </button>
             ))}
           </div>
-          <span className="wm-strip-note">{isRealMode ? 'Recorded for purchasing' : 'Sent to Purchasing Manager'}</span>
+          <span className="wm-strip-note">Sent to Purchasing Manager</span>
         </div>
 
         <div className="wm-table-wrap">
@@ -481,7 +675,7 @@ export function RequestsPage() {
             </thead>
             <tbody>
               {isRealMode && visibleReplenishments.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No replenishment requests match this view.</td></tr>}
-              {visibleReplenishments.map((row) => (
+              {pagedReplenishments.map((row) => (
                   <tr key={row.id}>
                     <td><strong>{row.id}</strong></td>
                     <td>
@@ -505,10 +699,19 @@ export function RequestsPage() {
             </tbody>
           </table>
         </div>
+
+        <RequestTablePagination
+          totalItems={visibleReplenishments.length}
+          itemLabel="requests"
+          rowsPerPage={rplRowsPerPage}
+          page={rplPage}
+          onRowsPerPageChange={setRplRowsPerPage}
+          onPageChange={setRplPage}
+        />
       </section>
 
       {/* Section 3: Received Inventory & Inbound Purchasing */}
-      <section className="wm-card">
+      <section ref={receivedSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Received Inventory & Inbound Purchase Orders</h3>
@@ -598,7 +801,7 @@ export function RequestsPage() {
             </thead>
             <tbody>
               {isRealMode && visibleReceived.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No goods receipts match this view.</td></tr>}
-              {visibleReceived.map((row) => (
+              {pagedReceived.map((row) => (
                   <tr key={row.ref}>
                     <td><strong>{row.ref}</strong></td>
                     <td className="wm-td-muted">{row.linked}</td>
@@ -622,10 +825,19 @@ export function RequestsPage() {
             </tbody>
           </table>
         </div>
+
+        <RequestTablePagination
+          totalItems={visibleReceived.length}
+          itemLabel="receipts"
+          rowsPerPage={rcvRowsPerPage}
+          page={rcvPage}
+          onRowsPerPageChange={setRcvRowsPerPage}
+          onPageChange={setRcvPage}
+        />
       </section>
 
       {/* Section 4: Stock Sent to Branches */}
-      <section className="wm-card">
+      <section ref={stockSentSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Sent to Branches</h3>
@@ -659,7 +871,7 @@ export function RequestsPage() {
             </thead>
             <tbody>
               {isRealMode && visibleDispatches.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No dispatches match this view.</td></tr>}
-              {visibleDispatches.map((row) => (
+              {pagedDispatches.map((row) => (
                   <tr key={row.ref}>
                     <td><strong>{row.ref}</strong></td>
                     <td>
@@ -687,6 +899,15 @@ export function RequestsPage() {
             </tbody>
           </table>
         </div>
+
+        <RequestTablePagination
+          totalItems={visibleDispatches.length}
+          itemLabel="dispatches"
+          rowsPerPage={dspRowsPerPage}
+          page={dspPage}
+          onRowsPerPageChange={setDspRowsPerPage}
+          onPageChange={setDspPage}
+        />
       </section>
 
       {/* Section 5: Request Fulfillment Management (Additive Enhancement) */}
@@ -811,38 +1032,103 @@ export function RequestsPage() {
         >
           <div className="wm-modal-card wm-modal-card--sm" style={{ textAlign: 'left', alignItems: 'stretch' }}>
             <h2>New Replenishment Request</h2>
-            <label className="wm-label">
-              ITEMS TO REPLENISH
-              <input
-                type="text"
-                className="wm-input"
-                placeholder="e.g. Keeri Samba Rice 5kg, Fresh Milk 1L"
-                value={rplItemsInput}
-                onChange={(e) => setRplItemsInput(e.target.value)}
-              />
-            </label>
-            <label className="wm-label">
-              QUANTITIES SUMMARY
-              <input
-                type="text"
-                className="wm-input"
-                value={rplQtyInput}
-                onChange={(e) => setRplQtyInput(e.target.value)}
-              />
-            </label>
+            <div className="wm-label">
+              <span>ITEMS TO REPLENISH</span>
+              <div className="wm-autocomplete-wrap">
+                <input
+                  type="text"
+                  className="wm-input"
+                  role="combobox"
+                  aria-expanded={rplSuggestOpen && rplSuggestions.length > 0}
+                  aria-autocomplete="list"
+                  aria-controls="wm-rpl-suggestions"
+                  placeholder="Type product name or SKU, press Enter to auto-fill"
+                  value={rplItemsInput}
+                  onFocus={() => setRplSuggestOpen(true)}
+                  onBlur={() => setRplSuggestOpen(false)}
+                  onKeyDown={handleReplenishmentItemKeyDown}
+                  onChange={(e) => {
+                    setRplItemsInput(e.target.value)
+                    setRplSuggestOpen(true)
+                    setRplActiveIdx(0)
+                  }}
+                />
+                {rplSuggestOpen && rplSuggestions.length > 0 && (
+                  <div id="wm-rpl-suggestions" role="listbox" className="wm-autocomplete-menu">
+                    {rplSuggestions.map((product, idx) => (
+                      <button
+                        key={product.sku}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === rplActiveIdx}
+                        className={`wm-autocomplete-item ${idx === rplActiveIdx ? 'active' : ''}`}
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          applyReplenishmentSuggestion(product)
+                        }}
+                      >
+                        <span className="wm-autocomplete-main">
+                          <strong>{product.name}</strong>
+                          <small>{product.sku} · {product.category} · {product.stock} in stock</small>
+                        </span>
+                        <span className="wm-autocomplete-meta">
+                          {product.status !== 'In Stock' && (
+                            <small className={product.status === 'Out of Stock' ? 'wm-text-red' : 'wm-text-amber'}>
+                              {product.status}
+                            </small>
+                          )}
+                          {idx === rplActiveIdx && <span className="wm-autocomplete-hint">Enter ↵</span>}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="wm-label">
+              <span>QUANTITY &amp; UNIT</span>
+              <div className="wm-qty-unit-row">
+                <input
+                  type="number"
+                  min={1}
+                  step="any"
+                  className="wm-input"
+                  aria-label="Replenishment quantity"
+                  placeholder="e.g. 50"
+                  value={rplQtyNumber}
+                  onChange={(e) => setRplQtyNumber(e.target.value)}
+                />
+                <select
+                  className="wm-select"
+                  aria-label="Quantity unit"
+                  value={rplQtyUnit}
+                  onChange={(e) => setRplQtyUnit(e.target.value)}
+                >
+                  <option value="units">units</option>
+                  <option value="kg">kg</option>
+                  <option value="g">g</option>
+                  <option value="L">L</option>
+                  <option value="mL">mL</option>
+                  <option value="packs">packs</option>
+                  <option value="boxes">boxes</option>
+                  <option value="bottles">bottles</option>
+                </select>
+              </div>
+            </div>
             <label className="wm-label">
               NOTES FOR PURCHASING
               <textarea
                 rows={2}
                 className="wm-textarea"
+                placeholder="Optional urgency or delivery note for Purchasing Manager"
                 value={rplNotesInput}
                 onChange={(e) => setRplNotesInput(e.target.value)}
               />
             </label>
             <div className="wm-modal-btn-row">
               <button type="button" className="wm-btn wm-btn--outline" onClick={() => setNewRplOpen(false)}>Cancel</button>
-              <button type="button" className="wm-btn wm-btn--primary" disabled={submittingInbound || !rplItemsInput.trim() || !rplQtyInput.trim()} onClick={() => void handleSubmitReplenishment()}>
-                {submittingInbound ? 'Saving…' : isRealMode ? 'Record request' : 'Send to Purchasing'}
+              <button type="button" className="wm-btn wm-btn--primary" disabled={submittingInbound || !rplItemsInput.trim() || !validReplenishmentQty} onClick={() => void handleSubmitReplenishment()}>
+                {submittingInbound ? 'Sending…' : 'Send to Purchasing'}
               </button>
             </div>
           </div>

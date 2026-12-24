@@ -1,4 +1,4 @@
-import type { BranchDemand, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService } from '../types/domain.ts'
+import type { BranchDemand, PurchasingReplenishmentRequest, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService } from '../types/domain.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -96,6 +96,12 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
     },
     getStockPositions: () => api<PurchasingStockPosition[]>(token, '/stock-positions'),
     getBranchRequests: () => api<BranchDemand[]>(token, '/branch-requests'),
+    getReplenishmentRequests: () => api<PurchasingReplenishmentRequest[]>(token, '/replenishment-requests'),
+    updateReplenishmentStatus: (id, status) => api<PurchasingReplenishmentRequest>(
+      token,
+      `/replenishment-requests/${encodeURIComponent(id)}/status`,
+      { method: 'POST', body: JSON.stringify({ status }) },
+    ),
     async getWarehouseReceipts() {
       return api<PurchasingWarehouseReceipt[]>(token, '/receipts')
     },
