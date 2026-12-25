@@ -19,6 +19,7 @@ import {
   loadDemoProductHistoryEntries,
   loadDemoScannedInventorySync,
   parseUnitPriceNumber,
+  pushDemoProductHistoryEntry,
   type DemoScannedProductSyncRecord,
 } from './expiryRulesAndSpecs'
 
@@ -118,10 +119,12 @@ export type StockAdjustment = {
   recordedQty: number
   countedQty: number
   variance: number
-  reason: 'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
+  reason: string
   date: string
   reportedBy: string
+  reportedByName?: string
   status: 'Pending Review' | 'Approved' | 'Recount Requested' | 'Rejected'
+  createdAtUtc?: string
 }
 
 export type StorageZone = {
@@ -174,6 +177,10 @@ export type WarehouseException = {
   status: 'Open' | 'Investigating' | 'Resolved'
   notes: string
   actionRequired: string
+  source?: string
+  batch?: string
+  supplier?: string
+  expiryDate?: string
 }
 
 export type ManagerSopScorecard = {
@@ -925,19 +932,6 @@ const initialPickingTasks: PickingTask[] = [
 
 const initialAdjustments: StockAdjustment[] = [
   {
-    id: 'ADJ-WH-082',
-    sku: 'SKU-APP',
-    product: 'Crisp Royal Gala Apples (Box 5kg)',
-    location: 'Inbound Receiving Bay · Zone A',
-    recordedQty: 50,
-    countedQty: 42,
-    variance: -8,
-    reason: 'Missing items',
-    date: 'Today · 10:15 AM',
-    reportedBy: 'Kapila Gamage',
-    status: 'Pending Review',
-  },
-  {
     id: 'ADJ-WH-081',
     sku: 'SKU-M01',
     product: 'Rich Life Fresh Milk 1L',
@@ -1158,6 +1152,7 @@ const initialExceptions: WarehouseException[] = [
     status: 'Open',
     notes: 'Carton corner punctured during pallet offloading.',
     actionRequired: 'Isolate in return bay and create credit debit memo for supplier.',
+    source: 'Stored stock',
   },
   {
     id: 'EXC-0911',
@@ -1193,6 +1188,7 @@ const initialExceptions: WarehouseException[] = [
     product: 'Wheat Flour 1kg',
     zone: 'Zone C · Bin C08',
     type: 'Damaged in transit',
+    source: 'Supplier arrival',
     severity: 'Low',
     qty: 6,
     reportedDate: 'Yesterday · 11:20 AM',
@@ -2149,9 +2145,15 @@ export function WarehouseProvider({
     }
     window.addEventListener('focus', syncScanned)
     window.addEventListener('storage', syncScanned)
+    let bc: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('olgax_warehouse_sync')
+      bc.onmessage = syncScanned
+    }
     return () => {
       window.removeEventListener('focus', syncScanned)
       window.removeEventListener('storage', syncScanned)
+      bc?.close()
     }
   }, [])
 
@@ -2227,7 +2229,12 @@ export function WarehouseProvider({
       username,
       notificationsEnabled,
 
-      refreshWarehouse: async () => {},
+      refreshWarehouse: async () => {
+        const synced = loadDemoScannedInventorySync()
+        if (synced.length > 0) {
+          setProducts((prev) => mergeSyncedDemoProducts(prev, synced))
+        }
+      },
       initializeZones: async () => {},
       initializeLocationCatalog: async () => {},
 
@@ -2554,6 +2561,28 @@ export function WarehouseProvider({
         )
         const target = adjustments.find((a) => a.id === adjId)
         if (target) {
+          const matchedProduct = products.find((p) => p.sku === target.sku)
+          if (matchedProduct) {
+            const deltaQty = target.countedQty - matchedProduct.stock
+            const unitPrice = parseUnitPriceNumber(matchedProduct.unitPrice)
+            pushDemoProductHistoryEntry({
+              sku: matchedProduct.sku,
+              barcode: matchedProduct.barcode || matchedProduct.sku,
+              productName: matchedProduct.name,
+              entryType: deltaQty >= 0 ? 'Stock Correction (+)' : 'Stock Correction (-)',
+              addedQty: deltaQty,
+              stockBefore: matchedProduct.stock,
+              stockAfter: target.countedQty,
+              unitPriceLkr: unitPrice,
+              totalPriceLkr: Math.abs(deltaQty) * unitPrice,
+              expiryDate: matchedProduct.expiry || 'N/A',
+              zoneCode: matchedProduct.zone.split('·')[0].trim(),
+              locationSummary: `${matchedProduct.zone.split('·')[0].trim()} · ${matchedProduct.bin}`,
+              actor: `Checked by ${target.reportedByName || target.reportedBy} · Approved by ${profile.name}`,
+              notes: `${target.id}: ${target.reason}`,
+              recordedAtUtc: new Date().toISOString(),
+            })
+          }
           setProducts((prev) =>
             prev.map((p) => {
               if (p.sku === target.sku) {

@@ -32,6 +32,17 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
   const [exportNotice, setExportNotice] = useState(false)
   const [rowsPerPage, setRowsPerPage] = useState(8)
   const [pageIdx, setPageIdx] = useState(1)
+  const [cardRefreshing, setCardRefreshing] = useState(false)
+
+  async function handleRefreshInventoryCard() {
+    setCardRefreshing(true)
+    try {
+      await refreshWarehouse()
+      setPageIdx(1)
+    } finally {
+      setCardRefreshing(false)
+    }
+  }
 
   const activeSelectedProduct = useMemo(
     () => (selectedProduct ? products.find((p) => p.sku === selectedProduct.sku) ?? selectedProduct : null),
@@ -225,21 +236,33 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Central Warehouse Inventory</h3>
             <p>Real-time stock availability and storage information</p>
           </div>
-          <button
-            type="button"
-            className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={() => {
-              downloadWarehouseCsv(
-                `central-warehouse-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Added Date & Time', 'Status'],
-                filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, resolveInventoryProductSpecs(p).addedAtFormatted, p.status])
-              )
-              setExportNotice(true)
-            }}
-          >
-            <WarehouseIcon name="download" size={14} />
-            <span>Export CSV</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="wm-btn wm-btn--outline wm-btn--sm"
+              onClick={() => void handleRefreshInventoryCard()}
+              disabled={cardRefreshing || syncLoading}
+              aria-label="Refresh inventory table"
+            >
+              <WarehouseIcon name="refresh" size={14} />
+              <span>{cardRefreshing || syncLoading ? 'Refreshing…' : 'Refresh'}</span>
+            </button>
+            <button
+              type="button"
+              className="wm-btn wm-btn--outline wm-btn--sm"
+              onClick={() => {
+                downloadWarehouseCsv(
+                  `central-warehouse-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+                  ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Added Date & Time', 'Status'],
+                  filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, resolveInventoryProductSpecs(p).addedAtFormatted, p.status])
+                )
+                setExportNotice(true)
+              }}
+            >
+              <WarehouseIcon name="download" size={14} />
+              <span>Export CSV</span>
+            </button>
+          </div>
         </div>
 
         <div className="wm-filter-grid">
@@ -578,34 +601,53 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   ) : historyEntries.length === 0 ? (
                     <p className="wm-td-muted" style={{ fontSize: '12.5px' }}>No stock intake entries recorded yet.</p>
                   ) : (
-                    historyEntries.map((entry) => (
+                    historyEntries.map((entry) => {
+                      const isNegative = entry.addedQty < 0
+                      const isCorrection = entry.entryType.toLowerCase().includes('correction')
+                      return (
                       <div key={entry.id} className="wm-callout-box" style={{ gap: '6px' }}>
                         <div className="wm-callout-row">
-                          <span className="wm-pill wm-pill--blue" style={{ fontSize: '11px' }}>
+                          <span
+                            className={`wm-status-pill ${
+                              isNegative
+                                ? 'wm-status-pill--rejected'
+                                : isCorrection
+                                ? 'wm-status-pill--approved'
+                                : 'wm-pill wm-pill--blue'
+                            }`}
+                            style={{ fontSize: '11px' }}
+                          >
                             {entry.entryType}
                           </span>
                           <strong>{formatInventoryAddedDateTime(entry.recordedAtUtc)}</strong>
                         </div>
                         <div className="wm-callout-row">
-                          <span>Added Quantity</span>
-                          <strong>
+                          <span>{isCorrection || isNegative ? 'Stock Change' : 'Added Quantity'}</span>
+                          <strong className={isNegative ? 'wm-text-red' : ''}>
                             {entry.addedQty > 0 ? `+${entry.addedQty}` : entry.addedQty} units (Stock: {entry.stockBefore} → {entry.stockAfter})
                           </strong>
                         </div>
                         <div className="wm-callout-row">
-                          <span>Unit Price · Batch Total</span>
+                          <span>Unit Price · {isNegative ? 'Adjustment Value' : 'Batch Total'}</span>
                           <strong>{entry.unitPriceFormatted} · Total {entry.totalPriceFormatted}</strong>
                         </div>
                         <div className="wm-callout-row">
                           <span>Expiry · Location</span>
                           <strong>{entry.expiryDate || 'N/A'} · {entry.locationSummary}</strong>
                         </div>
+                        {entry.notes && (
+                          <div className="wm-callout-row">
+                            <span>Reason / Details</span>
+                            <strong>{entry.notes}</strong>
+                          </div>
+                        )}
                         <div className="wm-callout-row">
-                          <span>Entered By</span>
+                          <span>{isCorrection ? 'Checked & Approved By' : 'Entered By'}</span>
                           <span>{entry.actor}</span>
                         </div>
                       </div>
-                    ))
+                      )
+                    })
                   )}
                 </div>
               ) : (

@@ -115,6 +115,20 @@ export function pushDemoScannedInventorySync(record: DemoScannedProductSyncRecor
   writeStorageJson(DEMO_INVENTORY_SYNC_KEY, current)
 }
 
+export function notifyWarehouseInventoryUpdated(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem('olgax_warehouse_live_sync_pulse', String(Date.now()))
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('olgax_warehouse_sync')
+      channel.postMessage({ type: 'inventory-updated', at: Date.now() })
+      channel.close()
+    }
+  } catch {
+    /* optional cross-tab sync */
+  }
+}
+
 export function loadDemoScannedInventorySync(): DemoScannedProductSyncRecord[] {
   const current = readStorageJson<Record<string, DemoScannedProductSyncRecord>>(
     DEMO_INVENTORY_SYNC_KEY,
@@ -213,13 +227,39 @@ export function parseUnitPriceNumber(priceFormattedOrRaw?: string | number): num
 
 export function formatInventoryAddedDateTime(iso?: string): string {
   if (!iso || !iso.trim()) return 'Recorded baseline stock'
-  const dt = new Date(iso)
-  if (Number.isNaN(dt.getTime())) return iso
-  const yyyy = dt.getFullYear()
-  const mm = String(dt.getMonth() + 1).padStart(2, '0')
-  const dd = String(dt.getDate()).padStart(2, '0')
-  const time = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  return `${yyyy}-${mm}-${dd} · ${time}`
+  return formatWarehouseLocalDateTime(iso)
+}
+
+const SL_OFFSET_MS = 5.5 * 60 * 60 * 1000
+
+/**
+ * Formats an ISO timestamp or legacy "25 Dec 2026 06:01 UTC" label into
+ * Sri Lanka local date & time with seconds (YYYY-MM-DD · hh:mm:ss AM/PM), without "UTC".
+ */
+export function formatWarehouseLocalDateTime(isoOrLabel?: string): string {
+  if (!isoOrLabel || !isoOrLabel.trim()) return 'N/A'
+  const raw = isoOrLabel.trim()
+  let parsedMs = Date.parse(raw)
+  if (Number.isNaN(parsedMs)) {
+    const legacyUtc = /^(\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d{2}:\d{2})(?::(\d{2}))?\s*UTC$/i.exec(raw)
+    if (legacyUtc) {
+      const normalized = `${legacyUtc[1]}:${legacyUtc[2] ?? '00'} UTC`
+      parsedMs = Date.parse(normalized)
+    }
+  }
+  if (Number.isNaN(parsedMs)) {
+    return raw.replace(/\s*UTC$/i, '').trim()
+  }
+  const sl = new Date(parsedMs + SL_OFFSET_MS)
+  const yyyy = sl.getUTCFullYear()
+  const mm = String(sl.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(sl.getUTCDate()).padStart(2, '0')
+  const hours24 = sl.getUTCHours()
+  const ampm = hours24 >= 12 ? 'PM' : 'AM'
+  const hours12 = String(hours24 % 12 || 12).padStart(2, '0')
+  const mins = String(sl.getUTCMinutes()).padStart(2, '0')
+  const secs = String(sl.getUTCSeconds()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd} · ${hours12}:${mins}:${secs} ${ampm}`
 }
 
 export type ResolvedInventoryProductSpecs = {

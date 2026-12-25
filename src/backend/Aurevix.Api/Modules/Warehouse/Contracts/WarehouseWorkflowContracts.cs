@@ -71,7 +71,9 @@ public sealed record StockAdjustmentDto(
     string Reason,
     string Date,
     string ReportedBy,
-    string Status);
+    string Status,
+    DateTimeOffset? CreatedAtUtc = null,
+    string? ReportedByName = null);
 
 public sealed record ExceptionRecordDto(
     string Id,

@@ -5,6 +5,7 @@ import {
   type WarehouseFullWorkspaceApi, type WarehouseOverviewApi, type WarehouseStockItemApi,
 } from '../../../services/api/warehouseService'
 import { WarehouseStaffContext, type WarehouseStaffStore, type WarehouseProduct } from './warehouseStaffStore'
+import { notifyWarehouseInventoryUpdated } from '../../warehouse/data/expiryRulesAndSpecs'
 
 function toStaffProduct(i: WarehouseStockItemApi): WarehouseProduct {
   return {
@@ -87,10 +88,30 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
     const timer = window.setInterval(() => {
       if (!document.hidden && !busy.current && !activeRead.current) void reload()
     }, 15000)
+    const onWake = () => {
+      if (!document.hidden && !busy.current && !activeRead.current) void reload()
+    }
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key === 'olgax_warehouse_live_sync_pulse' && !busy.current) void reload()
+    }
+    window.addEventListener('focus', onWake)
+    document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('storage', onStorageSync)
+    let bc: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('olgax_warehouse_sync')
+      bc.onmessage = () => {
+        if (!busy.current) void reload()
+      }
+    }
     return () => {
       mounted.current = false
       window.clearTimeout(initial)
       window.clearInterval(timer)
+      window.removeEventListener('focus', onWake)
+      document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('storage', onStorageSync)
+      bc?.close()
       activeRead.current?.abort()
     }
   }, [reload])
@@ -207,8 +228,16 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
         completePacking: code => command(() => api.completePackingTask(token, code)),
         reopenPacking: code => command(() => api.reopenPickingPacking(token, code)),
         submitDispatch: code => command(() => api.submitPickingToDispatch(token, code)),
-        adjust: input => command(() => api.createAdjustment(token, input)),
-        receive: input => command(() => api.receiveInboundGoods(token, input)),
+        adjust: async input => {
+          const ok = await command(() => api.createAdjustment(token, input))
+          if (ok) notifyWarehouseInventoryUpdated()
+          return ok
+        },
+        receive: async input => {
+          const ok = await command(() => api.receiveInboundGoods(token, input))
+          if (ok) notifyWarehouseInventoryUpdated()
+          return ok
+        },
       },
     }
   }, [workspace, username, syncError, reload, command, save, token, onExpired, onPasswordChanged])

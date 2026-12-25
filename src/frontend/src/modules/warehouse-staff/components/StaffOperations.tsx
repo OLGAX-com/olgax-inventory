@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { WarehouseStaffPanel } from './WarehouseStaffChrome'
 import { useWarehouseStaff, type WarehouseProduct } from '../data/warehouseStaffStore'
 import type { StaffOperations } from '../data/warehouseStaffDemo'
 import type { PickingTaskApi } from '../../../services/api/warehouseService'
+import { formatWarehouseLocalDateTime } from '../../warehouse/data/expiryRulesAndSpecs'
 
 export function PickingPanel() {
   const { live, refreshStaffWarehouse } = useWarehouseStaff()
@@ -63,33 +64,130 @@ function Pick({ task, live }: { task: PickingTaskApi; live: StaffOperations }) {
 }
 
 export function AdjustmentPanel({ item }: { item?: WarehouseProduct }) {
-  const { live } = useWarehouseStaff()
+  const { live, products, refreshStaffWarehouse } = useWarehouseStaff()
+  const [selectedSku, setSelectedSku] = useState(item?.sku ?? products[0]?.sku ?? '')
+  const [receiptQty, setReceiptQty] = useState('')
+  const [boxQty, setBoxQty] = useState('')
+  const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const [nowIso, setNowIso] = useState(() => new Date().toISOString())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowIso(new Date().toISOString()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   if (!live) return null
-  return <WarehouseStaffPanel title="Stock adjustments" description="Submit a count for manager review. The request leaves the stock balance unchanged.">
-    {item ? <form className="ws-form-grid" onChange={() => setSent(false)} onSubmit={async event => {
+
+  const activeTarget = products.find((p) => p.sku === selectedSku) || item || products[0]
+  const parsedReceipt = receiptQty === '' ? NaN : Number(receiptQty)
+  const parsedBox = boxQty === '' ? NaN : Number(boxQty)
+  const variance =
+    Number.isFinite(parsedReceipt) && Number.isFinite(parsedBox)
+      ? parsedBox - parsedReceipt
+      : null
+
+  return <WarehouseStaffPanel
+    title="Stock correction request"
+    description="Submit a correction request when the quantity on the supplier receipt differs from the actual quantity in the box. Leaves recorded stock unchanged until approved."
+    extra={<button type="button" className="ws-btn-secondary" onClick={() => void refreshStaffWarehouse()}>Refresh</button>}
+  >
+    {activeTarget ? <form className="ws-form-grid" onSubmit={async event => {
       event.preventDefault()
-      const form = event.currentTarget
-      const data = new FormData(form)
+      setSent(false)
+      if (!Number.isInteger(parsedReceipt) || parsedReceipt < 0 || !Number.isInteger(parsedBox) || parsedBox < 0) {
+        setError('Enter valid whole numbers for Supplier Receipt Qty and Actual Box Qty.')
+        return
+      }
+      const diff = parsedBox - parsedReceipt
+      if (diff === 0) {
+        setError('Supplier receipt quantity matches actual box quantity. Only differences should be submitted as a Stock Correction Request.')
+        return
+      }
+      if (activeTarget.stock + diff < 0 && activeTarget.stock === 0) {
+        setError(`Recorded inventory for ${activeTarget.sku} is currently 0 units. Scan/receive stock into inventory first or adjust existing balance.`)
+        return
+      }
+      setError('')
+      const nextCounted = Math.max(0, activeTarget.stock + diff)
       if (await live.adjust({
-        sku: item.sku, product: item.name, recordedQty: item.stock,
-        location: [item.zone, item.bin].filter(Boolean).join(' / ') || item.sku,
-        countedQty: Number(data.get('count')), reason: String(data.get('reason')).trim(),
-      })) { form.reset(); setSent(true) }
+        sku: activeTarget.sku,
+        product: activeTarget.name,
+        recordedQty: activeTarget.stock,
+        location: `Inbound Purchasing / Receiving · ${[activeTarget.zone, activeTarget.bin].filter(Boolean).join(' · ') || activeTarget.sku}`,
+        countedQty: nextCounted,
+        reason: `Supplier receipt vs box variance (Receipt: ${parsedReceipt}, Box: ${parsedBox})`,
+      })) {
+        setReceiptQty('')
+        setBoxQty('')
+        setSent(true)
+      }
     }}>
-      <label>Counted units · {item.sku} ({item.stock} on record)<input type="number" name="count" min="0" max="1000000" required /></label>
-      <label>Reason<select required name="reason">
-        {['Cycle count discrepancy', 'Damaged goods', 'Packaging tear', 'Spillage', 'Missing items'].map(r => <option key={r}>{r}</option>)}
-      </select></label>
-      <button className="ws-btn-primary">Submit adjustment</button>
-      {sent && <span role="status">Adjustment submitted.</span>}
-    </form> : <p>Identify a product to submit an adjustment.</p>}
+      <label className="ws-col-full">Product / SKU
+        <select value={activeTarget.sku} onChange={e => { setSelectedSku(e.target.value); setSent(false); setError('') }}>
+          {products.map((p) => (
+            <option key={p.sku} value={p.sku}>
+              {p.sku} · {p.name} ({p.stock} on record)
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>Supplier receipt qty *
+        <input
+          type="number"
+          min="0"
+          max="1000000"
+          required
+          placeholder="e.g. 50"
+          value={receiptQty}
+          onChange={(e) => { setReceiptQty(e.target.value); setSent(false); setError('') }}
+        />
+      </label>
+      <label>Actual box qty *
+        <input
+          type="number"
+          min="0"
+          max="1000000"
+          required
+          placeholder="e.g. 42"
+          value={boxQty}
+          onChange={(e) => { setBoxQty(e.target.value); setSent(false); setError('') }}
+        />
+      </label>
+      {variance !== null && (
+        <p className="ws-col-full" style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: variance === 0 ? 'var(--ws-muted)' : variance < 0 ? 'var(--ws-red)' : 'var(--ws-primary)' }}>
+          Difference: {variance > 0 ? `+${variance}` : variance} units ({variance === 0 ? 'matched — no correction needed' : variance < 0 ? `${Math.abs(variance)} units short against supplier receipt` : `${variance} extra units received`})
+        </p>
+      )}
+      <p className="ws-col-full" style={{ margin: 0, fontSize: '12px', color: 'var(--ws-muted)' }}>
+        Current Local Date &amp; Time (Sri Lanka): <strong style={{ color: 'var(--ws-text)' }}>{formatWarehouseLocalDateTime(nowIso)}</strong>
+      </p>
+      {error && <p className="ws-col-full" role="alert" style={{ color: 'var(--ws-red)', margin: 0, fontSize: '12px', fontWeight: 600 }}>{error}</p>}
+      <div className="ws-col-full" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <button type="submit" className="ws-btn-primary">Submit correction request</button>
+        {sent && <span role="status" style={{ fontSize: '12px', fontWeight: 600, color: '#15803d' }}>Stock correction request submitted to Warehouse Manager.</span>}
+      </div>
+    </form> : <p>No inventory products loaded yet.</p>}
     <div className="ws-table-container"><table className="ws-table">
-      <thead><tr><th>Request</th><th>SKU</th><th>Recorded</th><th>Counted</th><th>Reason</th><th>Status</th></tr></thead>
+      <thead><tr><th>Request</th><th>SKU</th><th>Date &amp; Time</th><th>Recorded</th><th>Adjusted</th><th>Diff</th><th>Reason</th><th>Status</th></tr></thead>
       <tbody>
-        {!live.adjustments.length && <tr><td colSpan={6}>No adjustment requests.</td></tr>}
-        {live.adjustments.map(a => <tr key={a.id}><td>{a.id}</td><td>{a.sku}</td><td>{a.recordedQty}</td>
-          <td>{a.countedQty}</td><td>{a.reason}</td><td>{a.status}</td></tr>)}
+        {!live.adjustments.length && <tr><td colSpan={8}>No stock correction requests.</td></tr>}
+        {live.adjustments.map(a => <tr key={a.id}>
+          <td><strong>{a.id}</strong></td>
+          <td>{a.sku}</td>
+          <td>{formatWarehouseLocalDateTime(a.createdAtUtc || a.date)}</td>
+          <td>{a.recordedQty}</td>
+          <td>{a.countedQty}</td>
+          <td style={{ color: a.variance < 0 ? 'var(--ws-red)' : a.variance > 0 ? '#15803d' : undefined, fontWeight: 600 }}>
+            {a.variance > 0 ? `+${a.variance}` : a.variance}
+          </td>
+          <td>{a.reason}</td>
+          <td>
+            <span className={`ws-pill ${a.status === 'Approved' ? 'ws-pill--green' : a.status === 'Rejected' ? 'ws-pill--red' : 'ws-pill--amber'}`}>
+              {a.status}
+            </span>
+          </td>
+        </tr>)}
       </tbody>
     </table></div>
   </WarehouseStaffPanel>

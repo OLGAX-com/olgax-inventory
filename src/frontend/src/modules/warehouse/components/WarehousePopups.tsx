@@ -4,7 +4,6 @@ import {
   type WarehouseProduct,
   type WarehouseException,
   type StorageZone,
-  type StockAdjustment,
 } from '../data/warehouseStore'
 
 // 1. All 10 Storage Zones Popup (Figma 1917:3575 / 1917:3638)
@@ -164,9 +163,7 @@ export function NewAdjustmentModal({
   const [selectedSku, setSelectedSku] = useState(initialProduct?.sku || products[0]?.sku || '')
   const product = products.find((p) => p.sku === selectedSku) || products[0]
   const [countedQty, setCountedQty] = useState(product ? String(product.stock) : '0')
-  const [reason, setReason] = useState<
-    'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
-  >('Cycle count discrepancy')
+  const [reason, setReason] = useState<string>('Cycle count discrepancy')
   const [reporter, setReporter] = useState(isRealMode ? username : 'Sahiru Sheyan')
 
   const parsedCount = parseInt(countedQty, 10) || 0
@@ -280,10 +277,14 @@ export function NewAdjustmentModal({
             ADJUSTMENT REASON *
             <select
               value={reason}
-              onChange={(e) => setReason(e.target.value as StockAdjustment['reason'])}
+              onChange={(e) => setReason(e.target.value)}
               className="wm-select"
             >
               <option value="Cycle count discrepancy">Cycle count discrepancy</option>
+              <option value="Damaged by Supplier">Damaged by Supplier (Inbound)</option>
+              <option value="Damaged Inside Warehouse">Damaged Inside Warehouse</option>
+              <option value="Expired by Supplier">Expired by Supplier (Inbound)</option>
+              <option value="Expired Inside Warehouse">Expired Inside Warehouse</option>
               <option value="Damaged goods">Damaged goods</option>
               <option value="Packaging tear">Packaging tear</option>
               <option value="Spillage">Spillage</option>

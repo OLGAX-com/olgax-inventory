@@ -22,6 +22,7 @@ import { AdjustmentPanel, PickingPanel, ReceivingPanel } from '../components/Sta
 import type { WarehouseProduct } from '../data/warehouseStaffStore'
 import {
   formatInventoryAddedDateTime,
+  notifyWarehouseInventoryUpdated,
   pushDemoProductHistoryEntry,
   pushDemoScannedInventorySync,
   saveScannedProductSpecs,
@@ -491,6 +492,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           unitPriceLkr,
           updatedAt: submittedAtIso,
         })
+        notifyWarehouseInventoryUpdated()
         if (!isRealMode) {
           pushDemoScannedInventorySync({
             sku: scanExistingProduct.sku,
@@ -615,6 +617,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           unitPriceLkr,
           updatedAt: submittedAtIso,
         })
+        notifyWarehouseInventoryUpdated()
         if (!isRealMode) {
           pushDemoScannedInventorySync({
             sku: created.sku,

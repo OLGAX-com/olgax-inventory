@@ -159,10 +159,12 @@ export type StockAdjustmentApi = {
   recordedQty: number
   countedQty: number
   variance: number
-  reason: 'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
+  reason: string
   date: string
   reportedBy: string
+  reportedByName?: string
   status: 'Pending Review' | 'Approved' | 'Recount Requested' | 'Rejected'
+  createdAtUtc?: string
 }
 
 export type ExceptionRecordApi = {

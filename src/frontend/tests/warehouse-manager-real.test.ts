@@ -5,12 +5,17 @@ import { WarehouseApiError, warehouseService as api } from '../src/services/api/
 import {
   buildAutoExpiryAlerts,
   computeDiscountedUnitPrice,
+  formatWarehouseLocalDateTime,
   loadDemoProductHistoryEntries,
   QUICK_DEAL_DISCOUNTS,
   resolveInventoryProductSpecs,
   type NearExpiryRuleConfig,
 } from '../src/modules/warehouse/data/expiryRulesAndSpecs.ts'
 import { aggregateRequestBasedStockMovement } from '../src/modules/warehouse/data/stockMovementAggregator.ts'
+import {
+  buildDamagedProductsRegister,
+  buildExpiredProductsRegister,
+} from '../src/modules/warehouse/data/adjustmentRegisters.ts'
 
 test('Warehouse uses the current credential, preserves cancellation and encodes identifiers', async t => {
   const token = randomUUID()
@@ -308,4 +313,104 @@ test('Warehouse reorder threshold endpoint, stock history endpoint, and fallback
   })
   assert.equal(fallbackHistory.length, 1)
   assert.equal(fallbackHistory[0].totalPriceFormatted, 'LKR 29,000')
+})
+
+test('Stock adjustments separate Damaged and Expired registers into supplier vs inside-warehouse categories', () => {
+  const damaged = buildDamagedProductsRegister({
+    exceptions: [
+      {
+        id: 'EXC-0909',
+        sku: 'SKU-FLR',
+        product: 'Prima Flour 1kg',
+        zone: 'Zone C · Bin C08',
+        type: 'Damaged in transit',
+        severity: 'Low',
+        source: 'Supplier arrival',
+        batch: 'FL-402',
+        supplier: 'Prima Ceylon',
+        expiryDate: '2026-12-10',
+        qty: 6,
+        reportedDate: 'Yesterday',
+        reportedBy: 'Roshan',
+        status: 'Resolved',
+        notes: 'Bags torn on delivery pallet',
+        actionRequired: 'Claim logged',
+      },
+      {
+        id: 'EXC-0912',
+        sku: 'SKU-M01',
+        product: 'Fresh Milk 1L',
+        zone: 'Zone D · Bin D01',
+        type: 'Packaging tear',
+        severity: 'Medium',
+        source: 'Stored stock',
+        batch: 'M-2710',
+        supplier: 'Lanka Dairy Co.',
+        expiryDate: '2026-11-28',
+        qty: 4,
+        reportedDate: 'Today',
+        reportedBy: 'Kapila',
+        status: 'Open',
+        notes: 'Carton punctured during pallet offloading',
+        actionRequired: 'Isolate',
+      },
+    ],
+    adjustments: [],
+    products: [],
+  })
+
+  assert.equal(damaged.length, 2)
+  assert.equal(damaged[0].category, 'Damaged by Supplier')
+  assert.equal(damaged[1].category, 'Damaged Inside Warehouse')
+
+  const expired = buildExpiredProductsRegister({
+    exceptions: [],
+    adjustments: [
+      {
+        id: 'ADJ-WH-088',
+        sku: 'SKU-YGT',
+        product: 'Set Yoghurt',
+        location: 'Zone D · Receiving',
+        recordedQty: 20,
+        countedQty: 14,
+        variance: -6,
+        reason: 'Expired by Supplier',
+        date: '25 Dec 2026',
+        reportedBy: 'sahiru',
+        status: 'Pending Review',
+      },
+    ],
+    products: [
+      {
+        sku: 'SKU-APP',
+        name: 'Royal Gala Apples',
+        category: 'Fruits & Vegetables',
+        zone: 'Zone A · Fruits & Vegetables',
+        rack: 'Cooler A2',
+        bin: 'Bin A01',
+        stock: 45,
+        reorder: 25,
+        batch: 'AP-102',
+        expiry: '2026-11-26',
+        unitPrice: 'LKR 3,200',
+        status: 'In Stock',
+      },
+    ],
+    referenceDate: new Date(2026, 11, 25),
+  })
+
+  assert.equal(expired.length, 2)
+  assert.equal(expired[0].category, 'Expired by Supplier')
+  assert.equal(expired[0].qty, 6)
+  assert.equal(expired[1].category, 'Expired Inside Warehouse')
+  assert.equal(expired[1].sku, 'SKU-APP')
+})
+
+test('formatWarehouseLocalDateTime converts UTC ISO and UTC strings to Sri Lanka local time without UTC label', () => {
+  const fromIso = formatWarehouseLocalDateTime('2026-12-25T06:01:09.000Z')
+  assert.equal(fromIso, '2026-12-25 · 11:31:09 AM')
+
+  const fromLegacyUtc = formatWarehouseLocalDateTime('25 Dec 2026 06:01 UTC')
+  assert.equal(fromLegacyUtc, '2026-12-25 · 11:31:00 AM')
+  assert.equal(fromLegacyUtc.includes('UTC'), false)
 })

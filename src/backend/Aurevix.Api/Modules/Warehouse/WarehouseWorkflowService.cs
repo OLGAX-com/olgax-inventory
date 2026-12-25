@@ -110,14 +110,18 @@ public sealed class WarehouseWorkflowService(
             .Select(t => new StaffTaskDto(t.TaskCode, t.Title, t.Detail, t.Status, t.Tone, t.ReferenceCode))
             .ToList();
 
-        var adjustments = (await db.WarehouseStockAdjustments
+        var adjustmentsRaw = (await db.WarehouseStockAdjustments
             .AsNoTracking()
             .Where(a => a.WarehouseCode == DefaultWarehouseCode && (manager || a.ReportedBy == currentUsername))
             .ToListAsync(ct))
             .OrderByDescending(a => a.CreatedAtUtc)
+            .ToList();
+        var reporterNames = await ResolveDisplayNamesAsync(adjustmentsRaw.Select(a => a.ReportedBy), ct);
+        var adjustments = adjustmentsRaw
             .Select(a => new StockAdjustmentDto(
                 a.AdjustmentCode, a.Sku, a.ProductName, a.Location, a.RecordedQty, a.CountedQty,
-                a.Variance, a.Reason, a.DateLabel, a.ReportedBy, a.Status))
+                a.Variance, a.Reason, a.DateLabel, a.ReportedBy, a.Status, a.CreatedAtUtc,
+                reporterNames.GetValueOrDefault(a.ReportedBy, a.ReportedBy)))
             .ToList();
 
         var exceptions = (await db.WarehouseExceptionRecords
@@ -960,6 +964,7 @@ public sealed class WarehouseWorkflowService(
             "ADJ-WH-",
             db.WarehouseStockAdjustments.Where(a => a.WarehouseCode == DefaultWarehouseCode).Select(a => a.AdjustmentCode),
             82, 3, ct);
+        var nowUtc = DateTimeOffset.UtcNow;
         var entity = new WarehouseStockAdjustment
         {
             Id = Guid.NewGuid(),
@@ -972,15 +977,17 @@ public sealed class WarehouseWorkflowService(
             CountedQty = input.CountedQty,
             Variance = input.CountedQty - input.RecordedQty,
             Reason = input.Reason.Trim(),
-            DateLabel = DateTimeOffset.UtcNow.ToString("dd MMM yyyy HH:mm 'UTC'"),
+            DateLabel = FormatSriLankaDateTime(nowUtc),
             ReportedBy = actor,
             Status = "Pending Review",
-            CreatedAtUtc = DateTimeOffset.UtcNow,
+            CreatedAtUtc = nowUtc,
         };
         db.WarehouseStockAdjustments.Add(entity);
-        AddAudit("Adjustment", code, $"Logged stock adjustment for {entity.ProductName} ({entity.Variance:+#;-#;0} units).", actor, entity.Location);
+        var names = await ResolveDisplayNamesAsync([actor], ct);
+        var actorName = names.GetValueOrDefault(actor, actor);
+        AddAudit("Adjustment", code, $"Logged stock adjustment for {entity.ProductName} ({entity.Variance:+#;-#;0} units).", actorName, entity.Location);
         await db.SaveChangesAsync(ct);
-        return new StockAdjustmentDto(entity.AdjustmentCode, entity.Sku, entity.ProductName, entity.Location, entity.RecordedQty, entity.CountedQty, entity.Variance, entity.Reason, entity.DateLabel, entity.ReportedBy, entity.Status);
+        return new StockAdjustmentDto(entity.AdjustmentCode, entity.Sku, entity.ProductName, entity.Location, entity.RecordedQty, entity.CountedQty, entity.Variance, entity.Reason, entity.DateLabel, entity.ReportedBy, entity.Status, entity.CreatedAtUtc, actorName);
     }
 
     public async Task ApproveAdjustmentAsync(string adjustmentCode, string actor, CancellationToken ct)
@@ -994,19 +1001,54 @@ public sealed class WarehouseWorkflowService(
         adj.Version++;
 
         var stock = await db.WarehouseStockItems
+            .Include(s => s.Zone)
             .Include(s => s.ShelfLocation)
             .SingleOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.Sku == adj.Sku, ct);
         if (stock is null || stock.StockQty != adj.RecordedQty)
             throw new WarehouseValidationException("recordedQty", "Stock changed or is missing. Review the count.");
+
+        if (db.Database.IsNpgsql())
+            await WarehouseStockEntrySchema.EnsureTableAsync(db, ct);
+
+        var prevQty = stock.StockQty;
+        var nowUtc = DateTimeOffset.UtcNow;
         stock.StockQty = adj.CountedQty;
-        stock.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        stock.UpdatedAtUtc = nowUtc;
         stock.Version++;
+        var deltaQty = stock.StockQty - prevQty;
+
         if (stock.ShelfLocation is not null)
         {
             stock.ShelfLocation.Status = stock.StockQty > 0 ? "Occupied" : "Available";
             stock.ShelfLocation.Version++;
         }
-        AddAudit("Adjustment", adjustmentCode, $"Approved adjustment {adjustmentCode}; {adj.Sku} stock updated to {adj.CountedQty} units.", actor, adj.Location);
+
+        var actorNames = await ResolveDisplayNamesAsync([adj.ReportedBy, actor], ct);
+        var reporterDisplay = actorNames.GetValueOrDefault(adj.ReportedBy, adj.ReportedBy);
+        var managerDisplay = actorNames.GetValueOrDefault(actor, actor);
+
+        db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Sku = stock.Sku,
+            Barcode = stock.Barcode,
+            ProductName = stock.Name,
+            EntryType = deltaQty >= 0 ? "Stock Correction (+)" : "Stock Correction (-)",
+            AddedQty = deltaQty,
+            StockBefore = prevQty,
+            StockAfter = stock.StockQty,
+            UnitPriceLkr = stock.UnitPriceLkr,
+            TotalPriceLkr = Math.Abs(deltaQty) * stock.UnitPriceLkr,
+            ExpiryDate = stock.ExpiryDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "N/A",
+            ZoneCode = stock.Zone.Code,
+            LocationSummary = $"{stock.Zone.Code} · {stock.Bin}",
+            Actor = Limit($"Checked by {reporterDisplay} · Approved by {managerDisplay}", 120),
+            Notes = Limit($"{adjustmentCode}: {adj.Reason}", 500),
+            RecordedAtUtc = nowUtc,
+        });
+
+        AddAudit("Adjustment", adjustmentCode, $"Approved adjustment {adjustmentCode}; {adj.Sku} stock updated from {prevQty} to {adj.CountedQty} units.", actor, adj.Location);
         await db.SaveChangesAsync(ct);
     }
 
@@ -2436,5 +2478,48 @@ public sealed class WarehouseWorkflowService(
             .Take(2)
             .ToArray();
         return chars.Length > 0 ? new string(chars) : "WH";
+    }
+
+    private static string FormatSriLankaDateTime(DateTimeOffset utc)
+    {
+        var sl = utc.ToOffset(TimeSpan.FromHours(5.5));
+        return sl.ToString("yyyy-MM-dd · hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private async Task<Dictionary<string, string>> ResolveDisplayNamesAsync(
+        IEnumerable<string> usernames, CancellationToken ct)
+    {
+        var distinct = usernames
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Select(u => u.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (distinct.Count == 0) return map;
+
+        var profiles = await db.WarehouseUserProfiles
+            .AsNoTracking()
+            .Where(p => distinct.Contains(p.Username))
+            .Select(p => new { p.Username, p.DisplayName, p.FirstName, p.LastName })
+            .ToListAsync(ct);
+        foreach (var p in profiles)
+        {
+            var full = !string.IsNullOrWhiteSpace(p.DisplayName)
+                ? p.DisplayName.Trim()
+                : $"{p.FirstName} {p.LastName}".Trim();
+            if (!string.IsNullOrWhiteSpace(full)) map[p.Username] = full;
+        }
+
+        var users = await db.Users
+            .AsNoTracking()
+            .Where(u => u.UserName != null && distinct.Contains(u.UserName))
+            .Select(u => new { u.UserName, u.FullName })
+            .ToListAsync(ct);
+        foreach (var u in users)
+        {
+            if (u.UserName is not null && !map.ContainsKey(u.UserName) && !string.IsNullOrWhiteSpace(u.FullName))
+                map[u.UserName] = u.FullName.Trim();
+        }
+        return map;
     }
 }

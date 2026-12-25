@@ -160,6 +160,8 @@ public sealed class WarehouseManagerRealModeTests
         response.EnsureSuccessStatusCode();
         var adjustment = Assert.Single((await Load(manager)).Adjustments);
         Assert.Equal(owner.UserName, adjustment.ReportedBy);
+        Assert.False(string.IsNullOrWhiteSpace(adjustment.ReportedByName));
+        Assert.NotNull(adjustment.CreatedAtUtc);
         Assert.Equal(stock.Name, adjustment.Product);
         var path = Root + $"adjustments/{adjustment.Id}/approve";
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync(path, null)).StatusCode);
@@ -167,6 +169,38 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsync(path, null)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsJsonAsync(Root + "adjustments", request)).StatusCode);
         Assert.Equal(30, (await Load(manager)).Overview.Inventory.Single(p => p.Sku == stock.Sku).StockQty);
+
+        var historyResp = await manager.GetAsync($"{Root}inventory/{stock.Sku}/history");
+        historyResp.EnsureSuccessStatusCode();
+        var history = await historyResp.Content.ReadFromJsonAsync<List<WarehouseStockEntryDto>>();
+        Assert.NotNull(history);
+        Assert.Contains(history, h =>
+            h.StockBefore == stock.StockQty &&
+            h.StockAfter == 30 &&
+            h.EntryType.StartsWith("Stock Correction", StringComparison.Ordinal) &&
+            h.Actor.Contains("Checked by", StringComparison.Ordinal) &&
+            h.Notes.Contains(adjustment.Id, StringComparison.Ordinal));
+
+        // Legacy approved adjustment rows without a WarehouseStockEntries row must still appear in product history
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var entryRows = db.WarehouseStockEntries.Where(e => e.Sku == stock.Sku).ToList();
+            db.WarehouseStockEntries.RemoveRange(entryRows);
+            await db.SaveChangesAsync();
+        }
+        var backfillResp = await manager.GetAsync($"{Root}inventory/{stock.Sku}/history");
+        backfillResp.EnsureSuccessStatusCode();
+        var backfilled = await backfillResp.Content.ReadFromJsonAsync<List<WarehouseStockEntryDto>>();
+        Assert.NotNull(backfilled);
+        Assert.Contains(backfilled, h =>
+            h.StockBefore == stock.StockQty &&
+            h.StockAfter == 30 &&
+            h.AddedQty == 30 - stock.StockQty &&
+            h.EntryType.StartsWith("Stock Correction", StringComparison.Ordinal) &&
+            h.Actor.Contains("Checked by", StringComparison.Ordinal) &&
+            h.Actor.Contains("Approved by", StringComparison.Ordinal) &&
+            h.Notes.Contains(adjustment.Id, StringComparison.Ordinal));
     }
 
     [Fact]

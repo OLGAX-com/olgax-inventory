@@ -8,7 +8,7 @@ import {
   WarehouseContext, type WarehouseStore, type WarehousePage, type WarehouseAuditLog,
   type WarehouseProduct, type StorageZone, type WarehouseShelfRow, type WarehouseException,
 } from './warehouseStore'
-import { getSavedProductSpecs } from './expiryRulesAndSpecs'
+import { getSavedProductSpecs, notifyWarehouseInventoryUpdated } from './expiryRulesAndSpecs'
 
 function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
   return overview.zones.map((z) => ({
@@ -116,6 +116,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
   const [syncError, setSyncError] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const busy = useRef(false)
   const mounted = useRef(false)
   const activeRead = useRef<AbortController | null>(null)
@@ -129,6 +130,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     activeRead.current?.abort()
     const controller = new AbortController()
     activeRead.current = controller
+    if (mounted.current) setSyncing(true)
     try {
       const next = await api.getFullWorkspace(token, controller.signal)
       if (controller.signal.aborted) return
@@ -143,6 +145,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
         setSyncError((saved ? 'Saved. Refresh failed. ' : '') + report(reason))
     } finally {
       if (activeRead.current === controller) activeRead.current = null
+      if (mounted.current) setSyncing(false)
     }
   }, [token, username, onThemeSync, report])
 
@@ -155,14 +158,27 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     const onWake = () => {
       if (!document.hidden && !busy.current && !activeRead.current) void reload()
     }
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key === 'olgax_warehouse_live_sync_pulse' && !busy.current) void reload()
+    }
     window.addEventListener('focus', onWake)
     document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('storage', onStorageSync)
+    let bc: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('olgax_warehouse_sync')
+      bc.onmessage = () => {
+        if (!busy.current) void reload()
+      }
+    }
     return () => {
       mounted.current = false
       window.clearTimeout(initial)
       window.clearInterval(timer)
       window.removeEventListener('focus', onWake)
       document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('storage', onStorageSync)
+      bc?.close()
       activeRead.current?.abort()
     }
   }, [reload])
@@ -227,7 +243,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
         })),
     ]
     return {
-      username, isRealMode: true, realSummary: overview.summary, syncLoading: false, syncError,
+      username, isRealMode: true, realSummary: overview.summary, syncLoading: syncing, syncError,
       assignableStaff: workspace.assignableStaff ?? [],
       products: mapOverviewToProducts(overview), zones: mapOverviewToZones(overview),
       shelfLocations: mapOverviewToShelves(overview), logs: mapOverviewToLogs(overview),
@@ -291,9 +307,21 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       completeFulfillmentTask: (id) => command(() => api.completeFulfillmentTask(token, id)),
       confirmPickedQty: (id, qty) => command(() => api.confirmPickedQty(token, id, qty)),
       reportPickingDiscrepancy: (id, note) => command(() => api.reportPickingDiscrepancy(token, id, note)),
-      createStockAdjustment: (input) => command(() => api.createAdjustment(token, input)),
-      approveStockAdjustment: (id) => command(() => api.approveAdjustment(token, id)),
-      rejectStockAdjustment: (id) => command(() => api.rejectAdjustment(token, id)),
+      createStockAdjustment: async (input) => {
+        const ok = await command(() => api.createAdjustment(token, input))
+        if (ok) notifyWarehouseInventoryUpdated()
+        return ok
+      },
+      approveStockAdjustment: async (id) => {
+        const ok = await command(() => api.approveAdjustment(token, id))
+        if (ok) notifyWarehouseInventoryUpdated()
+        return ok
+      },
+      rejectStockAdjustment: async (id) => {
+        const ok = await command(() => api.rejectAdjustment(token, id))
+        if (ok) notifyWarehouseInventoryUpdated()
+        return ok
+      },
       resolveException: (id, note) => command(() => api.resolveException(token, id, note)),
       addExceptionNote: (id, note, status, actionRequired) => command(() => api.addExceptionNote(token, id, note, status, actionRequired)),
       submitSopRestorationSignoff: (id) => command(() => api.signOffSop(token, id)),
@@ -313,7 +341,7 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       updateReorderLevel: (sku, reorderLevel, version) => save(() => api.updateReorderLevel(token, sku, { reorderLevel, version })),
       fetchStockHistory: sku => api.getStockHistory(token, sku),
     }
-  }, [workspace, username, syncError, reload, fetchReports, save, token, onThemeSync, onExpired, onPasswordChanged, command])
+  }, [workspace, username, syncing, syncError, reload, fetchReports, save, token, onThemeSync, onExpired, onPasswordChanged, command])
 
   return <>
     {(syncError || error) && <div role="alert" className="wm-save-feedback">

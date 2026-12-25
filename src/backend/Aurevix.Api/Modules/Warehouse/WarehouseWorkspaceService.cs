@@ -535,7 +535,6 @@ public sealed class WarehouseWorkspaceService(
             .AsNoTracking()
             .Where(e => e.WarehouseCode == DefaultWarehouseCode && e.Sku == item.Sku)
             .ToListAsync(ct))
-            .OrderByDescending(e => e.RecordedAtUtc)
             .Select(e => new WarehouseStockEntryDto(
                 e.Id,
                 e.Sku,
@@ -557,8 +556,105 @@ public sealed class WarehouseWorkspaceService(
                 e.RecordedAtUtc))
             .ToList();
 
+        // Include any approved stock correction requests that predate stock-entry logging
+        // so manager-approved adjustments always appear in product history with staff, date/time, and reason.
+        var approvedAdjustments = await db.WarehouseStockAdjustments
+            .AsNoTracking()
+            .Where(a => a.WarehouseCode == DefaultWarehouseCode && a.Status == "Approved" && a.Sku == item.Sku)
+            .ToListAsync(ct);
+
+        if (approvedAdjustments.Count > 0)
+        {
+            var missingAdjustments = approvedAdjustments
+                .Where(a => !entries.Any(e => e.Notes.StartsWith(a.AdjustmentCode + ":", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (missingAdjustments.Count > 0)
+            {
+                var missingCodes = missingAdjustments.Select(a => a.AdjustmentCode).ToList();
+                var approvalLogs = (await db.WarehouseAuditLogs
+                    .AsNoTracking()
+                    .Where(l => l.WarehouseCode == DefaultWarehouseCode && l.Type == "Adjustment" && missingCodes.Contains(l.Reference))
+                    .ToListAsync(ct))
+                    .OrderByDescending(l => l.CreatedAtUtc)
+                    .ToList();
+
+                var usernames = missingAdjustments.Select(a => a.ReportedBy)
+                    .Concat(approvalLogs.Select(l => l.Actor))
+                    .Where(u => !string.IsNullOrWhiteSpace(u))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var displayMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (usernames.Count > 0)
+                {
+                    var profiles = await db.WarehouseUserProfiles
+                        .AsNoTracking()
+                        .Where(p => usernames.Contains(p.Username))
+                        .Select(p => new { p.Username, p.DisplayName, p.FirstName, p.LastName })
+                        .ToListAsync(ct);
+                    foreach (var p in profiles)
+                    {
+                        var full = !string.IsNullOrWhiteSpace(p.DisplayName)
+                            ? p.DisplayName.Trim()
+                            : $"{p.FirstName} {p.LastName}".Trim();
+                        if (!string.IsNullOrWhiteSpace(full)) displayMap[p.Username] = full;
+                    }
+
+                    var users = await db.Users
+                        .AsNoTracking()
+                        .Where(u => u.UserName != null && usernames.Contains(u.UserName))
+                        .Select(u => new { u.UserName, u.FullName })
+                        .ToListAsync(ct);
+                    foreach (var u in users)
+                    {
+                        if (u.UserName is not null && !displayMap.ContainsKey(u.UserName) && !string.IsNullOrWhiteSpace(u.FullName))
+                            displayMap[u.UserName] = u.FullName.Trim();
+                    }
+                }
+
+                var itemExpiry = item.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";
+                foreach (var adj in missingAdjustments)
+                {
+                    var approvalLog = approvalLogs.FirstOrDefault(l =>
+                        string.Equals(l.Reference, adj.AdjustmentCode, StringComparison.OrdinalIgnoreCase) &&
+                        l.Detail.StartsWith("Approved adjustment", StringComparison.OrdinalIgnoreCase));
+                    var staffName = displayMap.GetValueOrDefault(adj.ReportedBy, adj.ReportedBy);
+                    var managerName = approvalLog is not null
+                        ? displayMap.GetValueOrDefault(approvalLog.Actor, approvalLog.Actor)
+                        : null;
+                    var actorText = managerName is not null
+                        ? $"Checked by {staffName} · Approved by {managerName}"
+                        : $"Checked by {staffName}";
+                    var delta = adj.CountedQty - adj.RecordedQty;
+                    var totalVal = Math.Abs(delta) * item.UnitPriceLkr;
+                    var recordedAt = approvalLog?.CreatedAtUtc ?? adj.CreatedAtUtc;
+
+                    entries.Add(new WarehouseStockEntryDto(
+                        adj.Id,
+                        item.Sku,
+                        item.Barcode,
+                        item.Name,
+                        delta >= 0 ? "Stock Correction (+)" : "Stock Correction (-)",
+                        delta,
+                        adj.RecordedQty,
+                        adj.CountedQty,
+                        item.UnitPriceLkr,
+                        $"LKR {item.UnitPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+                        totalVal,
+                        $"LKR {totalVal.ToString("N0", CultureInfo.InvariantCulture)}",
+                        itemExpiry,
+                        item.Zone.Code,
+                        $"{item.Zone.Code} · {item.Bin}",
+                        actorText,
+                        $"{adj.AdjustmentCode}: {adj.Reason}",
+                        recordedAt));
+                }
+            }
+        }
+
         if (entries.Count > 0)
-            return entries;
+            return entries.OrderByDescending(e => e.RecordedAtUtc).ToList();
 
         var totalBaseline = item.StockQty * item.UnitPriceLkr;
         var expiryStr = item.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";

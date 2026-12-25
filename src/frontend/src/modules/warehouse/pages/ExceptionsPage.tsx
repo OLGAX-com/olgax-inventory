@@ -103,7 +103,7 @@ export function ExceptionsPage() {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
   const [zoneFilter, setZoneFilter] = useState('All')
-  const [rowsPerPage, setRowsPerPage] = useState(8)
+  const [rowsPerPage, setRowsPerPage] = useState(4)
   const [pageIdx, setPageIdx] = useState(1)
   const [instructionOpen, setInstructionOpen] = useState(false)
   const [instTitle, setInstTitle] = useState('')
