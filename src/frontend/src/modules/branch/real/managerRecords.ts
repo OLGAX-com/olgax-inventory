@@ -1,5 +1,7 @@
+import { memberName, productById } from '../services/branchViews.ts'
 import type { Entry, Workspace } from './branchApi'
 
+/** One warehouse request is stored as one entry for each product. This joins them again. */
 export function warehouseRequests(data: Workspace, entries = data.entries) {
   const groups = new Map<string, Entry[]>()
   for (const entry of entries) {
@@ -14,12 +16,13 @@ export function warehouseRequests(data: Workspace, entries = data.entries) {
     return {
       id,
       date: new Date(first.createdUtc).toLocaleString(),
-      actor: data.members.find((m) => m.id === first.actorId)?.name ?? 'Branch member',
+      actor: memberName(data, first.actorId),
       destination:
-        data.warehouses.find((w) => w.id === first.destinationId)?.name ?? 'Warehouse unavailable',
+        data.warehouses.find((warehouse) => warehouse.id === first.destinationId)?.name ??
+        'Warehouse unavailable',
       status: first.status,
       items: lines.map((line) => {
-        const product = data.catalog.find((item) => item.id === line.productSkuId)
+        const product = productById(data, line.productSkuId)
         return {
           sku: product?.sku ?? line.id,
           name: product?.name ?? 'Unavailable item',
@@ -38,7 +41,7 @@ export function pendingRequests(data: Workspace) {
 }
 
 export function activityMatches(entry: Entry, data: Workspace, query: string) {
-  const product = data.catalog.find((item) => item.id === entry.productSkuId)
+  const product = productById(data, entry.productSkuId)
   return (
     entry.kind !== 'Message' &&
     [
@@ -48,10 +51,23 @@ export function activityMatches(entry: Entry, data: Workspace, query: string) {
       entry.note,
       product?.name,
       product?.sku,
-      data.members.find((m) => m.id === entry.actorId)?.name,
+      memberName(data, entry.actorId),
     ]
       .join(' ')
       .toLowerCase()
       .includes(query.trim().toLowerCase())
   )
+}
+
+/**
+ * Activity after the user last opened the notifications. Users do not see their own new records,
+ * but they do see when another person has reviewed them.
+ */
+export function unreadActivity(data: Workspace, userId: string, manager: boolean) {
+  const readAt = data.member.notificationsReadUtc
+  return data.entries.filter((entry) => {
+    const isNews = entry.actorId !== userId || !!entry.reviewedUtc
+    const isForUser = manager || entry.recipientId === userId || entry.actorId === userId
+    return isNews && isForUser && (!readAt || (entry.reviewedUtc ?? entry.createdUtc) > readAt)
+  })
 }

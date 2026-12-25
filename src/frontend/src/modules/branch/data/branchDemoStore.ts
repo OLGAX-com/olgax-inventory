@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import type { StockRequest, Profile, Conversation, StaffMessage } from './portalData'
+import type { StockRequest, Profile, Conversation, StaffMessage } from '../types/branchTypes'
 
 export type BranchDemoStore = {
   requests: StockRequest[]

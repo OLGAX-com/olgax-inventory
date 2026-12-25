@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { SelectField } from '../components/WorkspaceUI'
-import type { FieldErrors } from '../services/apiErrors'
+import type { FieldErrors } from '../../../services/api/apiErrors'
 import { PurchasingApiError } from '../services/realPurchasingService'
 import type { PurchasingData, PurchasingQuotationDraft } from '../types/domain'
 import {

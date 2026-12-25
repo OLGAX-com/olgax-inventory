@@ -17,7 +17,7 @@ import type {
   SupplierPublishedOfferPage,
   SupplierPublishedOfferRevision,
 } from '../types/domain.ts'
-import { readApiError, type FieldErrors } from './apiErrors.ts'
+import { readApiError, type FieldErrors } from '../../../services/api/apiErrors.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -89,7 +89,7 @@ async function apiAt<T>(
   if (!response.ok) {
     // The body can be empty or HTML, for example when a proxy answers instead of the API.
     const body: unknown = await response.json().catch(() => null)
-    const { message, errors } = readApiError(response.status, body)
+    const { message, errors } = readApiError(response.status, body, 'Purchasing')
     throw new PurchasingApiError(message, response.status, errors)
   }
   if (response.status === 204) return undefined as T

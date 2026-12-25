@@ -71,3 +71,12 @@ export function startChatPolling(
     unsubscribe()
   }
 }
+
+/** Polling pauses while the browser tab is hidden and starts again when the user returns. */
+export const pageVisibility: Pick<ChatPollingOptions, 'isVisible' | 'subscribeVisibility'> = {
+  isVisible: () => !document.hidden,
+  subscribeVisibility: (listener) => {
+    document.addEventListener('visibilitychange', listener)
+    return () => document.removeEventListener('visibilitychange', listener)
+  },
+}

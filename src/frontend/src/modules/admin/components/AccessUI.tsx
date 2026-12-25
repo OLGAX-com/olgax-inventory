@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { keepFocusInside } from '../../../utils/focus'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
 import { AdminIcon } from './AdminIcon'
 import type { AccountStatus, AccessLevel } from '../types/accessTypes'
+import { hasErrors, type FieldErrors } from '../utils/fieldErrors'
 
 export function AccessPageHeading({
   page,
@@ -54,15 +56,16 @@ export function AccessPageHeading({
   )
 }
 
+const badgeTones: Partial<Record<AccountStatus | AccessLevel, string>> = {
+  Active: 'success',
+  'Create & View': 'success',
+  Pending: 'warning',
+  'Request Only': 'warning',
+  'View Only': 'blue',
+}
+
 export function AccessBadge({ value }: { value: AccountStatus | AccessLevel | null }) {
-  const tone =
-    value === 'Active' || value === 'Create & View'
-      ? 'success'
-      : value === 'Pending' || value === 'Request Only'
-        ? 'warning'
-        : value === 'View Only'
-          ? 'blue'
-          : 'neutral'
+  const tone = (value && badgeTones[value]) ?? 'neutral'
   return (
     <span className={`av-access-badge av-access-badge--${tone}`}>{value ?? 'Not configured'}</span>
   )
@@ -84,8 +87,8 @@ export function AdminDialog({
   style?: CSSProperties
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId(),
-    descriptionId = useId()
+  const titleId = useId()
+  const descriptionId = useId()
   useEffect(() => {
     const dialog = ref.current
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -106,32 +109,7 @@ export function AdminDialog({
         event.preventDefault()
         onClose()
       }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Tab') return
-        const dialog = event.currentTarget
-        const controls = [
-          ...dialog.querySelectorAll<HTMLElement>('button, input, select, a[href], [tabindex]'),
-        ].filter(
-          (element) =>
-            element.tabIndex >= 0 &&
-            !element.hasAttribute('disabled') &&
-            element.getClientRects().length > 0,
-        )
-        const first = controls[0],
-          last = controls[controls.length - 1]
-        if (!first) {
-          event.preventDefault()
-          dialog.focus()
-          return
-        }
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }}
+      onKeyDown={(event) => keepFocusInside(event, event.currentTarget)}
     >
       <header>
         <h2 id={titleId}>{title}</h2>
@@ -169,8 +147,8 @@ export function AccessField({
   placeholder?: string
   autoComplete?: string
 }) {
-  const id = useId(),
-    errorId = `${id}-error`
+  const id = useId()
+  const errorId = `${id}-error`
   const common = {
     id,
     value,
@@ -196,16 +174,7 @@ export function AccessField({
           type={type}
           maxLength={maxLength}
           readOnly={readOnly}
-          placeholder={
-            placeholder ??
-            (label === 'Full Name'
-              ? 'Enter full name'
-              : label === 'Work Email'
-                ? 'name@organization.example'
-                : label.startsWith('Role name')
-                  ? 'e.g. Stock Auditor'
-                  : 'Describe this role')
-          }
+          placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
         />
       )}
@@ -220,16 +189,16 @@ export function AccessField({
 
 export function AccessErrors({
   errors,
-  title = 'Check the demo form',
+  title = 'Check the form',
 }: {
-  errors: Record<string, string>
+  errors: FieldErrors
   title?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (Object.keys(errors).length) ref.current?.focus()
+    if (hasErrors(errors)) ref.current?.focus()
   }, [errors])
-  if (!Object.keys(errors).length) return null
+  if (!hasErrors(errors)) return null
   return (
     <div className="av-access-errors" role="alert" tabIndex={-1} ref={ref}>
       <strong>{title}</strong>

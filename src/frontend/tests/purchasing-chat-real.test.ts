@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { RealSession } from '../src/services/auth.ts'
 import { createPrivateChatService } from '../src/modules/purchasing/chat/service.ts'
-import { ChatApiError } from '../src/modules/purchasing/chat/realService.ts'
+import { ChatApiError } from '../src/modules/purchasing/chat/chatApi.ts'
 import { startChatPolling } from '../src/modules/purchasing/chat/polling.ts'
 
 const session: RealSession = {

@@ -1,63 +1,11 @@
-export type RequestStatus = 'Pending' | 'Approved' | 'Rejected'
-export type StockLine = { sku: string; name: string; quantity: number }
-export type StockRequest = {
-  id: string
-  destination: string
-  date: string
-  items: StockLine[]
-  status: RequestStatus
-  actor: string
-}
-export type StaffMember = {
-  id: string
-  name: string
-  role: string
-  type: string
-  status: string
-  initials: string
-  age: string
-  nic: string
-  address: string
-  phone: string
-  email: string
-  joined: string
-  experience: string
-  salary: string
-}
-export type Profile = {
-  firstName: string
-  middleName: string
-  lastName: string
-  displayName: string
-  dob: string
-  nic: string
-  gender: string
-  hometown: string
-  age: string
-  email: string
-  phone: string
-  address: string
-  city: string
-  province: string
-  photo: string
-}
-export type ChatMessage = { id: string; from: 'them' | 'me'; text: string; time: string }
-export type Conversation = {
-  id: string
-  name: string
-  username: string
-  role: string
-  initials: string
-  messages: ChatMessage[]
-}
-export type StaffMessage = {
-  id: string
-  type: string
-  subject: string
-  body: string
-  recipient: string
-  date: string
-}
+import type {
+  ChatMessage,
+  Conversation,
+  Profile,
+  StaffMember,
+  StockLine,
+  StockRequest,
+} from '../types/branchTypes'
 
 export const inventoryProducts = [
   { sku: 'SKU-001', name: 'Milk', qty: 2 },
@@ -68,7 +16,7 @@ export const inventoryProducts = [
   { sku: 'SKU-006', name: 'Eggs', qty: 24 },
   { sku: 'SKU-007', name: 'Oil', qty: 0 },
 ]
-const s = (sku: string, quantity: number): StockLine => ({
+const line = (sku: string, quantity: number): StockLine => ({
   sku,
   name: inventoryProducts.find((x) => x.sku === sku)?.name ?? sku,
   quantity,
@@ -78,7 +26,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0218',
     destination: 'Warehouse',
     date: '20 Oct 2026 · 09:15',
-    items: [s('SKU-001', 24), s('SKU-003', 30)],
+    items: [line('SKU-001', 24), line('SKU-003', 30)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
@@ -86,7 +34,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0217',
     destination: 'Warehouse',
     date: '19 Oct 2026 · 14:30',
-    items: [s('SKU-005', 20)],
+    items: [line('SKU-005', 20)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
@@ -94,7 +42,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0216',
     destination: 'Warehouse',
     date: '18 Oct 2026 · 10:05',
-    items: [s('SKU-007', 24), s('SKU-004', 12)],
+    items: [line('SKU-007', 24), line('SKU-004', 12)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
@@ -102,7 +50,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0215',
     destination: 'Warehouse',
     date: '17 Oct 2026 · 11:20',
-    items: [s('SKU-002', 48), s('SKU-006', 24)],
+    items: [line('SKU-002', 48), line('SKU-006', 24)],
     status: 'Approved',
     actor: 'Sandeepa Dilmina',
   },
@@ -110,7 +58,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0214',
     destination: 'Warehouse',
     date: '16 Oct 2026 · 15:45',
-    items: [s('SKU-001', 12)],
+    items: [line('SKU-001', 12)],
     status: 'Rejected',
     actor: 'Sandeepa Dilmina',
   },
@@ -118,7 +66,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0213',
     destination: 'Warehouse',
     date: '15 Oct 2026 · 12:00',
-    items: [s('SKU-002', 40)],
+    items: [line('SKU-002', 40)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
@@ -126,7 +74,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0212',
     destination: 'Warehouse',
     date: '14 Oct 2026 · 10:30',
-    items: [s('SKU-004', 20)],
+    items: [line('SKU-004', 20)],
     status: 'Approved',
     actor: 'Sandeepa Dilmina',
   },
@@ -134,7 +82,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0211',
     destination: 'Warehouse',
     date: '13 Oct 2026 · 09:40',
-    items: [s('SKU-005', 35)],
+    items: [line('SKU-005', 35)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
@@ -142,7 +90,7 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0210',
     destination: 'Warehouse',
     date: '12 Oct 2026 · 15:00',
-    items: [s('SKU-007', 12)],
+    items: [line('SKU-007', 12)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
@@ -150,12 +98,12 @@ export const seedRequests: StockRequest[] = [
     id: 'REQ-0209',
     destination: 'Warehouse',
     date: '10 Oct 2026 · 13:10',
-    items: [s('SKU-003', 20)],
+    items: [line('SKU-003', 20)],
     status: 'Pending',
     actor: 'Sandeepa Dilmina',
   },
 ]
-const names: Array<[string, string, string]> = [
+const staffNames: [name: string, role: string, type: string][] = [
   ['Sandeepa Dilmina', 'Branch Manager', 'Full time'],
   ['Amaya Perera', 'Assistant Manager', 'Full time'],
   ['Nuwan Kumara', 'Inventory Supervisor', 'Full time'],
@@ -169,7 +117,7 @@ const names: Array<[string, string, string]> = [
   ['Wasana Iresha', 'Sales Assistant', 'Part time'],
   ['Akila Fernando', 'Storekeeper', 'Full time'],
 ]
-export const staffMembers: StaffMember[] = names.map(([name, role, type], i) => ({
+export const staffMembers: StaffMember[] = staffNames.map(([name, role, type], i) => ({
   id: `EMP-${String(i + 1).padStart(3, '0')}`,
   name,
   role,
@@ -262,19 +210,3 @@ export const seedChats: Conversation[] = [
     messages: [message('s1', 'them', 'Quotation details received.', 'Sun')],
   },
 ]
-
-export function saveCsv(filename: string, rows: (string | number)[][]) {
-  const csv =
-    '\uFEFF' +
-    rows
-      .map((row) => row.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(','))
-      .join('\r\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-    url = URL.createObjectURL(blob),
-    a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
-export const total = (r: StockRequest) => r.items.reduce((sum, x) => sum + x.quantity, 0)

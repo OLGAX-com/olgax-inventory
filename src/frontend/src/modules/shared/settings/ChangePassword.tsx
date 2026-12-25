@@ -1,68 +1,72 @@
-import { PasswordStrengthIndicator } from '../../../shared/auth/PasswordStrengthIndicator'
+import { useState, type FormEvent } from 'react'
 import { PasswordField } from '../../../shared/auth/PasswordFields'
 import {
   passwordRules as defaultRules,
   passwordStrength as defaultStrength,
 } from '../../../shared/auth/passwordPolicy'
-import { useState, type FormEvent } from 'react'
-import type { SharedPasswordAdapter } from './types'
+import { PasswordStrengthIndicator } from '../../../shared/auth/PasswordStrengthIndicator'
+import { errorText } from '../../../utils/errorText'
 import { validatePasswordChange } from './passwordValidation'
+import type { SharedPasswordAdapter } from './types'
+
+const emptyForm = { current: '', new: '', confirm: '' }
+const passwordFields: { name: keyof typeof emptyForm; label: string }[] = [
+  { name: 'current', label: 'Current password' },
+  { name: 'new', label: 'New password' },
+  { name: 'confirm', label: 'Confirm new password' },
+]
 
 export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) {
+  const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState('')
   const [invalidField, setInvalidField] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [resetRevision, setResetRevision] = useState(0)
   const [success, setSuccess] = useState('')
+  const [busy, setBusy] = useState(false)
+  // A new key hides the passwords again after a change, when "Show" was pressed before.
+  const [formVersion, setFormVersion] = useState(0)
   const rules = adapter.rules ?? defaultRules
-  const strength = adapter.strength?.(newPassword) ?? defaultStrength(newPassword)
+  const strength = adapter.strength?.(form.new) ?? defaultStrength(form.new)
+
+  const update = (name: keyof typeof emptyForm, value: string) => {
+    setForm((current) => ({ ...current, [name]: value }))
+    if (invalidField === name) {
+      setInvalidField('')
+      setError('')
+    }
+    setSuccess('')
+  }
+
+  const showError = (field: string, message: string) => {
+    setInvalidField(field)
+    setError(message)
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!adapter.supported || !adapter.changePassword || busy) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const current = String(fields.get('current') ?? '')
-    const next = String(fields.get('new') ?? '')
-    const confirmation = String(fields.get('confirm') ?? '')
-    const validation = validatePasswordChange(current, next, confirmation, rules)
-    if (validation) {
-      setInvalidField(validation.field)
-      setError(validation.message)
-      return
-    }
-    const adapterError = adapter.validate?.(current, next, confirmation)
-    if (adapterError) {
-      setInvalidField('new')
-      setError(adapterError)
-      return
-    }
+    const problem = validatePasswordChange(form.current, form.new, form.confirm, rules)
+    if (problem) return showError(problem.field, problem.message)
+    const adapterProblem = adapter.validate?.(form.current, form.new, form.confirm)
+    if (adapterProblem) return showError('new', adapterProblem)
+
     setBusy(true)
-    setError('')
-    setInvalidField('')
+    showError('', '')
     setSuccess('')
     try {
-      await adapter.changePassword(current, next)
-      form.reset()
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      setResetRevision((value) => value + 1)
+      await adapter.changePassword(form.current, form.new)
+      setForm(emptyForm)
+      setFormVersion((value) => value + 1)
       setSuccess(
         adapter.signsOut
           ? 'Password changed. Sign in again with your new password.'
           : 'Password changed successfully.',
       )
     } catch (reason) {
-      const message =
-        reason instanceof Error
-          ? reason.message
-          : 'Password could not be changed. Check your current password and try again.'
-      if (/current password is incorrect/i.test(message)) setInvalidField('current')
-      setError(message)
+      const message = errorText(
+        reason,
+        'Password could not be changed. Check your current password and try again.',
+      )
+      showError(/current password is incorrect/i.test(message) ? 'current' : '', message)
     } finally {
       setBusy(false)
     }
@@ -90,63 +94,22 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
       </header>
       <form className="sp-password-form" onSubmit={(event) => void submit(event)}>
         <div className="sp-password-fields">
-          <PasswordField
-            key={`current-${resetRevision}`}
-            name="current"
-            label="Current password"
-            current
-            value={currentPassword}
-            onChange={(value) => {
-              setCurrentPassword(value)
-              if (invalidField === 'current') {
-                setInvalidField('')
-                setError('')
-              }
-              setSuccess('')
-            }}
-            disabled={busy}
-            invalid={invalidField === 'current'}
-            fieldClassName="sp-password-field"
-            inputClassName="sp-password-input"
-          />
-          <PasswordField
-            key={`new-${resetRevision}`}
-            name="new"
-            label="New password"
-            value={newPassword}
-            onChange={(value) => {
-              setNewPassword(value)
-              if (invalidField === 'new') {
-                setInvalidField('')
-                setError('')
-              }
-              setSuccess('')
-            }}
-            disabled={busy}
-            invalid={invalidField === 'new'}
-            fieldClassName="sp-password-field"
-            inputClassName="sp-password-input"
-          />
-          <PasswordField
-            key={`confirm-${resetRevision}`}
-            name="confirm"
-            label="Confirm new password"
-            value={confirmPassword}
-            onChange={(value) => {
-              setConfirmPassword(value)
-              if (invalidField === 'confirm') {
-                setInvalidField('')
-                setError('')
-              }
-              setSuccess('')
-            }}
-            disabled={busy}
-            invalid={invalidField === 'confirm'}
-            fieldClassName="sp-password-field"
-            inputClassName="sp-password-input"
-          />
+          {passwordFields.map(({ name, label }) => (
+            <PasswordField
+              key={`${name}-${formVersion}`}
+              name={name}
+              label={label}
+              current={name === 'current'}
+              value={form[name]}
+              onChange={(value) => update(name, value)}
+              disabled={busy}
+              invalid={invalidField === name}
+              fieldClassName="sp-password-field"
+              inputClassName="sp-password-input"
+            />
+          ))}
         </div>
-        <PasswordStrengthIndicator value={newPassword} rules={rules} strength={strength} />
+        <PasswordStrengthIndicator value={form.new} rules={rules} strength={strength} />
         {error && (
           <p className="sp-profile-error" role="alert">
             {error}

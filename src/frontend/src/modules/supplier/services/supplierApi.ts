@@ -1,6 +1,7 @@
 import type { RealSession } from '../../../services/auth'
 import type {
   SupplierOffer,
+  SupplierOfferInput,
   SupplierOfferPage,
   SupplierOfferProduct,
   SupplierOfferRevision,
@@ -99,15 +100,7 @@ export function supplierApi(session: RealSession, buyer = false) {
         return true
       })
     },
-    saveOffer: async (
-      input: {
-        productSkuId: string
-        unitPrice: number
-        availableQuantity: number | null
-        validUntilUtc: string | null
-      },
-      offer?: SupplierOffer,
-    ): Promise<SupplierOffer> => {
+    saveOffer: async (input: SupplierOfferInput, offer?: SupplierOffer): Promise<SupplierOffer> => {
       requireSupplierOfferAccess()
       return await (
         await request(
@@ -134,4 +127,15 @@ export function supplierApi(session: RealSession, buyer = false) {
       request('/api/auth/change-password', { currentPassword, newPassword }),
   }
 }
+export type SupplierApi = ReturnType<typeof supplierApi>
+
+/** The access token is no longer valid, so the user must sign in again. */
 export class SessionEnded extends Error {}
+
+/** The browser reports a failed connection as a TypeError with a technical text. */
+export function supplierErrorMessage(
+  reason: unknown,
+  fallback = 'Cannot reach the server. Please retry.',
+) {
+  return reason instanceof Error && !(reason instanceof TypeError) ? reason.message : fallback
+}

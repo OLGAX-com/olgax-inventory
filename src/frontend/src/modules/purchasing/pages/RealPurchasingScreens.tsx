@@ -1,6 +1,7 @@
 import type { RealSession } from '../../../services/auth'
 import { SharedPrivateChatPage } from '../../shared/chat/SharedPrivateChatPage'
-import { SupplierInbox } from '../../supplier/pages/SupplierInbox'
+import { BuyerOrders } from '../../supplier/pages/BuyerOrders'
+import { BuyerProposals } from '../../supplier/pages/BuyerProposals'
 import { AccountSections } from '../account/AccountWorkspace'
 import { RealDeliveryReceiptsPage } from '../delivery/RealDeliveryReceiptsPage'
 import type { SupplierUpdates } from '../hooks/useSupplierUpdates'
@@ -17,7 +18,10 @@ import { RealDraftDashboard } from './RealDraftDashboard'
 import { RealDraftHistoryPage } from './RealDraftHistoryPage'
 import { RealDraftReportsPage } from './RealDraftReportsPage'
 import { RealLowStockPage } from './RealLowStockPage'
-import { RealPurchasingPreferencesPage } from './RealPurchasingPreferencesPage'
+import {
+  RealPurchasingPreferencesPage,
+  RealPurchasingProfilePage,
+} from './RealPurchasingPreferencesPage'
 import { RealSupplierComparisonPage } from './RealSupplierComparisonPage'
 
 /**
@@ -78,18 +82,6 @@ export function RealPurchasingScreens({
     if (route.orderId) navigate({ screen: 'P05' })
     await onChanged()
   }
-  const supplierInbox = (
-    <SupplierInbox
-      key={route.screen}
-      session={session}
-      onExpired={onExpired}
-      search={search}
-      onSearch={onSearch}
-      onDraft={(orderId) => navigate({ screen: 'P05', orderId })}
-      onRelease={route.screen === 'P05' ? showReleasedOrder : undefined}
-    />
-  )
-
   switch (route.screen) {
     case 'P01':
       return (
@@ -149,7 +141,13 @@ export function RealPurchasingScreens({
           {data && route.orderId && (
             <OrderDetailsPage key={key} mode="real" {...screenProps} data={data} />
           )}
-          {supplierInbox}
+          <BuyerOrders
+            session={session}
+            onExpired={onExpired}
+            search={search}
+            onDraft={(orderId) => navigate({ screen: 'P05', orderId })}
+            onRelease={showReleasedOrder}
+          />
         </>
       )
     case 'P06':
@@ -158,7 +156,12 @@ export function RealPurchasingScreens({
       return (
         <>
           <BranchRequests service={service} search={search} />
-          {supplierInbox}
+          <BuyerProposals
+            session={session}
+            onExpired={onExpired}
+            search={search}
+            onSearch={onSearch}
+          />
         </>
       )
     case 'P08':
@@ -197,18 +200,21 @@ export function RealPurchasingScreens({
             theme={theme}
             navigate={navigate}
           />
-          <RealPurchasingPreferencesPage
-            key={key}
-            session={session}
-            service={service}
-            profile={route.section === 'profile'}
-            theme={theme}
-            onThemeChange={onThemeChange}
-            onDirty={onDirty}
-            onPreferencesChange={onPreferencesChange}
-            onExpired={onExpired}
-            onPasswordChanged={onPasswordChanged}
-          />
+          {route.section === 'profile' ? (
+            <RealPurchasingProfilePage key={key} session={session} />
+          ) : (
+            <RealPurchasingPreferencesPage
+              key={key}
+              session={session}
+              service={service}
+              theme={theme}
+              onThemeChange={onThemeChange}
+              onDirty={onDirty}
+              onPreferencesChange={onPreferencesChange}
+              onExpired={onExpired}
+              onPasswordChanged={onPasswordChanged}
+            />
+          )}
         </>
       )
     case 'P11':

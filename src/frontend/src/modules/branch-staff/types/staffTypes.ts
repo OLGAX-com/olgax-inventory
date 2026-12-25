@@ -1,11 +1,5 @@
 export type StaffPage =
-  | 'home'
-  | 'scan'
-  | 'requests'
-  | 'exceptions'
-  | 'profile'
-  | 'settings'
-  | 'chat'
+  'home' | 'scan' | 'requests' | 'exceptions' | 'profile' | 'settings' | 'chat'
 export type StaffProduct = {
   sku: string
   name: string

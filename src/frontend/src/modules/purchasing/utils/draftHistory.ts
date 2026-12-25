@@ -1,4 +1,9 @@
-import type { PurchaseOrder, PurchaseOrderRevision, PurchasingData } from '../types/domain'
+import type {
+  PurchaseOrder,
+  PurchaseOrderRevision,
+  PurchasingData,
+  PurchasingQuotationHistory,
+} from '../types/domain'
 
 export type DraftHistoryFilters = { month: string; supplierId: string; search: string }
 
@@ -89,6 +94,58 @@ export function draftHistoryCsvRows(
         line.productCode,
         line.quantity,
         line.unit,
+      ]),
+    ),
+  ]
+}
+
+/** One row for each line of each saved quotation revision. */
+export function quotationHistoryCsvRows(
+  quotationReference: string,
+  revisions: PurchasingQuotationHistory[],
+): (string | number | null)[][] {
+  return [
+    ['Quotation history snapshots'],
+    [
+      'Quotation reference',
+      'Revision',
+      'Supplier snapshot',
+      'External reference',
+      'Actor',
+      'Changed at UTC',
+      'Date',
+      'Valid from',
+      'Valid until',
+      'Currency',
+      'Notes',
+      'Line number',
+      'Product',
+      'Product code',
+      'Unit',
+      'Quoted quantity',
+      'Quoted unit price',
+      'Available quantity',
+    ],
+    ...revisions.flatMap((snapshot) =>
+      snapshot.lines.map((line, index) => [
+        quotationReference,
+        snapshot.revision,
+        snapshot.supplierNameSnapshot,
+        snapshot.externalQuotationReference,
+        snapshot.changedByUsername,
+        snapshot.changedAtUtc,
+        snapshot.quotationDate,
+        snapshot.validFrom,
+        snapshot.validUntil,
+        snapshot.currencyCode,
+        snapshot.notes,
+        index + 1,
+        line.productNameSnapshot,
+        line.productCodeSnapshot,
+        line.unitSnapshot,
+        line.quotedQuantity,
+        line.unitPrice,
+        line.availableQuantity,
       ]),
     ),
   ]

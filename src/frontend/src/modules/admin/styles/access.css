@@ -30,9 +30,6 @@
 .av-admin-access .av-access-content:focus {
   outline: none;
 }
-.av-admin-access .av-admin-brand {
-  margin-top: 24px;
-}
 .av-admin-access .av-dashboard-header {
   background: var(--dashboard-card);
 }
@@ -950,9 +947,6 @@
 @media (max-width: 900px) {
   .aurevix-admin.av-admin-access {
     min-height: 100dvh;
-  }
-  .av-admin-access .av-admin-brand {
-    margin-top: 0;
   }
   .av-admin-access .av-access-content {
     padding: 24px 16px 48px;

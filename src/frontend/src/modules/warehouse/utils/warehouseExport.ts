@@ -1,3 +1,8 @@
+/** Adds today's date, for example warehouse-requests-2026-11-28.csv */
+export function datedFileName(name: string) {
+  return `${name}-${new Date().toISOString().slice(0, 10)}.csv`
+}
+
 /**
  * Shared CSV download & printable PDF report export utilities for Warehouse Manager.
  * Safely neutralizes spreadsheet formula injection prefixes (=, +, -, @).

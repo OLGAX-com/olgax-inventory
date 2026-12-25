@@ -1,42 +1,50 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
-import { inventoryProducts, type StockLine, type StockRequest } from '../data/portalData'
-import { useBranchDemo } from '../data/branchDemoStore'
-import { PageFrame, Panel, RequestTable } from './Shared'
+import { useState } from 'react'
 import { showBranchPopup } from '../components/branchPopupEvents'
-const initial: StockLine[] = [
+import { RequestLines } from '../components/requests/RequestLines'
+import { RequestTable } from '../components/requests/RequestTable'
+import { PageFrame, Panel } from '../components/ui/BranchUI'
+import { useBranchDemo } from '../data/branchDemoStore'
+import { inventoryProducts } from '../data/portalData'
+import { emptyRequestLine, warehouseRequestError } from '../services/branchRules'
+import type { StockLine, StockRequest } from '../types/branchTypes'
+
+const sampleLines: StockLine[] = [
   { sku: 'SKU-001', name: 'Milk', quantity: 24 },
   { sku: 'SKU-003', name: 'Sugar', quantity: 30 },
 ]
+
+/** Requests are numbered REQ-0219, REQ-0220, ... after the highest existing number. */
+function nextRequestId(requests: StockRequest[]) {
+  const numbers = requests.map((request) => Number(request.id.split('-')[1]) || 0)
+  return `REQ-${String(Math.max(218, ...numbers) + 1).padStart(4, '0')}`
+}
+
 export function RequestsPage() {
   const { requests, setRequests } = useBranchDemo()
-  const [lines, setLines] = useState<StockLine[]>(initial),
-    [feedback, setFeedback] = useState('')
+  const [lines, setLines] = useState(sampleLines)
+  const [error, setError] = useState('')
+  const pending = requests.filter((request) => request.status === 'Pending').length
   const send = () => {
-    if (
-      lines.length === 0 ||
-      lines.some((x) => !x.sku || !x.name || !Number.isInteger(x.quantity) || x.quantity < 1)
-    ) {
-      setFeedback('Please choose a valid item and a positive whole-number quantity for every row.')
-      return
-    }
+    const problem = warehouseRequestError(lines)
+    setError(problem)
+    if (problem) return
     const request: StockRequest = {
-      id: `REQ-${String(Math.max(218, ...requests.map((r) => Number(r.id.split('-')[1]) || 0)) + 1).padStart(4, '0')}`,
+      id: nextRequestId(requests),
       destination: 'Warehouse',
       date: new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
-      items: lines.map((x) => ({ ...x })),
+      items: lines,
       status: 'Pending',
       actor: 'Sandeepa Dilmina',
     }
     setRequests((current) => [request, ...current])
-    setFeedback('')
     showBranchPopup({ kind: 'request', id: request.id, items: request.items })
-    setLines([{ sku: '', name: '', quantity: 1 }])
+    setLines([emptyRequestLine])
   }
   return (
     <PageFrame
       title="Requests"
       subtitle="Request stock from the warehouse and track your branch's requests."
-      tag={`${String(requests.filter((r) => r.status === 'Pending').length).padStart(2, '0')} Pending requests · Sample data`}
+      tag={`${String(pending).padStart(2, '0')} Pending requests · Sample data`}
     >
       <Panel
         title="New stock request"
@@ -54,9 +62,9 @@ export function RequestsPage() {
             ↗ Send request
           </button>
         </div>
-        {feedback && (
+        {error && (
           <p className="bp-feedback" role="status">
-            {feedback}
+            {error}
           </p>
         )}
       </Panel>
@@ -64,88 +72,5 @@ export function RequestsPage() {
         <RequestTable requests={requests} />
       </Panel>
     </PageFrame>
-  )
-}
-
-export function RequestLines({
-  lines,
-  setLines,
-  products,
-}: {
-  lines: StockLine[]
-  setLines: Dispatch<SetStateAction<StockLine[]>>
-  products: { sku: string; name: string }[]
-}) {
-  const modify = (i: number, field: 'sku' | 'quantity', value: string) =>
-    setLines((all) =>
-      all.map((x, j) =>
-        j !== i
-          ? x
-          : field === 'sku'
-            ? { ...x, sku: value, name: products.find((p) => p.sku === value)?.name ?? '' }
-            : { ...x, quantity: Number(value) },
-      ),
-    )
-  return (
-    <div className="bp-request-editor">
-      <div className="bp-editor-labels">
-        <span>Item ID *</span>
-        <span>Item name *</span>
-        <span>Requested quantity *</span>
-        <span />
-      </div>
-      {lines.map((x, i) => (
-        <div className="bp-editor-row" key={i}>
-          <select
-            aria-label={`Item SKU row ${i + 1}`}
-            value={x.sku}
-            onChange={(e) => modify(i, 'sku', e.target.value)}
-          >
-            <option value="">Select SKU</option>
-            {products.map((p) => (
-              <option key={p.sku} value={p.sku}>
-                {p.sku}
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label={`Item name row ${i + 1}`}
-            value={x.name}
-            readOnly
-            placeholder="Select item"
-          />
-          <input
-            aria-label={`Requested units row ${i + 1}`}
-            type="number"
-            min="1"
-            step="1"
-            value={x.quantity}
-            onChange={(e) => modify(i, 'quantity', e.target.value)}
-          />
-          <button
-            type="button"
-            className="bp-trash"
-            aria-label={`Remove item row ${i + 1}`}
-            onClick={() => setLines((old) => old.filter((_, j) => j !== i))}
-          >
-            ♜
-          </button>
-        </div>
-      ))}
-      <div className="bp-editor-actions">
-        <button
-          type="button"
-          className="bp-secondary"
-          onClick={() => setLines((old) => [...old, { sku: '', name: '', quantity: 1 }])}
-        >
-          ＋ Add another item
-        </button>
-        <span>
-          {lines.length} items ·{' '}
-          {lines.reduce((a, x) => a + (Number.isFinite(x.quantity) ? x.quantity : 0), 0)} units
-          requested
-        </span>
-      </div>
-    </div>
   )
 }

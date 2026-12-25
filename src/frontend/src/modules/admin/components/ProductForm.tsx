@@ -1,21 +1,21 @@
 import { useState, type FormEvent } from 'react'
-import type {
-  AdminProductService,
-  CatalogOption,
-  CatalogProduct,
-  CatalogSnapshot,
-  ProductInput,
-  VariantInput,
-} from '../types/productTypes'
-import { productStatuses } from '../types/productTypes'
+import { useFormSave } from '../hooks/useFormSave'
 import {
-  emptyProductInput,
-  ProductValidationError,
-  validateProduct,
-  validateVariants,
-} from '../utils/products'
+  productStatuses,
+  type AdminProductService,
+  type CatalogOption,
+  type CatalogProduct,
+  type CatalogSnapshot,
+  type ProductInput,
+  type VariantInput,
+} from '../types/productTypes'
+import { nameLimit, productLimits } from '../utils/adminLimits'
+import { hasErrors, type FieldErrors } from '../utils/fieldErrors'
+import { emptyProductInput, validateProduct, validateVariants } from '../utils/products'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
+import { VariantEditor } from './VariantEditor'
 
+/** Adds or edits a product in two steps: the details and the variants. */
 export function ProductForm({
   data,
   product,
@@ -31,7 +31,7 @@ export function ProductForm({
   onClose: () => void
   onSaved: (product: CatalogProduct) => Promise<void>
 }) {
-  const [step, setStep] = useState(variantsOnly ? 1 : 0)
+  const [step, setStep] = useState<'details' | 'variants'>(variantsOnly ? 'variants' : 'details')
   const [input, setInput] = useState<ProductInput>(() =>
     product ? { ...product } : { ...emptyProductInput },
   )
@@ -39,159 +39,81 @@ export function ProductForm({
     structuredClone(product?.variants ?? []),
   )
   const [editing, setEditing] = useState<number | null>(null)
-  const [errors, setErrors] = useState<Record<string, string>>({}),
-    [saving, setSaving] = useState(false)
+  const { errors, setErrors, saving, save } = useFormSave('Could not save the product. Retry.')
+  const real = service.mode === 'real'
+  const onDetails = step === 'details'
+
   const change = (key: keyof ProductInput, value: string) => {
     setInput((previous) => ({ ...previous, [key]: value }))
     setErrors({})
   }
-  const changeVariant = (index: number, key: keyof VariantInput, value: string) => {
-    setVariants((previous) =>
-      previous.map((variant, at) => (at === index ? { ...variant, [key]: value } : variant)),
-    )
+  const checkVariants = () => validateVariants(variants, input.sku, data, product?.id)
+  const finishVariant = () => {
+    const invalid = checkVariants()
+    setErrors(invalid)
+    if (!hasErrors(invalid)) setEditing(null)
+  }
+  const changeVariants = (next: VariantInput[], open: number | null) => {
+    setVariants(next)
+    setEditing(open)
     setErrors({})
   }
-  async function submit(event: FormEvent) {
+
+  function submit(event: FormEvent) {
     event.preventDefault()
-    if (saving) return
     const invalid = validateProduct(input, data, product?.id)
-    if (Object.keys(invalid).length) {
-      setErrors(invalid)
-      setStep(0)
-      return
-    }
-    if (step === 0) {
-      setErrors({})
-      setStep(1)
-      return
-    }
-    const variantErrors = validateVariants(variants, input.sku, data, product?.id)
-    if (Object.keys(variantErrors).length) {
-      setErrors(variantErrors)
-      setEditing(Number(Object.keys(variantErrors)[0].split('-')[1]))
-      return
-    }
-    setErrors({})
-    setSaving(true)
-    try {
+    setErrors(invalid)
+    if (hasErrors(invalid)) return setStep('details')
+    if (onDetails) return setStep('variants')
+
+    const variantErrors = checkVariants()
+    setErrors(variantErrors)
+    if (hasErrors(variantErrors)) return setEditing(firstWrongVariant(variantErrors))
+
+    void save(async () => {
       const saved = product
         ? await service.updateProduct(product.id, input, variants)
         : await service.createProduct(input, variants)
       await onSaved(saved)
       onClose()
-    } catch (error) {
-      setErrors(
-        error instanceof ProductValidationError
-          ? error.fields
-          : { form: error instanceof Error ? error.message : 'Could not save the product. Retry.' },
-      )
-    } finally {
-      setSaving(false)
-    }
+    })
   }
-  const fields: {
-    key: keyof ProductInput
-    label: string
-    placeholder?: string
-    required?: boolean
-    maxLength?: number
-    readOnly?: boolean
-    options?: CatalogOption[]
-  }[] = [
-    {
-      key: 'name',
-      label: 'Product Name',
-      placeholder: 'Enter product name',
-      required: true,
-      maxLength: 120,
-    },
-    {
-      key: 'sku',
-      label: 'Product Code / SKU',
-      placeholder: 'Unique product code',
-      required: true,
-      maxLength: 64,
-    },
-    {
-      key: 'categoryId',
-      label: 'Category',
-      placeholder: 'Select category',
-      required: true,
-      options: data.categories.filter((item) => item.status === 'Active'),
-    },
-    {
-      key: 'brandId',
-      label: 'Brand',
-      placeholder: 'Not specified',
-      options: data.brands.filter((item) => item.status === 'Active'),
-    },
-    {
-      key: 'supplierId',
-      label: service.mode === 'real' ? 'Supplier (not available)' : 'Supplier',
-      placeholder:
-        service.mode === 'real' ? 'Supplier integration is not available' : 'Not specified',
-      options: data.suppliers,
-      readOnly: service.mode === 'real',
-    },
-    {
-      key: 'baseUnitId',
-      label: 'Base Unit',
-      placeholder: 'Select a unit',
-      required: true,
-      options: data.units
-        .filter((item) => item.status === 'Active')
-        .map((item) => ({ id: item.id, name: `${item.name} (${item.code})` })),
-    },
-    { key: 'packaging', label: 'Packaging', placeholder: 'Bag / Bottle / Box', maxLength: 80 },
-    {
-      key: 'status',
-      label: 'Status',
-      options: productStatuses.map((value) => ({ id: value, name: value })),
-    },
-  ]
+  function goBack() {
+    if (onDetails || variantsOnly) return onClose()
+    setStep('details')
+    setErrors({})
+  }
+  function submitLabel() {
+    if (saving) return 'Saving…'
+    if (!onDetails) return 'Save Product'
+    return product ? 'Continue to Variants' : 'Next: Manage Variants'
+  }
+  const texts = onDetails
+    ? {
+        title: product ? 'Edit Product' : 'Add New Product',
+        subtitle: product
+          ? `Update the selected ${product.name} product.`
+          : 'Define a product in the centralized catalog.',
+      }
+    : { title: 'Manage Variants', subtitle: 'Each variant has a unique inventory SKU.' }
+
   return (
     <AdminDialog
-      title={step === 1 ? 'Manage Variants' : product ? 'Edit Product' : 'Add New Product'}
-      subtitle={
-        step === 1
-          ? 'Each variant has a unique inventory SKU.'
-          : product
-            ? `Update the selected ${product.name} product.`
-            : 'Define a product in the centralized catalog.'
-      }
+      title={texts.title}
+      subtitle={texts.subtitle}
       onClose={onClose}
-      className={`av-product-form av-product-form--${step === 0 ? 'details' : 'variants'}`}
+      className={`av-product-form av-product-form--${step}`}
     >
       <form noValidate onSubmit={submit}>
-        {step === 0 ? (
+        {onDetails ? (
           <>
-            <div className="av-product-fields">
-              {fields.map((field) => (
-                <AccessField
-                  key={field.key}
-                  label={field.label}
-                  value={input[field.key]}
-                  onChange={(value) => change(field.key, value)}
-                  required={field.required}
-                  placeholder={field.placeholder}
-                  maxLength={field.maxLength}
-                  error={errors[field.key]}
-                  autoFocus={field.key === 'name'}
-                  readOnly={field.readOnly}
-                >
-                  {field.options && (
-                    <>
-                      <option value="">{field.placeholder ?? 'Select status'}</option>
-                      {field.options.map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.name}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </AccessField>
-              ))}
-            </div>
+            <ProductFields
+              data={data}
+              real={real}
+              input={input}
+              errors={errors}
+              onChange={change}
+            />
             <h3 className="av-product-variants-heading">VARIANTS</h3>
             <p className="av-product-form-hint">
               {product
@@ -201,100 +123,34 @@ export function ProductForm({
           </>
         ) : (
           <>
-            <div className="av-product-variant-editor">
-              {variants.map((variant, index) => (
-                <section
-                  className="av-product-variant-row"
-                  key={index}
-                  aria-label={`Variant ${index + 1}`}
-                >
-                  {editing === index ? (
-                    <>
-                      <AccessField
-                        label="Variant size / label"
-                        required
-                        autoFocus
-                        value={variant.size}
-                        placeholder="e.g. 250 g"
-                        maxLength={80}
-                        error={errors[`variant-${index}-size`]}
-                        onChange={(value) => changeVariant(index, 'size', value)}
-                      />
-                      <AccessField
-                        label="Variant SKU"
-                        required
-                        value={variant.sku}
-                        placeholder="Unique variant SKU"
-                        maxLength={64}
-                        error={errors[`variant-${index}-sku`]}
-                        onChange={(value) => changeVariant(index, 'sku', value)}
-                      />
-                      <AccessField
-                        label="Barcode (optional)"
-                        value={variant.barcode}
-                        placeholder="Demo barcode"
-                        maxLength={64}
-                        error={errors[`variant-${index}-barcode`]}
-                        onChange={(value) => changeVariant(index, 'barcode', value)}
-                      />
-                      <button
-                        type="button"
-                        className="av-product-variant-done"
-                        onClick={() => {
-                          const invalid = validateVariants(variants, input.sku, data, product?.id)
-                          setErrors(invalid)
-                          if (!Object.keys(invalid).length) setEditing(null)
-                        }}
-                      >
-                        Done
-                      </button>
-                      <button
-                        type="button"
-                        className="av-product-remove-variant"
-                        onClick={() => {
-                          setVariants((previous) => previous.filter((_, at) => at !== index))
-                          setEditing(null)
-                          setErrors({})
-                        }}
-                      >
-                        Remove variant from draft
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="av-product-variant-summary"
-                      aria-label={`Edit variant ${variant.size}`}
-                      onClick={() => setEditing(index)}
-                    >
-                      <strong>
-                        {input.name} • {variant.size}
-                      </strong>
-                      <span>{variant.sku}</span>
-                    </button>
-                  )}
-                </section>
-              ))}
-              {!variants.length && (
-                <p className="av-product-no-variants">
-                  No variants configured. Add a variant or save the base product.
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              className="av-product-add-variant"
-              onClick={() => {
-                setVariants((previous) => [...previous, { size: '', sku: '', barcode: '' }])
-                setEditing(variants.length)
-                setErrors({})
-              }}
-            >
-              + Add Variant
-            </button>
+            <VariantEditor
+              productName={input.name}
+              variants={variants}
+              editing={editing}
+              errors={errors}
+              onEdit={setEditing}
+              onChange={(index, field, value) =>
+                changeVariants(
+                  variants.map((variant, at) =>
+                    at === index ? { ...variant, [field]: value } : variant,
+                  ),
+                  index,
+                )
+              }
+              onDone={finishVariant}
+              onRemove={(index) =>
+                changeVariants(
+                  variants.filter((_, at) => at !== index),
+                  null,
+                )
+              }
+              onAdd={() =>
+                changeVariants([...variants, { size: '', sku: '', barcode: '' }], variants.length)
+              }
+            />
             <p className="av-product-form-hint av-product-variant-hint">
               Variant size and SKU should be validated before saving.
-              {service.mode !== 'real' && (
+              {!real && (
                 <span>Demo only. Changes stay in memory; no live catalog or stock is changed.</span>
               )}
             </p>
@@ -302,32 +158,135 @@ export function ProductForm({
         )}
         <AccessErrors errors={errors} />
         <footer className="av-access-dialog-actions">
-          <button
-            type="button"
-            className="av-access-cancel"
-            disabled={saving}
-            onClick={() => {
-              if (step === 1 && !variantsOnly) {
-                setStep(0)
-                setErrors({})
-              } else onClose()
-            }}
-          >
-            {step === 0 ? 'Cancel' : 'Back'}
+          <button type="button" className="av-access-cancel" disabled={saving} onClick={goBack}>
+            {onDetails ? 'Cancel' : 'Back'}
           </button>
           <button type="submit" className="av-access-primary" disabled={saving}>
-            {saving
-              ? service.mode === 'real'
-                ? 'Saving…'
-                : 'Saving demo…'
-              : step === 0
-                ? product
-                  ? 'Continue to Variants'
-                  : 'Next: Manage Variants'
-                : 'Save Product'}
+            {submitLabel()}
           </button>
         </footer>
       </form>
     </AdminDialog>
+  )
+}
+
+/** The error keys look like "variant-2-sku". The number is the position in the list. */
+const firstWrongVariant = (errors: FieldErrors) => Number(Object.keys(errors)[0].split('-')[1])
+
+type ProductField = {
+  key: keyof ProductInput
+  label: string
+  placeholder: string
+  required?: boolean
+  maxLength?: number
+  readOnly?: boolean
+  options?: CatalogOption[]
+}
+
+function productFields(data: CatalogSnapshot, real: boolean): ProductField[] {
+  const active = <T extends { status: string }>(records: T[]) =>
+    records.filter((record) => record.status === 'Active')
+  return [
+    {
+      key: 'name',
+      label: 'Product Name',
+      placeholder: 'Enter product name',
+      required: true,
+      maxLength: nameLimit,
+    },
+    {
+      key: 'sku',
+      label: 'Product Code / SKU',
+      placeholder: 'Unique product code',
+      required: true,
+      maxLength: productLimits.sku,
+    },
+    {
+      key: 'categoryId',
+      label: 'Category',
+      placeholder: 'Select category',
+      required: true,
+      options: active(data.categories),
+    },
+    {
+      key: 'brandId',
+      label: 'Brand',
+      placeholder: 'Not specified',
+      options: active(data.brands),
+    },
+    {
+      // The product API stores no supplier, so the field is only for the sample data.
+      key: 'supplierId',
+      label: real ? 'Supplier (not available)' : 'Supplier',
+      placeholder: real ? 'Supplier integration is not available' : 'Not specified',
+      options: data.suppliers,
+      readOnly: real,
+    },
+    {
+      key: 'baseUnitId',
+      label: 'Base Unit',
+      placeholder: 'Select a unit',
+      required: true,
+      options: active(data.units).map((unit) => ({
+        id: unit.id,
+        name: `${unit.name} (${unit.code})`,
+      })),
+    },
+    {
+      key: 'packaging',
+      label: 'Packaging',
+      placeholder: 'Bag / Bottle / Box',
+      maxLength: productLimits.packaging,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      placeholder: 'Select status',
+      options: productStatuses.map((status) => ({ id: status, name: status })),
+    },
+  ]
+}
+
+function ProductFields({
+  data,
+  real,
+  input,
+  errors,
+  onChange,
+}: {
+  data: CatalogSnapshot
+  real: boolean
+  input: ProductInput
+  errors: FieldErrors
+  onChange: (key: keyof ProductInput, value: string) => void
+}) {
+  return (
+    <div className="av-product-fields">
+      {productFields(data, real).map((field) => (
+        <AccessField
+          key={field.key}
+          label={field.label}
+          value={input[field.key]}
+          onChange={(value) => onChange(field.key, value)}
+          required={field.required}
+          placeholder={field.placeholder}
+          maxLength={field.maxLength}
+          error={errors[field.key]}
+          autoFocus={field.key === 'name'}
+          readOnly={field.readOnly}
+        >
+          {field.options && (
+            <>
+              <option value="">{field.placeholder}</option>
+              {field.options.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </>
+          )}
+        </AccessField>
+      ))}
+    </div>
   )
 }

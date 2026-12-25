@@ -87,24 +87,3 @@ export function validateAccount(value: DemoAccount, page: 'profile' | 'settings'
     errors.username = 'Use 3–80 letters, numbers, dots, underscores or hyphens.'
   return errors
 }
-export function passwordPreviewErrors(
-  current: string,
-  next: string,
-  confirmation: string,
-): string[] {
-  const errors: string[] = []
-  if (!current) errors.push('Enter a fictional current password for this preview.')
-  if (
-    next.length < 8 ||
-    !/[A-Z]/.test(next) ||
-    !/[a-z]/.test(next) ||
-    !/\d/.test(next) ||
-    !/[^a-zA-Z0-9\s]/.test(next)
-  )
-    errors.push(
-      'Use at least 8 characters, uppercase, lowercase, a number and a special character.',
-    )
-  if (next === current && next) errors.push('Choose a different preview password.')
-  if (confirmation !== next) errors.push('The new passwords do not match.')
-  return errors
-}

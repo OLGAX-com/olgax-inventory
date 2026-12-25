@@ -106,7 +106,6 @@ test('manager operational screens render the assigned branch and keep examples s
     options,
   )
   const { HomePage } = await tsImport('../src/modules/branch/pages/HomePage.tsx', options)
-  const { BranchChat } = await tsImport('../src/modules/branch/real/BranchChat.tsx', options)
   const { default: Preview } = await tsImport(
     '../src/modules/branch/real/preview/ManagerPreview.tsx',
     options,
@@ -131,10 +130,6 @@ test('manager operational screens render the assigned branch and keep examples s
     assert.doesNotMatch(html, /Moratuwa|DEVELOPMENT SAMPLE|PV-REQ-|Preview data/)
   }
   assert.match(render(element(HomePage, { workspace: data })), /Recent activity/)
-  assert.match(
-    render(element(BranchChat, { data, manager: true, actor: 'm', send: fail })),
-    /Clerk/,
-  )
   assert.match(render(element(HomePage, {})), /DEMO DATA/)
   for (const page of [
     'home',

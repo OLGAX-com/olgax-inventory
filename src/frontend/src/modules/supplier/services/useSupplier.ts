@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealSession } from '../../../services/auth'
-import type {
-  Portal,
-  SupplierOffer,
-  SupplierOfferProduct,
-  SupplierOfferRevision,
-  Workspace,
-} from '../types/portal'
-import { SessionEnded, supplierApi } from './supplierApi'
+import type { Portal, Workspace } from '../types/portal'
+import { SessionEnded, supplierApi, supplierErrorMessage } from './supplierApi'
+import { useSupplierOffers } from './useSupplierOffers'
 
+const REFRESH_INTERVAL_MS = 30_000
+
+/**
+ * Loads the supplier workspace, keeps it fresh and saves changes. The Supplier portal uses it with
+ * buyer = false and the Purchasing Manager's supplier pages use it with buyer = true.
+ */
 export function useSupplier(
   session: RealSession,
   buyer: boolean,
@@ -16,171 +17,68 @@ export function useSupplier(
   onPasswordChanged?: () => void,
 ) {
   const api = useMemo(() => supplierApi(session, buyer), [session, buyer])
-  const offerScope = useMemo(() => ({ session, buyer }), [session, buyer])
   const [data, setData] = useState<Workspace | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [offerProducts, setOfferProducts] = useState<SupplierOfferProduct[]>([])
-  const [offers, setOffers] = useState<SupplierOffer[]>([])
-  const [offersLoading, setOffersLoading] = useState(true)
-  const [offersError, setOffersError] = useState('')
-  const [offersScope, setOffersScope] = useState<object | null>(null)
-  const offerRequest = useRef<AbortController | null>(null)
-  const offerPending = useRef(false)
-  const offersSequence = useRef(0)
   const pending = useRef(false)
-  const sequence = useRef(0)
-  const failure = useCallback(
+  // Only the newest load may change the data. An older, slower answer is ignored.
+  const latestLoad = useRef(0)
+  const {
+    portalOffers,
+    reload: reloadOffers,
+    cancel: cancelOffers,
+  } = useSupplierOffers(api, session, buyer, onExpired)
+
+  const fail = useCallback(
     (reason: unknown) => {
       if (reason instanceof SessionEnded) onExpired()
-      else
-        setError(
-          reason instanceof Error && !(reason instanceof TypeError)
-            ? reason.message
-            : 'Cannot reach the server. Please retry.',
-        )
+      else setError(supplierErrorMessage(reason))
     },
     [onExpired],
   )
+
   const reload = useCallback(
     async (signal?: AbortSignal) => {
-      const token = ++sequence.current
+      const load = ++latestLoad.current
+      const isCurrent = () => latestLoad.current === load && !signal?.aborted
       try {
         const result = await api.load(signal)
-        if (sequence.current === token && !signal?.aborted) {
-          setData(result)
-          setError('')
-        }
+        if (!isCurrent()) return
+        setData(result)
+        setError('')
       } catch (reason) {
-        if (sequence.current === token && !signal?.aborted) failure(reason)
+        if (isCurrent()) fail(reason)
       }
     },
-    [api, failure],
+    [api, fail],
   )
-  const reloadOffers = useCallback(async () => {
-    const token = ++offersSequence.current
-    offerRequest.current?.abort()
-    offerRequest.current = null
-    if (buyer) {
-      setOffersScope((current) => (current === null ? current : null))
-      setOfferProducts((current) => (current.length ? [] : current))
-      setOffers((current) => (current.length ? [] : current))
-      setOffersLoading((current) => (current ? false : current))
-      setOffersError((current) => (current ? '' : current))
-      return
-    }
-    setOffersScope(offerScope)
-    setOfferProducts([])
-    setOffers([])
-    setOffersLoading(true)
-    setOffersError('')
-    const controller = new AbortController()
-    offerRequest.current = controller
-    try {
-      const [products, allOffers] = await Promise.all([
-        api.loadOfferProducts(controller.signal),
-        api.loadAllOffers(controller.signal),
-      ])
-      if (offersSequence.current !== token) return
-      setOfferProducts(products)
-      setOffers(allOffers)
-    } catch (reason) {
-      if (offersSequence.current !== token) return
-      if (reason instanceof SessionEnded) onExpired()
-      else
-        setOffersError(
-          reason instanceof Error
-            ? reason.message
-            : 'Supplier offers could not be loaded. Please retry.',
-        )
-    } finally {
-      if (offerRequest.current === controller) offerRequest.current = null
-      if (offersSequence.current === token) setOffersLoading(false)
-    }
-  }, [api, buyer, offerScope, onExpired])
+
   useEffect(() => {
-    const ctrl = new AbortController()
-    const offerSequenceRef = offersSequence
-    let active = true
+    const controller = new AbortController()
+    // A microtask avoids setting state directly inside the effect.
     queueMicrotask(() => {
-      if (!ctrl.signal.aborted) void reload(ctrl.signal)
-    })
-    queueMicrotask(() => {
-      if (active) void reloadOffers()
+      if (controller.signal.aborted) return
+      void reload(controller.signal)
+      void reloadOffers()
     })
     const refresh = () => {
-      if (!document.hidden && !pending.current) void reload(ctrl.signal)
+      if (!document.hidden && !pending.current) void reload(controller.signal)
     }
-    const timer = window.setInterval(refresh, 30000)
+    const timer = window.setInterval(refresh, REFRESH_INTERVAL_MS)
     window.addEventListener('focus', refresh)
     return () => {
-      active = false
-      ctrl.abort()
-      ++offerSequenceRef.current
-      offerRequest.current?.abort()
-      offerRequest.current = null
+      controller.abort()
+      cancelOffers()
       clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [reload, reloadOffers])
-
-  const saveOffer = async (
-    input: {
-      productSkuId: string
-      unitPrice: number
-      availableQuantity: number | null
-      validUntilUtc: string | null
-    },
-    offer?: SupplierOffer,
-  ) => {
-    if (buyer) return false
-    if (offerPending.current) return false
-    offerPending.current = true
-    setOffersError('')
-    try {
-      await api.saveOffer(input, offer)
-      await reloadOffers()
-      return true
-    } catch (reason) {
-      if (reason instanceof SessionEnded) onExpired()
-      else
-        setOffersError(
-          reason instanceof Error ? reason.message : 'Offer could not be saved. Please retry.',
-        )
-      return false
-    } finally {
-      offerPending.current = false
-    }
-  }
-  const withdrawOffer = async (offer: SupplierOffer) => {
-    if (buyer) return false
-    if (offerPending.current) return false
-    offerPending.current = true
-    setOffersError('')
-    try {
-      await api.withdrawOffer(offer)
-      await reloadOffers()
-      return true
-    } catch (reason) {
-      if (reason instanceof SessionEnded) onExpired()
-      else
-        setOffersError(
-          reason instanceof Error ? reason.message : 'Offer could not be withdrawn. Please retry.',
-        )
-      return false
-    } finally {
-      offerPending.current = false
-    }
-  }
-  const offerHistory = async (id: string): Promise<SupplierOfferRevision[]> => {
-    if (buyer) throw new Error('Supplier offer history is unavailable in the Purchasing workspace.')
-    return api.offerHistory(id)
-  }
+  }, [reload, reloadOffers, cancelOffers])
 
   const save = async (path: string, body: object) => {
     if (pending.current) return false
     pending.current = true
-    sequence.current++
+    // A load that started before this save would bring back the old data.
+    latestLoad.current++
     setBusy(true)
     setError('')
     try {
@@ -188,14 +86,14 @@ export function useSupplier(
       await reload()
       return true
     } catch (reason) {
-      failure(reason)
+      fail(reason)
       return false
     } finally {
       setBusy(false)
       pending.current = false
     }
   }
-  const offerStateIsCurrent = !buyer && offersScope === offerScope
+
   const portal: Portal | null = data && {
     data,
     error,
@@ -210,23 +108,16 @@ export function useSupplier(
       if (!(await save('profile', { name, phone, company, theme, notifications, version })))
         throw new Error('Unable to save this profile. Check the entered values and retry.')
     },
-    password: async (current, next) => {
+    password: async (currentPassword, newPassword) => {
       try {
-        await api.password(current, next)
+        await api.password(currentPassword, newPassword)
         onPasswordChanged?.()
       } catch (reason) {
-        failure(reason)
+        fail(reason)
         throw reason
       }
     },
-    offerProducts: offerStateIsCurrent ? offerProducts : [],
-    offers: offerStateIsCurrent ? offers : [],
-    offersLoading: !buyer && (!offerStateIsCurrent || offersLoading),
-    offersError: offerStateIsCurrent ? offersError : '',
-    reloadOffers: () => void reloadOffers(),
-    saveOffer,
-    withdrawOffer,
-    offerHistory,
+    ...portalOffers,
   }
   return { portal, error, reload: () => void reload() }
 }

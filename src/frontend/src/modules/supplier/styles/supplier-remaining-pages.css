@@ -1759,13 +1759,6 @@
   color: var(--sr-muted);
 }
 /* Requested global supplier header badge override: exactly #EF4444, including dark theme. */
-.sp-shell.sp-light .sp-topbar .sp-count,
-.sp-shell.sp-dark .sp-topbar .sp-count {
-  background: #ef4444 !important;
-  border-color: var(--sp-surface) !important;
-  color: #fff !important;
-  border-radius: 50% !important;
-}
 @media (max-width: 1180px) {
   .srm-proposal-grid {
     grid-template-columns: 1fr 340px;

@@ -1,170 +1,36 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import type { AdminProductService, CatalogSnapshot } from '../types/productTypes'
-import type { CatalogReference, ReferenceKind } from '../types/referenceTypes'
-import { linkedProducts, searchReferences } from '../utils/references'
-import { AccessBadge } from '../components/AccessUI'
 import { AdminIcon } from '../components/AdminIcon'
-import { ReferenceForm } from '../components/ReferenceForm'
+import {
+  LoadingMessage,
+  LoadProblem,
+  PageEyebrow,
+  PageFeedback,
+} from '../components/AdminPageParts'
 import {
   ReferenceActions,
   ReferenceDetails,
   ReferenceStatusDialog,
+  type ReferenceAction,
 } from '../components/ReferenceDialogs'
+import { ReferenceForm } from '../components/ReferenceForm'
+import { ReferenceSection } from '../components/ReferenceSection'
+import { useAdminData } from '../hooks/useAdminData'
+import { useDialogFocus } from '../hooks/useDialogFocus'
+import type { AdminProductService } from '../types/productTypes'
+import type { ReferenceKind } from '../types/referenceTypes'
+import { popupPosition } from '../utils/popups'
 import '../styles/references.css'
 
-type State =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; data: CatalogSnapshot }
-type Dialog = {
-  kind: ReferenceKind
-  action: 'add' | 'menu' | 'view' | 'edit' | 'usage' | 'status'
-  id?: string
-  position?: CSSProperties
-}
-const sections = [
-  {
-    kind: 'categories',
-    title: 'Categories',
-    icon: 'referenceCategory',
-    add: 'Add category',
-    search: 'Search categories...',
-  },
-  {
-    kind: 'brands',
-    title: 'Brands',
-    icon: 'referenceBrand',
-    add: 'Add brand',
-    search: 'Search brands...',
-  },
-  {
-    kind: 'units',
-    title: 'Units of measure',
-    icon: 'referenceUnit',
-    add: 'Add unit',
-    search: 'Search units...',
-  },
-] as const
-const typeLabels = {
-  Count: 'Count-based',
-  Weight: 'Weight-based',
-  Volume: 'Volume-based',
-  Packaging: 'Grouped unit',
-}
+const kinds: ReferenceKind[] = ['categories', 'brands', 'units']
 
-function ReferenceSection({
-  kind,
-  title,
-  icon,
-  add,
-  search,
-  data,
-  theme,
-  activeDialog,
-  onOpen,
-}: (typeof sections)[number] & {
-  data: CatalogSnapshot
-  theme: DashboardTheme
-  activeDialog: Dialog | null
-  onOpen: (dialog: Dialog, trigger: HTMLButtonElement) => void
-}) {
-  const [query, setQuery] = useState('')
-  const records = searchReferences(data[kind], query)
-  return (
-    <section
-      className={`av-reference-section av-reference-section--${kind}`}
-      aria-labelledby={`admin-reference-${kind}-title`}
-    >
-      <div className="av-reference-section-heading">
-        <AdminIcon name={icon} theme={theme} />
-        <h2 id={`admin-reference-${kind}-title`}>{title}</h2>
-      </div>
-      <p className="av-reference-section-caption">
-        Reference data
-        <span className="av-dashboard-sr-only">
-          {' '}
-          · {data[kind].length} records. Scroll the list for more.
-        </span>
-      </p>
-      <label className="av-reference-search">
-        <AdminIcon name="referenceSearch" theme={theme} />
-        <span className="av-dashboard-sr-only">{search.replace('...', '')}</span>
-        <input
-          type="search"
-          placeholder={search}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      <ul className="av-reference-list" aria-label={`${title} reference records`} tabIndex={0}>
-        {records.map((record) => (
-          <li key={record.id} data-reference-id={record.id}>
-            <div className="av-reference-record-copy">
-              <strong>{record.name}</strong>
-              <p>
-                {record.code} ·{' '}
-                {kind === 'units'
-                  ? record.measurementType
-                    ? typeLabels[record.measurementType]
-                    : 'Not configured'
-                  : record.status}
-              </p>
-              <small>
-                {kind === 'units'
-                  ? record.conversion || 'No conversion configured'
-                  : `Linked products: ${linkedProducts(data, kind, record.id).length}`}
-              </small>
-            </div>
-            <AccessBadge value={record.status} />
-            <button
-              type="button"
-              className="av-reference-trigger"
-              aria-label={`Actions for ${record.name}`}
-              aria-haspopup="dialog"
-              aria-expanded={
-                activeDialog?.action === 'menu' &&
-                activeDialog.kind === kind &&
-                activeDialog.id === record.id
-              }
-              onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect()
-                onOpen(
-                  {
-                    kind,
-                    id: record.id,
-                    action: 'menu',
-                    position: {
-                      left: Math.max(16, Math.min(rect.right - 310, innerWidth - 326)),
-                      top: Math.max(16, Math.min(rect.bottom + 6, innerHeight - 321)),
-                    },
-                  },
-                  event.currentTarget,
-                )
-              }}
-            >
-              ···
-            </button>
-          </li>
-        ))}
-        {!records.length && (
-          <li className="av-reference-empty" role="status">
-            No references match your search.
-          </li>
-        )}
-      </ul>
-      <button
-        type="button"
-        className="av-access-primary av-reference-add"
-        onClick={(event) => onOpen({ kind, action: 'add' }, event.currentTarget)}
-      >
-        {add}
-        <AdminIcon name="forwardArrow" theme={theme} />
-      </button>
-    </section>
-  )
-}
+type Dialog = { kind: ReferenceKind } & (
+  | { action: 'add' }
+  | { action: 'menu'; id: string; position: CSSProperties }
+  | { action: ReferenceAction; id: string }
+)
 
+/** Categories, brands and units that the products use. */
 export function AdminReferences({
   service,
   theme,
@@ -174,70 +40,80 @@ export function AdminReferences({
   theme: DashboardTheme
   onCatalog: () => void
 }) {
-  const [state, setState] = useState<State>({ status: 'loading' }),
-    [attempt, setAttempt] = useState(0)
-  const [dialog, setDialog] = useState<Dialog | null>(null),
-    [message, setMessage] = useState('')
-  const origin = useRef<HTMLButtonElement | null>(null)
-  useEffect(() => {
-    let active = true
-    service
-      .getCatalog()
-      .then((data) => {
-        if (active) setState({ status: 'ready', data })
-      })
-      .catch((error) => {
-        if (active)
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'Reference data is unavailable. No changes were saved.',
-          })
-      })
-    return () => {
-      active = false
-    }
-  }, [service, attempt])
-  const close = () => {
-    setDialog(null)
-    requestAnimationFrame(() => {
-      if (origin.current?.isConnected) origin.current.focus({ preventScroll: true })
-    })
-  }
+  const { state, data, reload, retry } = useAdminData(
+    service.getCatalog,
+    'Reference data is unavailable. No changes were saved.',
+  )
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [message, setMessage] = useState('')
+  const focus = useDialogFocus()
+  const demo = service.mode !== 'real'
+
   const open = (next: Dialog, trigger: HTMLButtonElement) => {
-    trigger.focus()
-    origin.current = trigger
+    focus.remember(trigger)
     setDialog(next)
   }
-  const saved = async () => {
-    setState({ status: 'ready', data: await service.getCatalog() })
+  const close = () => {
+    setDialog(null)
+    focus.restore()
+  }
+  const showSaved = async () => {
+    await reload()
     setMessage(
-      service.mode === 'real'
-        ? 'Catalog reference saved to the live database.'
-        : 'Demo reference saved in memory. Product choices are updated; no backend or stock data was changed.',
+      demo
+        ? 'Demo reference saved in memory. Product choices are updated; no backend or stock data was changed.'
+        : 'Catalog reference saved to the live database.',
     )
   }
-  const data = state.status === 'ready' ? state.data : null
-  const record: CatalogReference | undefined =
-    dialog && data ? data[dialog.kind].find((item) => item.id === dialog.id) : undefined
+
+  function currentDialog() {
+    if (!data || !dialog) return null
+    const { kind } = dialog
+    const common = { kind, data, service, onClose: close }
+    if (dialog.action === 'add')
+      return <ReferenceForm {...common} theme={theme} onSaved={showSaved} />
+    const record = data[kind].find((item) => item.id === dialog.id)
+    if (!record) return null
+    switch (dialog.action) {
+      case 'menu':
+        return (
+          <ReferenceActions
+            kind={kind}
+            record={record}
+            demo={demo}
+            position={dialog.position}
+            onClose={close}
+            onChoose={(action) => setDialog({ kind, action, id: record.id })}
+          />
+        )
+      case 'edit':
+        return <ReferenceForm {...common} record={record} theme={theme} onSaved={showSaved} />
+      case 'status':
+        return <ReferenceStatusDialog {...common} record={record} onSaved={showSaved} />
+      default:
+        return (
+          <ReferenceDetails
+            kind={kind}
+            record={record}
+            data={data}
+            demo={demo}
+            usageOnly={dialog.action === 'usage'}
+            onClose={close}
+          />
+        )
+    }
+  }
+  const modeNote = demo
+    ? 'DEMO · Fictional data · Changes stay in memory'
+    : 'REAL MODE · Live catalog references'
+
   return (
     <main
       className="av-admin-content av-reference-content"
       id="admin-dashboard-content"
       tabIndex={-1}
     >
-      <div className="av-access-eyebrow-row">
-        <p className="av-admin-eyebrow">ADMINISTRATION / A08</p>
-        <span className="av-access-demo-label">
-          {data
-            ? service.mode === 'real'
-              ? 'REAL MODE · Live catalog references'
-              : 'DEMO · Fictional data · Changes stay in memory'
-            : 'CATALOG REFERENCES'}
-        </span>
-      </div>
+      <PageEyebrow section="ADMINISTRATION / A08" note={data ? modeNote : 'CATALOG REFERENCES'} />
       <div className="av-access-title-row">
         <div>
           <h1>Categories, Brands &amp; Units</h1>
@@ -258,98 +134,46 @@ export function AdminReferences({
         <p>Organize product categories, brands and units.</p>
       </div>
       {state.status === 'loading' && (
-        <p className="av-admin-load-state" role="status">
-          Loading catalog reference data…
-        </p>
+        <LoadingMessage>Loading catalog reference data…</LoadingMessage>
       )}
       {state.status === 'error' && (
-        <div className="av-admin-load-state" role="alert">
-          <h2>Catalog references unavailable</h2>
-          <p>{state.message}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setAttempt((value) => value + 1)
-            }}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadProblem
+          title="Catalog references unavailable"
+          message={state.message}
+          onRetry={retry}
+        />
       )}
       {data && (
         <div className="av-reference-columns">
-          {sections.map((section) => (
+          {kinds.map((kind) => (
             <ReferenceSection
-              key={section.kind}
-              {...section}
+              key={kind}
+              kind={kind}
               data={data}
               theme={theme}
-              activeDialog={dialog}
-              onOpen={open}
+              openMenuId={dialog?.action === 'menu' && dialog.kind === kind ? dialog.id : undefined}
+              onMenu={(record, button) =>
+                open(
+                  {
+                    kind,
+                    action: 'menu',
+                    id: record.id,
+                    position: popupPosition(button, { width: 310, height: 321 }),
+                  },
+                  button,
+                )
+              }
+              onAdd={(button) => open({ kind, action: 'add' }, button)}
             />
           ))}
         </div>
       )}
-      {data && dialog && (dialog.action === 'add' || record) && (
-        <>
-          {(dialog.action === 'add' || dialog.action === 'edit') && (
-            <ReferenceForm
-              key={`${dialog.kind}-${dialog.action}-${dialog.id}`}
-              kind={dialog.kind}
-              record={record}
-              data={data}
-              service={service}
-              theme={theme}
-              onClose={close}
-              onSaved={saved}
-            />
-          )}
-          {record && dialog.action === 'menu' && (
-            <ReferenceActions
-              kind={dialog.kind}
-              record={record}
-              position={dialog.position ?? {}}
-              onClose={close}
-              onChoose={(action) => setDialog((previous) => previous && { ...previous, action })}
-            />
-          )}
-          {record && (dialog.action === 'view' || dialog.action === 'usage') && (
-            <ReferenceDetails
-              key={dialog.action}
-              kind={dialog.kind}
-              record={record}
-              data={data}
-              usageOnly={dialog.action === 'usage'}
-              onClose={close}
-            />
-          )}
-          {record && dialog.action === 'status' && (
-            <ReferenceStatusDialog
-              kind={dialog.kind}
-              record={record}
-              data={data}
-              service={service}
-              onClose={close}
-              onSaved={saved}
-            />
-          )}
-        </>
-      )}
-      <div className="av-access-feedback" role="status" aria-live="polite">
-        {message && (
-          <>
-            <span>{message}</span>
-            <button
-              type="button"
-              aria-label="Dismiss reference feedback"
-              onClick={() => setMessage('')}
-            >
-              ×
-            </button>
-          </>
-        )}
-      </div>
+      {currentDialog()}
+      <PageFeedback
+        message={message}
+        closeLabel="Dismiss reference feedback"
+        onClose={() => setMessage('')}
+      />
     </main>
   )
 }

@@ -1,11 +1,13 @@
+import { matchesSearch } from '../../../utils/search'
+import { zoneShelfTotals } from './locations/shelfFilter'
 import { useState } from 'react'
-import {
-  useWarehouse,
-  type WarehouseProduct,
-  type WarehouseException,
-  type StorageZone,
-  type StockAdjustment,
-} from '../data/warehouseStore'
+import { useWarehouse } from '../data/warehouseStore'
+import type {
+  WarehouseProduct,
+  WarehouseException,
+  StorageZone,
+  StockAdjustment,
+} from '../types/warehouseTypes'
 
 // 1. All 10 Storage Zones Popup (Figma 1917:3575 / 1917:3638)
 export function AllZonesModal({
@@ -18,12 +20,7 @@ export function AllZonesModal({
   const { zones, shelfLocations } = useWarehouse()
   const [filter, setFilter] = useState('')
 
-  const filtered = zones.filter(
-    (z) =>
-      z.name.toLowerCase().includes(filter.toLowerCase()) ||
-      z.category.toLowerCase().includes(filter.toLowerCase()) ||
-      z.code.toLowerCase().includes(filter.toLowerCase()),
-  )
+  const filtered = zones.filter((z) => matchesSearch(filter, [z.name, z.category, z.code]))
 
   return (
     <div
@@ -58,14 +55,7 @@ export function AllZonesModal({
 
         <div className="wm-zones-popup-grid">
           {filtered.map((zone) => {
-            const zoneShelves = shelfLocations.filter(
-              (s) => s.zoneCode === zone.code || s.zoneName === zone.name,
-            )
-            const totalShelves = zone.totalShelves ?? zoneShelves.length
-            const occupiedShelves =
-              zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
-            const availableShelves =
-              zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
+            const shelves = zoneShelfTotals(zone, shelfLocations)
             return (
               <div key={zone.id} className="wm-zone-card">
                 <div className="wm-zone-card-head">
@@ -123,7 +113,7 @@ export function AllZonesModal({
                   <div>
                     <span>Shelves (Total / Occ / Avail):</span>
                     <strong>
-                      {totalShelves} total · {occupiedShelves} occupied · {availableShelves}{' '}
+                      {shelves.total} total · {shelves.occupied} occupied · {shelves.available}{' '}
                       available
                     </strong>
                   </div>

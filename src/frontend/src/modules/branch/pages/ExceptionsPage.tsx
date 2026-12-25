@@ -1,155 +1,21 @@
 import { useState } from 'react'
-import type { StaffMessage } from '../data/portalData'
+import { matchesSearch } from '../../../utils/search'
+import { DemoStaffMessage } from '../components/exceptions/DemoStaffMessage'
+import { BranchTable, PageFrame, Panel, StatCard } from '../components/ui/BranchUI'
 import { useBranchDemo } from '../data/branchDemoStore'
-import { PageFrame, Panel, StatCard } from './Shared'
-import { showBranchPopup } from '../components/branchPopupEvents'
-const near = [
-  {
-    name: 'Fresh milk · 1 L',
-    sku: 'SKU-001',
-    amount: '24 units',
-    expiry: '22 Oct 2026',
-    reported: '20 Oct · 08:00',
-    staff: 'Diluni',
-    status: 'Draft · not sent',
-  },
-  {
-    name: 'Strawberry yogurt · 80 g',
-    sku: 'SKU-009',
-    amount: '18 units',
-    expiry: '23 Oct 2026',
-    reported: '19 Oct · 11:40',
-    staff: 'Amaya',
-    status: 'Not sent',
-  },
-  {
-    name: 'Sandwich bread · 450 g',
-    sku: 'SKU-010',
-    amount: '12 units',
-    expiry: '21 Oct 2026',
-    reported: '18 Oct · 08:00',
-    staff: 'Nimal',
-    status: 'Sent · 20 Oct',
-  },
-]
-const expired = [
-  {
-    name: 'Fresh cream · 200 ml',
-    sku: 'SKU-011',
-    amount: '8 units',
-    expiry: '19 Oct 2026',
-    reported: '20 Oct · 09:00',
-    status: 'Draft · not sent',
-  },
-  {
-    name: 'Orange juice · 1 L',
-    sku: 'SKU-012',
-    amount: '6 units',
-    expiry: '18 Oct 2026',
-    reported: '19 Oct · 08:00',
-    status: 'Sent · 18 Oct',
-  },
-]
-function Draft({
-  type,
-  initial,
-  onSend,
-}: {
-  type: string
-  initial: string
-  onSend: (item: StaffMessage) => void
-}) {
-  const [recipients, setRecipients] = useState(
-      type === 'Offer at sell-first' ? 'Sales & Cashiers' : 'Stock team',
-    ),
-    [subject, setSubject] = useState(type),
-    [body, setBody] = useState(initial),
-    [feedback, setFeedback] = useState('')
-  const send = () => {
-    if (!body.trim() || !subject.trim()) {
-      setFeedback('Subject and message are required.')
-      return
-    }
-    onSend({
-      id: `SM-${Date.now()}`,
-      type,
-      subject,
-      body,
-      recipient: recipients,
-      date: new Date().toLocaleString(),
-    })
-    setFeedback('')
-    showBranchPopup({
-      kind: type === 'Offer at sell-first' ? 'staff-offer' : 'staff-removal',
-      recipient: recipients,
-      subject,
-    })
-  }
-  return (
-    <div className="bp-draft">
-      <div className="bp-draft-heading">
-        <strong>{type} message</strong>
-        <span className="bp-pill">Draft · not sent</span>
-      </div>
-      <div className="bp-highlight">
-        {type === 'Offer at sell-first'
-          ? 'FRESH MILK · 24 units · Expires 22 Oct 2026'
-          : 'FRESH CREAM · 8 expired units · Expired 19 Oct 2026'}
-      </div>
-      <div className="bp-form-grid">
-        <label>
-          To · Moratuwa Branch staff
-          <select value={recipients} onChange={(e) => setRecipients(e.target.value)}>
-            <option>Sales & Cashiers</option>
-            <option>Stock team</option>
-            <option>All branch staff</option>
-          </select>
-        </label>
-        <label>
-          Template
-          <select defaultValue={type}>
-            <option>{type}</option>
-            <option>General instruction</option>
-          </select>
-        </label>
-      </div>
-      <label>
-        Subject
-        <input value={subject} onChange={(e) => setSubject(e.target.value)} />
-      </label>
-      <label>
-        Editable message
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} />
-      </label>
-      <div className="bp-draft-actions">
-        <button
-          className="bp-secondary"
-          onClick={() =>
-            setFeedback('Draft remains on this page. Save/Send to persist it locally.')
-          }
-        >
-          Save draft
-        </button>
-        <button className="bp-primary" onClick={send}>
-          Send staff message
-        </button>
-      </div>
-      {feedback && (
-        <p className="bp-feedback" role="status">
-          {feedback}
-        </p>
-      )}
-    </div>
-  )
-}
+import { expiredBatches, nearExpiryBatches, staffMessageTemplates } from '../data/demo/exceptions'
+
+const messagesId = 'bm-staff-message-drafts'
+const scrollToMessages = () =>
+  document.getElementById(messagesId)?.scrollIntoView({ behavior: 'smooth' })
+
 export function ExceptionsPage() {
   const { staffMessages, setStaffMessages } = useBranchDemo()
-  const [query, setQuery] = useState(''),
-    [category, setCategory] = useState('All expiry exceptions'),
-    [focus, setFocus] = useState('')
-  const add = (m: StaffMessage) => setStaffMessages((all) => [m, ...all])
-  const filter = (r: { name: string; sku: string }) =>
-    `${r.name} ${r.sku}`.toLowerCase().includes(query.toLowerCase())
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('All expiry exceptions')
+  const [selectedSku, setSelectedSku] = useState('')
+  const isFound = (batch: { name: string; sku: string }) =>
+    matchesSearch(query, [`${batch.name} ${batch.sku}`])
   return (
     <PageFrame
       title="Exceptions"
@@ -161,12 +27,12 @@ export function ExceptionsPage() {
           aria-label="Search exceptions"
           placeholder="Search item, SKU or batch..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
         />
         <select
           aria-label="Exception filter"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(event) => setCategory(event.target.value)}
         >
           <option>All expiry exceptions</option>
           <option>Near expiry</option>
@@ -200,51 +66,46 @@ export function ExceptionsPage() {
           action={<span className="bp-tag-orange">3 batches · 54 units</span>}
         >
           <div className="bp-table-scroll">
-            <table className="bp-native-table">
-              <thead>
-                <tr>
-                  <th>Item / Sample batch</th>
-                  <th>Quantity</th>
-                  <th>Expiry / Time left</th>
-                  <th>Manager alert</th>
-                  <th>Staff message</th>
-                  <th>Action</th>
+            <BranchTable
+              columns={[
+                'Item / Sample batch',
+                'Quantity',
+                'Expiry / Time left',
+                'Manager alert',
+                'Staff message',
+                'Action',
+              ]}
+            >
+              {nearExpiryBatches.filter(isFound).map((batch) => (
+                <tr key={batch.sku} className={selectedSku === batch.sku ? 'bp-selected' : ''}>
+                  <td>
+                    <b>⬡ {batch.name}</b>
+                    <small>{batch.sku} · LOT-2026</small>
+                  </td>
+                  <td>{batch.amount}</td>
+                  <td>
+                    {batch.expiry}
+                    <small>Near expiry</small>
+                  </td>
+                  <td>
+                    {batch.reported}
+                    <small>Reported by {batch.staff}</small>
+                  </td>
+                  <td>{batch.status}</td>
+                  <td>
+                    <button
+                      className="bp-secondary bp-small"
+                      onClick={() => {
+                        setSelectedSku(batch.sku)
+                        scrollToMessages()
+                      }}
+                    >
+                      Compose offer
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {near.filter(filter).map((x) => (
-                  <tr key={x.sku} className={focus === x.sku ? 'bp-selected' : ''}>
-                    <td>
-                      <b>⬡ {x.name}</b>
-                      <small>{x.sku} · LOT-2026</small>
-                    </td>
-                    <td>{x.amount}</td>
-                    <td>
-                      {x.expiry}
-                      <small>Near expiry</small>
-                    </td>
-                    <td>
-                      {x.reported}
-                      <small>Reported by {x.staff}</small>
-                    </td>
-                    <td>{x.status}</td>
-                    <td>
-                      <button
-                        className="bp-secondary bp-small"
-                        onClick={() => {
-                          setFocus(x.sku)
-                          document
-                            .getElementById('bm-staff-message-drafts')
-                            ?.scrollIntoView({ behavior: 'smooth' })
-                        }}
-                      >
-                        Compose offer
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </BranchTable>
           </div>
         </Panel>
       )}
@@ -255,44 +116,34 @@ export function ExceptionsPage() {
           action={<span className="bp-tag-red">2 batches · 14 units</span>}
         >
           <div className="bp-table-scroll">
-            <table className="bp-native-table">
-              <thead>
-                <tr>
-                  <th>Item / Sample batch</th>
-                  <th>Quantity</th>
-                  <th>Expiry date</th>
-                  <th>Manager alert</th>
-                  <th>Staff message</th>
-                  <th>Action</th>
+            <BranchTable
+              columns={[
+                'Item / Sample batch',
+                'Quantity',
+                'Expiry date',
+                'Manager alert',
+                'Staff message',
+                'Action',
+              ]}
+            >
+              {expiredBatches.filter(isFound).map((batch) => (
+                <tr key={batch.sku}>
+                  <td>
+                    <b>⬡ {batch.name}</b>
+                    <small>{batch.sku}</small>
+                  </td>
+                  <td>{batch.amount}</td>
+                  <td>{batch.expiry}</td>
+                  <td>{batch.reported}</td>
+                  <td>{batch.status}</td>
+                  <td>
+                    <button className="bp-secondary bp-small" onClick={scrollToMessages}>
+                      Compose removal
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {expired.filter(filter).map((x) => (
-                  <tr key={x.sku}>
-                    <td>
-                      <b>⬡ {x.name}</b>
-                      <small>{x.sku}</small>
-                    </td>
-                    <td>{x.amount}</td>
-                    <td>{x.expiry}</td>
-                    <td>{x.reported}</td>
-                    <td>{x.status}</td>
-                    <td>
-                      <button
-                        className="bp-secondary bp-small"
-                        onClick={() =>
-                          document
-                            .getElementById('bm-staff-message-drafts')
-                            ?.scrollIntoView({ behavior: 'smooth' })
-                        }
-                      >
-                        Compose removal
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </BranchTable>
           </div>
           <p className="bp-info bp-info--red">
             ⚠ Message sent ≠ stock removed. A stock removal request and approval are still required.
@@ -304,17 +155,14 @@ export function ExceptionsPage() {
         subtitle="Review stock alerts and edit the prepared templates before sending. Both messages below are starter sample drafts."
         action={<span className="bp-pill">2 selected batches</span>}
       >
-        <div id="bm-staff-message-drafts" className="bp-two">
-          <Draft
-            type="Offer at sell-first"
-            initial="Team, our Fresh Milk (SKU-001), batch LOT-2712, expires soon. Please prioritize selling these units today and keep the batch isolated if expiry arrives."
-            onSend={add}
-          />
-          <Draft
-            type="Stop sale & remove"
-            initial="Team, 8 units of Fresh Cream have expired. Stop sale immediately, isolate the items, and start the approved removal process."
-            onSend={add}
-          />
+        <div id={messagesId} className="bp-two">
+          {staffMessageTemplates.map((template) => (
+            <DemoStaffMessage
+              key={template.type}
+              template={template}
+              onSend={(message) => setStaffMessages((all) => [message, ...all])}
+            />
+          ))}
         </div>
       </Panel>
       <Panel
@@ -322,15 +170,15 @@ export function ExceptionsPage() {
         subtitle="Sample sent messages · Sent by Sandeepa Dilmina"
         action={<span className="bp-pill">{staffMessages.length} messages sent</span>}
       >
-        {staffMessages.map((m) => (
-          <div className="bp-sent-message" key={m.id}>
+        {staffMessages.map((message) => (
+          <div className="bp-sent-message" key={message.id}>
             <span>▤</span>
             <div>
-              <b>{m.subject}</b>
+              <b>{message.subject}</b>
               <small>
-                {m.recipient} · {m.body}
+                {message.recipient} · {message.body}
               </small>
-              <em>{m.date}</em>
+              <em>{message.date}</em>
             </div>
             <span className="bp-status bp-status--approved">Sent · locally</span>
           </div>

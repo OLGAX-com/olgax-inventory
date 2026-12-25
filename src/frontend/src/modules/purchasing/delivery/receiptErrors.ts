@@ -1,8 +1,7 @@
 import { PurchasingApiError } from '../services/realPurchasingService'
 
 export type ReceiptLoadFailure =
-  | { status: 'unauthorized'; code: 401 | 403; message: string }
-  | { status: 'error' }
+  { status: 'unauthorized'; code: 401 | 403; message: string } | { status: 'error' }
 
 export function classifyReceiptLoadFailure(error: unknown): ReceiptLoadFailure {
   if (!(error instanceof PurchasingApiError) || (error.status !== 401 && error.status !== 403))

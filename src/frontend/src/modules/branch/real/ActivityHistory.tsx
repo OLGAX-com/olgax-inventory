@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { Pager, Panel, Status } from '../components/ui/BranchUI'
+import { memberName, productById } from '../services/branchViews'
 import type { Entry, Workspace } from './branchApi'
-import { Panel, Status } from '../pages/Shared'
 import { activityMatches } from './managerRecords'
+
+const rowsPerPage = 8
 
 export function ActivityHistory({
   data,
@@ -14,10 +17,14 @@ export function ActivityHistory({
 }) {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
-  const records = entries.filter((entry) => activityMatches(entry, data, query))
-  const matches = records.filter((entry) => !status || status === entry.status)
-  const pages = Math.max(1, Math.ceil(matches.length / 8))
+  const matches = entries.filter(
+    (entry) => activityMatches(entry, data, query) && (!status || status === entry.status),
+  )
+  const pages = Math.max(1, Math.ceil(matches.length / rowsPerPage))
   const current = Math.min(page, pages)
+  const statuses = data.entries
+    .filter((entry) => entry.kind !== 'Message')
+    .map((entry) => entry.status)
   return (
     <Panel
       title="Branch activity"
@@ -25,21 +32,19 @@ export function ActivityHistory({
         <select
           aria-label="Activity status"
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value)
+          onChange={(event) => {
+            setStatus(event.target.value)
             setPage(1)
           }}
         >
           <option value="">All statuses</option>
-          {[...new Set(data.entries.filter((e) => e.kind !== 'Message').map((e) => e.status))]
-            .sort()
-            .map((value) => (
-              <option key={value}>{value}</option>
-            ))}
+          {[...new Set(statuses)].sort().map((name) => (
+            <option key={name}>{name}</option>
+          ))}
         </select>
       }
     >
-      {matches.slice((current - 1) * 8, current * 8).map((entry) => (
+      {matches.slice((current - 1) * rowsPerPage, current * rowsPerPage).map((entry) => (
         <details key={entry.id} className="bm-activity-detail">
           <summary>
             <span>
@@ -50,31 +55,19 @@ export function ActivityHistory({
           </summary>
           <p>{entry.note || 'No notes recorded.'}</p>
           <small>
-            {data.members.find((m) => m.id === entry.actorId)?.name ?? 'Branch member'} · {entry.id}
+            {memberName(data, entry.actorId)} · {entry.id}
           </small>
           {entry.productSkuId && (
             <p>
-              {data.catalog.find((p) => p.id === entry.productSkuId)?.name ?? 'Unavailable item'} ·{' '}
-              {entry.quantity} units
+              {productById(data, entry.productSkuId)?.name ?? 'Unavailable item'} · {entry.quantity}{' '}
+              units
             </p>
           )}
         </details>
       ))}
       {!matches.length && <p className="bp-empty-inline">No matching activity.</p>}
       {pages > 1 && (
-        <div className="bp-table-footer">
-          <span>
-            {current} / {pages}
-          </span>
-          <div>
-            <button disabled={current === 1} onClick={() => setPage(current - 1)}>
-              Previous
-            </button>
-            <button disabled={current === pages} onClick={() => setPage(current + 1)}>
-              Next
-            </button>
-          </div>
-        </div>
+        <Pager page={current} pages={pages} label={`${current} / ${pages}`} onChange={setPage} />
       )}
     </Panel>
   )

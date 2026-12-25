@@ -131,7 +131,7 @@ try {
     await evaluate(
       'document.querySelectorAll(".av-admin-quick-action-grid button:disabled").length',
     ),
-    2,
+    0,
   )
   assert.equal(
     await evaluate('document.querySelectorAll(".av-admin-nav button:disabled").length'),

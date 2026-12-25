@@ -1,4 +1,4 @@
-import type { WarehouseProduct } from './warehouseStaffStore'
+import type { WarehouseProduct } from '../types/warehouseStaffTypes'
 
 export type ParsedScanPayload = {
   lookupCode: string
@@ -67,4 +67,22 @@ export function identifyProduct(products: WarehouseProduct[], query: string) {
     (item) => item.sku.toLowerCase() === value.toLowerCase() || item.barcode === value,
   )
   return matches.length === 1 ? matches[0] : undefined
+}
+
+/** Demo search: an exact code, or a part of the product name. */
+export function identifyDemoProduct(products: WarehouseProduct[], query: string) {
+  const value = query.trim().toLowerCase()
+  if (!value) return undefined
+  return products.find(
+    (item) =>
+      item.barcode === value ||
+      item.sku.toLowerCase() === value ||
+      item.name.toLowerCase().includes(value),
+  )
+}
+
+/** A stock count is a whole number, zero or more. An empty field is not zero. */
+export function isWholeNumber(text: string): boolean {
+  const value = Number(text)
+  return text.trim() !== '' && Number.isInteger(value) && value >= 0
 }

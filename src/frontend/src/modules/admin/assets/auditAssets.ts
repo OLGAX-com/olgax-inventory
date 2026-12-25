@@ -9,4 +9,3 @@ export const adminAuditAssets = {
   auditFilter: { light: local('fa991', 19), dark: local('d54f4', 19) },
   auditFile: { light: local('7404f', 22), dark: local('31571', 22) },
 } as const
-export type AdminAuditIconName = keyof typeof adminAuditAssets

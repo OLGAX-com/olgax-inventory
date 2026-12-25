@@ -1,10 +1,7 @@
 import type { PurchasingData } from '../types/domain.ts'
 
 export type DeliveryStatus =
-  | 'In Transit'
-  | 'Received · Damaged'
-  | 'Received · Accepted'
-  | 'Received · Expired'
+  'In Transit' | 'Received · Damaged' | 'Received · Accepted' | 'Received · Expired'
 export type WarehouseReceipt = {
   received: number
   accepted: number

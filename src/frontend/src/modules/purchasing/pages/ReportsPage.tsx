@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { PageProps } from './pageTypes'
 import { Metrics, Panel, SelectField, Information, ActionBar } from '../components/WorkspaceUI'
 import { getWeeklyOrderCounts } from '../utils/dashboard'
-import { downloadCsv, supplierName } from '../utils/workspace'
+import { downloadCsv } from '../../../utils/csv'
+import { supplierName } from '../utils/workspace'
 import { orderStatuses } from '../types/types'
 
 export function ReportsPage({ data, navigate, notify }: PageProps) {

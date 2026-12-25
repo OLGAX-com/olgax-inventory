@@ -1,8 +1,11 @@
 import type { CatalogSnapshot } from '../types/productTypes.ts'
 import type { CatalogReference, ReferenceInput, ReferenceKind } from '../types/referenceTypes.ts'
 import { measurementTypes } from '../types/referenceTypes.ts'
+import { nameLimit, referenceCodePattern, referenceLimits } from './adminLimits.ts'
+import type { FieldErrors } from './fieldErrors.ts'
 
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
+
 export const emptyReferenceInput: ReferenceInput = {
   name: '',
   code: '',
@@ -11,6 +14,7 @@ export const emptyReferenceInput: ReferenceInput = {
   measurementType: '',
   conversion: '',
 }
+
 export const referenceInput = (record: CatalogReference): ReferenceInput => ({
   name: record.name,
   code: record.code,
@@ -19,6 +23,7 @@ export const referenceInput = (record: CatalogReference): ReferenceInput => ({
   measurementType: record.measurementType ?? '',
   conversion: record.conversion ?? '',
 })
+
 export function searchReferences(records: CatalogReference[], search: string) {
   const term = normalize(search)
   return records.filter((record) =>
@@ -32,48 +37,38 @@ export function searchReferences(records: CatalogReference[], search: string) {
     ].some((value) => normalize(value).includes(term)),
   )
 }
+
+const productField = { categories: 'categoryId', brands: 'brandId', units: 'baseUnitId' } as const
+
 export function linkedProducts(data: CatalogSnapshot, kind: ReferenceKind, id: string) {
-  return data.products.filter(
-    (product) =>
-      (kind === 'categories'
-        ? product.categoryId
-        : kind === 'brands'
-          ? product.brandId
-          : product.baseUnitId) === id,
-  )
+  return data.products.filter((product) => product[productField[kind]] === id)
 }
-export class ReferenceValidationError extends Error {
-  fields: Record<string, string>
-  constructor(fields: Record<string, string>) {
-    super('Check the highlighted reference fields.')
-    this.fields = fields
-  }
-}
+
 export function validateReference(
   kind: ReferenceKind,
   input: ReferenceInput,
   data: CatalogSnapshot,
   currentId?: string,
 ) {
-  const errors: Record<string, string> = {}
-  if (!input.name.trim() || input.name.trim().length > 120)
-    errors.name = 'Enter a name of up to 120 characters.'
+  const errors: FieldErrors = {}
+  if (!input.name.trim() || input.name.trim().length > nameLimit)
+    errors.name = `Enter a name of up to ${nameLimit} characters.`
   else if (
     data[kind].some(
       (record) => record.id !== currentId && normalize(record.name) === normalize(input.name),
     )
   )
-    errors.name = 'This name already exists in this demo reference list.'
-  if (!/^[a-z0-9][a-z0-9._-]{0,31}$/i.test(input.code.trim()))
-    errors.code =
-      'Use 1–32 letters, numbers, dots, hyphens or underscores, starting with a letter or number.'
+    errors.name = 'This name already exists in this list.'
+  if (!referenceCodePattern.test(input.code.trim()))
+    errors.code = `Use 1–${referenceLimits.code} letters, numbers, dots, hyphens or underscores, starting with a letter or number.`
   else if (
     data[kind].some(
       (record) => record.id !== currentId && normalize(record.code) === normalize(input.code),
     )
   )
-    errors.code = 'This code already exists in this demo reference list.'
-  if (input.description.trim().length > 300) errors.description = 'Use up to 300 characters.'
+    errors.code = 'This code already exists in this list.'
+  if (input.description.trim().length > referenceLimits.description)
+    errors.description = `Use up to ${referenceLimits.description} characters.`
   if (!['Active', 'Inactive'].includes(input.status)) errors.status = 'Choose Active or Inactive.'
   if (currentId && input.status === 'Inactive' && linkedProducts(data, kind, currentId).length)
     errors.status =
@@ -88,8 +83,11 @@ export function validateReference(
       linkedProducts(data, kind, current.id).length
     )
       errors.measurementType = 'Cannot change the measurement type of a unit used by products.'
-    if (input.conversion.trim().length > 160 || /[\r\n]/.test(input.conversion))
-      errors.conversion = 'Use a single-line conversion note of up to 160 characters.'
+    if (
+      input.conversion.trim().length > referenceLimits.conversion ||
+      /[\r\n]/.test(input.conversion)
+    )
+      errors.conversion = `Use a single-line conversion note of up to ${referenceLimits.conversion} characters.`
   }
   return errors
 }

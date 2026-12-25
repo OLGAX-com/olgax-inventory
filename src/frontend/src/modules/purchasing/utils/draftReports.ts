@@ -1,5 +1,7 @@
-import type { PurchaseOrder, PurchasingData } from '../types/domain'
+import type { PurchasingData } from '../types/domain'
 import { reportPeriodStart } from './reportPeriods.ts'
+
+const maxChartMonths = 12
 
 export type DraftReportFilters = { month: string; supplierId: string; search: string }
 
@@ -55,23 +57,14 @@ export function getDraftActivityReport(data: PurchasingData, filters: DraftRepor
   }
 }
 
-export function draftReportCsvRows(
-  orders: PurchaseOrder[],
-  data: PurchasingData,
-): (string | number | null)[][] {
-  return [
-    ['AUREVIX REAL - authenticated user Draft activity; quantities only, not spend'],
-    ['PO reference', 'Supplier', 'Warehouse', 'Created', 'Lines', 'Quantity', 'Status'],
-    ...orders.map((order) => [
-      order.reference,
-      supplierName(data, order.supplierId) || 'Saved supplier snapshot',
-      order.warehouse,
-      order.createdOn,
-      order.lines.length,
-      order.lines.reduce((sum, line) => sum + line.quantity, 0),
-      order.status,
-    ]),
-  ]
+/** Counts records per month for the chart. Only the latest active months are kept, oldest first. */
+export function activityByMonth(dates: string[]): [month: string, count: number][] {
+  const counts = new Map<string, number>()
+  for (const date of dates) {
+    const month = date.slice(0, 7)
+    counts.set(month, (counts.get(month) ?? 0) + 1)
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).slice(-maxChartMonths)
 }
 
 function supplierName(data: PurchasingData, id: string): string {

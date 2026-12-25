@@ -59,7 +59,7 @@ export type DeliveryNote = {
   issuedAt: string
   supplier: string
   warehouse: string
-  lines: { sku: string; product: string; unit: string; quantity: number }[]
+  lines: Line[]
 }
 export type PortalOrder = {
   id: string
@@ -170,6 +170,12 @@ export type SupplierOffer = {
   createdAtUtc: string
   updatedAtUtc: string
 }
+export type SupplierOfferInput = {
+  productSkuId: string
+  unitPrice: number
+  availableQuantity: number | null
+  validUntilUtc: string | null
+}
 export type SupplierOfferRevision = {
   revision: number
   productSkuId: string
@@ -204,15 +210,7 @@ export type Portal = {
   offersLoading: boolean
   offersError: string
   reloadOffers: () => void
-  saveOffer: (
-    input: {
-      productSkuId: string
-      unitPrice: number
-      availableQuantity: number | null
-      validUntilUtc: string | null
-    },
-    offer?: SupplierOffer,
-  ) => Promise<boolean>
+  saveOffer: (input: SupplierOfferInput, offer?: SupplierOffer) => Promise<boolean>
   withdrawOffer: (offer: SupplierOffer) => Promise<boolean>
   offerHistory: (id: string) => Promise<SupplierOfferRevision[]>
 }

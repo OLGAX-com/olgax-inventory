@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { tsImport } from 'tsx/esm/api'
 import { withoutLayout } from './source-text.ts'
 import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
@@ -8,7 +11,6 @@ import {
   passwordUnavailableMessage,
   resolveAppearance,
   settingsDirty,
-  SettingsValidationError,
   validatePassword,
   validateProfile,
   validateRealProfile,
@@ -27,6 +29,7 @@ import { createAdminAccessService } from '../src/modules/admin/services/adminAcc
 import type { DemoSession, RealSession } from '../src/services/auth.ts'
 import type { AccountSettingsData } from '../src/modules/admin/types/settingsTypes.ts'
 import { AuthServiceError } from '../src/services/auth.ts'
+import { FieldValidationError } from '../src/modules/admin/utils/fieldErrors.ts'
 
 const session = (): DemoSession => ({
   mode: 'demo',
@@ -123,7 +126,7 @@ test('invalid settings save is atomic and rejects invalid notification or appear
     invalid = settings()
   invalid.profile.email = 'invalid'
   invalid.notifications.email = true
-  await assert.rejects(service.saveSettings(invalid), SettingsValidationError)
+  await assert.rejects(service.saveSettings(invalid), FieldValidationError)
   assert.deepEqual(await service.getSettings(), before)
   const badAppearance: unknown = { ...settings(), appearance: 'unknown' }
   assert.ok(validateSettings(badAppearance as AccountSettingsData).appearance)
@@ -337,12 +340,23 @@ test('Admin password change uses the shared Branch Manager form and password pol
     /<h2>Change password<\/h2>\s*<p>Verify your current password before choosing a replacement\.<\/p>/,
   )
   assert.match(changePassword, /className="sp-password-form"/)
-  assert.match(
-    changePassword,
-    /<PasswordField[^>]+name="current"[^>]+label="Current password"[^>]+current/,
+  const { ChangePassword } = await tsImport('../src/modules/shared/settings/ChangePassword.tsx', {
+    parentURL: import.meta.url,
+    tsconfig: './tsconfig.app.json',
+  })
+  const form = renderToStaticMarkup(
+    createElement(ChangePassword, {
+      adapter: { supported: true, changePassword: async () => undefined },
+    }),
   )
-  assert.match(changePassword, /<PasswordField[^>]+name="new"[^>]+label="New password"/)
-  assert.match(changePassword, /<PasswordField[^>]+name="confirm"[^>]+label="Confirm new password"/)
+  for (const [name, label, autoComplete] of [
+    ['current', 'Current password', 'current-password'],
+    ['new', 'New password', 'new-password'],
+    ['confirm', 'Confirm new password', 'new-password'],
+  ]) {
+    assert.match(form, new RegExp(`<label[^>]*>${label}</label>`))
+    assert.match(form, new RegExp(`autoComplete="${autoComplete}" name="${name}"`))
+  }
   assert.match(passwordField, /aria-pressed=\{visible\}/)
   assert.match(
     passwordField,
@@ -474,12 +488,13 @@ test('Settings routing preserves all existing destinations and does not create A
     assert.equal(parseAdminPage(hash), 'dashboard')
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.match(app, /session && session\.user\.roles\.includes\('Admin'\)/)
-  assert.match(app, /sessionRef\.current !== expectedSession/)
+  const sessionHook = await readFile(new URL('../src/app/useSession.ts', import.meta.url), 'utf8')
+  assert.match(sessionHook, /sessionRef\.current !== expectedSession/)
   const adminDashboard = await readFile(
     new URL('../src/modules/admin/pages/AdminDashboard.tsx', import.meta.url),
     'utf8',
   )
-  assert.match(adminDashboard, /onSessionEnded\?\.\(session\)/)
+  assert.match(adminDashboard, /onSessionEnded\?\.\(session, 'expired'\)/)
   const auth = await readFile(
     new URL('../src/services/api/authService.ts', import.meta.url),
     'utf8',

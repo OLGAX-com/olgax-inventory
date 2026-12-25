@@ -1,5 +1,6 @@
 import type { DialogContent } from '../components/FeedbackDialog'
 import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
+
 export type PageProps = {
   data: PurchasingData
   route: PurchasingRoute

@@ -1,7 +1,7 @@
 import { SharedSidebar, type PortalNavigationItem } from '../../shared/navigation/SharedSidebar'
 import type { PortalIconName } from '../../shared/navigation/PortalIcon'
 import { warehouseNavigation } from './warehouseNav'
-import type { WarehousePage } from '../data/warehouseStore'
+import type { WarehousePage } from '../types/warehouseTypes'
 
 const icons: Record<WarehousePage, PortalIconName> = {
   home: 'home',

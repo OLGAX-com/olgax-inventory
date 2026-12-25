@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import {
   ageFromBirth,
   initialAccount,
-  passwordPreviewErrors,
   validateAccount,
 } from '../src/modules/purchasing/account/model.ts'
 import {
@@ -115,12 +114,4 @@ test('profile required fields, email, phone, birth date and settings username ar
   assert.equal(ageFromBirth('2026-02-30'), '')
   assert.equal(validPhoto('data:image/svg+xml;base64,AA=='), false)
   assert.equal(validPhoto('https://remote/photo.png'), false)
-})
-test('password preview requires the Figma complexity and confirmation; never changes a credential', () => {
-  assert.ok(passwordPreviewErrors('', 'weak', 'other').length >= 3)
-  assert.deepEqual(
-    passwordPreviewErrors('FictionalCurrent!', 'PreviewOnly!123', 'PreviewOnly!123'),
-    [],
-  )
-  assert.ok(passwordPreviewErrors('PreviewOnly!123', 'PreviewOnly!123', 'PreviewOnly!123').length)
 })

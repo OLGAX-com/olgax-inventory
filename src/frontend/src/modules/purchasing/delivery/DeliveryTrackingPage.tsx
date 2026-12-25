@@ -17,9 +17,7 @@ import type { DeliveryRecord, DeliveryTrackingService } from './types'
 import './delivery.css'
 
 type DeliveryState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; records: DeliveryRecord[] }
+  { status: 'loading' } | { status: 'error' } | { status: 'ready'; records: DeliveryRecord[] }
 export function DeliveryTrackingPage({
   data,
   route,

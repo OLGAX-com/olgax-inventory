@@ -2,6 +2,7 @@ import type {
   KpiAlert,
   KpiCode,
   KpiComputedMetric,
+  KpiDateFilter,
   KpiDefinition,
   KpiOperationalInputs,
   KpiStatus,
@@ -39,6 +40,32 @@ export function formatKpiValue(value: number | null, unit: KpiDefinition['unit']
   if (unit === 'x') return `${value.toFixed(2)}x`
   if (unit === 'orders/hr') return `${value.toFixed(1)}/hr`
   return `${value.toFixed(2)} hrs`
+}
+
+/** Lower is better for some KPIs, so their limit is a maximum instead of a minimum. */
+export function formatThreshold(
+  value: number,
+  { unit, direction }: Pick<KpiDefinition, 'unit' | 'direction'>,
+): string {
+  return `${direction === 'higher_is_better' ? '≥' : '≤'} ${formatKpiValue(value, unit)}`
+}
+
+/** Checks the target typed in a revision request. The API applies the same limits. */
+export function isValidKpiTarget(input: string, unit: KpiDefinition['unit']): boolean {
+  const target = Number(input)
+  return (
+    input.trim() !== '' && Number.isFinite(target) && target >= 0 && (unit !== '%' || target <= 100)
+  )
+}
+
+/** Explains why a custom period cannot be loaded, or returns an empty text. */
+export function kpiDateRangeError({
+  preset,
+  customFrom,
+  customTo,
+}: Pick<KpiDateFilter, 'preset' | 'customFrom' | 'customTo'>): string {
+  const reversed = preset === 'custom' && customFrom && customTo && customFrom > customTo
+  return reversed ? 'The start date must be on or before the end date.' : ''
 }
 
 export function calculateRawKpiValue(code: KpiCode, inputs: KpiOperationalInputs): number | null {

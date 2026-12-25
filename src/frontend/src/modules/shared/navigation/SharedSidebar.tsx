@@ -1,3 +1,4 @@
+import { keepFocusInside } from '../../../utils/focus'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { ChatUnreadBadge } from '../chat/ChatUnreadBadge'
@@ -75,20 +76,7 @@ export function SharedSidebar<Page extends string>({
     const onKey = (event: KeyboardEvent) => {
       if (!media.matches || document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') closeMenu.current()
-      if (event.key === 'Tab') {
-        const buttons =
-          sidebarRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
-        if (!buttons?.length) return
-        const first = buttons[0],
-          last = buttons[buttons.length - 1]
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault()
-          last.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault()
-          first.focus()
-        }
-      }
+      keepFocusInside(event, sidebarRef.current)
     }
     document.addEventListener('keydown', onKey)
     return () => {

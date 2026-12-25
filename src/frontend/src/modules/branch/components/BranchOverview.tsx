@@ -1,13 +1,10 @@
 import { pendingRequests } from '../real/managerRecords'
-/** Shared Figma Branch identity and KPI row for the Home and Inventory screens.
- * Uses the existing Home design CSS, metrics, and icon assets; does not alter HomePage.
- */
 import { demoBranch } from '../data/demoBranch'
 import { BranchHomeIcon, type BranchHomeIconName } from './BranchHomeIcon'
 import type { Workspace } from '../real/branchApi'
 import '../styles/home.css'
 
-const fields: { label: string; value: string; icon: BranchHomeIconName }[] = [
+const demoFields: { label: string; value: string; icon: BranchHomeIconName }[] = [
   { label: 'Location', value: demoBranch.address, icon: 'location' },
   { label: 'Phone', value: demoBranch.phone, icon: 'phone' },
   { label: 'Branch Manager', value: demoBranch.manager, icon: 'manager' },
@@ -15,6 +12,7 @@ const fields: { label: string; value: string; icon: BranchHomeIconName }[] = [
   { label: 'Opening Hours', value: demoBranch.openingHours, icon: 'clock' },
 ]
 
+/** The branch details at the top of every page. The summary adds the four stock numbers. */
 export function BranchOverview({
   workspace,
   summary = true,
@@ -38,7 +36,7 @@ export function BranchOverview({
         { label: 'Total Staff', value: String(workspace.members.length), icon: 'staff' as const },
         { label: 'Opening Hours', value: 'Unavailable', icon: 'clock' as const },
       ]
-    : fields
+    : demoFields
   const name = workspace?.member.name ?? demoBranch.name
   const code = workspace?.member.code ?? demoBranch.code
   return (
@@ -70,7 +68,7 @@ export function BranchOverview({
           <div className="bm-branch-title">
             {summary ? <h1>{name}</h1> : <h2>{name}</h2>}
             <span className="bm-branch-active">Active</span>
-            {!workspace && <span className="bm-branch-sample">DEMO DATA</span>}
+            {!workspace && summary && <span className="bm-branch-sample">DEMO DATA</span>}
           </div>
           <div className="bm-branch-id">Branch ID: {code}</div>
           <div className="bm-branch-attributes">

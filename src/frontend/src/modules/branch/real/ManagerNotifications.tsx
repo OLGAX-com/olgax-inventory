@@ -3,55 +3,56 @@ import {
   SharedNotifications,
   type PortalNotification,
 } from '../../shared/navigation/SharedNotifications'
-import type { Entry, Stock, Workspace } from './branchApi'
+import { isException, isLowStock } from '../services/branchRules'
+import { productById } from '../services/branchViews'
+import type { Workspace } from './branchApi'
+import { unreadActivity } from './managerRecords'
 
+/** The notification bell of managers and staff: new branch activity first, then low stock. */
 export function ManagerNotifications({
   data,
-  issues,
-  low,
-  read,
+  userId,
+  manager,
+  onMarkRead,
   busy,
   deliveryPreview,
   onChat,
 }: {
   data?: Workspace
-  issues: Entry[]
-  low: Stock[]
-  read: () => void
+  userId: string
+  manager: boolean
+  onMarkRead: () => void
   busy: boolean
   deliveryPreview?: ReactNode
   onChat: () => void
 }) {
-  const rows: PortalNotification[] = [
-    ...issues.map(
-      (e): PortalNotification => ({
-        id: 'activity-' + e.id,
-        icon: ['Damage', 'Expiry', 'Near expiry'].includes(e.kind) ? 'exceptions' : 'requests',
-        title: e.kind,
-        detail: e.note,
-        time: new Date(e.reviewedUtc ?? e.createdUtc).toLocaleString(),
-      }),
-    ),
-    ...low.map(
-      (s): PortalNotification => ({
-        id: 'stock-' + s.skuId,
+  const activity = data ? unreadActivity(data, userId, manager) : []
+  const lowStock = data ? data.stocks.filter(isLowStock) : []
+  const items: PortalNotification[] = [
+    ...activity.map((entry): PortalNotification => ({
+      id: 'activity-' + entry.id,
+      icon: isException(entry) ? 'exceptions' : 'requests',
+      title: entry.kind,
+      detail: entry.note,
+      time: new Date(entry.reviewedUtc ?? entry.createdUtc).toLocaleString(),
+    })),
+    ...lowStock.map((stock): PortalNotification => {
+      const product = data && productById(data, stock.skuId)
+      return {
+        id: 'stock-' + stock.skuId,
         icon: 'inventory',
         active: true,
-        title: s.quantity ? 'Low stock' : 'Out of stock',
-        detail:
-          (data?.catalog.find((item) => item.id === s.skuId)?.name ?? 'Item') +
-          ' · ' +
-          s.quantity +
-          ' units on hand',
-      }),
-    ),
+        title: stock.quantity ? 'Low stock' : 'Out of stock',
+        detail: `${product?.name ?? 'Item'} · ${stock.quantity} units on hand`,
+      }
+    }),
   ]
   return (
     <SharedNotifications
-      items={rows}
+      items={items}
       subtitle={data?.member.name ?? 'Branch workspace'}
       notice={!data ? 'Branch records are not available yet.' : undefined}
-      onMarkAllRead={issues.length > 0 ? read : undefined}
+      onMarkAllRead={activity.length > 0 ? onMarkRead : undefined}
       markAllLabel="Mark activity read"
       busy={busy}
       onChat={onChat}

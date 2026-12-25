@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import type { Workspace } from './branchApi'
+import type { SaveBranchRecord, Workspace } from './branchApi'
 import { SettingsPage } from '../../shared'
 import type { SharedSettingsAdapter } from '../../shared'
-type Save = (path: string, method: string, body: unknown) => Promise<boolean>
+
 export function RealBranchSettings({
   data,
   manager,
@@ -13,7 +13,7 @@ export function RealBranchSettings({
   data: Workspace
   manager: boolean
   actorId: string
-  save: Save
+  save: SaveBranchRecord
   passwordPanel?: ReactNode
 }) {
   const account = data.members.find((member) => member.id === actorId)

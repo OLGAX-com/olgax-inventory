@@ -1,6 +1,130 @@
+import { errorText } from '../../../utils/errorText'
 import { useRef, useState, type FormEvent } from 'react'
-import type { SharedProfileAdapter, SharedProfileField } from './types'
+import type { SharedProfileAdapter, SharedProfileField, SharedProfileSection } from './types'
 
+const maxPhotoBytes = 5 * 1024 * 1024
+const photoTypes = ['image/jpeg', 'image/png']
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+}
+
+function savedValues(sections: SharedProfileSection[]): Record<string, string> {
+  return Object.fromEntries(
+    sections.flatMap((section) => section.fields.map((field) => [field.key, field.value])),
+  )
+}
+
+function ProfileOverview({
+  account,
+  avatar,
+  editable,
+  onUpload,
+  onRemove,
+}: {
+  account: SharedProfileAdapter['account']
+  avatar: string
+  editable: boolean
+  onUpload: (file?: File) => void
+  onRemove: () => void
+}) {
+  const file = useRef<HTMLInputElement>(null)
+  return (
+    <section className="sp-profile-card sp-profile-overview">
+      <div className="sp-profile-avatar" aria-label={`${account.name} avatar`}>
+        {avatar ? <img src={avatar} alt="Profile" /> : initials(account.name)}
+      </div>
+      <div>
+        <h2>{account.name || 'Account profile'}</h2>
+        <p>
+          {account.role}
+          {account.status ? ` · ${account.status}` : ''}
+        </p>
+      </div>
+      {editable && (
+        <div className="sp-profile-photo-actions">
+          <input
+            ref={file}
+            type="file"
+            accept="image/png,image/jpeg"
+            hidden
+            onChange={(event) => {
+              onUpload(event.target.files?.[0])
+              event.currentTarget.value = ''
+            }}
+          />
+          <button
+            type="button"
+            className="sp-button-secondary"
+            onClick={() => file.current?.click()}
+          >
+            Upload photo
+          </button>
+          <button type="button" className="sp-button-quiet" disabled={!avatar} onClick={onRemove}>
+            Remove
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ProfileSection({
+  section,
+  values,
+  canEdit,
+  onChange,
+}: {
+  section: SharedProfileSection
+  values: Record<string, string>
+  canEdit: boolean
+  onChange: (field: SharedProfileField, value: string) => void
+}) {
+  return (
+    <section className="sp-profile-card">
+      <header>
+        <h2>{section.title}</h2>
+        {section.description && <p>{section.description}</p>}
+      </header>
+      <div
+        className={`sp-profile-fields sp-profile-fields--${section.id === 'employment' ? 'four' : 'three'}`}
+      >
+        {section.fields.map((field) => (
+          <label key={field.key}>
+            {field.label}
+            {field.options ? (
+              <select
+                value={values[field.key] ?? ''}
+                disabled={field.readOnly || !canEdit}
+                onChange={(event) => onChange(field, event.target.value)}
+              >
+                <option value="">Select…</option>
+                {field.options.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type={field.type}
+                value={values[field.key] ?? ''}
+                readOnly={field.readOnly || !canEdit}
+                required={field.required}
+                onChange={(event) => onChange(field, event.target.value)}
+              />
+            )}
+          </label>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Profile screen of every role. The adapter decides which fields are shown and can be saved. */
 export function ProfilePage({
   adapter,
   title = 'My Profile',
@@ -10,18 +134,11 @@ export function ProfilePage({
   title?: string
   description?: string
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      adapter.sections.flatMap((section) =>
-        section.fields.map((field) => [field.key, field.value]),
-      ),
-    ),
-  )
+  const [values, setValues] = useState(() => savedValues(adapter.sections))
   const [avatar, setAvatar] = useState(adapter.account.avatar ?? '')
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [saving, setSaving] = useState(false)
-  const file = useRef<HTMLInputElement>(null)
   const signature = JSON.stringify([
     adapter.account.avatar ?? '',
     adapter.sections.map((section) => section.fields.map((field) => [field.key, field.value])),
@@ -29,13 +146,7 @@ export function ProfilePage({
   const [previousSignature, setPreviousSignature] = useState(signature)
   if (previousSignature !== signature) {
     setPreviousSignature(signature)
-    setValues(
-      Object.fromEntries(
-        adapter.sections.flatMap((section) =>
-          section.fields.map((field) => [field.key, field.value]),
-        ),
-      ),
-    )
+    setValues(savedValues(adapter.sections))
     // Keep a locally selected photo when a controlled text field updates.
   }
   const incomingAvatar = adapter.account.avatar ?? ''
@@ -63,11 +174,7 @@ export function ProfilePage({
       await adapter.onSave({ ...values, avatar })
       setFeedback('Profile saved.')
     } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Profile could not be saved. Your changes are still available.',
-      )
+      setError(errorText(reason, 'Profile could not be saved. Your changes are still available.'))
     } finally {
       setSaving(false)
     }
@@ -81,17 +188,21 @@ export function ProfilePage({
     setFeedback('')
   }
 
+  const changeAvatar = (next: string) => {
+    setAvatar(next)
+    adapter.onAvatarChange?.(next)
+  }
+
   const upload = (fileValue?: File) => {
     if (!fileValue) return
-    if (!['image/jpeg', 'image/png'].includes(fileValue.type) || fileValue.size > 5 * 1024 * 1024) {
+    if (!photoTypes.includes(fileValue.type) || fileValue.size > maxPhotoBytes) {
       setError('Choose a JPG or PNG image no larger than 5 MB.')
       return
     }
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setAvatar(reader.result)
-        adapter.onAvatarChange?.(reader.result)
+        changeAvatar(reader.result)
       }
     }
     reader.onerror = () => setError('This image could not be read. Choose another JPG or PNG.')
@@ -129,97 +240,23 @@ export function ProfilePage({
       )}
       {adapter.state === 'ready' && (
         <form className="sp-profile-form" onSubmit={(event) => void save(event)}>
-          <section className="sp-profile-card sp-profile-overview">
-            <div className="sp-profile-avatar" aria-label={`${adapter.account.name} avatar`}>
-              {avatar ? (
-                <img src={avatar} alt="Profile" />
-              ) : (
-                adapter.account.name
-                  .split(/\s+/)
-                  .map((part) => part[0])
-                  .slice(0, 2)
-                  .join('')
-                  .toUpperCase()
-              )}
-            </div>
-            <div>
-              <h2>{adapter.account.name || 'Account profile'}</h2>
-              <p>
-                {adapter.account.role}
-                {adapter.account.status ? ` · ${adapter.account.status}` : ''}
-              </p>
-            </div>
-            {canEditAvatar && (
-              <div className="sp-profile-photo-actions">
-                <input
-                  ref={file}
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  hidden
-                  onChange={(event) => {
-                    upload(event.target.files?.[0])
-                    event.currentTarget.value = ''
-                  }}
-                />
-                <button
-                  type="button"
-                  className="sp-button-secondary"
-                  onClick={() => file.current?.click()}
-                >
-                  Upload photo
-                </button>
-                <button
-                  type="button"
-                  className="sp-button-quiet"
-                  disabled={!avatar}
-                  onClick={() => {
-                    setAvatar('')
-                    adapter.onAvatarChange?.('')
-                  }}
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-          </section>
+          <ProfileOverview
+            account={adapter.account}
+            avatar={avatar}
+            editable={canEditAvatar}
+            onUpload={upload}
+            onRemove={() => changeAvatar('')}
+          />
           {adapter.sections
             .filter((section) => section.fields.length > 0)
             .map((section) => (
-              <section key={section.id} className="sp-profile-card">
-                <header>
-                  <h2>{section.title}</h2>
-                  {section.description && <p>{section.description}</p>}
-                </header>
-                <div
-                  className={`sp-profile-fields sp-profile-fields--${section.id === 'employment' ? 'four' : 'three'}`}
-                >
-                  {section.fields.map((field) => (
-                    <label key={field.key}>
-                      {field.label}
-                      {field.options ? (
-                        <select
-                          value={values[field.key] ?? ''}
-                          disabled={field.readOnly || !adapter.onSave}
-                          onChange={(event) => update(field, event.target.value)}
-                        >
-                          <option value="">Select…</option>
-                          {field.options.map((option) => (
-                            <option key={option}>{option}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type={field.type}
-                          value={values[field.key] ?? ''}
-                          readOnly={field.readOnly || !adapter.onSave}
-                          required={field.required}
-                          onChange={(event) => update(field, event.target.value)}
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-              </section>
+              <ProfileSection
+                key={section.id}
+                section={section}
+                values={values}
+                canEdit={Boolean(adapter.onSave)}
+                onChange={update}
+              />
             ))}
           {adapter.extension}
           {error && (

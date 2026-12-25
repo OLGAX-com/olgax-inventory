@@ -1,66 +1,49 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import { thirtyDayTrend } from '../data/demoBranch'
+import type { Entry } from '../real/branchApi'
+import {
+  chartCeiling,
+  chartPoints,
+  chartSize,
+  curvedPath,
+  dailyCounts,
+  heightOf,
+} from '../services/stockTrend'
 import { BranchHomeIcon } from './BranchHomeIcon'
 
-import type { Entry } from '../real/branchApi'
+const { width, height } = chartSize
+const periods = [7, 10, 30]
+const demoCeiling = 3000
 
-type Datum = { day: string; received: number; issued: number }
-const WIDTH = 660,
-  HEIGHT = 220,
-  PADDING = 8,
-  CEILING = 3000
-
-const getCoords = (values: Datum[], key: 'received' | 'issued', ceiling: number) =>
-  values.map((p, index) => ({
-    x: PADDING + (index / (values.length - 1 || 1)) * (WIDTH - PADDING * 2),
-    y: HEIGHT - (p[key] / ceiling) * (HEIGHT - 5),
-  }))
-
-function curvedPath(points: { x: number; y: number }[]) {
-  if (!points.length) return ''
-  return points.reduce((path, p, i) => {
-    if (i === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
-    const prev = points[i - 1],
-      next = points[i + 1] ?? p,
-      before = points[i - 2] ?? prev
-    const c1x = prev.x + (p.x - before.x) / 6
-    const c1y = prev.y + (p.y - before.y) / 6
-    const c2x = p.x - (next.x - prev.x) / 6
-    const c2y = p.y - (next.y - prev.y) / 6
-    return `${path} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
-  }, '')
-}
-
-export function InventoryTrendChart({ entries }: { entries?: Entry[] } = {}) {
-  const [period, setPeriod] = useState<'7' | '10' | '30'>('10')
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+/** With entries the chart shows live stock counts. Without them it shows the sample branch. */
+export function InventoryTrendChart({ entries }: { entries?: Entry[] }) {
+  const [period, setPeriod] = useState(10)
+  const [hovered, setHovered] = useState<number | null>(null)
   const gradientId = useId().replace(/:/g, '')
-  const values = useMemo(() => {
-    if (!entries) return thirtyDayTrend.slice(-Number(period))
-    const recorded = entries.filter((e) => e.kind === 'Count' && e.productSkuId)
-    const end = new Date()
-    return Array.from({ length: Number(period) }, (_, i) => {
-      const day = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()))
-      day.setUTCDate(day.getUTCDate() - Number(period) + i + 1)
-      const key = day.toISOString().slice(0, 10)
-      const counts = recorded.filter((e) => e.createdUtc.startsWith(key))
-      return {
-        day: key.slice(5),
-        received: counts.reduce((n, e) => n + Math.max(0, e.quantity), 0),
-        issued: counts.reduce((n, e) => n + Math.max(0, -e.quantity), 0),
-      }
-    })
-  }, [period, entries])
-  const ceiling = entries
-    ? 3 * Math.max(1, Math.ceil(Math.max(...values.map((v) => Math.max(v.received, v.issued))) / 3))
-    : CEILING
-  const received = getCoords(values, 'received', ceiling),
-    issued = getCoords(values, 'issued', ceiling)
-  const receivedPath = curvedPath(received),
-    issuedPath = curvedPath(issued)
-  const fillArea = (path: string, coords: { x: number; y: number }[]) =>
-    `${path} L ${coords[coords.length - 1].x} ${HEIGHT} L ${coords[0].x} ${HEIGHT} Z`
-  const current = hoverIndex === null ? null : values[hoverIndex]
+
+  const values = entries ? dailyCounts(entries, period) : thirtyDayTrend.slice(-period)
+  const ceiling = entries ? chartCeiling(values) : demoCeiling
+  const gridValues = [ceiling / 3, (2 * ceiling) / 3, ceiling]
+  const names = entries
+    ? { received: 'Increase', issued: 'Decrease' }
+    : { received: 'Received', issued: 'Issued' }
+  const legend = entries ? names : { received: 'Stock Received', issued: 'Stock Issued' }
+  const lines = [
+    { key: 'received', colour: '#0d9488' },
+    { key: 'issued', colour: '#2865f5' },
+  ].map(({ key, colour }) => {
+    const series = key as 'received' | 'issued'
+    const points = chartPoints(
+      values.map((value) => value[series]),
+      ceiling,
+    )
+    return { series, colour, points, path: curvedPath(points) }
+  })
+  const received = lines[0]
+  const area = `${received.path} L ${received.points.at(-1)?.x} ${height} L ${received.points[0].x} ${height} Z`
+  const current = hovered === null ? null : values[hovered]
+  const columnWidth = width / values.length
+
   return (
     <section className="bm-trend-card" aria-label="Inventory Trend Analysis">
       <div className="bm-trend-head">
@@ -68,7 +51,7 @@ export function InventoryTrendChart({ entries }: { entries?: Entry[] } = {}) {
           <h2>Inventory Trend Analysis</h2>
           <p>
             {entries ? 'Daily count increases vs decreases' : 'Daily received vs issued stock'}{' '}
-            <span>·</span> {!entries && period === '10' ? 'Oct 13–22' : `Last ${period} days`}
+            <span>·</span> {!entries && period === 10 ? 'Oct 13–22' : `Last ${period} days`}
           </p>
         </div>
         <div className="bm-trend-picker">
@@ -79,14 +62,16 @@ export function InventoryTrendChart({ entries }: { entries?: Entry[] } = {}) {
           <select
             id="bm-chart-period"
             value={period}
-            onChange={(e) => {
-              setPeriod(e.target.value as '7' | '10' | '30')
-              setHoverIndex(null)
+            onChange={(event) => {
+              setPeriod(Number(event.target.value))
+              setHovered(null)
             }}
           >
-            <option value="7">Last 7 Days</option>
-            <option value="10">Last 10 Days</option>
-            <option value="30">Last 30 Days</option>
+            {periods.map((days) => (
+              <option value={days} key={days}>
+                Last {days} Days
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -101,23 +86,23 @@ export function InventoryTrendChart({ entries }: { entries?: Entry[] } = {}) {
         )}
         <div className="bm-chart-legend">
           <span>
-            <i className="bm-dot-received" /> {entries ? 'Increase' : 'Stock Received'}
+            <i className="bm-dot-received" /> {legend.received}
           </span>
           <span>
-            <i className="bm-dot-issued" /> {entries ? 'Decrease' : 'Stock Issued'}
+            <i className="bm-dot-issued" /> {legend.issued}
           </span>
         </div>
       </div>
       <div className="bm-chart-layout">
         <div className="bm-y-axis">
-          {[3, 2, 1].map((i) => (
-            <span key={i}>{(i * ceiling) / 3}</span>
+          {[...gridValues].reverse().map((value) => (
+            <span key={value}>{value}</span>
           ))}
         </div>
         <div className="bm-chart-wrap">
           <svg
             className="bm-chart-svg"
-            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
             role="img"
             aria-label={`Stock count increases and decreases over ${period} days`}
@@ -128,74 +113,58 @@ export function InventoryTrendChart({ entries }: { entries?: Entry[] } = {}) {
                 <stop offset="1" stopColor="#0d9488" stopOpacity=".09" />
               </linearGradient>
             </defs>
-            {[ceiling / 3, (2 * ceiling) / 3, ceiling].map((n) => (
+            {gridValues.map((value) => (
               <line
-                key={n}
+                key={value}
                 x1="0"
-                x2={WIDTH}
-                y1={HEIGHT - (n / ceiling) * (HEIGHT - 5)}
-                y2={HEIGHT - (n / ceiling) * (HEIGHT - 5)}
+                x2={width}
+                y1={heightOf(value, ceiling)}
+                y2={heightOf(value, ceiling)}
                 stroke="var(--bm-border)"
                 strokeWidth="1"
               />
             ))}
-            <path d={fillArea(receivedPath, received)} fill={`url(#${gradientId})`} />
-            <path
-              d={receivedPath}
-              fill="none"
-              stroke="#0d9488"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              d={issuedPath}
-              fill="none"
-              stroke="#2865f5"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            {received.map((p, i) => (
-              <circle
-                key={`r${i}`}
-                cx={p.x}
-                cy={p.y}
-                r="3.5"
-                fill="var(--bm-surface)"
-                stroke="#0d9488"
-                strokeWidth="2.4"
-              >
-                <title>{`${values[i].day} ${entries ? 'Increase' : 'Stock Received'}: ${values[i].received}`}</title>
-              </circle>
+            <path d={area} fill={`url(#${gradientId})`} />
+            {lines.map(({ series, colour, path }) => (
+              <path
+                key={series}
+                d={path}
+                fill="none"
+                stroke={colour}
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
             ))}
-            {issued.map((p, i) => (
-              <circle
-                key={`i${i}`}
-                cx={p.x}
-                cy={p.y}
-                r="3.5"
-                fill="var(--bm-surface)"
-                stroke="#2865f5"
-                strokeWidth="2.4"
-              >
-                <title>{`${values[i].day} ${entries ? 'Decrease' : 'Stock Issued'}: ${values[i].issued}`}</title>
-              </circle>
-            ))}
-            {values.map((p, i) => (
+            {lines.flatMap(({ series, colour, points }) =>
+              points.map((point, index) => (
+                <circle
+                  key={series + index}
+                  cx={point.x}
+                  cy={point.y}
+                  r="3.5"
+                  fill="var(--bm-surface)"
+                  stroke={colour}
+                  strokeWidth="2.4"
+                >
+                  <title>{`${values[index].day} ${legend[series]}: ${values[index][series]}`}</title>
+                </circle>
+              )),
+            )}
+            {/* Invisible columns make the whole day react to the mouse, not only the small dots. */}
+            {values.map((value, index) => (
               <rect
-                key={p.day + i}
-                x={Math.max(0, received[i].x - WIDTH / values.length / 2)}
+                key={value.day}
+                x={Math.max(0, received.points[index].x - columnWidth / 2)}
                 y="0"
-                width={WIDTH / values.length}
-                height={HEIGHT}
+                width={columnWidth}
+                height={height}
                 fill="transparent"
-                onMouseEnter={() => setHoverIndex(i)}
-                onMouseLeave={() => setHoverIndex(null)}
+                onMouseEnter={() => setHovered(index)}
+                onMouseLeave={() => setHovered(null)}
               >
-                <title>{`${p.day}: ${entries ? 'Increase' : 'Received'} ${p.received}, ${entries ? 'Decrease' : 'Issued'} ${p.issued}`}</title>
+                <title>{`${value.day}: ${names.received} ${value.received}, ${names.issued} ${value.issued}`}</title>
               </rect>
             ))}
           </svg>
@@ -203,16 +172,17 @@ export function InventoryTrendChart({ entries }: { entries?: Entry[] } = {}) {
             <div className="bm-chart-tooltip" role="status">
               <strong>{current.day}</strong>
               <span>
-                {entries ? 'Increase' : 'Received'}: {current.received.toLocaleString()}
+                {names.received}: {current.received.toLocaleString()}
               </span>
               <span>
-                {entries ? 'Decrease' : 'Issued'}: {current.issued.toLocaleString()}
+                {names.issued}: {current.issued.toLocaleString()}
               </span>
             </div>
           )}
-          <div className={`bm-x-axis ${period === '30' ? 'bm-x-axis--dense' : ''}`}>
-            {values.map((p, i) => (
-              <span key={p.day + i}>{period === '30' && i % 3 !== 0 ? '' : p.day}</span>
+          {/* With 30 days there is only space for every third label. */}
+          <div className={`bm-x-axis ${period === 30 ? 'bm-x-axis--dense' : ''}`}>
+            {values.map((value, index) => (
+              <span key={value.day}>{period === 30 && index % 3 !== 0 ? '' : value.day}</span>
             ))}
           </div>
         </div>

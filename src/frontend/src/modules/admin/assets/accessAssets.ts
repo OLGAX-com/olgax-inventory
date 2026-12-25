@@ -31,4 +31,3 @@ export const adminAccessAssets = {
   roleWarehouse: { light: local('bb917', 18), dark: local('88de5', 18) },
   rolePeople: { light: local('7067d', 18), dark: local('44dde', 18) },
 } as const
-export type AdminAccessIconName = keyof typeof adminAccessAssets

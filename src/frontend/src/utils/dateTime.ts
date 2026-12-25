@@ -41,3 +41,8 @@ export function preserveUnchangedDateTimeUtc(
 ): string | null {
   return currentInput === originalInput ? originalUtc : localDateTimeInputToUtc(currentInput)
 }
+
+/** Current time as shown in lists, for example "09:05 am". */
+export function currentClockTime(): string {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}

@@ -5,14 +5,7 @@ import {
   MAX_CHAT_MESSAGE_LENGTH,
 } from '../src/modules/admin/chat/service.ts'
 import { adminChatContacts, adminChatConversations } from '../src/modules/admin/chat/data.ts'
-import {
-  adminChatDirectory,
-  chatDate,
-  chatTime,
-  chatUsernameError,
-  contactLocation,
-  normalizeChatUsername,
-} from '../src/modules/admin/chat/utils.ts'
+import { chatUsernameError, normalizeChatUsername } from '../src/modules/admin/chat/utils.ts'
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import type { DemoSession, Session } from '../src/services/auth.ts'
@@ -178,24 +171,6 @@ test('A11 local demo history has a finite cap without silently deleting messages
     200,
   )
   await service.send(newRecipient, 'Local 199', 'id-199') // Retry remains idempotent even at the cap.
-})
-test('A11 conversation search matches username/name, derives latest ordering and does not mutate input', async () => {
-  const service = createAdminPrivateChatService(identity()),
-    original = await service.load()
-  assert.equal(adminChatDirectory(original, ' @NIMAL ')[0].contactId, first)
-  assert.equal(adminChatDirectory(original, 'warehouse')[0].contactId, 'demo-WarehouseManager')
-  assert.deepEqual(adminChatDirectory(original, 'nobody'), [])
-  await service.send('demo-Supplier', 'Latest local preview')
-  const changed = await service.load()
-  assert.equal(adminChatDirectory(changed, '')[0].contactId, 'demo-Supplier')
-  assert.equal(changed.conversations[0].contactId, first)
-  assert.deepEqual(original.conversations, adminChatConversations)
-  assert.equal(chatTime('2026-10-21T09:18:00+05:30'), '09:18 AM')
-  assert.equal(chatDate('2026-10-21T09:18:00+05:30'), '21 Oct 2026')
-  assert.equal(
-    contactLocation({ id: 'x', name: 'X', username: 'x', initials: 'X', role: 'Staff' }),
-    'Staff',
-  )
 })
 test('A11 snapshots, contact searches and fixtures are cloned to prevent caller state leakage', async () => {
   const service = createAdminPrivateChatService(identity()),

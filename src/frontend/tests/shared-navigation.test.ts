@@ -157,6 +157,7 @@ test('Warehouse Staff uses the common shell and keeps its role-specific routes i
     notificationsEnabled: true,
     profile: { facility: 'Test facility', displayName: 'Staff Member' },
     products: [],
+    zones: [],
     tasks: [],
     activities: [],
     exceptions: [],

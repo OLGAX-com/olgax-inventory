@@ -1,24 +1,31 @@
-import { useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
+import { useFormSave } from '../hooks/useFormSave'
 import type { AdminProductService, CatalogSnapshot } from '../types/productTypes'
-import type { CatalogReference, ReferenceKind } from '../types/referenceTypes'
-import { referenceLabels } from '../types/referenceTypes'
-import { linkedProducts, ReferenceValidationError } from '../utils/references'
+import { referenceLabels, type CatalogReference, type ReferenceKind } from '../types/referenceTypes'
+import { moveFocus } from '../utils/popups'
+import { linkedProducts } from '../utils/references'
 import { AccessBadge, AccessErrors, AdminDialog } from './AccessUI'
+import { DetailList } from './AdminPageParts'
+
+export type ReferenceAction = 'view' | 'edit' | 'usage' | 'status'
 
 export function ReferenceActions({
   kind,
   record,
+  demo,
   position,
   onClose,
   onChoose,
 }: {
   kind: ReferenceKind
   record: CatalogReference
+  demo: boolean
   position: CSSProperties
   onClose: () => void
-  onChoose: (action: 'view' | 'edit' | 'usage' | 'status') => void
+  onChoose: (action: ReferenceAction) => void
 }) {
   const label = referenceLabels[kind]
+  const active = record.status === 'Active'
   return (
     <AdminDialog
       title={record.name}
@@ -35,22 +42,7 @@ export function ReferenceActions({
       >
         ×
       </button>
-      <div
-        className="av-reference-action-list"
-        onKeyDown={(event) => {
-          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-          const buttons = [...event.currentTarget.querySelectorAll('button')],
-            current = buttons.indexOf(document.activeElement as HTMLButtonElement)
-          const next =
-            event.key === 'Home'
-              ? 0
-              : event.key === 'End'
-                ? buttons.length - 1
-                : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
-          event.preventDefault()
-          buttons[next]?.focus()
-        }}
-      >
+      <div className="av-reference-action-list" onKeyDown={(event) => moveFocus(event, 'wrap')}>
         <button type="button" onClick={() => onChoose('view')}>
           {kind === 'units' ? 'View Unit Details' : 'View Details'}
         </button>
@@ -62,13 +54,13 @@ export function ReferenceActions({
         </button>
         <button
           type="button"
-          className={record.status === 'Active' ? 'av-reference-deactivate' : ''}
+          className={active ? 'av-reference-deactivate' : ''}
           onClick={() => onChoose('status')}
         >
-          {record.status === 'Active' ? 'Deactivate' : 'Activate'} {label}
+          {active ? 'Deactivate' : 'Activate'} {label}
         </button>
       </div>
-      <p>Demo only · changes stay in memory.</p>
+      {demo && <p>Demo only · changes stay in memory.</p>}
     </AdminDialog>
   )
 }
@@ -77,42 +69,45 @@ export function ReferenceDetails({
   kind,
   record,
   data,
+  demo,
   usageOnly,
   onClose,
 }: {
   kind: ReferenceKind
   record: CatalogReference
   data: CatalogSnapshot
+  demo: boolean
   usageOnly: boolean
   onClose: () => void
 }) {
   const products = linkedProducts(data, kind, record.id)
+  const kindRows: [string, string][] =
+    kind === 'units'
+      ? [
+          ['Measurement type', record.measurementType ?? 'Not configured'],
+          ['Conversion note', record.conversion || 'Not specified'],
+        ]
+      : [['Description', record.description || 'Not specified']]
   return (
     <AdminDialog
       title={usageOnly ? `${record.name} — product usage` : `${referenceLabels[kind]} Details`}
-      subtitle="Fictional catalog references and linked demo products."
+      subtitle={
+        demo
+          ? 'Fictional catalog references and linked demo products.'
+          : 'Catalog reference and its linked products.'
+      }
       onClose={onClose}
       className="av-reference-details"
     >
       {!usageOnly && (
-        <dl>
-          {[
+        <DetailList
+          rows={[
             ['Name', record.name],
             ['Code', record.code],
             ['Status', record.status],
-            ...(kind === 'units'
-              ? [
-                  ['Measurement type', record.measurementType ?? 'Not configured'],
-                  ['Conversion note', record.conversion || 'Not specified'],
-                ]
-              : [['Description', record.description || 'Not specified']]),
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+            ...kindRows,
+          ]}
+        />
       )}
       <h3>Linked products ({products.length})</h3>
       <ul>
@@ -124,7 +119,7 @@ export function ReferenceDetails({
           </li>
         ))}
       </ul>
-      {!products.length && <p>No demo products currently use this reference.</p>}
+      {!products.length && <p>No products currently use this reference.</p>}
       {kind === 'units' && (
         <p>
           Usage covers product base units. Conversion notes are descriptive; no quantities are
@@ -138,6 +133,7 @@ export function ReferenceDetails({
   )
 }
 
+/** Changes the status after a confirmation. A reference that products use cannot be deactivated. */
 export function ReferenceStatusDialog({
   kind,
   record,
@@ -153,43 +149,32 @@ export function ReferenceStatusDialog({
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
-  const next = record.status === 'Active' ? 'Inactive' : 'Active',
-    blocked = next === 'Inactive' && linkedProducts(data, kind, record.id).length > 0
-  const [errors, setErrors] = useState<Record<string, string>>({}),
-    [saving, setSaving] = useState(false)
-  const submit = async () => {
-    if (saving || blocked) return
-    setSaving(true)
-    setErrors({})
-    try {
+  const next = record.status === 'Active' ? 'Inactive' : 'Active'
+  const verb = next === 'Active' ? 'Activate' : 'Deactivate'
+  const productCount = linkedProducts(data, kind, record.id).length
+  const blocked = next === 'Inactive' && productCount > 0
+  const { errors, saving, save } = useFormSave('The status was not changed.')
+  const submit = () =>
+    save(async () => {
       await service.setReferenceStatus(kind, record.id, next)
       await onSaved()
       onClose()
-    } catch (error) {
-      setErrors(
-        error instanceof ReferenceValidationError
-          ? error.fields
-          : { form: error instanceof Error ? error.message : 'The demo status was not changed.' },
-      )
-    } finally {
-      setSaving(false)
-    }
-  }
+    })
+  const question =
+    service.mode === 'real'
+      ? `Set this reference to ${next}? The change is saved to the live catalog.`
+      : `Set this demo reference to ${next}? Changes stay in memory and do not affect a live backend.`
   return (
     <AdminDialog
-      title={
-        blocked
-          ? 'Deactivation blocked'
-          : `${next === 'Active' ? 'Activate' : 'Deactivate'} ${referenceLabels[kind]}`
-      }
+      title={blocked ? 'Deactivation blocked' : `${verb} ${referenceLabels[kind]}`}
       subtitle={record.name}
       onClose={onClose}
       className="av-reference-confirm"
     >
       <p>
         {blocked
-          ? `This reference is linked to ${linkedProducts(data, kind, record.id).length} demo products. Reassign their category, brand or base unit before deactivating it. No status was changed.`
-          : `Set this demo reference to ${next}? Changes stay in memory and do not affect a live backend.`}
+          ? `This reference is linked to ${productCount} ${productCount === 1 ? 'product' : 'products'}. Reassign their category, brand or base unit before deactivating it. No status was changed.`
+          : question}
       </p>
       <AccessErrors errors={errors} />
       <div className="av-access-dialog-actions">
@@ -197,8 +182,13 @@ export function ReferenceStatusDialog({
           {blocked ? 'Close' : 'Cancel'}
         </button>
         {!blocked && (
-          <button type="button" className="av-access-primary" disabled={saving} onClick={submit}>
-            {saving ? 'Saving demo…' : next === 'Active' ? 'Activate' : 'Deactivate'}
+          <button
+            type="button"
+            className="av-access-primary"
+            disabled={saving}
+            onClick={() => void submit()}
+          >
+            {saving ? 'Saving…' : verb}
           </button>
         )}
       </div>

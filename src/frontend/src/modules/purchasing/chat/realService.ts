@@ -1,4 +1,12 @@
-import type { RealSession } from '../../../services/auth.ts'
+import {
+  ChatApiError,
+  createChatRequest,
+  type ContactDto,
+  type ContactPageDto,
+  type ConversationDto,
+  type MessageDto,
+  type MessagePageDto,
+} from './chatApi.ts'
 import type {
   ChatContact,
   ChatConversation,
@@ -10,58 +18,15 @@ import type {
 import type { SharedChatRole } from '../../shared/chat/types.ts'
 import { MAX_CHAT_MESSAGE_LENGTH, messageLengthError } from './limits.ts'
 
-type ContactDto = {
-  id: string
-  username: string
-  displayName: string
-  role: string
-  setupPending?: boolean
-  contactActive?: boolean
-}
-type ContactPageDto = {
-  items: ContactDto[]
-  page: number
-  pageSize: number
-  totalCount: number
-  hasMore: boolean
-}
-type ConversationDto = {
-  id: string
-  contactId: string
-  username: string
-  displayName: string
-  role: string
-  unreadCount: number
-  lastMessageSequence: number
-  lastMessagePreview: string | null
-  lastMessageAtUtc: string | null
-  setupPending?: boolean
-  contactActive?: boolean
-  clearedThroughSequence?: number
-}
-type MessageDto = {
-  id: string
-  sequence: number
-  isMine: boolean
-  body: string
-  createdAtUtc: string
-  clientMessageId: string
-}
-type MessagePageDto = {
-  messages: MessageDto[]
-  hasMore: boolean
-  nextBeforeSequence: number | null
-  clearedThroughSequence?: number
-}
+// The API returns at most this many items in one answer.
+const messagePageSize = '100'
+const contactPageSize = '20'
+/** After a long absence the remaining messages are read by the next check. */
+const maximumCatchUpPages = 10
 
-export class ChatApiError extends Error {
-  readonly status: number
-
-  constructor(message: string, status: number) {
-    super(message)
-    this.name = 'ChatApiError'
-    this.status = status
-  }
+function contactOf(dto: ConversationDto): ContactDto {
+  const { contactId, username, displayName, role, setupPending, contactActive } = dto
+  return { id: contactId, username, displayName, role, setupPending, contactActive }
 }
 
 function initials(name: string) {
@@ -75,13 +40,17 @@ function initials(name: string) {
   )
 }
 
+/**
+ * Chat through the API. The messages that were already read stay in memory, so each check asks
+ * only for newer ones.
+ */
 export function createRealPrivateChatService({
   session,
   onSessionExpired,
   fetcher = fetch,
 }: ChatServiceOptions): PrivateChatService {
   if (session.mode !== 'real') throw new Error('REAL chat requires an authenticated REAL session.')
-  const realSession: RealSession = session
+  const request = createChatRequest(session, fetcher, onSessionExpired)
   const people = new Map<string, ChatContact>()
   const conversationIds = new Map<string, string>()
   const messageCache = new Map<string, ChatMessage[]>()
@@ -91,7 +60,6 @@ export function createRealPrivateChatService({
   const pendingMessageIds = new Map<string, { body: string; id: string }>()
   const olderMessagesAvailable = new Map<string, boolean>()
   let conversations: ConversationDto[] = []
-  let expiredNotified = false
   // Raised for every list request, so a slow old answer cannot replace a newer list.
   let listVersion = 0
 
@@ -107,53 +75,6 @@ export function createRealPrivateChatService({
     }
     people.set(contact.id, contact)
     return contact
-  }
-
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    let response: Response
-    try {
-      response = await fetcher(`/api/chat${path}`, {
-        ...init,
-        headers: {
-          Authorization: `Bearer ${realSession.accessToken}`,
-          ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-          ...init.headers,
-        },
-      })
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') throw error
-      throw new ChatApiError('The chat backend is unavailable. Your message was not confirmed.', 0)
-    }
-    if (response.status === 401) {
-      if (!expiredNotified) {
-        expiredNotified = true
-        onSessionExpired?.()
-      }
-      throw new ChatApiError('Your session expired. Sign in again.', 401)
-    }
-    if (response.status === 403)
-      throw new ChatApiError('Your account is not authorized to use this chat service.', 403)
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as {
-        message?: string
-        title?: string
-        detail?: string
-      }
-      if (response.status === 404) {
-        const method = init.method ?? 'GET'
-        const endpoint = path.split('?')[0]
-        const message = endpoint.startsWith('/conversations/')
-          ? 'This conversation is unavailable or you no longer have access to it.'
-          : `The connected API returned 404 for ${method} /api/chat${endpoint}. Check that the running API includes shared chat.`
-        throw new ChatApiError(body.message ?? message, 404)
-      }
-      throw new ChatApiError(
-        body.message ?? body.detail ?? body.title ?? `Chat request failed (${response.status}).`,
-        response.status,
-      )
-    }
-    if (response.status === 204) return undefined as T
-    return (await response.json()) as T
   }
 
   function applyClearCursor(contactId: string, through: number) {
@@ -172,14 +93,7 @@ export function createRealPrivateChatService({
   }
 
   function conversationFromDto(dto: ConversationDto): ChatConversation {
-    const person = contactFromDto({
-      id: dto.contactId,
-      username: dto.username,
-      displayName: dto.displayName,
-      role: dto.role,
-      setupPending: dto.setupPending,
-      contactActive: dto.contactActive,
-    })
+    const person = contactFromDto(contactOf(dto))
     conversationIds.set(person.id, dto.id)
     applyClearCursor(person.id, dto.clearedThroughSequence ?? 0)
     const clearedAll = dto.lastMessageSequence <= (clearedSequences.get(person.id) ?? 0)
@@ -201,14 +115,7 @@ export function createRealPrivateChatService({
     if (version !== listVersion) return
     conversations = result
     conversations.forEach((dto) => {
-      contactFromDto({
-        id: dto.contactId,
-        username: dto.username,
-        displayName: dto.displayName,
-        role: dto.role,
-        setupPending: dto.setupPending,
-        contactActive: dto.contactActive,
-      })
+      contactFromDto(contactOf(dto))
       conversationIds.set(dto.contactId, dto.id)
       applyClearCursor(dto.contactId, dto.clearedThroughSequence ?? 0)
     })
@@ -220,7 +127,7 @@ export function createRealPrivateChatService({
   ): Promise<MessagePageDto> {
     const conversationId = conversationIds.get(contactId)
     if (!conversationId) return { messages: [], hasMore: false, nextBeforeSequence: null }
-    const query = new URLSearchParams({ pageSize: '100' })
+    const query = new URLSearchParams({ pageSize: messagePageSize })
     if (options.afterSequence !== undefined)
       query.set('afterSequence', String(options.afterSequence))
     if (options.beforeSequence !== undefined)
@@ -265,6 +172,16 @@ export function createRealPrivateChatService({
     return page
   }
 
+  /** Reads all messages after the last known one. Returns false when there are still more. */
+  async function readNewMessages(contactId: string, signal?: AbortSignal): Promise<boolean> {
+    for (let count = 0; count <= maximumCatchUpPages; count++) {
+      const afterSequence = lastSequences.get(contactId) ?? 0
+      const page = await readMessages(contactId, { afterSequence, signal })
+      if (!page.hasMore) return true
+    }
+    return false
+  }
+
   const markConversationRead = (conversationId: string, contactId: string, signal?: AbortSignal) =>
     request<void>(`/conversations/${encodeURIComponent(conversationId)}/read`, {
       method: 'POST',
@@ -285,7 +202,11 @@ export function createRealPrivateChatService({
     signal?: AbortSignal,
   ) {
     const query = username.trim().replace(/^@+/, '').trim()
-    const parameters = new URLSearchParams({ username: query, page: String(page), pageSize: '20' })
+    const parameters = new URLSearchParams({
+      username: query,
+      page: String(page),
+      pageSize: contactPageSize,
+    })
     if (role) parameters.set('role', role)
     const results = await request<ContactPageDto>(`/contacts?${parameters}`, { signal })
     return { ...results, items: results.items.map(contactFromDto) }
@@ -353,13 +274,7 @@ export function createRealPrivateChatService({
         method: 'POST',
         body: JSON.stringify({ clientMessageId: pending.id, body: text }),
       })
-      let page = await readMessages(contactId, { afterSequence: lastSequences.get(contactId) ?? 0 })
-      let pages = 0
-      while (page.hasMore && pages < 10) {
-        page = await readMessages(contactId, { afterSequence: lastSequences.get(contactId) ?? 0 })
-        pages++
-      }
-      if (page.hasMore)
+      if (!(await readNewMessages(contactId)))
         throw new ChatApiError(
           'Message was saved, but the conversation is still catching up. Retry the send safely.',
           0,
@@ -377,19 +292,7 @@ export function createRealPrivateChatService({
         (conversation.lastMessageSequence > (lastSequences.get(contactId) ?? 0) ||
           conversation.unreadCount > 0)
       ) {
-        let page = await readMessages(contactId, {
-          afterSequence: lastSequences.get(contactId) ?? 0,
-          signal,
-        })
-        let pages = 0
-        while (page.hasMore && pages < 10) {
-          page = await readMessages(contactId, {
-            afterSequence: lastSequences.get(contactId) ?? 0,
-            signal,
-          })
-          pages++
-        }
-        if (page.hasMore) return snapshot()
+        if (!(await readNewMessages(contactId, signal))) return snapshot()
         if (conversation.unreadCount > 0) {
           await markConversationRead(conversation.id, contactId, signal)
           await refreshList(signal)

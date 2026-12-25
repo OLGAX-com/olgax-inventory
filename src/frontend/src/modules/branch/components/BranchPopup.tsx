@@ -1,12 +1,18 @@
+import { keepFocusInside } from '../../../utils/focus'
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
-
+import type { ReactNode, SyntheticEvent } from 'react'
 import '../styles/branch-popups.css'
-
 import { POPUP_EVENT } from './branchPopupEvents'
 import type { BranchPopup } from './branchPopupTypes'
 
-export type { BranchPopup } from './branchPopupTypes'
+type PopupText = {
+  badge: string
+  title: string
+  description: string
+  back: string
+  footnote: string
+  summary: ReactNode
+}
 
 function Summary({
   title,
@@ -30,7 +36,8 @@ function Summary({
     </div>
   )
 }
-function Detail({ label, value }: { label: string; value: string }) {
+
+function SummaryLine({ label, value }: { label: string; value: string }) {
   return (
     <div className="bm-popup-detail">
       <span>{label}</span>
@@ -39,183 +46,146 @@ function Detail({ label, value }: { label: string; value: string }) {
   )
 }
 
+function requestText({ id, items }: Extract<BranchPopup, { kind: 'request' }>): PopupText {
+  const units = items.reduce((sum, item) => sum + item.quantity, 0)
+  return {
+    badge: 'REQUEST SAVED',
+    title: 'Request saved successfully!',
+    description: 'Your stock request has been added to the local demo history.',
+    back: 'Back to Requests',
+    footnote: `Track ${id} under Sent requests · No warehouse request was transmitted.`,
+    summary: (
+      <Summary
+        title="REQUEST SUMMARY"
+        badge="Pending review"
+        footer={`To: Warehouse   •   ${items.length} items   •   ${units} units total`}
+      >
+        {items.map((item) => (
+          <SummaryLine key={item.sku} label={item.name} value={`${item.quantity} units`} />
+        ))}
+      </Summary>
+    ),
+  }
+}
+
+const offerText = (recipient: string): PopupText => ({
+  badge: 'OFFER MESSAGE PREPARED',
+  title: 'Staff message prepared!',
+  description: 'Your priority-sale instructions were added to the local staff message history.',
+  back: 'Back to Exceptions',
+  footnote: 'Demo only — no message was delivered; an offer still requires approval.',
+  summary: (
+    <Summary
+      title="MESSAGE SUMMARY"
+      badge="Saved locally"
+      footer="Priority sale • Unexpired batch only"
+    >
+      <SummaryLine label="Fresh milk • M-2710" value="24 units • Near expiry" />
+      <SummaryLine label="Recipients" value={recipient} />
+    </Summary>
+  ),
+})
+
+const removalText = (recipient: string): PopupText => ({
+  badge: 'REMOVAL NOTICE PREPARED',
+  title: 'Staff message prepared!',
+  description:
+    'Your stop-sale and removal instructions were added to the local staff message history.',
+  back: 'Back to Exceptions',
+  footnote: 'Demo only — no message was delivered; staff must still request removal.',
+  summary: (
+    <Summary
+      title="MESSAGE SUMMARY"
+      badge="Saved locally"
+      footer="Stop sale • Isolate items • Request removal"
+    >
+      <SummaryLine label="Fresh cream • C-1910" value="8 units • Expired" />
+      <SummaryLine label="Recipients" value={recipient} />
+    </Summary>
+  ),
+})
+
+const profileText = (name: string): PopupText => ({
+  badge: 'PROFILE SAVED',
+  title: 'Profile changes saved!',
+  description: 'Your updates were saved in this browser for the demo.',
+  back: 'Back to Profile',
+  footnote: 'Demo only — profile changes were not submitted to the server.',
+  summary: (
+    <Summary title="UPDATED PROFILE">
+      <SummaryLine label="Display name" value={name} />
+    </Summary>
+  ),
+})
+
+const reportText = (filename: string): PopupText => ({
+  badge: 'REPORT DOWNLOADED',
+  title: 'Your report is ready!',
+  description: 'A sample report was generated and downloaded to your device.',
+  back: 'Back to Reports',
+  footnote: 'The downloaded report contains illustrative data only.',
+  summary: (
+    <Summary title="REPORT SUMMARY">
+      <SummaryLine label="File" value={filename} />
+      <SummaryLine label="Branch" value="Moratuwa Branch" />
+    </Summary>
+  ),
+})
+
+function popupText(popup: BranchPopup): PopupText {
+  switch (popup.kind) {
+    case 'request':
+      return requestText(popup)
+    case 'staff-offer':
+      return offerText(popup.recipient)
+    case 'staff-removal':
+      return removalText(popup.recipient)
+    case 'profile':
+      return profileText(popup.name)
+    case 'report':
+      return reportText(popup.filename)
+  }
+}
+
+function showTextInstead(event: SyntheticEvent<HTMLImageElement>) {
+  event.currentTarget.style.display = 'none'
+  event.currentTarget.nextElementSibling?.removeAttribute('hidden')
+}
+
+/** Shows the confirmation popups of the Demo pages. A page opens one with showBranchPopup(). */
 export function BranchPopupHost() {
   const [popup, setPopup] = useState<BranchPopup | null>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    const receive = (event: Event) => {
+    const open = (event: Event) => {
       previousFocus.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null
       setPopup((event as CustomEvent<BranchPopup>).detail)
     }
-    window.addEventListener(POPUP_EVENT, receive)
-    return () => window.removeEventListener(POPUP_EVENT, receive)
+    window.addEventListener(POPUP_EVENT, open)
+    return () => window.removeEventListener(POPUP_EVENT, open)
   }, [])
 
   useEffect(() => {
     if (!popup) return
-    closeRef.current?.focus()
-    const escape = (event: KeyboardEvent) => {
+    closeButton.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setPopup(null)
-      if (event.key === 'Tab') {
-        const panel = document.querySelector<HTMLElement>('.bm-popup-card')
-        if (!panel) return
-        const buttons = [...panel.querySelectorAll<HTMLButtonElement>('button:not([disabled])')]
-        if (!buttons.length) return
-        if (event.shiftKey && document.activeElement === buttons[0]) {
-          event.preventDefault()
-          buttons[buttons.length - 1].focus()
-        } else if (!event.shiftKey && document.activeElement === buttons[buttons.length - 1]) {
-          event.preventDefault()
-          buttons[0].focus()
-        }
-      }
+      keepFocusInside(event, card.current)
     }
-    document.addEventListener('keydown', escape)
+    document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.removeEventListener('keydown', escape)
+      document.removeEventListener('keydown', onKeyDown)
       previousFocus.current?.focus()
     }
   }, [popup])
 
   if (!popup) return null
   const close = () => setPopup(null)
-  const isWarning = popup.kind === 'warning'
-  let badge = 'CONFIRMATION',
-    title = '',
-    description = '',
-    button = 'Back',
-    footnote = 'Demo interface · No backend action was performed.'
-  let content: ReactNode
-
-  switch (popup.kind) {
-    case 'request': {
-      const sum = popup.items.reduce((n, item) => n + item.quantity, 0)
-      badge = 'REQUEST SAVED'
-      title = 'Request saved successfully!'
-      description = 'Your stock request has been added to the local demo history.'
-      button = 'Back to Requests'
-      footnote = `Track ${popup.id} under Sent requests · No warehouse request was transmitted.`
-      content = (
-        <Summary
-          title="REQUEST SUMMARY"
-          badge="Pending review"
-          footer={`To: Warehouse   •   ${popup.items.length} items   •   ${sum} units total`}
-        >
-          {popup.items.map((item, i) => (
-            <Detail key={`${item.sku}-${i}`} label={item.name} value={`${item.quantity} units`} />
-          ))}
-        </Summary>
-      )
-      break
-    }
-    case 'staff-offer':
-    case 'staff-removal': {
-      const offer = popup.kind === 'staff-offer'
-      badge = offer ? 'OFFER MESSAGE PREPARED' : 'REMOVAL NOTICE PREPARED'
-      title = 'Staff message prepared!'
-      description = offer
-        ? 'Your priority-sale instructions were added to the local staff message history.'
-        : 'Your stop-sale and removal instructions were added to the local staff message history.'
-      button = 'Back to Exceptions'
-      footnote = offer
-        ? 'Demo only — no message was delivered; an offer still requires approval.'
-        : 'Demo only — no message was delivered; staff must still request removal.'
-      content = (
-        <Summary
-          title="MESSAGE SUMMARY"
-          badge="Saved locally"
-          footer={
-            offer
-              ? 'Priority sale • Unexpired batch only'
-              : 'Stop sale • Isolate items • Request removal'
-          }
-        >
-          <Detail
-            label={offer ? 'Fresh milk • M-2710' : 'Fresh cream • C-1910'}
-            value={offer ? '24 units • Near expiry' : '8 units • Expired'}
-          />
-          <Detail label="Recipients" value={popup.recipient} />
-        </Summary>
-      )
-      break
-    }
-    case 'password': {
-      badge = 'PASSWORD FORMAT VALID'
-      title = 'Password update preview!'
-      description =
-        'Your new password meets the requirements. No real account password has been changed.'
-      button = 'Back to Settings'
-      footnote = 'Demo only — your current login password remains unchanged.'
-      content = (
-        <Summary title="ACCOUNT SECURITY">
-          <div className="bm-popup-security">
-            <span aria-hidden="true" className="bm-popup-lock">
-              <img
-                src="/figma/branch/popups/account-lock.svg"
-                alt=""
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none'
-                  e.currentTarget.nextElementSibling?.removeAttribute('hidden')
-                }}
-              />
-              <span hidden>🔒</span>
-            </span>
-            <p>
-              Keep passwords private. Real password updates require secure backend verification and
-              storage.
-            </p>
-          </div>
-        </Summary>
-      )
-      break
-    }
-    case 'profile': {
-      badge = 'PROFILE SAVED'
-      title = 'Profile changes saved!'
-      description = 'Your updates were saved in this browser for the demo.'
-      button = 'Back to Profile'
-      footnote = 'Demo only — profile changes were not submitted to the server.'
-      content = (
-        <Summary title="UPDATED PROFILE">
-          <Detail label="Display name" value={popup.name} />
-        </Summary>
-      )
-      break
-    }
-    case 'report': {
-      badge = 'REPORT DOWNLOADED'
-      title = 'Your report is ready!'
-      description = 'A sample report was generated and downloaded to your device.'
-      button = 'Back to Reports'
-      footnote = 'The downloaded report contains illustrative data only.'
-      content = (
-        <Summary title="REPORT SUMMARY">
-          <Detail label="File" value={popup.filename} />
-          <Detail label="Branch" value="Moratuwa Branch" />
-        </Summary>
-      )
-      break
-    }
-    case 'warning': {
-      badge = 'ACTION NEEDED'
-      title = popup.title
-      description = popup.description
-      button = 'Back'
-      footnote = 'Review the fields and try again.'
-      content = (
-        <Summary title="CHECK DETAILS">
-          <div className="bm-popup-warning-text">
-            The information entered could not be validated.
-          </div>
-        </Summary>
-      )
-      break
-    }
-  }
-
+  const text = popupText(popup)
   return (
     <div
       className="bm-popup-backdrop"
@@ -225,13 +195,14 @@ export function BranchPopupHost() {
       }}
     >
       <section
-        className={`bm-popup-card ${isWarning ? 'bm-popup-card--warning' : ''}`}
+        ref={card}
+        className="bm-popup-card"
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={text.title}
       >
         <button
-          ref={closeRef}
+          ref={closeButton}
           className="bm-popup-close"
           type="button"
           onClick={close}
@@ -240,32 +211,19 @@ export function BranchPopupHost() {
           ×
         </button>
         <div className="bm-popup-halo" aria-hidden="true">
-          {isWarning ? (
-            <span className="bm-popup-warning-mark">!</span>
-          ) : (
-            <img
-              src="/figma/branch/popups/success-check.svg"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none'
-                e.currentTarget.nextElementSibling?.removeAttribute('hidden')
-              }}
-              alt=""
-            />
-          )}
-          {!isWarning && (
-            <span hidden className="bm-popup-check-fallback">
-              ✓
-            </span>
-          )}
+          <img src="/figma/branch/popups/success-check.svg" onError={showTextInstead} alt="" />
+          <span hidden className="bm-popup-check-fallback">
+            ✓
+          </span>
         </div>
-        <span className="bm-popup-badge">{badge}</span>
-        <h2>{title}</h2>
-        <p className="bm-popup-description">{description}</p>
-        {content}
+        <span className="bm-popup-badge">{text.badge}</span>
+        <h2>{text.title}</h2>
+        <p className="bm-popup-description">{text.description}</p>
+        {text.summary}
         <button className="bm-popup-action" type="button" onClick={close}>
-          ← &nbsp; {button}
+          ← &nbsp; {text.back}
         </button>
-        <p className="bm-popup-footnote">{footnote}</p>
+        <p className="bm-popup-footnote">{text.footnote}</p>
       </section>
     </div>
   )

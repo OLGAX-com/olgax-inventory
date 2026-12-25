@@ -1,22 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
+import { AdminIcon } from '../components/AdminIcon'
+import {
+  LoadingMessage,
+  LoadProblem,
+  PageEyebrow,
+  PageFeedback,
+} from '../components/AdminPageParts'
+import { ProductCatalogDetails, ProductCatalogList } from '../components/ProductCatalogPanels'
+import { ProductFilters } from '../components/ProductFilters'
+import { ProductForm } from '../components/ProductForm'
+import { useAdminData } from '../hooks/useAdminData'
 import type {
   AdminProductService,
   CatalogProduct,
-  CatalogSnapshot,
   ProductFilters as Filters,
 } from '../types/productTypes'
-import { catalogPage, emptyProductFilters, filterProducts } from '../utils/products'
-import { AdminIcon } from '../components/AdminIcon'
-import { ProductCatalogDetails, ProductCatalogList } from '../components/ProductCatalogPanels'
-import { ProductForm } from '../components/ProductForm'
-import { ProductFilters } from '../components/ProductFilters'
+import {
+  catalogPage,
+  emptyProductFilters,
+  filterProducts,
+  productPageSize,
+} from '../utils/products'
 import '../styles/products.css'
 
-type State =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; data: CatalogSnapshot }
+/** The product list with search, filters, details and the product form. */
 export function AdminProductCatalog({
   service,
   theme,
@@ -26,69 +34,50 @@ export function AdminProductCatalog({
   theme: DashboardTheme
   onReferences: () => void
 }) {
-  const [state, setState] = useState<State>({ status: 'loading' }),
-    [attempt, setAttempt] = useState(0)
-  const [search, setSearch] = useState(''),
-    [filters, setFilters] = useState<Filters>({ ...emptyProductFilters })
-  const [selectedId, setSelectedId] = useState<string | null>('coffee'),
-    [requestedPage, setPage] = useState(1)
-  const [filterOpen, setFilterOpen] = useState(false),
-    [form, setForm] = useState<'add' | 'edit' | 'variants' | null>(null)
+  const { state, data, reload, retry } = useAdminData(
+    service.getCatalog,
+    'Product Catalog is unavailable. No product changes were saved.',
+  )
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState<Filters>({ ...emptyProductFilters })
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [requestedPage, setPage] = useState(1)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [form, setForm] = useState<'add' | 'edit' | 'variants' | null>(null)
   const [message, setMessage] = useState('')
-  useEffect(() => {
-    let active = true
-    service
-      .getCatalog()
-      .then((data) => {
-        if (active) setState({ status: 'ready', data })
-      })
-      .catch((error) => {
-        if (active)
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'Product Catalog is unavailable. No product changes were saved.',
-          })
-      })
-    return () => {
-      active = false
-    }
-  }, [service, attempt])
-  const data = state.status === 'ready' ? state.data : null
+  const demo = service.mode !== 'real'
+
   const filtered = data ? filterProducts(data.products, search, filters) : []
   const { rows, selected, page, pages } = catalogPage(filtered, requestedPage, selectedId)
-  const appliedCount = Object.values(filters).filter(Boolean).length
-  const saved = async (product: CatalogProduct) => {
-    const snapshot = await service.getCatalog()
-    setState({ status: 'ready', data: snapshot })
-    setFilters({ ...emptyProductFilters })
-    setSearch('')
+  const narrow = (nextSearch: string, nextFilters: Filters) => {
+    setSearch(nextSearch)
+    setFilters(nextFilters)
+    setPage(1)
+  }
+
+  const showSaved = async (product: CatalogProduct) => {
+    const catalog = await reload()
+    const position = catalog?.products.findIndex((item) => item.id === product.id) ?? 0
+    narrow('', { ...emptyProductFilters })
     setSelectedId(product.id)
-    setPage(Math.floor(snapshot.products.findIndex((item) => item.id === product.id) / 5) + 1)
+    setPage(Math.floor(Math.max(0, position) / productPageSize) + 1)
     setMessage(
-      service.mode === 'demo'
+      demo
         ? 'Demo product saved in memory. No live catalog, stock or backend data was changed.'
         : 'Product and variants were saved to the live catalog.',
     )
   }
+  const modeNote = demo
+    ? 'DEMO · Fictional data · Changes stay in memory'
+    : 'REAL MODE · Live catalog records'
+
   return (
     <main
       className="av-admin-content av-product-content"
       id="admin-dashboard-content"
       tabIndex={-1}
     >
-      <div className="av-access-eyebrow-row">
-        <p className="av-admin-eyebrow">ADMINISTRATION / A07</p>
-        <span className="av-access-demo-label">
-          {state.status === 'ready'
-            ? service.mode === 'real'
-              ? 'REAL MODE · Live catalog records'
-              : 'DEMO · Fictional data · Changes stay in memory'
-            : 'PRODUCT CATALOG'}
-        </span>
-      </div>
+      <PageEyebrow section="ADMINISTRATION / A07" note={data ? modeNote : 'PRODUCT CATALOG'} />
       <div className="av-access-title-row">
         <div>
           <h1>Product Catalog</h1>
@@ -118,7 +107,7 @@ export function AdminProductCatalog({
         <AdminIcon name="roleAdmin" theme={theme} />
         <p>
           Browse and manage product information.
-          {service.mode !== 'real' && (
+          {demo && (
             <span className="av-dashboard-sr-only">
               {' '}
               Fictional demo catalog. Nothing changes real inventory.
@@ -126,78 +115,25 @@ export function AdminProductCatalog({
           )}
         </p>
       </div>
-      {state.status === 'loading' && (
-        <p className="av-admin-load-state" role="status">
-          Loading Product Catalog…
-        </p>
-      )}
+      {state.status === 'loading' && <LoadingMessage>Loading Product Catalog…</LoadingMessage>}
       {state.status === 'error' && (
-        <div className="av-admin-load-state" role="alert">
-          <h2>Product Catalog unavailable</h2>
-          <p>{state.message}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setAttempt((value) => value + 1)
-            }}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadProblem title="Product Catalog unavailable" message={state.message} onRetry={retry} />
       )}
       {data && (
         <>
-          <section className="av-product-search-panel" aria-labelledby="admin-product-search-title">
-            <h2 id="admin-product-search-title">Search product catalog</h2>
-            <div className="av-product-search-controls">
-              <label className="av-product-search">
-                <AdminIcon name="directorySearch" theme={theme} />
-                <span className="av-dashboard-sr-only">
-                  Search by product, variant, barcode or SKU
-                </span>
-                <input
-                  type="search"
-                  placeholder="Search by product, variant, barcode or SKU"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value)
-                    setPage(1)
-                  }}
-                />
-              </label>
-              <p>
-                {appliedCount
-                  ? `${appliedCount} ${appliedCount === 1 ? 'filter' : 'filters'} applied`
-                  : 'Filter by category, status or variants'}
-              </p>
-              <button
-                type="button"
-                className="av-product-filter"
-                onClick={() => setFilterOpen(true)}
-              >
-                Filter
-                <AdminIcon name="catalogFilterArrow" theme={theme} />
-              </button>
-            </div>
-            {(search || appliedCount > 0) && (
-              <button
-                type="button"
-                className="av-product-clear"
-                onClick={() => {
-                  setSearch('')
-                  setFilters({ ...emptyProductFilters })
-                  setPage(1)
-                }}
-              >
-                Clear search and filters
-              </button>
-            )}
-          </section>
+          <ProductSearch
+            search={search}
+            filters={filters}
+            theme={theme}
+            onSearch={(value) => narrow(value, filters)}
+            onOpenFilters={() => setFilterOpen(true)}
+            onClear={() => narrow('', { ...emptyProductFilters })}
+          />
           <div className="av-product-columns">
             <ProductCatalogList
               products={rows}
               selected={selected}
+              demo={demo}
               theme={theme}
               onSelect={setSelectedId}
               page={page}
@@ -216,10 +152,7 @@ export function AdminProductCatalog({
             <ProductFilters
               data={data}
               applied={filters}
-              onApply={(next) => {
-                setFilters(next)
-                setPage(1)
-              }}
+              onApply={(next) => narrow(search, next)}
               onClose={() => setFilterOpen(false)}
             />
           )}
@@ -231,25 +164,65 @@ export function AdminProductCatalog({
               variantsOnly={form === 'variants'}
               service={service}
               onClose={() => setForm(null)}
-              onSaved={saved}
+              onSaved={showSaved}
             />
           )}
         </>
       )}
-      <div className="av-access-feedback" role="status" aria-live="polite">
-        {message && (
-          <>
-            <span>{message}</span>
-            <button
-              type="button"
-              aria-label="Dismiss catalog feedback"
-              onClick={() => setMessage('')}
-            >
-              ×
-            </button>
-          </>
-        )}
-      </div>
+      <PageFeedback
+        message={message}
+        closeLabel="Dismiss catalog feedback"
+        onClose={() => setMessage('')}
+      />
     </main>
+  )
+}
+
+function ProductSearch({
+  search,
+  filters,
+  theme,
+  onSearch,
+  onOpenFilters,
+  onClear,
+}: {
+  search: string
+  filters: Filters
+  theme: DashboardTheme
+  onSearch: (value: string) => void
+  onOpenFilters: () => void
+  onClear: () => void
+}) {
+  const filterCount = Object.values(filters).filter(Boolean).length
+  return (
+    <section className="av-product-search-panel" aria-labelledby="admin-product-search-title">
+      <h2 id="admin-product-search-title">Search product catalog</h2>
+      <div className="av-product-search-controls">
+        <label className="av-product-search">
+          <AdminIcon name="directorySearch" theme={theme} />
+          <span className="av-dashboard-sr-only">Search by product, variant, barcode or SKU</span>
+          <input
+            type="search"
+            placeholder="Search by product, variant, barcode or SKU"
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+          />
+        </label>
+        <p>
+          {filterCount
+            ? `${filterCount} ${filterCount === 1 ? 'filter' : 'filters'} applied`
+            : 'Filter by category, status or variants'}
+        </p>
+        <button type="button" className="av-product-filter" onClick={onOpenFilters}>
+          Filter
+          <AdminIcon name="catalogFilterArrow" theme={theme} />
+        </button>
+      </div>
+      {(search || filterCount > 0) && (
+        <button type="button" className="av-product-clear" onClick={onClear}>
+          Clear search and filters
+        </button>
+      )}
+    </section>
   )
 }

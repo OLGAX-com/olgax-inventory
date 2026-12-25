@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { RealSession } from '../../../services/auth'
-import { Panel } from '../pages/Shared'
+import { Panel } from '../components/ui/BranchUI'
 import { SessionExpired } from './branchApi'
 import { employmentFields, getManagerEmployment, type ManagerEmployment } from './managerEmployment'
 import { ReadOnlyDetailsGrid } from '../../shared'

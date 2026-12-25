@@ -7,7 +7,7 @@ import {
   parseScannedPayload,
   suggestSkuFromBarcode,
 } from '../src/modules/warehouse-staff/data/stockLookup.ts'
-import type { WarehouseProduct } from '../src/modules/warehouse-staff/data/warehouseStaffStore.ts'
+import type { WarehouseProduct } from '../src/modules/warehouse-staff/types/warehouseStaffTypes.ts'
 
 test('Staff scanning rejects unknown, partial and ambiguous identifiers without selecting the first row', () => {
   const first = { sku: 'A-1', barcode: '0001', name: 'First' } as WarehouseProduct

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AuthServiceError } from '../../../services/auth'
 import { OtpInput } from '../../../shared/auth/PasswordFields'
+import { isEmailAddress, isVerificationCode, maxEmailLength } from '../../../shared/auth/emailRules'
 import type { EmailVerificationAdapter, EmailVerificationStatus } from './types'
 
 type Action = 'sending' | 'verifying'
@@ -23,12 +24,8 @@ function failure(reason: unknown) {
     : 'Email verification is unavailable. Please try again.'
 }
 
-function validEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) && value.trim().length <= 254
-}
-
 function canUseEmail(status: EmailVerificationStatus, email: string) {
-  return (status.emailRegistered && !email.trim()) || validEmail(email)
+  return (status.emailRegistered && !email.trim()) || isEmailAddress(email)
 }
 
 function instructions(status: EmailVerificationStatus, action: Action | null) {
@@ -39,6 +36,21 @@ function instructions(status: EmailVerificationStatus, action: Action | null) {
   if (status.emailRegistered)
     return 'We’ll send the code only to your registered email. You can leave the confirmation field blank.'
   return 'No email is registered. Enter a work email you can access. We’ll register it only after you verify the code.'
+}
+
+function addressTitle({ emailConfirmed, emailRegistered }: EmailVerificationStatus) {
+  if (!emailRegistered) return 'Email to verify'
+  return emailConfirmed ? 'Verified work email' : 'Registered email'
+}
+
+function emailLabel({ emailRegistered, codePending }: EmailVerificationStatus) {
+  if (emailRegistered) return 'Confirm registered email (optional)'
+  return codePending ? 'Re-enter email address to continue' : 'Work email address'
+}
+
+function sendLabel({ resendCooldownSeconds, codePending }: EmailVerificationStatus) {
+  if (resendCooldownSeconds > 0) return `Resend Code in ${resendCooldownSeconds}s`
+  return codePending ? 'Resend Code' : 'Send Verification Code'
 }
 
 export function EmailVerificationContent({
@@ -76,13 +88,7 @@ export function EmailVerificationContent({
       {!status && !error && <p role="status">Loading email verification status…</p>}
       {status && (
         <div className="sp-email-address">
-          <span>
-            {verified
-              ? 'Verified work email'
-              : status.emailRegistered
-                ? 'Registered email'
-                : 'Email to verify'}
-          </span>
+          <span>{addressTitle(status)}</span>
           <strong>
             {verified
               ? (status.verifiedEmail ?? status.maskedEmail)
@@ -97,18 +103,12 @@ export function EmailVerificationContent({
         <>
           {(needsEmail || !status.codePending) && (
             <label className="sp-email-entry">
-              <span>
-                {!needsEmail
-                  ? 'Confirm registered email (optional)'
-                  : status.codePending
-                    ? 'Re-enter email address to continue'
-                    : 'Work email address'}
-              </span>
+              <span>{emailLabel(status)}</span>
               <input
                 type="email"
                 autoComplete={needsEmail ? 'email' : 'off'}
                 inputMode="email"
-                maxLength={254}
+                maxLength={maxEmailLength}
                 required={needsEmail}
                 value={email}
                 onChange={(event) => onEmail(event.target.value)}
@@ -137,7 +137,7 @@ export function EmailVerificationContent({
                 <button
                   type="submit"
                   className="sp-button-primary"
-                  disabled={busy || !/^[0-9]{6}$/.test(code) || !emailValid}
+                  disabled={busy || !isVerificationCode(code) || !emailValid}
                 >
                   {action === 'verifying' ? 'Verifying…' : 'Verify Email'}
                 </button>
@@ -149,13 +149,7 @@ export function EmailVerificationContent({
               disabled={busy || cooldown > 0 || !emailValid}
               onClick={onSend}
             >
-              {action === 'sending'
-                ? 'Sending…'
-                : cooldown > 0
-                  ? `Resend Code in ${cooldown}s`
-                  : status.codePending
-                    ? 'Resend Code'
-                    : 'Send Verification Code'}
+              {action === 'sending' ? 'Sending…' : sendLabel(status)}
             </button>
           </form>
         </>
@@ -174,6 +168,7 @@ export function EmailVerificationContent({
   )
 }
 
+/** Loads the verification state of the signed-in user and sends or checks the email code. */
 export function EmailVerificationPanel({ adapter }: { adapter: EmailVerificationAdapter }) {
   const [status, setStatus] = useState<EmailVerificationStatus | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -215,7 +210,7 @@ export function EmailVerificationPanel({ adapter }: { adapter: EmailVerification
     if (pending.current || !status || verified) return
     if (!canUseEmail(status, email)) return
     if (next === 'sending' && seconds > 0) return
-    if (next === 'verifying' && (!status.codePending || !/^[0-9]{6}$/.test(code))) return
+    if (next === 'verifying' && (!status.codePending || !isVerificationCode(code))) return
 
     const address = email.trim() || undefined
     pending.current = true

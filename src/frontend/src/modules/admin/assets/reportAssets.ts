@@ -9,4 +9,3 @@ export const adminReportAssets = {
   reportClock: { light: local('1adcc'), dark: local('e29b0') },
   reportBuilding: { light: local('a267d'), dark: local('7b471') },
 } as const
-export type AdminReportIconName = keyof typeof adminReportAssets

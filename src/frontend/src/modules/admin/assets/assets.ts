@@ -42,5 +42,3 @@ export const adminAssets = {
   permissions: asset('76301', 20),
   viewReports: asset('7cc1c', 20),
 } as const
-
-export type AdminIconName = keyof typeof adminAssets

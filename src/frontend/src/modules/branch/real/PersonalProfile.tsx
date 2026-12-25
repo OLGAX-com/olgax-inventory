@@ -2,9 +2,25 @@ import { useEffect, useState } from 'react'
 import { StaffProfileView } from '../../branch-staff/pages/Profile'
 import { ManagerEmploymentSection } from './ManagerEmploymentSection'
 import { ProfileView } from '../pages/ProfilePage'
-import type { Profile } from '../data/portalData'
+import type { Profile } from '../types/branchTypes'
 import type { RealSession } from '../../../services/auth'
-import type { Workspace } from './branchApi'
+import type { SaveBranchRecord, Workspace } from './branchApi'
+
+// The API leaves out the fields that were never saved.
+const emptyProfile = {
+  firstName: '',
+  middleName: '',
+  lastName: '',
+  nic: '',
+  gender: '',
+  hometown: '',
+  age: '',
+  phone: '',
+  address: '',
+  city: '',
+  province: '',
+  photo: '',
+}
 
 export function PersonalProfile({
   session,
@@ -14,12 +30,12 @@ export function PersonalProfile({
 }: {
   session: RealSession
   data: Workspace
-  save: (p: string, m: string, b: unknown) => Promise<boolean>
+  save: SaveBranchRecord
   onExpired: () => void
 }) {
-  const [profile, setProfile] = useState<Profile>(),
-    [error, setError] = useState(''),
-    [attempt, setAttempt] = useState(0)
+  const [profile, setProfile] = useState<Profile>()
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const pending = new AbortController()
     void (async () => {
@@ -35,28 +51,14 @@ export function PersonalProfile({
         if (!res.ok) throw new Error('Could not load personal details.')
         const body = await res.json()
         setProfile({
-          ...{
-            firstName: '',
-            middleName: '',
-            lastName: '',
-            nic: '',
-            gender: '',
-            hometown: '',
-            age: '',
-            phone: '',
-            address: '',
-            city: '',
-            province: '',
-            photo: '',
-          },
+          ...emptyProfile,
           ...body.details,
           displayName: body.displayName,
           email: body.details?.email ?? '',
           dob: body.details?.dob ?? '',
         })
-      } catch (e) {
-        if (!pending.signal.aborted)
-          setError(e instanceof Error ? e.message : 'Profile unavailable.')
+      } catch {
+        if (!pending.signal.aborted) setError('Could not load personal details.')
       }
     })()
     return () => pending.abort()
@@ -68,7 +70,7 @@ export function PersonalProfile({
         <button
           onClick={() => {
             setError('')
-            setAttempt((n) => n + 1)
+            setAttempt((count) => count + 1)
           }}
         >
           Retry

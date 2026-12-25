@@ -35,7 +35,6 @@ export function AdminSidebar({
   onLogout: () => void
   activePage?: AdminPage
   onNavigate?: (page: AdminPage) => void
-  assetTheme?: DashboardTheme
   mobileOpen?: boolean
   onMobileClose?: () => void
 }) {
@@ -65,6 +64,37 @@ export function AdminSidebar({
   )
 }
 
+/** One message for each location with low stock, or only the total when the API has no locations. */
+function stockNotifications(
+  dashboard: AdminDashboardData | undefined,
+  onOpen?: () => void,
+): PortalNotification[] {
+  const alert = (id: string, title: string, items: number): PortalNotification => ({
+    id,
+    title,
+    detail: `${items} items require attention.`,
+    active: true,
+    icon: 'inventory',
+    onOpen,
+  })
+  const locations = dashboard?.lowStock.available ? (dashboard.lowStock.value ?? []) : []
+  const alerts = locations
+    .filter((location) => location.items > 0)
+    .map((location) =>
+      alert(`low-${location.id}`, `Low stock · ${location.location}`, location.items),
+    )
+  const total = (dashboard?.lowStockItems.available && dashboard.lowStockItems.value) || 0
+  return alerts.length || total <= 0 ? alerts : [alert('low-summary', 'Low stock', total)]
+}
+
+function dashboardNotice(dashboard: AdminDashboardData | undefined, failed: boolean) {
+  if (!dashboard)
+    return failed ? 'Inventory overview could not be loaded.' : 'Inventory overview is loading.'
+  if (!dashboard.lowStock.available && !dashboard.lowStockItems.available)
+    return 'Inventory alerts are not available from the dashboard service.'
+  return undefined
+}
+
 export function AdminHeader({
   user,
   isDemo = true,
@@ -82,7 +112,6 @@ export function AdminHeader({
   theme: DashboardTheme
   onThemeChange: (theme: DashboardTheme) => void
   onLogout: () => void
-  assetTheme?: DashboardTheme
   onNavigate?: (page: AdminPage) => void
   mobileOpen?: boolean
   onMenuClick?: () => void
@@ -94,32 +123,7 @@ export function AdminHeader({
     (page) => onNavigate?.(page),
     'Search admin pages',
   )
-  const items: PortalNotification[] = []
-  const locations = dashboard?.lowStock.available ? (dashboard.lowStock.value ?? []) : []
-  for (const location of locations.filter((entry) => entry.items > 0)) {
-    items.push({
-      id: 'low-' + location.id,
-      title: 'Low stock · ' + location.location,
-      detail: location.items + ' items require attention.',
-      active: true,
-      icon: 'inventory',
-      onOpen: onNavigate ? () => onNavigate('dashboard') : undefined,
-    })
-  }
-  if (
-    !items.length &&
-    dashboard?.lowStockItems.available &&
-    (dashboard.lowStockItems.value ?? 0) > 0
-  ) {
-    items.push({
-      id: 'low-summary',
-      title: 'Low stock',
-      detail: dashboard.lowStockItems.value + ' items require attention.',
-      active: true,
-      icon: 'inventory',
-      onOpen: onNavigate ? () => onNavigate('dashboard') : undefined,
-    })
-  }
+  const openDashboard = onNavigate ? () => onNavigate('dashboard') : undefined
   return (
     <SharedTopbar
       title="Admin Workspace"
@@ -134,20 +138,12 @@ export function AdminHeader({
       search={{ ...pageSearch, disabled: !onNavigate, className: 'av-admin-search' }}
       notifications={({ closeAccount }) => (
         <SharedNotifications
-          items={items}
+          items={stockNotifications(dashboard, openDashboard)}
           buttonClassName="av-admin-notifications"
           subtitle={isDemo ? 'Demo · Inventory overview' : 'Inventory overview and private chat'}
           onOpen={closeAccount}
           onChat={onNavigate ? () => onNavigate('chat') : undefined}
-          notice={
-            !dashboard
-              ? dashboardError
-                ? 'Inventory overview could not be loaded.'
-                : 'Inventory overview is loading.'
-              : !dashboard.lowStock.available && !dashboard.lowStockItems.available
-                ? 'Inventory alerts are not available from the dashboard service.'
-                : undefined
-          }
+          notice={dashboardNotice(dashboard, dashboardError)}
         />
       )}
       accountActions={

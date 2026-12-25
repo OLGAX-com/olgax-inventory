@@ -1,7 +1,7 @@
 import type { RealSession } from '../../../services/auth'
 import { ChangePassword } from '../../shared'
 import type { SharedPasswordAdapter } from '../../shared'
-import { branchManagerPasswordRules, branchManagerPasswordStrength } from './passwordPolicy'
+import { passwordRules, passwordStrength } from '../../../shared/auth/passwordPolicy'
 
 function branchPasswordAdapter({
   session,
@@ -18,8 +18,8 @@ function branchPasswordAdapter({
     supported: true,
     signsOut: true,
     // Both branch roles use the same ASP.NET Identity password policy.
-    rules: branchManagerPasswordRules,
-    strength: branchManagerPasswordStrength,
+    rules: passwordRules,
+    strength: passwordStrength,
     changePassword: async (currentPassword, newPassword) => {
       let response: Response
       try {

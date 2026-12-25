@@ -23,6 +23,14 @@ export function remainingDeliveryQuantity(ordered: number, notes: DeliveryNote[]
   return ordered - documented
 }
 
+/** Delivery notes can be added until the warehouse receives goods or every quantity is documented. */
+export const needsDeliveryNote = (order: PortalOrder) =>
+  order.response === 'Accepted' &&
+  !order.receipts.length &&
+  order.lines.some(
+    (line) => remainingDeliveryQuantity(line.quantity, order.deliveryNotes, line.sku) > 0,
+  )
+
 export function validateDeliveryQuantity(
   value: string | number,
   remaining: number,

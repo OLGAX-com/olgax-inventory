@@ -1,54 +1,50 @@
-import { adminAssets, type AdminIconName } from '../assets/assets'
-import { adminAccessAssets, type AdminAccessIconName } from '../assets/accessAssets'
-import { adminProductAssets, type AdminProductIconName } from '../assets/productAssets'
-import { adminReferenceAssets, type AdminReferenceIconName } from '../assets/referenceAssets'
-import { adminSettingsAssets, type AdminSettingsIconName } from '../assets/settingsAssets'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import { adminLocationAssets, type AdminLocationIconName } from '../assets/locationAssets'
-import { adminReportAssets, type AdminReportIconName } from '../assets/reportAssets'
-import { adminAuditAssets, type AdminAuditIconName } from '../assets/auditAssets'
+import { adminAccessAssets } from '../assets/accessAssets'
+import { adminAssets } from '../assets/assets'
+import { adminAuditAssets } from '../assets/auditAssets'
+import { adminLocationAssets } from '../assets/locationAssets'
+import { adminProductAssets } from '../assets/productAssets'
+import { adminReferenceAssets } from '../assets/referenceAssets'
+import { adminReportAssets } from '../assets/reportAssets'
+import { adminSettingsAssets } from '../assets/settingsAssets'
+
+/** Icons with one file for the light and one for the dark theme. */
+const themedAssets = {
+  ...adminAccessAssets,
+  ...adminProductAssets,
+  ...adminReferenceAssets,
+  ...adminLocationAssets,
+  ...adminSettingsAssets,
+  ...adminReportAssets,
+  ...adminAuditAssets,
+}
+type ThemedIcon = keyof typeof themedAssets
+type PlainIcon = keyof typeof adminAssets
+export type AdminIconId = ThemedIcon | PlainIcon
+
+function iconFile(name: AdminIconId, theme?: DashboardTheme) {
+  const plain = adminAssets[name as PlainIcon]
+  // Some navigation icons are in both lists. Without a theme the plain file is used.
+  if (plain && (!theme || !(name in themedAssets))) return plain
+  return themedAssets[name as ThemedIcon][theme ?? 'light']
+}
 
 export function AdminIcon({
   name,
   className = '',
   theme,
 }: {
-  name:
-    | AdminIconName
-    | AdminAccessIconName
-    | AdminProductIconName
-    | AdminReferenceIconName
-    | AdminSettingsIconName
-    | AdminLocationIconName
-    | AdminReportIconName
-    | AdminAuditIconName
+  name: AdminIconId
   className?: string
   theme?: DashboardTheme
 }) {
-  const asset =
-    name in adminAuditAssets
-      ? adminAuditAssets[name as AdminAuditIconName][theme ?? 'light']
-      : name in adminReportAssets
-        ? adminReportAssets[name as AdminReportIconName][theme ?? 'light']
-        : name in adminSettingsAssets
-          ? adminSettingsAssets[name as AdminSettingsIconName][theme ?? 'light']
-          : name in adminLocationAssets
-            ? adminLocationAssets[name as AdminLocationIconName][theme ?? 'light']
-            : name in adminReferenceAssets
-              ? adminReferenceAssets[name as AdminReferenceIconName][theme ?? 'light']
-              : name in adminProductAssets
-                ? adminProductAssets[name as AdminProductIconName][theme ?? 'light']
-                : theme && name in adminAccessAssets
-                  ? adminAccessAssets[name as AdminAccessIconName][theme]
-                  : name in adminAssets
-                    ? adminAssets[name as AdminIconName]
-                    : adminAccessAssets[name as AdminAccessIconName].light
+  const file = iconFile(name, theme)
   return (
     <img
       className={`av-admin-icon ${className}`}
-      src={asset.src}
-      width={asset.width}
-      height={asset.height}
+      src={file.src}
+      width={file.width}
+      height={file.height}
       alt=""
       aria-hidden="true"
     />

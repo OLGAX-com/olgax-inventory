@@ -1,15 +1,17 @@
 // Presentation contracts only. These are not JWT roles or a backend RBAC matrix.
-export type AdminPage =
-  | 'dashboard'
-  | 'users'
-  | 'roles'
-  | 'products'
-  | 'references'
-  | 'settings'
-  | 'branches'
-  | 'reports'
-  | 'chat'
-  | 'audit-logs'
+export const adminPages = [
+  'dashboard',
+  'users',
+  'roles',
+  'products',
+  'references',
+  'settings',
+  'branches',
+  'reports',
+  'chat',
+  'audit-logs',
+] as const
+export type AdminPage = (typeof adminPages)[number]
 export type AccountStatus = 'Active' | 'Pending' | 'Inactive'
 export const accessScopes = ['Organization-wide', 'Branch Level', 'Warehouse Level'] as const
 export type AccessScope = (typeof accessScopes)[number]
@@ -81,6 +83,7 @@ export type DirectoryFilters = {
   locationId: string
   status: string
 }
+
 export interface AdminAccessService {
   readonly mode: 'demo' | 'real'
   getSnapshot(): Promise<AccessSnapshot>

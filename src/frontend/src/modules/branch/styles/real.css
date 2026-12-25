@@ -151,10 +151,6 @@
 .bm-real-manager .bp-native-table td {
   overflow-wrap: anywhere;
 }
-.bm-real-manager .bm-np-panel {
-  max-height: min(75dvh, 540px);
-  overflow-y: auto;
-}
 @media (max-width: 760px) {
   .bm-real-manager .bp-title,
   .bm-real-manager .bp-panel-head,

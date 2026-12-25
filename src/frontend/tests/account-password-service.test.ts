@@ -129,3 +129,7 @@ test('shared password form validation enforces Identity rules, rejects reuse and
   })
   assert.equal(validatePasswordChange('OldAa1!', 'NewAa12!', 'NewAa12!'), null)
 })
+
+test('an underscore counts as a special character, as in the server rule', () => {
+  assert.equal(validatePasswordChange('OldAa1!', 'Passw0rd_', 'Passw0rd_'), null)
+})

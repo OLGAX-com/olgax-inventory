@@ -1,166 +1,122 @@
-import {
-  AuthServiceError,
-  type DemoSession,
-  type RealSession,
-  type Session,
-} from '../../../services/auth.ts'
-import { auditEventTypes } from '../types/auditTypes.ts'
+import type { DemoSession, RealSession, Session } from '../../../services/auth.ts'
+import { auditData } from '../data/mocks/auditData.ts'
+import { auditEventTypes, auditFieldLabels } from '../types/auditTypes.ts'
 import type {
   AdminAuditService,
   AuditEvent,
   DemoAuditService,
+  RealAuditPage,
   RealAuditService,
 } from '../types/auditTypes.ts'
-import { auditData } from '../data/mocks/auditData.ts'
+import { createAdminApi, requireAdmin } from './adminApi.ts'
+
+type Row = Record<string, unknown>
+const auditPath = '/api/admin/audit-events'
+const maximumPageSize = 50
+const outcomes = ['succeeded', 'rejected', 'denied']
+
+const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null
+const isTime = (value: unknown): value is string =>
+  typeof value === 'string' && Number.isFinite(Date.parse(value))
+const isWholeNumber = (value: unknown, minimum: number): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= minimum
+const textOrEmpty = (value: unknown) => (typeof value === 'string' ? value : '')
 
 function toEvent(value: unknown): AuditEvent {
-  if (!value || typeof value !== 'object') throw new Error('The audit record response was invalid.')
-  const row = value as Record<string, unknown>
-  const {
-    id,
-    title,
-    code,
-    category,
-    outcome,
-    actorDisplay,
-    actorRoles,
-    occurredAtUtc,
-    targetType,
-    targetId,
-  } = row
+  const texts = ['id', 'title', 'code', 'category', 'actorDisplay', 'actorRoles']
   if (
-    typeof id !== 'string' ||
-    typeof title !== 'string' ||
-    typeof code !== 'string' ||
-    typeof category !== 'string' ||
-    !auditEventTypes.some((type) => type === category) ||
-    (outcome !== 'succeeded' && outcome !== 'rejected' && outcome !== 'denied') ||
-    typeof actorDisplay !== 'string' ||
-    typeof actorRoles !== 'string' ||
-    typeof occurredAtUtc !== 'string' ||
-    !Number.isFinite(Date.parse(occurredAtUtc))
+    !isRow(value) ||
+    !texts.every((field) => typeof value[field] === 'string') ||
+    !(auditEventTypes as readonly unknown[]).includes(value.category) ||
+    !outcomes.includes(value.outcome as string) ||
+    !isTime(value.occurredAtUtc)
   )
     throw new Error('The audit record response was invalid.')
-
   return {
-    id,
-    title,
-    action: code,
-    type: category as AuditEvent['type'],
-    outcome,
-    actor: actorDisplay,
-    actorRole: actorRoles,
-    timestamp: occurredAtUtc,
-    entity: typeof targetType === 'string' ? targetType : '',
-    recordId: typeof targetId === 'string' ? targetId : '',
+    id: value.id as string,
+    title: value.title as string,
+    action: value.code as string,
+    type: value.category as AuditEvent['type'],
+    outcome: value.outcome as AuditEvent['outcome'],
+    actor: value.actorDisplay as string,
+    actorRole: value.actorRoles as string,
+    timestamp: value.occurredAtUtc,
+    entity: textOrEmpty(value.targetType),
+    recordId: textOrEmpty(value.targetId),
     comparison: null,
   }
 }
 
-export function createAdminAuditService(session: DemoSession): DemoAuditService
-export function createAdminAuditService(session: RealSession): RealAuditService
-export function createAdminAuditService(session: Session): AdminAuditService
-export function createAdminAuditService(session: Session): AdminAuditService {
-  const authorize = () => {
-    if (!session.user.roles.includes('Admin'))
-      throw new AuthServiceError(
-        'Admin access is required for Audit & Activity Logs.',
-        'authorization',
-      )
-  }
+function toPage(reply: unknown): RealAuditPage {
+  if (
+    !isRow(reply) ||
+    !Array.isArray(reply.items) ||
+    !isWholeNumber(reply.total, 0) ||
+    !isWholeNumber(reply.page, 1) ||
+    !isWholeNumber(reply.pageSize, 1) ||
+    reply.pageSize > maximumPageSize ||
+    reply.items.length > reply.pageSize ||
+    !isTime(reply.asOfUtc)
+  )
+    throw new Error('The audit list response was invalid.')
+  const { total, page, pageSize, asOfUtc } = reply
+  return { items: reply.items.map(toEvent), total, page, pageSize, asOfUtc }
+}
 
+export function createAdminAuditService(
+  session: DemoSession,
+  onSessionRejected?: (session: Session) => void,
+): DemoAuditService
+export function createAdminAuditService(
+  session: RealSession,
+  onSessionRejected?: (session: Session) => void,
+): RealAuditService
+export function createAdminAuditService(
+  session: Session,
+  onSessionRejected?: (session: Session) => void,
+): AdminAuditService
+export function createAdminAuditService(
+  session: Session,
+  onSessionRejected?: (session: Session) => void,
+): AdminAuditService {
+  const guard = () => requireAdmin(session, 'Audit & Activity Logs')
   if (session.mode === 'demo')
     return {
       mode: 'demo',
       async getEvents() {
-        authorize()
+        guard()
         return structuredClone(auditData)
       },
     }
 
-  const getJson = async (path: string, signal: AbortSignal) => {
-    authorize()
-    const response = await fetch(`/api/admin/audit-events${path}`, {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-      cache: 'no-store',
-      signal,
-    })
-    if (response.status === 401)
-      throw new AuthServiceError('Your session has expired. Sign in again.', 'authentication')
-    if (response.status === 403)
-      throw new AuthServiceError('Current Admin access is required.', 'authorization')
-    if (response.status === 429)
-      throw new Error('Too many audit requests. Wait a moment and retry.')
-    if (response.status === 404) throw new Error('This audit record is no longer available.')
-    if (!response.ok) throw new Error('Audit records could not be loaded. Retry.')
-    return response.json()
-  }
-
+  const api = createAdminApi(session, {
+    name: 'Audit & Activity Logs',
+    failure: 'Audit records could not be loaded. Retry.',
+    onSessionRejected,
+  })
   return {
     mode: 'real',
-    async list(view, signal) {
-      const query = new URLSearchParams({ period: view.filters.period, page: String(view.page) })
-      if (view.filters.type) query.set('category', view.filters.type)
-      if (view.filters.search.trim()) query.set('search', view.filters.search.trim())
-      if (view.asOfUtc) query.set('asOfUtc', view.asOfUtc)
-      const page = await getJson(`?${query}`, signal)
-      if (
-        !page ||
-        !Array.isArray(page.items) ||
-        !Number.isSafeInteger(page.total) ||
-        page.total < 0 ||
-        !Number.isSafeInteger(page.page) ||
-        page.page < 1 ||
-        !Number.isSafeInteger(page.pageSize) ||
-        page.pageSize < 1 ||
-        page.pageSize > 50 ||
-        page.items.length > page.pageSize ||
-        typeof page.asOfUtc !== 'string' ||
-        !Number.isFinite(Date.parse(page.asOfUtc))
-      )
-        throw new Error('The audit list response was invalid.')
-      return {
-        items: page.items.map(toEvent),
-        total: page.total,
-        page: page.page,
-        pageSize: page.pageSize,
-        asOfUtc: page.asOfUtc,
-      }
+    async list({ filters, page, asOfUtc }, signal) {
+      guard()
+      const query = new URLSearchParams({ period: filters.period, page: String(page) })
+      if (filters.type) query.set('category', filters.type)
+      if (filters.search.trim()) query.set('search', filters.search.trim())
+      // The first page fixes the time. New events cannot move records to another page afterwards.
+      if (asOfUtc) query.set('asOfUtc', asOfUtc)
+      return toPage(await api<unknown>(`${auditPath}?${query}`, { signal }))
     },
     async get(id, signal) {
-      const data = await getJson(`/${encodeURIComponent(id)}`, signal)
-      const event = toEvent(data?.event)
+      guard()
+      const reply = await api<Row | null>(`${auditPath}/${encodeURIComponent(id)}`, { signal })
+      const event = toEvent(reply?.event)
+      const changedFields = reply?.changedFields
       if (
         event.id !== id ||
-        !Array.isArray(data.changedFields) ||
-        !data.changedFields.every((field: unknown) =>
-          [
-            'fullName',
-            'username',
-            'email',
-            'phoneNumber',
-            'role',
-            'location',
-            'status',
-            'permissions',
-            'name',
-            'code',
-            'type',
-            'parent',
-            'address',
-            'description',
-            'category',
-            'brand',
-            'unit',
-            'packaging',
-            'variants',
-            'sku',
-            'measurementType',
-          ].includes(String(field)),
-        )
+        !Array.isArray(changedFields) ||
+        !changedFields.every((field) => String(field) in auditFieldLabels)
       )
         throw new Error('The audit details response was invalid.')
-      return { event, changedFields: data.changedFields }
+      return { event, changedFields }
     },
   }
 }

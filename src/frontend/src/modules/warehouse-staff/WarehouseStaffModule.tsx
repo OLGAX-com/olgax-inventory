@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Session } from '../../services/auth'
 import { usePersistedTheme, SharedPrivateChatPage } from '../shared'
 import { WarehouseStaffProvider } from './data/warehouseStaffDemo'
-import { useWarehouseStaff, type WarehouseStaffPage } from './data/warehouseStaffStore'
+import { useWarehouseStaff } from './data/warehouseStaffStore'
+import type { WarehouseStaffPage } from './types/warehouseStaffTypes'
 import { WarehouseStaffRealProvider } from './data/WarehouseStaffRealProvider'
 import {
   WarehouseStaffSidebar,
@@ -133,7 +134,7 @@ export function WarehouseStaffShell({
           {!FACILITY_BANNER_EXCLUSIONS.has(currentPage) && <WarehouseStaffFacilityBanner />}
           {currentPage === 'home' && <Home navigate={navigate} />}
           {currentPage === 'scan' && <Scan key={lookup.sequence} initialSku={lookup.sku} />}
-          {currentPage === 'sop' && <Sop onNavigate={navigate} />}
+          {currentPage === 'sop' && <Sop />}
           {currentPage === 'kpi' && (
             <Kpi
               navigate={navigate}

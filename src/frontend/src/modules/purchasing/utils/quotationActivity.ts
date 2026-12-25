@@ -99,6 +99,32 @@ export function quotationSupplierOptions(quotations: PurchasingQuotation[], data
   return [...suppliers].sort((left, right) => left[1].localeCompare(right[1]))
 }
 
+/** Months (yyyy-mm) with a saved draft or quotation, newest first. */
+export function activityMonths(data: PurchasingData, quotations: PurchasingQuotation[]): string[] {
+  const dates = [
+    ...data.orders.filter((order) => order.status === 'Draft').map((order) => order.createdOn),
+    ...quotations.map((quotation) => quotation.createdAtUtc),
+  ]
+  return monthChoices(dates)
+}
+
+/** Each month (yyyy-mm) of the given dates once, newest first. */
+export const monthChoices = (dates: string[]) =>
+  [...new Set(dates.map((date) => date.slice(0, 7)))].sort().reverse()
+
+export type SupplierQuotations = { id: string; name: string; quotations: PurchasingQuotation[] }
+
+export function groupQuotationsBySupplier(quotations: PurchasingQuotation[]): SupplierQuotations[] {
+  const groups = new Map<string, SupplierQuotations>()
+  for (const quotation of quotations) {
+    const id = quotation.supplierExternalId
+    const group = groups.get(id) ?? { id, name: quotation.supplierNameSnapshot, quotations: [] }
+    group.quotations.push(quotation)
+    groups.set(id, group)
+  }
+  return [...groups.values()]
+}
+
 export function purchasingActivityCsvRows(
   orders: PurchaseOrder[],
   data: PurchasingData,
@@ -217,17 +243,6 @@ export function sumDecimalStrings(values: string[]): string {
   const integer = digits.slice(0, -scale) || '0'
   const fraction = digits.slice(-scale).replace(/0+$/, '')
   return `${negative ? '-' : ''}${integer}${fraction ? `.${fraction}` : ''}`
-}
-
-export function compareDecimalStrings(left: string, right: string): number | null {
-  const a = parseDecimal(left)
-  const b = parseDecimal(right)
-  if (!a || !b) return null
-  const scale = Math.max(a.scale, b.scale)
-  const x = a.coefficient * 10n ** BigInt(scale - a.scale)
-  const y = b.coefficient * 10n ** BigInt(scale - b.scale)
-  if (x === y) return 0
-  return x < y ? -1 : 1
 }
 
 function parseDecimal(value: string): { coefficient: bigint; scale: number } | null {

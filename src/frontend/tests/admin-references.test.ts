@@ -7,7 +7,6 @@ import {
   emptyReferenceInput,
   linkedProducts,
   referenceInput,
-  ReferenceValidationError,
   searchReferences,
   validateReference,
 } from '../src/modules/admin/utils/references.ts'
@@ -18,6 +17,7 @@ import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import { createAdminAccessService } from '../src/modules/admin/services/adminAccessService.ts'
 import type { ReferenceInput, ReferenceKind } from '../src/modules/admin/types/referenceTypes.ts'
 import type { RealSession } from '../src/services/auth.ts'
+import { FieldValidationError } from '../src/modules/admin/utils/fieldErrors.ts'
 
 const kinds: ReferenceKind[] = ['categories', 'brands', 'units']
 const input = (
@@ -125,14 +125,14 @@ test('linked-product counts include inactive products and protect deactivation t
   ] as const) {
     const before = await service.getCatalog(),
       record = before[kind].find((item) => item.id === id)!
-    await assert.rejects(service.setReferenceStatus(kind, id, 'Inactive'), ReferenceValidationError)
+    await assert.rejects(service.setReferenceStatus(kind, id, 'Inactive'), FieldValidationError)
     await assert.rejects(
       service.updateReference(kind, id, {
         ...referenceInput(record),
         name: 'Must not partially save',
         status: 'Inactive',
       }),
-      ReferenceValidationError,
+      FieldValidationError,
     )
     assert.deepEqual(await service.getCatalog(), before)
   }
@@ -141,7 +141,7 @@ test('linked-product counts include inactive products and protect deactivation t
   await service.updateProduct(cleaner.id, { ...cleaner, status: 'Inactive' }, cleaner.variants)
   await assert.rejects(
     service.setReferenceStatus('categories', 'household', 'Inactive'),
-    ReferenceValidationError,
+    FieldValidationError,
   )
 })
 test('reference edits retain stable IDs and product links; linked units block measurement-type changes', async () => {
@@ -162,7 +162,7 @@ test('reference edits retain stable IDs and product links; linked units block me
       ...referenceInput(unit),
       measurementType: 'Volume',
     }),
-    ReferenceValidationError,
+    FieldValidationError,
   )
   await service.updateReference('units', unit.id, {
     ...referenceInput(unit),
@@ -193,7 +193,7 @@ test('demo add/edit/activate/deactivate share the A07 snapshot and reject inacti
     await service.setReferenceStatus(kind, id, 'Active')
     const created = await service.createProduct(product, [])
     assert.equal(linkedProducts(await service.getCatalog(), kind, id)[0].id, created.id)
-    await assert.rejects(service.setReferenceStatus(kind, id, 'Inactive'), ReferenceValidationError)
+    await assert.rejects(service.setReferenceStatus(kind, id, 'Inactive'), FieldValidationError)
   }
 })
 test('unused references can be deactivated after product reassignment; no records are deleted', async () => {

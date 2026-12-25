@@ -15,7 +15,38 @@ export const auditTypeLabels: Record<AuditEventType, string> = {
   purchasing: 'Purchasing',
   locations: 'Administration',
 }
+/** The names of the fields that the API can report as changed. The API never sends their values. */
+export const auditFieldLabels: Record<string, string> = {
+  fullName: 'Full name',
+  username: 'Username',
+  email: 'Email',
+  phoneNumber: 'Phone number',
+  role: 'Role',
+  location: 'Location',
+  status: 'Status',
+  permissions: 'Permissions',
+  name: 'Name',
+  code: 'Code',
+  type: 'Type',
+  parent: 'Parent location',
+  address: 'Address',
+  description: 'Description',
+  category: 'Category',
+  brand: 'Brand',
+  unit: 'Unit',
+  packaging: 'Packaging',
+  variants: 'Variants',
+  sku: 'SKU',
+  measurementType: 'Measurement type',
+}
 export const auditPeriods = ['24h', '7', '30', '90', 'all'] as const
+export const auditPeriodLabels: Record<(typeof auditPeriods)[number], string> = {
+  '24h': 'Last 24 Hours',
+  '7': 'Last 7 Days',
+  '30': 'Last 30 Days',
+  '90': 'Last 90 Days',
+  all: 'All Time',
+}
 export type AuditPeriod = (typeof auditPeriods)[number]
 export type AuditFilters = { search: string; type: AuditEventType | ''; period: AuditPeriod }
 export type AuditViewState = {

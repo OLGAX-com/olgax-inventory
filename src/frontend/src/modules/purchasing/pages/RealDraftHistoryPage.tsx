@@ -1,30 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { validityLabel } from '../utils/quotationForm'
-import type {
-  PurchaseOrderRevision,
-  PurchasingData,
-  PurchasingQuotation,
-  PurchasingQuotationHistory,
-  PurchasingRoute,
-  PurchasingWorkspaceService,
-} from '../types/domain'
+import { useCallback, useEffect, useState } from 'react'
 import type { DialogContent } from '../components/FeedbackDialog'
+import { ActionBar, Metrics, Panel, SearchField, SelectField } from '../components/WorkspaceUI'
+import { DraftList, DraftsPerSupplier } from '../history/DraftHistoryPanels'
+import { DraftTimeline } from '../history/DraftTimeline'
+import { QuotationHistoryTable } from '../history/QuotationHistoryTable'
+import { QuotationTimeline } from '../history/QuotationTimeline'
+import { useRevisions } from '../history/useRevisions'
+import { useRealQuotations } from '../hooks/useRealQuotations'
+import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
+import { downloadCsv } from '../../../utils/csv'
 import {
-  ActionBar,
-  Information,
-  Metrics,
-  Panel,
-  RecordButton,
-  RecordList,
-  SearchField,
-  SelectField,
-} from '../components/WorkspaceUI'
-import { dateLabel, downloadCsv, supplierName } from '../utils/workspace'
-import { draftHistoryCsvRows, getDraftHistory } from '../utils/draftHistory'
-import { filterQuotationActivity, quotationSupplierOptions } from '../utils/quotationActivity'
-import { quotationAccessMessage, useRealQuotations } from '../hooks/useRealQuotations'
-
-type HistoryState = 'idle' | 'loading' | 'ready' | 'error'
+  draftHistoryCsvRows,
+  getDraftHistory,
+  quotationHistoryCsvRows,
+} from '../utils/draftHistory'
+import {
+  activityMonths,
+  filterQuotationActivity,
+  quotationSupplierOptions,
+} from '../utils/quotationActivity'
 
 export function RealDraftHistoryPage({
   data,
@@ -47,181 +41,71 @@ export function RealDraftHistoryPage({
 }) {
   const [month, setMonth] = useState('')
   const [supplierId, setSupplierId] = useState('')
-  const [selectedOrderId, setSelectedOrderId] = useState(routeOrderId ?? '')
-  const [revisions, setRevisions] = useState<PurchaseOrderRevision[]>([])
-  const [historyState, setHistoryState] = useState<HistoryState>('idle')
-  const [olderRevision, setOlderRevision] = useState('')
-  const [newerRevision, setNewerRevision] = useState('')
-  const historyRequest = useRef(0)
-  const { state: quotationState, retry: retryQuotations } = useRealQuotations(service)
-  const [selectedQuotationId, setSelectedQuotationId] = useState(routeQuotationId ?? '')
-  const [quotationHistory, setQuotationHistory] = useState<PurchasingQuotationHistory[]>([])
-  const [quotationHistoryState, setQuotationHistoryState] = useState<HistoryState>('idle')
-  const [quotationHistoryError, setQuotationHistoryError] = useState('')
-  const [olderQuotationRevision, setOlderQuotationRevision] = useState('')
-  const [newerQuotationRevision, setNewerQuotationRevision] = useState('')
-  const quotationHistoryRequest = useRef(0)
-  const records = getDraftHistory(data, { month, supplierId, search })
-  const quotations =
-    quotationState.status === 'ready'
-      ? filterQuotationActivity(quotationState.quotations, { month, supplierId, search })
-      : []
-  const suppliers = quotationSupplierOptions(
-    quotationState.status === 'ready' ? quotationState.quotations : [],
-    data,
-  )
-  const months = [
-    ...new Set([
-      ...data.orders
-        .filter((order) => order.status === 'Draft')
-        .map((order) => order.createdOn.slice(0, 7)),
-      ...(quotationState.status === 'ready'
-        ? quotationState.quotations.map((quotation) => quotation.createdAtUtc.slice(0, 7))
-        : []),
-    ]),
-  ]
-    .sort()
-    .reverse()
-
-  const loadHistory = useCallback(
+  const loadDraftRevisions = useCallback(
     async (orderId: string) => {
-      const requestId = ++historyRequest.current
-      setSelectedOrderId(orderId)
-      setRevisions([])
-      setHistoryState('loading')
-      try {
-        if (!service.getRevisionHistory) throw new Error('Revision history API is unavailable.')
-        const result = await service.getRevisionHistory(orderId)
-        if (requestId !== historyRequest.current) return
-        setRevisions(result)
-        setOlderRevision(result.length > 1 ? String(result[result.length - 2].revision) : '')
-        setNewerRevision(result.length ? String(result[result.length - 1].revision) : '')
-        setHistoryState('ready')
-      } catch {
-        if (requestId !== historyRequest.current) return
-        setHistoryState('error')
-      }
+      if (!service.getRevisionHistory) throw new Error('Revision history API is unavailable.')
+      return service.getRevisionHistory(orderId)
     },
     [service],
   )
-
-  useEffect(() => {
-    if (routeOrderId)
-      queueMicrotask(() => {
-        void loadHistory(routeOrderId)
-      })
-  }, [routeOrderId, loadHistory])
-
-  const loadQuotationHistory = useCallback(
-    async (quotation: PurchasingQuotation) => {
-      const requestId = ++quotationHistoryRequest.current
-      setSelectedQuotationId(quotation.id)
-      setQuotationHistory([])
-      setQuotationHistoryError('')
-      setQuotationHistoryState('loading')
-      try {
-        if (!service.getQuotationHistory) throw new Error('Quotation history API is unavailable.')
-        const result = await service.getQuotationHistory(quotation.id)
-        if (requestId !== quotationHistoryRequest.current) return
-        setQuotationHistory(result)
-        setOlderQuotationRevision(
-          result.length > 1 ? String(result[result.length - 2].revision) : '',
-        )
-        setNewerQuotationRevision(result.length ? String(result[result.length - 1].revision) : '')
-        setQuotationHistoryState('ready')
-      } catch (error: unknown) {
-        if (requestId === quotationHistoryRequest.current) {
-          setQuotationHistoryError(
-            quotationAccessMessage(
-              error,
-              'quotation history',
-              'Quotation revision history could not be loaded. No demo history was substituted.',
-            ),
-          )
-          setQuotationHistoryState('error')
-        }
-      }
+  const loadQuotationRevisions = useCallback(
+    async (quotationId: string) => {
+      if (!service.getQuotationHistory) throw new Error('Quotation history API is unavailable.')
+      return service.getQuotationHistory(quotationId)
     },
     [service],
   )
+  const draftHistory = useRevisions(loadDraftRevisions, routeOrderId)
+  const quotationHistory = useRevisions(loadQuotationRevisions, routeQuotationId)
+  const { load: loadDraft } = draftHistory
+  const { load: loadQuotation } = quotationHistory
+  const { state: quotationState, retry: retryQuotations } = useRealQuotations(service)
+  const savedQuotations = quotationState.status === 'ready' ? quotationState.quotations : []
+  const filters = { month, supplierId, search }
+  const records = getDraftHistory(data, filters)
+  const quotations = filterQuotationActivity(savedQuotations, filters)
+  const suppliers = quotationSupplierOptions(savedQuotations, data)
+  const months = activityMonths(data, savedQuotations)
 
   useEffect(() => {
-    if (routeQuotationId && quotationState.status === 'ready') {
-      const quotation = quotationState.quotations.find((item) => item.id === routeQuotationId)
-      if (quotation)
-        queueMicrotask(() => {
-          void loadQuotationHistory(quotation)
-        })
-    }
-  }, [routeQuotationId, quotationState, loadQuotationHistory])
+    if (routeOrderId) queueMicrotask(() => void loadDraft(routeOrderId))
+  }, [routeOrderId, loadDraft])
 
+  const linkedQuotationExists =
+    !!routeQuotationId && savedQuotations.some((item) => item.id === routeQuotationId)
+  useEffect(() => {
+    if (routeQuotationId && linkedQuotationExists)
+      queueMicrotask(() => void loadQuotation(routeQuotationId))
+  }, [routeQuotationId, linkedQuotationExists, loadQuotation])
+
+  const selectedOrderId = draftHistory.recordId
   const selected = records.find((order) => order.id === selectedOrderId) ?? records[0]
   const supplierCounts = new Map<string, number>()
-  for (const order of records) {
+  for (const order of records)
     supplierCounts.set(order.supplierId, (supplierCounts.get(order.supplierId) ?? 0) + 1)
-  }
+
+  // An issued order is no longer in the draft list, but a link can still open its draft revisions.
   const issuedHistory =
     routeOrderId === selectedOrderId && !data.orders.some((order) => order.id === selectedOrderId)
   const showingTimeline = !!selectedOrderId && (selected?.id === selectedOrderId || issuedHistory)
-  const visibleRevisions = showingTimeline ? revisions : []
+  const visibleRevisions = showingTimeline ? draftHistory.revisions : []
   useEffect(() => {
-    if (routeOrderId && showingTimeline && historyState === 'ready')
+    if (routeOrderId && showingTimeline && draftHistory.state === 'ready')
       document.getElementById('p-revisions')?.scrollIntoView({ block: 'start' })
-  }, [historyState, routeOrderId, showingTimeline])
-  const selectedQuotation = quotations.find((item) => item.id === selectedQuotationId)
-  const visibleQuotationHistory = selectedQuotation ? quotationHistory : []
+  }, [draftHistory.state, routeOrderId, showingTimeline])
+  const selectedQuotation = quotations.find((item) => item.id === quotationHistory.recordId)
+  const visibleQuotationRevisions = selectedQuotation ? quotationHistory.revisions : []
+
   const exportCsv = () => {
     try {
       downloadCsv('aurevix-real-purchasing-history.csv', [
         ...draftHistoryCsvRows(records, data, visibleRevisions),
-        ['Quotation history snapshots'],
-        [
-          'Quotation reference',
-          'Revision',
-          'Supplier snapshot',
-          'External reference',
-          'Actor',
-          'Changed at UTC',
-          'Date',
-          'Valid from',
-          'Valid until',
-          'Currency',
-          'Notes',
-          'Line number',
-          'Product',
-          'Product code',
-          'Unit',
-          'Quoted quantity',
-          'Quoted unit price',
-          'Available quantity',
-        ],
-        ...visibleQuotationHistory.flatMap((snapshot) =>
-          snapshot.lines.map((line, index) => [
-            selectedQuotation?.reference ?? '',
-            snapshot.revision,
-            snapshot.supplierNameSnapshot,
-            snapshot.externalQuotationReference,
-            snapshot.changedByUsername,
-            snapshot.changedAtUtc,
-            snapshot.quotationDate,
-            snapshot.validFrom,
-            snapshot.validUntil,
-            snapshot.currencyCode,
-            snapshot.notes,
-            index + 1,
-            line.productNameSnapshot,
-            line.productCodeSnapshot,
-            line.unitSnapshot,
-            line.quotedQuantity,
-            line.unitPrice,
-            line.availableQuantity,
-          ]),
-        ),
+        ...quotationHistoryCsvRows(selectedQuotation?.reference ?? '', visibleQuotationRevisions),
       ])
       notify({
         kind: 'success',
         title: 'Purchasing history exported',
-        message: `${records.length} Drafts, ${visibleRevisions.length} Draft revisions, and ${visibleQuotationHistory.length} loaded quotation revisions were included. No financial metrics were calculated.`,
+        message: `${records.length} Drafts, ${visibleRevisions.length} Draft revisions, and ${visibleQuotationRevisions.length} loaded quotation revisions were included. No financial metrics were calculated.`,
       })
     } catch {
       notify({
@@ -231,23 +115,6 @@ export function RealDraftHistoryPage({
       })
     }
   }
-
-  const older = revisions.find((item) => String(item.revision) === olderRevision)
-  const newer = revisions.find((item) => String(item.revision) === newerRevision)
-  const options = revisions.map((item) => ({
-    value: String(item.revision),
-    label: `Revision ${item.revision}`,
-  }))
-  const quotationRevisionOptions = quotationHistory.map((item) => ({
-    value: String(item.revision),
-    label: `Revision ${item.revision}`,
-  }))
-  const olderQuotation = quotationHistory.find(
-    (item) => String(item.revision) === olderQuotationRevision,
-  )
-  const newerQuotation = quotationHistory.find(
-    (item) => String(item.revision) === newerQuotationRevision,
-  )
 
   return (
     <>
@@ -283,75 +150,20 @@ export function RealDraftHistoryPage({
         />
       </div>
       <div className="p01-columns p-two-column">
-        <Panel
-          title="Purchase order history"
-          subtitle="Select a saved draft to review its revisions."
-        >
-          <RecordList
-            key={[search, supplierId, month].join('|')}
-            records={records}
-            empty={
-              data.orders.length ? 'No saved drafts match these filters.' : 'No saved drafts yet.'
-            }
-            render={(order) => (
-              <RecordButton
-                selected={order.id === selected?.id}
-                title={order.reference + ' - ' + supplierName(data, order.supplierId)}
-                note={[
-                  order.warehouse,
-                  dateLabel(order.createdOn),
-                  'Revision ' + (order.revision ?? 1),
-                ].join(' / ')}
-                status={order.status}
-                onClick={() => void loadHistory(order.id)}
-              />
-            )}
-          />
-          {selected && (
-            <Information title={'Selected record - ' + selected.reference}>
-              <p>
-                {selected.lines.length} {selected.lines.length === 1 ? 'line' : 'lines'}. Last saved{' '}
-                {dateLabel(selected.updatedAtUtc?.slice(0, 10) ?? selected.createdOn)}.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate({ screen: 'P05', orderId: selected.id })}
-              >
-                View PO details
-              </button>
-              <button type="button" onClick={() => void loadHistory(selected.id)}>
-                View revisions
-              </button>
-            </Information>
-          )}
-        </Panel>
-        <Panel title="Supplier performance" subtitle="Drafts grouped by supplier">
-          {!supplierCounts.size && <p>No suppliers in the matching drafts.</p>}
-          <ul className="p-record-list">
-            {Array.from(supplierCounts, ([id, count]) => (
-              <li className="p-stat-record" key={id}>
-                <strong>{supplierName(data, id)}</strong>
-                <p>
-                  {count} {count === 1 ? 'draft' : 'drafts'}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <Information title="Delivery performance">
-            <p>
-              Measuring reliability requires agreed delivery dates and confirmed receipts for
-              completed orders.
-            </p>
-          </Information>
-          <button
-            type="button"
-            className="p01-primary"
-            disabled={!records.length && !visibleQuotationHistory.length}
-            onClick={exportCsv}
-          >
-            Export purchase history CSV
-          </button>
-        </Panel>
+        <DraftList
+          data={data}
+          records={records}
+          selected={selected}
+          filterKey={[search, supplierId, month].join('|')}
+          onSelect={(orderId) => void loadDraft(orderId)}
+          navigate={navigate}
+        />
+        <DraftsPerSupplier
+          data={data}
+          counts={supplierCounts}
+          canExport={records.length > 0 || visibleQuotationRevisions.length > 0}
+          onExport={exportCsv}
+        />
       </div>
       <Panel title="Quotation history" subtitle="Review supplier quotations, prices and revisions.">
         {quotationState.status === 'loading' && <p role="status">Loading saved quotations…</p>}
@@ -369,231 +181,25 @@ export function RealDraftHistoryPage({
           </p>
         )}
         {quotationState.status === 'ready' && quotations.length > 0 && (
-          <div className="p-table-wrap">
-            <table className="p-table">
-              <caption className="p01-sr-only">
-                Saved quotation records available for history inspection
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Quotation</th>
-                  <th scope="col">Supplier snapshot</th>
-                  <th scope="col">Saved</th>
-                  <th scope="col">Current revision</th>
-                  <th scope="col">Lines</th>
-                  <th scope="col">History</th>
-                  <th scope="col">Comparison</th>
-                </tr>
-              </thead>
-              <tbody>
-                {quotations.map((quotation) => (
-                  <tr key={quotation.id}>
-                    <th scope="row">{quotation.reference}</th>
-                    <td>{quotation.supplierNameSnapshot}</td>
-                    <td>{utcLabel(quotation.updatedAtUtc)}</td>
-                    <td>{quotation.revision}</td>
-                    <td>{quotation.lines.length}</td>
-                    <td>
-                      <button
-                        type="button"
-                        aria-pressed={selectedQuotationId === quotation.id}
-                        onClick={() => void loadQuotationHistory(quotation)}
-                      >
-                        View revisions
-                      </button>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate({
-                            screen: 'P06',
-                            quotationId: quotation.id,
-                            supplierId: quotation.supplierExternalId,
-                          })
-                        }
-                      >
-                        Open quotation
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <QuotationHistoryTable
+            quotations={quotations}
+            selectedId={quotationHistory.recordId}
+            onSelect={(quotationId) => void loadQuotation(quotationId)}
+            navigate={navigate}
+          />
         )}
       </Panel>
-      {selectedQuotation && (
-        <Panel
-          title="Quotation revision timeline"
-          subtitle="History snapshots are immutable records returned by the Purchasing quotation history API."
-        >
-          {quotationHistoryState === 'loading' && <p role="status">Loading quotation revisions…</p>}
-          {quotationHistoryState === 'error' && (
-            <div role="alert">
-              <p>{quotationHistoryError}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  const quotation = quotations.find((item) => item.id === selectedQuotationId)
-                  if (quotation) void loadQuotationHistory(quotation)
-                }}
-              >
-                Retry history request
-              </button>
-            </div>
-          )}
-          {quotationHistoryState === 'ready' && quotationHistory.length === 0 && (
-            <p className="p01-empty" role="status">
-              The API returned no saved quotation revisions.
-            </p>
-          )}
-          {quotationHistoryState === 'ready' && quotationHistory.length > 0 && (
-            <>
-              <ol className="p-revision-timeline">
-                {quotationHistory.map((revision) => (
-                  <li key={`${selectedQuotationId}-${revision.revision}`}>
-                    <h3>Revision {revision.revision}</h3>
-                    <p>
-                      <strong>{revision.changedByUsername}</strong> |{' '}
-                      {utcLabel(revision.changedAtUtc)}
-                    </p>
-                    <p>
-                      {revision.supplierNameSnapshot} · {revision.currencyCode} ·{' '}
-                      {revision.lines.length} lines · dated {dateLabel(revision.quotationDate)}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOlderQuotationRevision(String(revision.revision))
-                        if (quotationHistory.length > 1)
-                          setNewerQuotationRevision(
-                            String(quotationHistory[quotationHistory.length - 1].revision),
-                          )
-                      }}
-                    >
-                      Inspect snapshot
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              {quotationHistory.length === 1 && olderQuotation && (
-                <QuotationSnapshot revision={olderQuotation} />
-              )}
-              {quotationHistory.length > 1 && (
-                <section className="p-revision-comparison" aria-label="Compare quotation revisions">
-                  <h3>Compare quotation revisions</h3>
-                  <div className="p-filter-bar">
-                    <SelectField
-                      label="Revision A"
-                      value={olderQuotationRevision}
-                      onChange={setOlderQuotationRevision}
-                      options={quotationRevisionOptions}
-                    />
-                    <SelectField
-                      label="Revision B"
-                      value={newerQuotationRevision}
-                      onChange={setNewerQuotationRevision}
-                      options={quotationRevisionOptions}
-                    />
-                  </div>
-                  {olderQuotation && newerQuotation && (
-                    <div className="p01-columns p-two-column">
-                      <QuotationSnapshot revision={olderQuotation} />
-                      <QuotationSnapshot revision={newerQuotation} />
-                    </div>
-                  )}
-                </section>
-              )}
-            </>
-          )}
-        </Panel>
-      )}
+      {selectedQuotation && <QuotationTimeline history={quotationHistory} />}
       {showingTimeline && (
         <div id="p-revisions">
-          <Panel
+          <DraftTimeline
             title={
-              issuedHistory && revisions.length
-                ? `Draft revisions · ${revisions[0].reference}`
+              issuedHistory && draftHistory.revisions.length
+                ? `Draft revisions · ${draftHistory.revisions[0].reference}`
                 : 'Revision timeline'
             }
-            subtitle="Each snapshot records the state saved by its authenticated user at the displayed UTC timestamp."
-          >
-            {historyState === 'idle' && (
-              <p>Choose "View revisions" for this Draft to load its saved history.</p>
-            )}
-            {historyState === 'loading' && <p role="status">Loading revision history…</p>}
-            {historyState === 'error' && (
-              <div role="alert">
-                <p>Revision history could not be loaded. No sample history was substituted.</p>
-                <button type="button" onClick={() => void loadHistory(selectedOrderId)}>
-                  Retry
-                </button>
-              </div>
-            )}
-            {historyState === 'ready' && revisions.length === 0 && (
-              <p className="p01-empty" role="status">
-                No revisions were recorded for this Draft. Existing records are not backfilled with
-                invented actor or change data.
-              </p>
-            )}
-            {historyState === 'ready' && revisions.length > 0 && (
-              <>
-                <ol className="p-revision-timeline">
-                  {revisions.map((revision) => (
-                    <li key={revision.id}>
-                      <h3>Revision {revision.revision}</h3>
-                      <p>
-                        <strong>{revision.changedByUsername}</strong> |{' '}
-                        {utcLabel(revision.changedAtUtc)}
-                      </p>
-                      <ul>
-                        {revision.changes.map((change) => (
-                          <li key={change}>{change}</li>
-                        ))}
-                      </ul>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOlderRevision(String(revision.revision))
-                          if (revisions.length > 1)
-                            setNewerRevision(String(revisions[revisions.length - 1].revision))
-                        }}
-                      >
-                        Inspect snapshot
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                {revisions.length === 1 && older && <RevisionSnapshot revision={older} />}
-                {revisions.length > 1 && (
-                  <section className="p-revision-comparison" aria-label="Compare Draft revisions">
-                    <h3>Compare revisions</h3>
-                    <div className="p-filter-bar">
-                      <SelectField
-                        label="Revision A"
-                        value={olderRevision}
-                        onChange={setOlderRevision}
-                        options={options}
-                      />
-                      <SelectField
-                        label="Revision B"
-                        value={newerRevision}
-                        onChange={setNewerRevision}
-                        options={options}
-                      />
-                    </div>
-                    {older && newer && (
-                      <div className="p01-columns p-two-column">
-                        <RevisionSnapshot revision={older} />
-                        <RevisionSnapshot revision={newer} />
-                      </div>
-                    )}
-                  </section>
-                )}
-              </>
-            )}
-          </Panel>
+            history={draftHistory}
+          />
         </div>
       )}
       <ActionBar
@@ -616,147 +222,4 @@ export function RealDraftHistoryPage({
       </ActionBar>
     </>
   )
-}
-
-function RevisionSnapshot({ revision }: { revision: PurchaseOrderRevision }) {
-  return (
-    <Panel title={`Revision ${revision.revision} snapshot`}>
-      <dl className="p-definitions">
-        <div>
-          <dt>Supplier</dt>
-          <dd>{revision.supplierName}</dd>
-        </div>
-        <div>
-          <dt>Warehouse</dt>
-          <dd>{revision.warehouseName}</dd>
-        </div>
-        <div>
-          <dt>Order created UTC</dt>
-          <dd>{utcLabel(revision.orderCreatedAtUtc)}</dd>
-        </div>
-        <div>
-          <dt>Expected delivery</dt>
-          <dd>
-            {revision.expectedDeliveryDate
-              ? dateLabel(revision.expectedDeliveryDate)
-              : 'Not specified'}
-          </dd>
-        </div>
-        <div>
-          <dt>Notes</dt>
-          <dd>{revision.notes || 'No notes recorded'}</dd>
-        </div>
-        <div>
-          <dt>Saved by</dt>
-          <dd>{revision.changedByUsername}</dd>
-        </div>
-      </dl>
-      <div className="p-table-wrap">
-        <table className="p-table">
-          <caption className="p01-sr-only">Lines in revision {revision.revision}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Product</th>
-              <th scope="col">Code</th>
-              <th scope="col">Quantity</th>
-              <th scope="col">Unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {revision.lines.map((line) => (
-              <tr key={`${revision.id}-${line.lineNumber}`}>
-                <th scope="row">{line.productName}</th>
-                <td>{line.productCode}</td>
-                <td>{line.quantity}</td>
-                <td>{line.unit}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
-  )
-}
-
-function QuotationSnapshot({ revision }: { revision: PurchasingQuotationHistory }) {
-  return (
-    <Panel title={`Quotation revision ${revision.revision}`}>
-      <dl className="p-definitions">
-        <div>
-          <dt>Supplier snapshot</dt>
-          <dd>
-            {revision.supplierNameSnapshot} ({revision.supplierExternalId})
-          </dd>
-        </div>
-        <div>
-          <dt>External quotation reference</dt>
-          <dd>{revision.externalQuotationReference || 'Not stated'}</dd>
-        </div>
-        <div>
-          <dt>Quotation date</dt>
-          <dd>{dateLabel(revision.quotationDate)}</dd>
-        </div>
-        <div>
-          <dt>Validity</dt>
-          <dd>{validityLabel(revision.validFrom, revision.validUntil)}</dd>
-        </div>
-        <div>
-          <dt>Currency</dt>
-          <dd>{revision.currencyCode}</dd>
-        </div>
-        <div>
-          <dt>Notes</dt>
-          <dd>{revision.notes || 'No notes recorded'}</dd>
-        </div>
-        <div>
-          <dt>Saved by</dt>
-          <dd>{revision.changedByUsername}</dd>
-        </div>
-        <div>
-          <dt>Changed at</dt>
-          <dd>{utcLabel(revision.changedAtUtc)}</dd>
-        </div>
-      </dl>
-      <div className="p-table-wrap">
-        <table className="p-table">
-          <caption className="p01-sr-only">Lines in quotation revision {revision.revision}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Product</th>
-              <th scope="col">Code</th>
-              <th scope="col">Unit</th>
-              <th scope="col">Quoted quantity</th>
-              <th scope="col">Unit price</th>
-              <th scope="col">Available quantity</th>
-            </tr>
-          </thead>
-          <tbody>
-            {revision.lines.map((line, index) => (
-              <tr key={`${revision.revision}-${line.productExternalId}-${index}`}>
-                <th scope="row">{line.productNameSnapshot}</th>
-                <td>{line.productCodeSnapshot}</td>
-                <td>{line.unitSnapshot}</td>
-                <td>{line.quotedQuantity}</td>
-                <td>
-                  {revision.currencyCode} {line.unitPrice}
-                </td>
-                <td>{line.availableQuantity ?? 'Not stated'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
-  )
-}
-
-function utcLabel(value: string): string {
-  const timestamp = new Date(value)
-  return Number.isNaN(timestamp.valueOf())
-    ? 'Invalid timestamp'
-    : `${new Intl.DateTimeFormat('en-GB', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'UTC',
-      }).format(timestamp)} UTC`
 }

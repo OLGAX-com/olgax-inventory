@@ -1,6 +1,14 @@
-import { useMemo, useState } from 'react'
-import { PageFrame, Panel, StatCard } from '../pages/Shared'
-import type { Workspace } from './branchApi'
+import { useState } from 'react'
+import { EmployeeProfile, StaffDirectory } from '../components/staff/StaffDirectory'
+import { useStaffFilter } from '../components/staff/useStaffFilter'
+import { PageFrame, Panel, StatCard } from '../components/ui/BranchUI'
+import { noteLimit } from '../services/branchRules'
+import { initialsOf, staffMembersOf } from '../services/branchViews'
+import type { SaveBranchRecord, Workspace } from './branchApi'
+
+type Member = Workspace['members'][number]
+const missing = 'Unavailable'
+
 export function RealManagerStaffDetails({
   data,
   save,
@@ -8,30 +16,23 @@ export function RealManagerStaffDetails({
 }: {
   data: Workspace
   actor: string
-  save: (path: string, method: string, body: unknown) => Promise<boolean>
+  save: SaveBranchRecord
 }) {
-  const [task, setTask] = useState('')
   const [selectedId, setSelectedId] = useState(data.members[0]?.id ?? '')
-  const [query, setQuery] = useState('')
-  const [role, setRole] = useState('All job roles')
-  const [status, setStatus] = useState('Active')
-  const roles = [...new Set(data.members.flatMap((member) => member.roles))]
-  const visible = useMemo(
-    () =>
-      data.members.filter(
-        (member) =>
-          `${member.name} ${member.username} ${member.roles.join(' ')}`
-            .toLowerCase()
-            .includes(query.toLowerCase()) &&
-          (role === 'All job roles' || member.roles.includes(role)),
-      ),
-    [data.members, query, role],
+  const filter = useStaffFilter(
+    data.members.map((member) => ({
+      ...member,
+      initials: initialsOf(member.name),
+      caption: member.username,
+    })),
   )
-  const selected = visible.find((member) => member.id === selectedId) ?? visible[0]
-  const managerCount = data.members.filter((member) =>
-    member.roles.includes('BranchManager'),
-  ).length
-  const staffCount = data.members.filter((member) => member.roles.includes('BranchStaff')).length
+  // The profile follows the list: a member that the filter hides is not shown on the right side.
+  const selectedRow = filter.visible.find((member) => member.id === selectedId) ?? filter.visible[0]
+  const selected = data.members.find((member) => member.id === selectedRow?.id)
+  const managers = data.members.filter((member) => member.roles.includes('BranchManager'))
+  const openTasks = data.entries.filter(
+    (entry) => entry.kind === 'Task' && entry.status !== 'Completed',
+  )
   return (
     <PageFrame
       workspace={data}
@@ -47,187 +48,45 @@ export function RealManagerStaffDetails({
         />
         <StatCard
           label="BRANCH MANAGERS"
-          value={String(managerCount)}
+          value={String(managers.length)}
           caption="Role from Identity"
         />
-        <StatCard label="BRANCH STAFF" value={String(staffCount)} caption="Role from Identity" />
+        <StatCard
+          label="BRANCH STAFF"
+          value={String(staffMembersOf(data).length)}
+          caption="Role from Identity"
+        />
         <StatCard
           label="OPEN TASKS"
-          value={String(
-            data.entries.filter((entry) => entry.kind === 'Task' && entry.status !== 'Completed')
-              .length,
-          )}
+          value={String(openTasks.length)}
           caption="Assigned branch work"
         />
       </div>
       <div className="bp-staff-layout">
-        <Panel title="Branch staff directory" subtitle="Find active users assigned to this branch.">
-          <div className="bp-toolbar">
-            <input
-              placeholder="Search by name, username or role..."
-              aria-label="Search staff"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <select
-              aria-label="Job role"
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
-            >
-              <option>All job roles</option>
-              {roles.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Staff status"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              <option>Active</option>
-              <option>All</option>
-            </select>
-          </div>
-          <div className="bp-staff-head">
-            <span>STAFF MEMBER</span>
-            <span>JOB ROLE</span>
-            <span>STATUS</span>
-          </div>
-          <div className="bp-staff-list">
-            {visible.map((member) => (
-              <button
-                key={member.id}
-                className={`bp-staff-row ${selected?.id === member.id ? 'is-selected' : ''}`}
-                onClick={() => {
-                  setSelectedId(member.id)
-                  setTask('')
-                }}
-              >
-                <span className="bp-avatar">
-                  {member.name
-                    .split(' ')
-                    .map((word) => word[0])
-                    .slice(0, 2)
-                    .join('')}
-                </span>
-                <span>
-                  <b>{member.name}</b>
-                  <small>{member.username}</small>
-                </span>
-                <span>{member.roles.join(', ')}</span>
-                <span className="bp-status bp-status--approved">Active</span>
-              </button>
-            ))}
-          </div>
-          {!visible.length && <p>No active members match this search.</p>}
-        </Panel>
-        <Panel
-          title="Employee profile"
-          action={selected && <span className="bp-status bp-status--approved">Active</span>}
-        >
-          {selected ? (
-            <>
-              <div className="bp-employee-hero">
-                <span className="bp-avatar bp-avatar-large">
-                  {selected.name
-                    .split(' ')
-                    .map((word) => word[0])
-                    .slice(0, 2)
-                    .join('')}
-                </span>
-                <h3>{selected.name}</h3>
-                <small>
-                  {selected.roles.join(', ')} · {selected.username}
-                </small>
-              </div>
-              <h4 className="bp-section-eyebrow">PERSONAL INFORMATION</h4>
-              {[
-                ['Full name', selected.name],
-                ['Age', 'Unavailable'],
-                ['National identity number', 'Unavailable'],
-                ['Home address', 'Unavailable'],
-              ].map(([label, value]) => (
-                <div className="bp-detail" key={label}>
-                  <small>{label}</small>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-              <h4 className="bp-section-eyebrow">CONTACT INFORMATION</h4>
-              {[
-                ['Phone', 'Unavailable'],
-                ['Email', 'Unavailable'],
-              ].map(([label, value]) => (
-                <div className="bp-detail" key={label}>
-                  <small>{label}</small>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-              <h4 className="bp-section-eyebrow">EMPLOYMENT INFORMATION</h4>
-              {[
-                ['Job role', selected.roles.join(', ')],
-                ['Employment type', 'Unavailable'],
-                ['Joined on', 'Unavailable'],
-                ['Experience', 'Unavailable'],
-                ['Monthly salary', 'Unavailable'],
-                ['Branch', `${data.member.name} · ${data.member.code}`],
-              ].map(([label, value]) => (
-                <div className="bp-detail" key={label}>
-                  <small>{label}</small>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </>
-          ) : (
+        <StaffDirectory
+          subtitle="Find active users assigned to this branch."
+          searchHint="Search by name, username or role..."
+          filter={filter}
+          selectedId={selected?.id ?? ''}
+          onSelect={setSelectedId}
+          empty="No active members match this search."
+        />
+        {selected ? (
+          <EmployeeProfile
+            name={selected.name}
+            initials={initialsOf(selected.name)}
+            caption={`${selected.roles.join(', ')} · ${selected.username}`}
+            sections={profileSections(selected, `${data.member.name} · ${data.member.code}`)}
+          />
+        ) : (
+          <Panel title="Employee profile">
             <p>Select a branch member to view their directory record.</p>
-          )}
-        </Panel>
+          </Panel>
+        )}
       </div>
       {selected && (
-        <Panel title="Assigned tasks" subtitle={selected.name}>
-          {data.entries
-            .filter((entry) => entry.kind === 'Task' && entry.recipientId === selected.id)
-            .map((entry) => (
-              <div className="bm-activity-row" key={entry.id}>
-                <span>{entry.note}</span>
-                <b>{entry.status}</b>
-              </div>
-            ))}
-          {!data.entries.some(
-            (entry) => entry.kind === 'Task' && entry.recipientId === selected.id,
-          ) && <p>No assigned tasks.</p>}
-          {selected.id !== actor && selected.roles.includes('BranchStaff') && (
-            <form
-              className="bm-operation-form"
-              onSubmit={async (e) => {
-                e.preventDefault()
-                if (
-                  task.trim() &&
-                  (await save('entries', 'POST', {
-                    kind: 'Task',
-                    recipientId: selected.id,
-                    note: task.trim(),
-                    quantity: 0,
-                    skuId: null,
-                  }))
-                )
-                  setTask('')
-              }}
-            >
-              <label>
-                Task for {selected.name}
-                <input
-                  required
-                  maxLength={1000}
-                  value={task}
-                  onChange={(e) => setTask(e.target.value)}
-                />
-              </label>
-              <button className="bp-primary" disabled={!task.trim()}>
-                Assign task
-              </button>
-            </form>
-          )}
-        </Panel>
+        // The key clears a half-written task when another member is selected.
+        <AssignedTasks key={selected.id} data={data} member={selected} actor={actor} save={save} />
       )}
       <p className="bp-info">
         Staff information is confidential. This view displays only active branch membership and
@@ -235,5 +94,95 @@ export function RealManagerStaffDetails({
         present in the authorized API contract.
       </p>
     </PageFrame>
+  )
+}
+
+/** The branch API does not return personal or salary data of other members. */
+const profileSections = (member: Member, branch: string) => [
+  {
+    title: 'PERSONAL INFORMATION',
+    details: [
+      ['Full name', member.name],
+      ['Age', missing],
+      ['National identity number', missing],
+      ['Home address', missing],
+    ] as [string, string][],
+  },
+  {
+    title: 'CONTACT INFORMATION',
+    details: [
+      ['Phone', missing],
+      ['Email', missing],
+    ] as [string, string][],
+  },
+  {
+    title: 'EMPLOYMENT INFORMATION',
+    details: [
+      ['Job role', member.roles.join(', ')],
+      ['Employment type', missing],
+      ['Joined on', missing],
+      ['Experience', missing],
+      ['Monthly salary', missing],
+      ['Branch', branch],
+    ] as [string, string][],
+  },
+]
+
+function AssignedTasks({
+  data,
+  member,
+  actor,
+  save,
+}: {
+  data: Workspace
+  member: Member
+  actor: string
+  save: SaveBranchRecord
+}) {
+  const [task, setTask] = useState('')
+  const tasks = data.entries.filter(
+    (entry) => entry.kind === 'Task' && entry.recipientId === member.id,
+  )
+  const canAssign = member.id !== actor && member.roles.includes('BranchStaff')
+  return (
+    <Panel title="Assigned tasks" subtitle={member.name}>
+      {tasks.map((entry) => (
+        <div className="bm-activity-row" key={entry.id}>
+          <span>{entry.note}</span>
+          <b>{entry.status}</b>
+        </div>
+      ))}
+      {!tasks.length && <p>No assigned tasks.</p>}
+      {canAssign && (
+        <form
+          className="bm-operation-form"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (!task.trim()) return
+            const saved = await save('entries', 'POST', {
+              kind: 'Task',
+              recipientId: member.id,
+              note: task.trim(),
+              quantity: 0,
+              skuId: null,
+            })
+            if (saved) setTask('')
+          }}
+        >
+          <label>
+            Task for {member.name}
+            <input
+              required
+              maxLength={noteLimit}
+              value={task}
+              onChange={(event) => setTask(event.target.value)}
+            />
+          </label>
+          <button className="bp-primary" disabled={!task.trim()}>
+            Assign task
+          </button>
+        </form>
+      )}
+    </Panel>
   )
 }

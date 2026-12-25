@@ -45,19 +45,6 @@
   height: auto;
   min-width: 0;
 }
-.sp-shell:has(.sp-live-status) .sp-heading {
-  max-width: 32%;
-}
-.sp-shell:has(.sp-live-status) .sp-notification {
-  min-height: 96px;
-}
-.sp-shell:has(.sp-live-status) .sp-popover {
-  max-height: 75vh;
-  overflow: auto;
-}
-.sp-shell:has(.sp-live-status) .sp-notif-content p {
-  white-space: normal;
-}
 .sp-shell:has(.sp-live-status) .srm-field select,
 .sup-inbox :is(select, input) {
   width: 100%;

@@ -322,10 +322,6 @@
   line-height: 1.3;
 }
 
-.ws-shift-today-row {
-  background-color: var(--ws-tint);
-}
-
 /* ==========================================================================
    PRIORITY BANNER
    ========================================================================== */
@@ -453,18 +449,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
-}
-
-.ws-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
-}
-
-.ws-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
 }
 
 /* ==========================================================================
@@ -1397,102 +1381,6 @@
   line-height: 1.4;
 }
 
-/* Bottom bar in forms */
-.ws-bottom-bar {
-  border-radius: 12px;
-  border: 1px solid var(--ws-border);
-  background: var(--ws-surface);
-  padding: 18px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  box-shadow: var(--ws-shadow);
-}
-
-.ws-bottom-bar p {
-  color: var(--ws-muted);
-  margin: 4px 0 0;
-  font-size: 12px;
-}
-
-/* ==========================================================================
-   THEME SWITCHER CARDS (MATCHING 630:2561)
-   ========================================================================== */
-.ws-theme-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.ws-theme-card-btn {
-  border: 1px solid var(--ws-border);
-  border-radius: 12px;
-  padding: 14px;
-  background: var(--ws-surface);
-  color: var(--ws-fg);
-  text-align: left;
-  transition: all 0.15s ease;
-}
-
-.ws-theme-card-btn.selected {
-  border-color: var(--ws-primary);
-  background: var(--ws-tint);
-}
-
-.ws-theme-preview-box {
-  height: 85px;
-  border-radius: 8px;
-  background: #edf2f8;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  padding: 14px 18px;
-  gap: 10px;
-  border: 1px solid #d5e0ed;
-}
-
-.ws-theme-preview-box span {
-  height: 33px;
-  flex: 1;
-  background: #ffffff;
-  border-radius: 4px;
-  border-top: 4px solid #2563eb;
-}
-
-.ws-theme-preview-box--dark {
-  background: #101826;
-  border-color: #394c65;
-}
-
-.ws-theme-preview-box--dark span {
-  background: #263a55;
-  border-top-color: #60a5fa;
-}
-
-.ws-theme-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-}
-
-.ws-theme-label-row strong {
-  font-size: 13px;
-}
-
-.ws-theme-label-row span {
-  font-size: 18px;
-  color: var(--ws-primary);
-}
-
-.ws-theme-card-btn small {
-  display: block;
-  margin-top: 4px;
-  color: var(--ws-muted);
-  font-size: 11px;
-}
-
 /* ==========================================================================
    RESPONSIVE DESIGN (BREAKPOINTS)
    ========================================================================== */
@@ -1529,13 +1417,6 @@
   }
   .ws-form-grid {
     grid-template-columns: 1fr;
-  }
-  .ws-theme-grid {
-    grid-template-columns: 1fr;
-  }
-  .ws-bottom-bar {
-    flex-direction: column;
-    align-items: stretch;
   }
   .ws-panel,
   .ws-priority-banner {

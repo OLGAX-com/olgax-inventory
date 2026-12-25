@@ -1,9 +1,11 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { StaffModal } from './StaffModal'
+import { demoZoneChoices } from '../data/demo/zones'
+import { useState, type ReactNode } from 'react'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
-import type { WarehouseProduct } from '../data/warehouseStaffStore'
+import type { WarehouseProduct } from '../types/warehouseStaffTypes'
 import { identifyProduct } from '../data/stockLookup'
 
-// 1. Manual SKU / Barcode Identification Modal (Figma 1912:3763)
+/** Finds a product by a typed SKU or barcode. */
 export function ManualSkuModal({
   onClose,
   onIdentified,
@@ -23,161 +25,152 @@ export function ManualSkuModal({
       ) || products[0]
 
   return (
-    <div
-      className="ws-modal-scrim"
-      role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <StaffModal
+      label="Enter SKU / Barcode"
+      onClose={onClose}
+      style={{ maxWidth: '530px', textAlign: 'left' }}
     >
-      <div
-        className="ws-modal-card"
-        style={{ maxWidth: '530px', textAlign: 'left' }}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Enter SKU / Barcode"
-      >
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '8px' }}>
-          <div
-            style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '11px',
-              background: 'var(--ws-tint)',
-              color: 'var(--ws-primary)',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: '24px',
-            }}
-          >
-            ⌕
-          </div>
-          <div>
-            <h2 style={{ margin: '0', fontSize: '20px' }}>Enter SKU / Barcode</h2>
-            <p style={{ margin: '0', fontSize: '12px', color: 'var(--ws-muted)' }}>
-              Identify received or stored warehouse stock.
-            </p>
-          </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '8px' }}>
+        <div
+          style={{
+            width: '42px',
+            height: '42px',
+            borderRadius: '11px',
+            background: 'var(--ws-tint)',
+            color: 'var(--ws-primary)',
+            display: 'grid',
+            placeItems: 'center',
+            fontSize: '24px',
+          }}
+        >
+          ⌕
         </div>
+        <div>
+          <h2 style={{ margin: '0', fontSize: '20px' }}>Enter SKU / Barcode</h2>
+          <p style={{ margin: '0', fontSize: '12px', color: 'var(--ws-muted)' }}>
+            Identify received or stored warehouse stock.
+          </p>
+        </div>
+      </div>
 
-        <div className="ws-modal-divider" style={{ margin: '16px 0' }} />
+      <div className="ws-modal-divider" style={{ margin: '16px 0' }} />
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <label
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <label
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            fontSize: '11px',
+            fontWeight: 600,
+            color: 'var(--ws-muted)',
+          }}
+        >
+          SKU / BARCODE *
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              fontSize: '11px',
-              fontWeight: 600,
-              color: 'var(--ws-muted)',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              border: '1px solid var(--ws-border)',
+              background: 'var(--ws-surface)',
+              color: 'var(--ws-fg)',
+              fontSize: '13px',
             }}
-          >
-            SKU / BARCODE *
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
-              style={{
-                padding: '10px 14px',
-                borderRadius: '8px',
-                border: '1px solid var(--ws-border)',
-                background: 'var(--ws-surface)',
-                color: 'var(--ws-fg)',
-                fontSize: '13px',
-              }}
-            />
-          </label>
+          />
+        </label>
 
-          {isRealMode && query.trim() && !matched && (
-            <p role="status">Enter a unique exact SKU or barcode.</p>
-          )}
-          {matched && (
-            <>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
-                  MATCHED PRODUCT
-                </span>
-                <div
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    background: 'var(--ws-soft)',
-                    border: '1px solid var(--ws-border)',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                  }}
-                >
-                  {matched.name}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
-                  CURRENT WAREHOUSE STOCK
-                </span>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    background: 'var(--ws-soft)',
-                    border: '1px solid var(--ws-border)',
-                  }}
-                >
-                  <strong style={{ fontSize: '14px' }}>{matched.stock}</strong>
-                  <span style={{ color: 'var(--ws-muted)', fontSize: '12px' }}>units</span>
-                </div>
-              </div>
-
+        {isRealMode && query.trim() && !matched && (
+          <p role="status">Enter a unique exact SKU or barcode.</p>
+        )}
+        {matched && (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
+                MATCHED PRODUCT
+              </span>
               <div
                 style={{
-                  background: 'var(--ws-tint)',
-                  borderRadius: '8px',
                   padding: '10px 14px',
-                  color: 'var(--ws-primary)',
-                  fontSize: '12px',
+                  borderRadius: '8px',
+                  background: 'var(--ws-soft)',
+                  border: '1px solid var(--ws-border)',
+                  fontSize: '13px',
                   fontWeight: 600,
                 }}
               >
-                ✓ &nbsp; {matched.sku} · {matched.name} · {matched.stock} units
+                {matched.name}
               </div>
-            </>
-          )}
+            </div>
 
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-            <button
-              type="button"
-              className="ws-btn-secondary"
-              style={{ flex: 1 }}
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            <button
-              disabled={!matched}
-              type="button"
-              className="ws-btn-primary"
-              style={{ flex: 1.5 }}
-              onClick={() => {
-                if (matched) {
-                  onIdentified(matched)
-                }
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
+                CURRENT WAREHOUSE STOCK
+              </span>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: 'var(--ws-soft)',
+                  border: '1px solid var(--ws-border)',
+                }}
+              >
+                <strong style={{ fontSize: '14px' }}>{matched.stock}</strong>
+                <span style={{ color: 'var(--ws-muted)', fontSize: '12px' }}>units</span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'var(--ws-tint)',
+                borderRadius: '8px',
+                padding: '10px 14px',
+                color: 'var(--ws-primary)',
+                fontSize: '12px',
+                fontWeight: 600,
               }}
             >
-              ✓ &nbsp; Identify Product
-            </button>
-          </div>
+              ✓ &nbsp; {matched.sku} · {matched.name} · {matched.stock} units
+            </div>
+          </>
+        )}
+
+        <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+          <button type="button" className="ws-btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            disabled={!matched}
+            type="button"
+            className="ws-btn-primary"
+            style={{ flex: 1.5 }}
+            onClick={() => {
+              if (matched) {
+                onIdentified(matched)
+              }
+            }}
+          >
+            ✓ &nbsp; Identify Product
+          </button>
         </div>
       </div>
-    </div>
+    </StaffModal>
   )
 }
 
-// 2. Generic Action / Confirmation Modal (Figma 1912:3855, 1912:4055, etc.)
+const toneStyles = {
+  green: { halo: '#ecfdf5', circle: '#059669', border: '#a7f3d0', symbol: '✓' },
+  amber: { halo: '#fef3c7', circle: '#d97706', border: '#fde68a', symbol: '!' },
+  blue: { halo: '#dbeafe', circle: '#2563eb', border: '#bfdbfe', symbol: '→' },
+  red: { halo: '#fee2e2', circle: '#dc2626', border: '#fca5a5', symbol: '!' },
+}
+
+/** Confirms that an action was saved and lists what was recorded. */
 export function WarehouseConfirmModal({
   title,
   badgeText,
@@ -201,92 +194,46 @@ export function WarehouseConfirmModal({
   onClose: () => void
   tone?: 'green' | 'amber' | 'blue' | 'red'
 }) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
-  const haloBg =
-    tone === 'red'
-      ? '#fee2e2'
-      : tone === 'amber'
-        ? '#fef3c7'
-        : tone === 'blue'
-          ? '#dbeafe'
-          : '#ecfdf5'
-  const circleBg =
-    tone === 'red'
-      ? '#dc2626'
-      : tone === 'amber'
-        ? '#d97706'
-        : tone === 'blue'
-          ? '#2563eb'
-          : '#059669'
-  const circleBorder =
-    tone === 'red'
-      ? '#fca5a5'
-      : tone === 'amber'
-        ? '#fde68a'
-        : tone === 'blue'
-          ? '#bfdbfe'
-          : '#a7f3d0'
-  const symbol = tone === 'red' ? '!' : tone === 'amber' ? '!' : tone === 'blue' ? '→' : '✓'
+  const { halo, circle, border, symbol } = toneStyles[tone]
 
   return (
-    <div
-      className="ws-modal-scrim"
-      role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <section className="ws-modal-card" role="dialog" aria-modal="true" aria-label={title}>
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-
-        <div className="ws-success-halo" style={{ background: haloBg }}>
-          <div
-            className="ws-success-circle"
-            style={{ background: circleBg, borderColor: circleBorder }}
-          >
-            {symbol}
-          </div>
+    <StaffModal label={title} onClose={onClose}>
+      <div className="ws-success-halo" style={{ background: halo }}>
+        <div className="ws-success-circle" style={{ background: circle, borderColor: border }}>
+          {symbol}
         </div>
+      </div>
 
-        <div className="ws-success-badge">{badgeText}</div>
+      <div className="ws-success-badge">{badgeText}</div>
 
-        <h2>{title}</h2>
-        <p>{description}</p>
+      <h2>{title}</h2>
+      <p>{description}</p>
 
-        {details && (
-          <div className="ws-modal-summary-box">
-            <div className="ws-modal-summary-head">
-              <small>{summaryTitle || 'ACTION SUMMARY'}</small>
-              <span className="ws-pill ws-pill--amber">{summaryBadge}</span>
-            </div>
-            <div className="ws-modal-divider" />
-            {details}
+      {details && (
+        <div className="ws-modal-summary-box">
+          <div className="ws-modal-summary-head">
+            <small>{summaryTitle || 'ACTION SUMMARY'}</small>
+            <span className="ws-pill ws-pill--amber">{summaryBadge}</span>
           </div>
-        )}
+          <div className="ws-modal-divider" />
+          {details}
+        </div>
+      )}
 
-        <button
-          className="ws-btn-primary ws-btn-wide"
-          type="button"
-          onClick={onClose}
-          style={{ minHeight: '46px', fontSize: '14px' }}
-        >
-          ← &nbsp; {backLabel}
-        </button>
+      <button
+        className="ws-btn-primary ws-btn-wide"
+        type="button"
+        onClick={onClose}
+        style={{ minHeight: '46px', fontSize: '14px' }}
+      >
+        ← &nbsp; {backLabel}
+      </button>
 
-        {footNote && <div className="ws-modal-foot-note">{footNote}</div>}
-      </section>
-    </div>
+      {footNote && <div className="ws-modal-foot-note">{footNote}</div>}
+    </StaffModal>
   )
 }
 
-// 3. Zone Selection / Filter Popup (Figma 1913:3583 / 1913:3587)
 export function ZoneFilterModal({
   selectedZone,
   onSelectZone,
@@ -314,156 +261,66 @@ export function ZoneFilterModal({
           bins: z.totalShelves + ' shelves',
         })),
       ]
-    : [
-        {
-          id: 'All',
-          name: 'All Warehouse Zones',
-          desc: 'Display all storage locations and bins across 10 departments',
-          emoji: '🏢',
-          bins: '60 Bins',
-        },
-        {
-          id: 'Zone A',
-          name: 'Zone A · Fruits & Vegetables',
-          desc: 'Fresh Produce (Aisle 01–02)',
-          emoji: '🍎',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone B',
-          name: 'Zone B · Meat & Seafood',
-          desc: 'Cold Storage (Aisle 03–04)',
-          emoji: '🥩',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone C',
-          name: 'Zone C · Grocery & Dry Products',
-          desc: 'Dry Storage (Aisle 05–07)',
-          emoji: '🌾',
-          bins: '8 Bins',
-        },
-        {
-          id: 'Zone D',
-          name: 'Zone D · Dairy & Chilled Products',
-          desc: 'Chilled Storage (Aisle 08–09)',
-          emoji: '🥛',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone E',
-          name: 'Zone E · Frozen Products',
-          desc: 'Freezer (-18°C) (Aisle 10)',
-          emoji: '🧊',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone F',
-          name: 'Zone F · Bakery & Prepared Food',
-          desc: 'Bakery Storage (Aisle 11)',
-          emoji: '🥖',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone G',
-          name: 'Zone G · Beverages',
-          desc: 'Dry / Chilled Beverages (Aisle 12–13)',
-          emoji: '🧃',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone H',
-          name: 'Zone H · Personal Care & Health',
-          desc: 'General Storage (Aisle 14)',
-          emoji: '🧴',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone I',
-          name: 'Zone I · Household Products',
-          desc: 'General Storage (Aisle 15)',
-          emoji: '🧼',
-          bins: '6 Bins',
-        },
-        {
-          id: 'Zone J',
-          name: 'Zone J · Other Products',
-          desc: 'General Storage (Aisle 16)',
-          emoji: '📦',
-          bins: '4 Bins',
-        },
-      ]
+    : demoZoneChoices
 
   return (
-    <div
-      className="ws-modal-scrim"
-      role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    <StaffModal
+      label="Select Warehouse Zone"
+      onClose={onClose}
+      style={{ maxWidth: '580px', textAlign: 'left' }}
     >
-      <div
-        className="ws-modal-card"
-        style={{ maxWidth: '580px', textAlign: 'left' }}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Select Warehouse Zone"
-      >
-        <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
+      <h2 style={{ fontSize: '20px', margin: '0 0 6px' }}>Select Warehouse Zone</h2>
+      <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--ws-muted)' }}>
+        Filter products and storage bins by warehouse sector.
+      </p>
 
-        <h2 style={{ fontSize: '20px', margin: '0 0 6px' }}>Select Warehouse Zone</h2>
-        <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--ws-muted)' }}>
-          Filter products and storage bins by warehouse sector.
-        </p>
+      <div className="ws-modal-divider" />
 
-        <div className="ws-modal-divider" />
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {zones.map((z) => {
-            const isSelected = selectedZone === z.id
-            return (
-              <button
-                key={z.id}
-                type="button"
-                onClick={() => {
-                  onSelectZone(z.id)
-                  onClose()
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  padding: '14px 16px',
-                  borderRadius: '10px',
-                  border: isSelected ? '2px solid var(--ws-primary)' : '1px solid var(--ws-border)',
-                  background: isSelected ? 'var(--ws-tint)' : 'var(--ws-soft)',
-                  color: 'var(--ws-fg)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-              >
-                <span style={{ fontSize: '24px' }}>{z.emoji}</span>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <strong style={{ fontSize: '13px' }}>{z.name}</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>{z.desc}</span>
-                </div>
-                <span className="ws-pill ws-pill--blue" style={{ fontSize: '11px' }}>
-                  {z.bins}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        <button
-          type="button"
-          className="ws-btn-secondary ws-btn-wide"
-          style={{ marginTop: '16px' }}
-          onClick={onClose}
-        >
-          Close
-        </button>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {zones.map((z) => {
+          const isSelected = selectedZone === z.id
+          return (
+            <button
+              key={z.id}
+              type="button"
+              onClick={() => {
+                onSelectZone(z.id)
+                onClose()
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '14px 16px',
+                borderRadius: '10px',
+                border: isSelected ? '2px solid var(--ws-primary)' : '1px solid var(--ws-border)',
+                background: isSelected ? 'var(--ws-tint)' : 'var(--ws-soft)',
+                color: 'var(--ws-fg)',
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ fontSize: '24px' }}>{z.emoji}</span>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <strong style={{ fontSize: '13px' }}>{z.name}</strong>
+                <span style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>{z.desc}</span>
+              </div>
+              <span className="ws-pill ws-pill--blue" style={{ fontSize: '11px' }}>
+                {z.bins}
+              </span>
+            </button>
+          )
+        })}
       </div>
-    </div>
+
+      <button
+        type="button"
+        className="ws-btn-secondary ws-btn-wide"
+        style={{ marginTop: '16px' }}
+        onClick={onClose}
+      >
+        Close
+      </button>
+    </StaffModal>
   )
 }

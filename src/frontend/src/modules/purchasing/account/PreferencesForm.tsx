@@ -1,0 +1,180 @@
+import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
+import type { PurchasingPreferences } from '../types/domain'
+import { REPORT_PERIOD_DAYS } from '../utils/reportPeriods'
+import { MAX_SEARCH_TEXT_LENGTH } from '../utils/workspace'
+import type { usePurchasingPreferences } from './usePurchasingPreferences'
+
+const screenOptions: { value: PurchasingPreferences['defaultScreen']; label: string }[] = [
+  { value: 'P01', label: 'Purchase Order Dashboard' },
+  { value: 'P03', label: 'Purchasing Reports' },
+  { value: 'P06', label: 'Supplier Comparison' },
+  { value: 'P08', label: 'Purchase History' },
+]
+
+export function PreferencesForm({
+  preferences,
+}: {
+  preferences: ReturnType<typeof usePurchasingPreferences>
+}) {
+  const {
+    loadState,
+    saved,
+    draft,
+    confirmed,
+    saving,
+    error,
+    fieldErrors,
+    load,
+    save,
+    update,
+    restoreDefaults,
+  } = preferences
+  const checkbox = (
+    key: 'notifyOnSupplierResponses' | 'notifyOnDeliveryUpdates' | 'notifyOnInvoiceUpdates',
+    label: string,
+  ) => (
+    <label className="p-pref-check">
+      <input
+        type="checkbox"
+        checked={draft[key]}
+        onChange={(event) => update(key, event.target.checked)}
+      />
+      {label}
+    </label>
+  )
+
+  if (loadState === 'loading')
+    return (
+      <Panel title="Purchasing preferences">
+        <p role="status">Loading preferences from your authenticated account…</p>
+      </Panel>
+    )
+  if (loadState === 'error')
+    return (
+      <Panel title="Purchasing preferences unavailable">
+        <p role="alert">{error}</p>
+        <button type="button" onClick={() => void load()}>
+          Retry
+        </button>
+      </Panel>
+    )
+  if (!saved) return null
+  return (
+    <form className="p-pref-form" onSubmit={(event) => void save(event)}>
+      {confirmed && <p role="status">Purchasing preferences saved.</p>}
+      {error && <p role="alert">{error}</p>}
+      <fieldset className="p-preference-fields" disabled={saving}>
+        <Panel
+          title="Purchasing workspace"
+          subtitle="Choose how your purchasing workspace opens and displays records."
+        >
+          <div className="p-quotation-fields">
+            <label className="p-form-label" htmlFor="purchasing-default-screen">
+              Preferred Purchasing screen
+              <select
+                id="purchasing-default-screen"
+                value={draft.defaultScreen}
+                onChange={(event) =>
+                  update(
+                    'defaultScreen',
+                    event.target.value as PurchasingPreferences['defaultScreen'],
+                  )
+                }
+              >
+                {screenOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="p-form-label" htmlFor="purchasing-display-density">
+              Display density
+              <select
+                id="purchasing-display-density"
+                value={draft.displayDensity}
+                onChange={(event) =>
+                  update(
+                    'displayDensity',
+                    event.target.value as PurchasingPreferences['displayDensity'],
+                  )
+                }
+              >
+                <option value="comfortable">Comfortable</option>
+                <option value="compact">Compact</option>
+              </select>
+            </label>
+            <label className="p-form-label" htmlFor="purchasing-report-period">
+              Preferred report period
+              <select
+                id="purchasing-report-period"
+                value={draft.defaultReportPeriodDays}
+                onChange={(event) =>
+                  update(
+                    'defaultReportPeriodDays',
+                    Number(event.target.value) as PurchasingPreferences['defaultReportPeriodDays'],
+                  )
+                }
+              >
+                {REPORT_PERIOD_DAYS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} days
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="p-form-label" htmlFor="purchasing-default-search">
+            Default Purchasing search text
+            <input
+              id="purchasing-default-search"
+              maxLength={MAX_SEARCH_TEXT_LENGTH}
+              value={draft.defaultSearchText}
+              onChange={(event) => update('defaultSearchText', event.target.value)}
+              aria-invalid={Boolean(fieldErrors.defaultSearchText)}
+              aria-describedby={
+                fieldErrors.defaultSearchText ? 'purchasing-default-search-error' : undefined
+              }
+            />
+            {fieldErrors.defaultSearchText && (
+              <span id="purchasing-default-search-error" className="p-field-error">
+                {fieldErrors.defaultSearchText.join(' ')}
+              </span>
+            )}
+          </label>
+          <p className="p-pref-note">
+            Saved choices are preferences only; they do not change orders, report definitions,
+            stock, or approval rules.
+          </p>
+        </Panel>
+        <Panel
+          title="Notification preferences"
+          subtitle="Choose which Purchasing events you would want notifications for."
+        >
+          <div className="p-pref-checks">
+            {checkbox('notifyOnSupplierResponses', 'Supplier response updates')}
+            {checkbox('notifyOnDeliveryUpdates', 'Delivery updates')}
+            {checkbox('notifyOnInvoiceUpdates', 'Invoice updates')}
+          </div>
+          <Information title="Email notifications">
+            <p>
+              Save your preferences to receive selected updates at your verified email address when
+              email delivery is enabled.
+            </p>
+          </Information>
+        </Panel>
+      </fieldset>
+      <ActionBar
+        title="Your Purchasing preferences"
+        note={`Saved for your authenticated account${saved.updatedAtUtc ? ` · updated ${new Date(saved.updatedAtUtc).toLocaleString()}` : ' · defaults not yet saved'} · revision ${saved.revision}`}
+      >
+        <button type="button" disabled={saving} onClick={restoreDefaults}>
+          Restore defaults
+        </button>
+        <button type="submit" className="p01-primary" disabled={saving}>
+          {saving ? 'Saving…' : 'Save preferences'}
+        </button>
+      </ActionBar>
+    </form>
+  )
+}

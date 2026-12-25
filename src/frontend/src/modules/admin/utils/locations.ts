@@ -1,5 +1,7 @@
 import { locationStatuses, locationTypes } from '../types/locationTypes.ts'
 import type { AdminLocation, LocationInput, LocationType } from '../types/locationTypes.ts'
+import { locationCodePattern, locationLimits, nameLimit } from './adminLimits.ts'
+import type { FieldErrors } from './fieldErrors.ts'
 
 export const emptyLocationInput: LocationInput = {
   name: '',
@@ -9,7 +11,9 @@ export const emptyLocationInput: LocationInput = {
   address: '',
   status: 'Planned',
 }
+
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
+
 export const locationInput = (record: AdminLocation): LocationInput => ({
   name: record.name,
   code: record.code,
@@ -18,20 +22,50 @@ export const locationInput = (record: AdminLocation): LocationInput => ({
   address: record.address,
   status: record.status,
 })
+
+export const isActive = (record: AdminLocation) => record.status === 'Active'
+
 export function locationCounts(records: AdminLocation[]) {
-  const branches = records.filter(
-    (item) => item.status === 'Active' && item.type === 'Branch',
-  ).length
-  const warehouses = records.filter(
-    (item) => item.status === 'Active' && item.type === 'Warehouse' && !item.parentId,
-  ).length
+  const active = records.filter(isActive)
   return {
-    branches,
-    warehouses,
-    activeLocations: records.filter((item) => item.status === 'Active' && item.type !== 'Storage')
-      .length,
+    branches: active.filter((item) => item.type === 'Branch').length,
+    warehouses: active.filter((item) => item.type === 'Warehouse' && !item.parentId).length,
+    activeLocations: active.filter((item) => item.type !== 'Storage').length,
   }
 }
+
+/** The short word below the name in the company structure. */
+export function locationPurpose(record: AdminLocation) {
+  if (record.description === 'Company operations') return 'HQ'
+  return { Branch: 'Retail', Warehouse: 'Distribution', Storage: 'Sub-location' }[record.type]
+}
+
+export function locationDescription(record: AdminLocation, records: AdminLocation[]) {
+  if (record.status === 'Planned') return 'Planned facility · Not active'
+  if (record.type === 'Storage') {
+    const parent = records.find((item) => item.id === record.parentId)
+    return `Sub-location of ${parent?.name ?? 'unassigned branch'}`
+  }
+  if (record.type === 'Warehouse') return record.description || `${record.code} · Warehouse`
+  const hasStorage = records.some((item) => item.type === 'Storage' && item.parentId === record.id)
+  return `${record.code} · ${record.description || 'Branch'}${hasStorage ? ' · Storage' : ''}`
+}
+
+export function locationBadge(record: AdminLocation) {
+  if (record.status === 'Planned') return { label: 'Planned', style: 'planned' }
+  if (record.type === 'Storage') return { label: 'Sub-location', style: 'storage' }
+  return { label: 'Active', style: 'active' }
+}
+
+/** Explains why storage is not in the number of active locations. */
+export function storageNote(records: AdminLocation[]) {
+  const storage = records.filter((item) => item.type === 'Storage' && isActive(item))
+  const parent = records.find((item) => item.id === storage[0]?.parentId)
+  return storage.length === 1 && parent
+    ? `${storage[0].name} is a sub-location of ${parent.name}.`
+    : 'Storage sub-locations are excluded from independent facility counts.'
+}
+
 export function isDescendant(records: AdminLocation[], candidateId: string, ancestorId: string) {
   const visited = new Set<string>()
   let id = candidateId
@@ -43,6 +77,7 @@ export function isDescendant(records: AdminLocation[], candidateId: string, ance
   }
   return false
 }
+
 export function availableParents(
   records: AdminLocation[],
   input: LocationInput,
@@ -56,34 +91,32 @@ export function availableParents(
       (!currentId || !isDescendant(records, record.id, currentId)),
   )
 }
+
 export function nextLocationCode(type: LocationType, records: AdminLocation[]) {
   const prefix = { Branch: 'BR', Warehouse: 'WH', Storage: 'ST' }[type]
+  const usedCodes = records.map((record) => normalize(record.code))
+  const codeOf = (number: number) => `${prefix}-${String(number).padStart(3, '0')}`
   let number = 1
-  while (
-    records.some(
-      (record) =>
-        normalize(record.code) === normalize(`${prefix}-${String(number).padStart(3, '0')}`),
-    )
-  )
-    number++
-  return `${prefix}-${String(number).padStart(3, '0')}`
+  while (usedCodes.includes(normalize(codeOf(number)))) number++
+  return codeOf(number)
 }
+
 export function validateLocation(
   input: LocationInput,
   records: AdminLocation[],
   currentId?: string,
 ) {
-  const errors: Record<string, string> = {},
-    current = records.find((record) => record.id === currentId)
-  if (!input.name.trim() || input.name.trim().length > 120)
-    errors.name = 'Enter a location name of up to 120 characters.'
+  const errors: FieldErrors = {}
+  const current = records.find((record) => record.id === currentId)
+  if (!input.name.trim() || input.name.trim().length > nameLimit)
+    errors.name = `Enter a location name of up to ${nameLimit} characters.`
   else if (
     records.some(
       (record) => record.id !== currentId && normalize(record.name) === normalize(input.name),
     )
   )
-    errors.name = 'This location name already exists in the demo.'
-  if (input.code && !/^[A-Za-z0-9-]{1,24}$/.test(input.code.trim()))
+    errors.name = 'This location name already exists.'
+  if (input.code && !locationCodePattern.test(input.code.trim()))
     errors.code = 'Use up to 24 letters, numbers or hyphens for the code.'
   else if (
     input.code &&
@@ -91,13 +124,13 @@ export function validateLocation(
       (record) => record.id !== currentId && normalize(record.code) === normalize(input.code),
     )
   )
-    errors.code = 'This location code already exists in the demo.'
+    errors.code = 'This location code already exists.'
   if (!(locationTypes as readonly string[]).includes(input.type))
     errors.type = 'Select Branch, Warehouse or Storage.'
   if (!(locationStatuses as readonly string[]).includes(input.status))
     errors.status = 'Select Planned or Active.'
-  if (input.address.trim().length > 300)
-    errors.address = 'Use up to 300 characters for the address.'
+  if (input.address.trim().length > locationLimits.address)
+    errors.address = `Use up to ${locationLimits.address} characters for the address.`
   if (input.type === 'Storage' && !input.parentId)
     errors.parentId = 'Select a parent branch for this storage sub-location.'
   if (
@@ -118,11 +151,4 @@ export function validateLocation(
   )
     errors.type = 'Reassign child locations before changing this parent type.'
   return errors
-}
-export class LocationValidationError extends Error {
-  fields: Record<string, string>
-  constructor(fields: Record<string, string>) {
-    super('Check the highlighted location fields.')
-    this.fields = fields
-  }
 }

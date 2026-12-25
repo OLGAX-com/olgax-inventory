@@ -1,26 +1,41 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { DashboardTheme } from '../../../layouts/DashboardLayout'
+import { useCallback, useState, type CSSProperties } from 'react'
 import { SummaryCard } from '../../../components/dashboard/DashboardUI'
-import type { AdminLocation } from '../types/locationTypes'
+import type { DashboardTheme } from '../../../layouts/DashboardLayout'
+import { AdminIcon } from '../components/AdminIcon'
+import { LoadingMessage, LoadProblem, PageEyebrow } from '../components/AdminPageParts'
+import { ReportCharts } from '../components/ReportCharts'
+import {
+  ReportCustomRange,
+  ReportFormatOptions,
+  ReportLocationOptions,
+  ReportPeriodOptions,
+} from '../components/ReportDialogs'
+import { ReportExportPreview } from '../components/ReportExportPreview'
+import { useAdminData } from '../hooks/useAdminData'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 import type {
   AdminReport,
   AdminReportService,
   ReportFilters,
   ReportFormat,
 } from '../types/reportTypes'
+import { popupPosition } from '../utils/popups'
 import { emptyReportFilters, reportLocationLabel, reportPeriodLabel } from '../utils/reports'
-import { AdminIcon } from '../components/AdminIcon'
-import { ReportCharts } from '../components/ReportCharts'
-import { ReportCustomRange, ReportExportPreview, ReportOptions } from '../components/ReportDialogs'
 import '../styles/reports.css'
 
-type LoadState =
-  | { status: 'loading' }
-  | { status: 'error'; key: string; message: string }
-  | { status: 'ready'; key: string; report: AdminReport; locations: AdminLocation[] }
+type OptionKind = 'period' | 'locations' | 'formats'
 type Dialog =
-  | { kind: 'period' | 'locations' | 'formats' | 'custom'; position?: CSSProperties }
+  | { kind: OptionKind; position: CSSProperties }
+  | { kind: 'custom' }
   | { kind: 'preview'; format: ReportFormat }
+
+const optionSizes: Record<OptionKind, { width: number; height: number }> = {
+  period: { width: 350, height: 340 },
+  locations: { width: 365, height: 380 },
+  formats: { width: 385, height: 340 },
+}
+
+/** Sample reports. The API has no report data yet, so Real mode says that they are unavailable. */
 export function AdminReports({
   service,
   theme,
@@ -34,71 +49,100 @@ export function AdminReports({
   onFiltersChange: (filters: ReportFilters) => void
   onAudit: () => void
 }) {
-  const [state, setState] = useState<LoadState>({ status: 'loading' }),
-    [attempt, setAttempt] = useState(0),
-    [dialog, setDialog] = useState<Dialog | null>(null)
-  const origin = useRef<HTMLButtonElement | null>(null),
-    requestKey = JSON.stringify(filters)
-  useEffect(() => {
-    let active = true
-    Promise.all([service.getReport(filters), service.getLocations()])
-      .then(([report, locations]) => {
-        if (active) setState({ status: 'ready', key: requestKey, report, locations })
-      })
-      .catch((error) => {
-        if (active)
-          setState({
-            status: 'error',
-            key: requestKey,
-            message:
-              error instanceof Error
-                ? error.message
-                : 'Reports are unavailable. No export was generated.',
-          })
-      })
-    return () => {
-      active = false
-    }
-  }, [service, filters, requestKey, attempt])
-  const ready =
-    service.mode === 'demo' && state.status === 'ready' && state.key === requestKey ? state : null
-  const loading = state.status === 'loading' || state.key !== requestKey
+  const load = useCallback(async () => {
+    const [report, locations] = await Promise.all([
+      service.getReport(filters),
+      service.getLocations(),
+    ])
+    return { filters, report, locations }
+  }, [service, filters])
+  const { state, data, retry } = useAdminData(
+    load,
+    'Reports are unavailable. No export was generated.',
+  )
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const focus = useDialogFocus()
+  // After a filter change the old report stays in the state until the new one is there.
+  const ready = data?.filters === filters ? data : null
+  const loading = state.status === 'loading' || (state.status === 'ready' && !ready)
+
+  const open = (kind: OptionKind, button: HTMLButtonElement) => {
+    focus.remember(button)
+    const position = popupPosition(button, { ...optionSizes[kind], gap: 8, align: 'left' })
+    setDialog({ kind, position })
+  }
   const close = () => {
     setDialog(null)
-    requestAnimationFrame(
-      () => origin.current?.isConnected && origin.current.focus({ preventScroll: true }),
-    )
+    focus.restore()
   }
-  const open = (kind: 'period' | 'locations' | 'formats', trigger: HTMLButtonElement) => {
-    trigger.focus()
-    origin.current = trigger
-    const rect = trigger.getBoundingClientRect(),
-      width = kind === 'period' ? 350 : kind === 'locations' ? 365 : 385
-    setDialog({
-      kind,
-      position: {
-        left: Math.max(16, Math.min(rect.left, innerWidth - width - 16)),
-        top: Math.max(
-          16,
-          Math.min(rect.bottom + 8, innerHeight - (kind === 'locations' ? 380 : 340)),
-        ),
-      },
-    })
-  }
-  const apply = (next: ReportFilters) => {
-    onFiltersChange(next)
+  const apply = (changes: Partial<ReportFilters>) => {
+    onFiltersChange({ ...filters, ...changes })
     close()
   }
+  const reset = () => onFiltersChange({ ...emptyReportFilters })
+
+  function currentDialog() {
+    if (!dialog || !ready) return null
+    switch (dialog.kind) {
+      case 'period':
+        return (
+          <ReportPeriodOptions
+            selected={filters.period}
+            position={dialog.position}
+            onClose={close}
+            onChoose={(period) => apply({ period })}
+            onCustom={() => setDialog({ kind: 'custom' })}
+          />
+        )
+      case 'locations':
+        return (
+          <ReportLocationOptions
+            selected={filters.locationId}
+            locations={ready.locations}
+            position={dialog.position}
+            onClose={close}
+            onChoose={(locationId) => apply({ locationId })}
+          />
+        )
+      case 'formats':
+        return (
+          <ReportFormatOptions
+            position={dialog.position}
+            onClose={close}
+            onChoose={(format) => setDialog({ kind: 'preview', format })}
+          />
+        )
+      case 'custom':
+        return (
+          <ReportCustomRange
+            filters={filters}
+            onClose={close}
+            onApply={(range) => apply({ period: 'custom', ...range })}
+          />
+        )
+      case 'preview':
+        return (
+          <ReportExportPreview
+            filters={filters}
+            format={dialog.format}
+            service={service}
+            onClose={close}
+          />
+        )
+    }
+  }
+  const isOpen = (...kinds: Dialog['kind'][]) => dialog !== null && kinds.includes(dialog.kind)
+
   return (
     <main className="av-admin-content av-report-content" id="admin-dashboard-content" tabIndex={-1}>
-      <div className="av-access-eyebrow-row">
-        <p className="av-admin-eyebrow">ADMINISTRATION / A10</p>
-        <span className="av-access-demo-label">
-          {service.mode === 'demo'
+      <PageEyebrow
+        section="ADMINISTRATION / A10"
+        note={
+          service.mode === 'demo'
             ? 'DEMO · Fictional reports · No live data'
-            : 'REAL MODE · Reports integration unavailable'}
-        </span>
-      </div>
+            : 'REAL MODE · Reports integration unavailable'
+        }
+      />
       <div className="av-access-title-row">
         <div>
           <h1>Reports &amp; Analytics</h1>
@@ -122,7 +166,7 @@ export function AdminReports({
             className="av-report-filter av-report-period"
             disabled={!ready}
             aria-haspopup="dialog"
-            aria-expanded={dialog?.kind === 'period' || dialog?.kind === 'custom'}
+            aria-expanded={isOpen('period', 'custom')}
             onClick={(event) => open('period', event.currentTarget)}
           >
             <AdminIcon name="reportClock" theme={theme} />
@@ -131,9 +175,9 @@ export function AdminReports({
           <button
             type="button"
             className="av-report-filter av-report-location"
-            disabled={!ready || !ready.locations.length}
+            disabled={!ready?.locations.length}
             aria-haspopup="dialog"
-            aria-expanded={dialog?.kind === 'locations'}
+            aria-expanded={isOpen('locations')}
             onClick={(event) => open('locations', event.currentTarget)}
           >
             <AdminIcon name="reportBuilding" theme={theme} />
@@ -143,9 +187,9 @@ export function AdminReports({
           <button
             type="button"
             className="av-access-primary av-report-export"
-            disabled={!ready || !ready.report.hasData}
+            disabled={!ready?.report.hasData}
             aria-haspopup="dialog"
-            aria-expanded={dialog?.kind === 'formats' || dialog?.kind === 'preview'}
+            aria-expanded={isOpen('formats', 'preview')}
             onClick={(event) => open('formats', event.currentTarget)}
           >
             Export report
@@ -153,58 +197,21 @@ export function AdminReports({
           </button>
         </div>
       </section>
-      {loading && (
-        <p className="av-admin-load-state" role="status">
-          Loading report preview…
-        </p>
-      )}
-      {!loading && state.status === 'error' && (
-        <div className="av-admin-load-state" role="alert">
-          <h2>Reports &amp; Analytics unavailable</h2>
-          <p>{state.message}</p>
-          <button type="button" onClick={() => setAttempt((value) => value + 1)}>
-            Retry
-          </button>
-          <button type="button" onClick={() => onFiltersChange({ ...emptyReportFilters })}>
+      {loading && <LoadingMessage>Loading report preview…</LoadingMessage>}
+      {state.status === 'error' && (
+        <LoadProblem
+          title="Reports & Analytics unavailable"
+          message={state.message}
+          onRetry={retry}
+        >
+          <button type="button" onClick={reset}>
             Reset filters
           </button>
-        </div>
+        </LoadProblem>
       )}
       {ready && (
         <>
-          <section className="av-report-kpis" aria-label="Fictional report summary">
-            {[
-              { label: 'TOTAL PRODUCTS', value: ready.report.kpis.products },
-              { label: 'LOW-STOCK ITEMS', value: ready.report.kpis.lowStock },
-              { label: 'PENDING PURCHASE ORDERS', value: ready.report.kpis.pendingOrders },
-            ].map((item) => (
-              <SummaryCard
-                key={item.label}
-                label={item.label}
-                value={ready.report.hasData ? item.value : '—'}
-                note="Illustrative · not live data"
-                icon={null}
-              />
-            ))}
-          </section>
-          {ready.report.hasData ? (
-            <ReportCharts report={ready.report} />
-          ) : (
-            <div className="av-report-empty" role="status">
-              <h2>No reporting samples</h2>
-              <p>
-                No fictional records match these dates and locations. Missing samples do not mean
-                the location has no stock.
-              </p>
-              <button
-                type="button"
-                className="av-access-secondary"
-                onClick={() => onFiltersChange({ ...emptyReportFilters })}
-              >
-                Reset filters
-              </button>
-            </div>
-          )}
+          <ReportResult report={ready.report} onReset={reset} />
           <p className="av-report-scope" role="status">
             {ready.report.range.start} – {ready.report.range.end} ·{' '}
             {reportLocationLabel(filters, ready.locations)} · Demo calendar ends {ready.report.asOf}
@@ -214,33 +221,44 @@ export function AdminReports({
           </p>
         </>
       )}
-      {dialog && ready && (
-        <>
-          {['period', 'locations', 'formats'].includes(dialog.kind) && (
-            <ReportOptions
-              kind={dialog.kind as 'period' | 'locations' | 'formats'}
-              filters={filters}
-              locations={ready.locations}
-              position={'position' in dialog ? dialog.position : undefined}
-              onClose={close}
-              onApply={apply}
-              onCustom={() => setDialog({ kind: 'custom' })}
-              onFormat={(format) => setDialog({ kind: 'preview', format })}
-            />
-          )}
-          {dialog.kind === 'custom' && (
-            <ReportCustomRange filters={filters} onClose={close} onApply={apply} />
-          )}
-          {dialog.kind === 'preview' && (
-            <ReportExportPreview
-              filters={filters}
-              format={dialog.format}
-              service={service}
-              onClose={close}
-            />
-          )}
-        </>
-      )}
+      {currentDialog()}
     </main>
+  )
+}
+
+function ReportResult({ report, onReset }: { report: AdminReport; onReset: () => void }) {
+  const kpis = [
+    { label: 'TOTAL PRODUCTS', value: report.kpis.products },
+    { label: 'LOW-STOCK ITEMS', value: report.kpis.lowStock },
+    { label: 'PENDING PURCHASE ORDERS', value: report.kpis.pendingOrders },
+  ]
+  return (
+    <>
+      <section className="av-report-kpis" aria-label="Fictional report summary">
+        {kpis.map((kpi) => (
+          <SummaryCard
+            key={kpi.label}
+            label={kpi.label}
+            value={report.hasData ? kpi.value : '—'}
+            note="Illustrative · not live data"
+            icon={null}
+          />
+        ))}
+      </section>
+      {report.hasData ? (
+        <ReportCharts report={report} />
+      ) : (
+        <div className="av-report-empty" role="status">
+          <h2>No reporting samples</h2>
+          <p>
+            No fictional records match these dates and locations. Missing samples do not mean the
+            location has no stock.
+          </p>
+          <button type="button" className="av-access-secondary" onClick={onReset}>
+            Reset filters
+          </button>
+        </div>
+      )}
+    </>
   )
 }

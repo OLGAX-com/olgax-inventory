@@ -1,11 +1,15 @@
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import type { CatalogProduct, CatalogSnapshot } from '../types/productTypes'
+import type { CatalogOption, CatalogProduct, CatalogSnapshot } from '../types/productTypes'
+import { moveFocus } from '../utils/popups'
+import { productPageSize } from '../utils/products'
 import { AccessBadge } from './AccessUI'
 import { AdminIcon } from './AdminIcon'
+import { DetailList } from './AdminPageParts'
 
 export function ProductCatalogList({
   products,
   selected,
+  demo,
   theme,
   onSelect,
   page,
@@ -15,6 +19,7 @@ export function ProductCatalogList({
 }: {
   products: CatalogProduct[]
   selected: CatalogProduct | null
+  demo: boolean
   theme: DashboardTheme
   onSelect: (id: string) => void
   page: number
@@ -22,11 +27,14 @@ export function ProductCatalogList({
   total: number
   onPage: (page: number) => void
 }) {
+  const first = (page - 1) * productPageSize
   return (
     <section className="av-product-list" aria-labelledby="admin-products-title">
       <div className="av-product-list-heading">
         <h2 id="admin-products-title">Products &amp; variants</h2>
-        <span>{total} DEMO PRODUCTS</span>
+        <span>
+          {total} {demo ? 'DEMO PRODUCTS' : 'PRODUCTS'}
+        </span>
       </div>
       <div className="av-product-column-headings" aria-hidden="true">
         <span>PRODUCT</span>
@@ -37,29 +45,15 @@ export function ProductCatalogList({
         className="av-product-rows"
         aria-label="Select a product to view details"
         onKeyDown={(event) => {
-          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-          const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
-          const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-          const next =
-            event.key === 'Home'
-              ? 0
-              : event.key === 'End'
-                ? buttons.length - 1
-                : Math.min(
-                    buttons.length - 1,
-                    Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)),
-                  )
-          if (buttons[next]) {
-            event.preventDefault()
-            buttons[next].focus()
-            onSelect(products[next].id)
-          }
+          const productId = moveFocus(event, 'stop')?.dataset.productId
+          if (productId) onSelect(productId)
         }}
       >
         {products.map((product) => (
           <li key={product.id}>
             <button
               type="button"
+              data-product-id={product.id}
               aria-pressed={selected?.id === product.id}
               onClick={() => onSelect(product.id)}
             >
@@ -85,8 +79,8 @@ export function ProductCatalogList({
       )}
       <footer className="av-product-pagination">
         <p>
-          Showing {total ? (page - 1) * 5 + 1 : 0}–{Math.min(page * 5, total)} of {total} sample
-          products
+          Showing {total ? first + 1 : 0}–{first + products.length} of {total}{' '}
+          {demo ? 'sample products' : 'products'}
         </p>
         <nav aria-label="Product catalog pages">
           <button
@@ -114,6 +108,9 @@ export function ProductCatalogList({
   )
 }
 
+const nameOf = (options: CatalogOption[], id: string) =>
+  options.find((option) => option.id === id)?.name ?? 'Not specified'
+
 export function ProductCatalogDetails({
   product,
   data,
@@ -125,8 +122,6 @@ export function ProductCatalogDetails({
   onEdit: () => void
   onVariants: () => void
 }) {
-  const name = (options: { id: string; name: string }[], id: string) =>
-    options.find((option) => option.id === id)?.name ?? 'Not specified'
   return (
     <aside
       className="av-product-details"
@@ -141,20 +136,15 @@ export function ProductCatalogDetails({
             <p>{product.sku}</p>
             <AccessBadge value={product.status} />
           </div>
-          <dl>
-            {[
-              ['Category', name(data.categories, product.categoryId)],
-              ['Brand', name(data.brands, product.brandId)],
-              ['Supplier', name(data.suppliers, product.supplierId)],
+          <DetailList
+            rows={[
+              ['Category', nameOf(data.categories, product.categoryId)],
+              ['Brand', nameOf(data.brands, product.brandId)],
+              ['Supplier', nameOf(data.suppliers, product.supplierId)],
               ['Packaging', product.packaging || 'Not specified'],
-              ['Variant count', String(product.variants.length)],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
+              ['Variant count', product.variants.length],
+            ]}
+          />
           <h4>AVAILABLE VARIANTS</h4>
           <ul className="av-product-variant-cards">
             {product.variants.map((variant) => (
@@ -166,7 +156,7 @@ export function ProductCatalogDetails({
           </ul>
           {!product.variants.length && (
             <p className="av-product-no-variants">
-              No variants configured. Base unit: {name(data.units, product.baseUnitId)}.
+              No variants configured. Base unit: {nameOf(data.units, product.baseUnitId)}.
             </p>
           )}
           <div className="av-product-details-actions">

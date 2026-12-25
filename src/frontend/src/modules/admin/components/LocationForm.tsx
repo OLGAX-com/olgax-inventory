@@ -1,22 +1,31 @@
-import { useId, useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { DashboardTheme } from '../../../layouts/DashboardLayout'
-import type { AdminLocation, AdminLocationService, LocationInput } from '../types/locationTypes'
+import { useFormSave } from '../hooks/useFormSave'
+import {
+  locationStatuses,
+  locationTypes,
+  type AdminLocation,
+  type AdminLocationService,
+  type LocationInput,
+} from '../types/locationTypes'
+import { locationLimits, nameLimit } from '../utils/adminLimits'
+import { throwIfInvalid } from '../utils/fieldErrors'
 import {
   availableParents,
   emptyLocationInput,
   locationInput,
-  LocationValidationError,
   validateLocation,
 } from '../utils/locations'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
-import { AdminIcon } from './AdminIcon'
+import { StatusChoice } from './StatusChoice'
 
+/** Adds a location, edits it, or (parentOnly) changes only its parent. */
 export function LocationForm({
   record,
   records,
   service,
   theme,
-  parentOnly,
+  parentOnly = false,
   onClose,
   onSaved,
 }: {
@@ -31,37 +40,27 @@ export function LocationForm({
   const [input, setInput] = useState<LocationInput>(() =>
     record ? locationInput(record) : { ...emptyLocationInput },
   )
-  const [errors, setErrors] = useState<Record<string, string>>({}),
-    [saving, setSaving] = useState(false)
-  const statusId = useId(),
-    statusError = `${statusId}-error`
+  const { errors, saving, save } = useFormSave('The location was not saved.')
   const change = (field: keyof LocationInput) => (value: string) =>
     setInput((previous) => ({ ...previous, [field]: value }))
-  const submit = async (event: React.FormEvent) => {
+
+  const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (saving) return
-    const invalid = validateLocation(input, records, record?.id)
-    setErrors(invalid)
-    if (Object.keys(invalid).length) return
-    setSaving(true)
-    try {
+    void save(async () => {
+      throwIfInvalid(validateLocation(input, records, record?.id))
       if (record) await service.updateLocation(record.id, input)
       else await service.createLocation(input)
       await onSaved()
       onClose()
-    } catch (error) {
-      setErrors(
-        error instanceof LocationValidationError
-          ? error.fields
-          : { form: error instanceof Error ? error.message : 'The demo location was not saved.' },
-      )
-    } finally {
-      setSaving(false)
-    }
+    })
   }
+  const storage = input.type === 'Storage'
+  const alreadyActive = record?.status === 'Active'
+  const title = record ? 'Edit Location' : 'Add New Location'
+
   return (
     <AdminDialog
-      title={parentOnly ? 'Assign Parent Location' : record ? 'Edit Location' : 'Add New Location'}
+      title={parentOnly ? 'Assign Parent Location' : title}
       subtitle="Set up a branch, warehouse, or storage sub-location."
       onClose={onClose}
       className="av-location-form"
@@ -74,7 +73,7 @@ export function LocationForm({
             value={input.name}
             onChange={change('name')}
             required
-            maxLength={120}
+            maxLength={nameLimit}
             error={errors.name}
             autoFocus={!parentOnly}
             readOnly={parentOnly}
@@ -89,13 +88,13 @@ export function LocationForm({
             readOnly={parentOnly}
           >
             <option value="">Select Branch, Warehouse or Storage</option>
-            <option>Branch</option>
-            <option>Warehouse</option>
-            <option>Storage</option>
+            {locationTypes.map((type) => (
+              <option key={type}>{type}</option>
+            ))}
           </AccessField>
           <AccessField
-            label={input.type === 'Storage' ? 'Parent Branch' : 'Parent Location (optional)'}
-            required={input.type === 'Storage'}
+            label={storage ? 'Parent Branch' : 'Parent Location (optional)'}
+            required={storage}
             value={input.parentId}
             onChange={change('parentId')}
             error={errors.parentId}
@@ -112,48 +111,28 @@ export function LocationForm({
             label="Location Address"
             value={input.address}
             onChange={change('address')}
-            maxLength={300}
+            maxLength={locationLimits.address}
             error={errors.address}
             readOnly={parentOnly}
             placeholder="Enter location address"
           />
         </div>
-        <fieldset
+        <StatusChoice
           className="av-location-status"
-          aria-describedby={errors.status ? statusError : `${statusId}-help`}
+          options={locationStatuses}
+          value={input.status}
+          onChange={change('status')}
+          lockedOption={alreadyActive ? 'Planned' : undefined}
           disabled={parentOnly}
-        >
-          <legend>Status</legend>
-          <div>
-            {(['Planned', 'Active'] as const).map((status) => (
-              <label key={status} className={input.status === status ? 'is-selected' : ''}>
-                <input
-                  type="radio"
-                  name={statusId}
-                  value={status}
-                  checked={input.status === status}
-                  disabled={record?.status === 'Active' && status === 'Planned'}
-                  onChange={() => change('status')(status)}
-                />
-                <AdminIcon
-                  name={input.status === status ? 'locationRadioSelected' : 'locationRadioEmpty'}
-                  theme={theme}
-                />
-                {status}
-              </label>
-            ))}
-          </div>
-          <p id={`${statusId}-help`}>
-            {record?.status === 'Active'
+          icons={{ selected: 'locationRadioSelected', empty: 'locationRadioEmpty' }}
+          theme={theme}
+          help={
+            alreadyActive
               ? 'Deactivation requires review; Edit cannot make an active location inactive.'
-              : 'Planned locations are excluded from the active count.'}
-          </p>
-          {errors.status && (
-            <p className="av-access-field-error" id={statusError}>
-              {errors.status}
-            </p>
-          )}
-        </fieldset>
+              : 'Planned locations are excluded from the active count.'
+          }
+          error={errors.status}
+        />
         {service.mode === 'demo' && (
           <p className="av-dashboard-sr-only">
             Fictional demo only. Saved in memory, not to a backend.
@@ -164,13 +143,7 @@ export function LocationForm({
             Cancel
           </button>
           <button type="submit" className="av-access-primary" disabled={saving}>
-            {saving
-              ? service.mode === 'demo'
-                ? 'Saving demo…'
-                : 'Saving…'
-              : record
-                ? 'Save Changes'
-                : 'Add Location'}
+            {saving ? 'Saving…' : record ? 'Save Changes' : 'Add Location'}
           </button>
         </div>
       </form>

@@ -3,7 +3,8 @@ import { SharedNotifications } from '../../shared/navigation/SharedNotifications
 import { SharedSidebar, type PortalNavigationItem } from '../../shared/navigation/SharedSidebar'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
 import { WarehouseIcon } from './WarehouseStaffIcons'
-import { useWarehouseStaff, type WarehouseStaffPage } from '../data/warehouseStaffStore'
+import { useWarehouseStaff } from '../data/warehouseStaffStore'
+import type { WarehouseStaffPage } from '../types/warehouseStaffTypes'
 import { ZoneFilterModal } from './WarehouseStaffPopups'
 
 const navigationMenu: readonly PortalNavigationItem<WarehouseStaffPage>[] = [

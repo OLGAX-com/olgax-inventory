@@ -75,7 +75,6 @@ test('staff shared profile, settings and chat render role data without manager-o
     '../src/modules/branch/real/BranchWorkflow.tsx',
     options,
   )
-  const { BranchChat } = await tsImport('../src/modules/branch/real/BranchChat.tsx', options)
   const { PasswordSettings } = await tsImport(
     '../src/modules/branch/real/PasswordSettings.tsx',
     options,
@@ -127,7 +126,4 @@ test('staff shared profile, settings and chat render role data without manager-o
   assert.match(settings, /Not entered/)
   assert.match(settings, /One special character/)
   assert.doesNotMatch(settings, /qa-manager|Manager account/)
-  const chat = render(createElement(BranchChat, { data: workspace, actor: 'staff', send: fail }))
-  assert.match(chat, /sp-chat-page[\s\S]*Staff-only message/)
-  assert.doesNotMatch(chat, /Unrelated private message/)
 })

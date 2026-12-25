@@ -1,6 +1,6 @@
 import { ProfilePage as SharedProfilePage, ReadOnlyDetailsGrid } from '../../shared'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
-import type { WarehouseStaffProfile } from '../data/warehouseStaffStore'
+import type { WarehouseStaffProfile } from '../types/warehouseStaffTypes'
 
 const personalFields = [
   ['firstName', 'First name', 'text', true],

@@ -27,6 +27,7 @@ export type LocationReview = {
   checks: { label: string; state: 'Unavailable' }[]
   message: string
 }
+
 export interface AdminLocationService {
   readonly mode: 'demo' | 'real'
   getLocations(): Promise<AdminLocation[]>

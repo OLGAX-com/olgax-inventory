@@ -81,6 +81,20 @@ test('Warehouse surfaces validation and conflicts, separates 401 and 403, and su
   }
 })
 
+test('Warehouse explains a lost connection but keeps a cancelled request recognisable', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    init.signal?.throwIfAborted()
+    throw new TypeError('Failed to fetch')
+  })
+  await assert.rejects(api.approveBranchRequest(randomUUID(), 'REQ-1'), {
+    status: 0,
+    message: 'The warehouse service could not be reached. Check your connection and try again.',
+  })
+  await assert.rejects(api.getFullWorkspace(randomUUID(), AbortSignal.abort()), {
+    name: 'AbortError',
+  })
+})
+
 test('Password changes use shared authentication and require a confirmed response', async (t) => {
   const token = randomUUID()
   const currentPassword = randomUUID()

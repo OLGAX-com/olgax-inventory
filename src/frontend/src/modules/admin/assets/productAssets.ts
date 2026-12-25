@@ -13,4 +13,3 @@ export const adminProductAssets = {
   catalogFilterArrow: { light: local('ee76d', 16), dark: local('08cca', 16) },
   catalogPackage: { light: local('ea1c6', 21), dark: local('5c3a9', 21) },
 } as const
-export type AdminProductIconName = keyof typeof adminProductAssets

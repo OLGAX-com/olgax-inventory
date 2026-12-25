@@ -15,8 +15,6 @@ import {
   generateKpiAlerts,
 } from './kpiCalculator'
 
-const KPI_TARGETS_STORAGE_KEY = 'aurevix-warehouse-kpi-targets-v1'
-
 export const defaultKpiDefinitions: KpiDefinition[] = [
   {
     id: 'kpi-01',
@@ -307,25 +305,6 @@ export const defaultKpiDefinitions: KpiDefinition[] = [
     lastUpdated: '28 Nov 2026, 17:30',
   },
 ]
-
-export function loadSavedKpiDefinitions(): KpiDefinition[] {
-  try {
-    const raw = window.localStorage.getItem(KPI_TARGETS_STORAGE_KEY)
-    if (!raw) return defaultKpiDefinitions
-    const parsed = JSON.parse(raw) as KpiDefinition[]
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultKpiDefinitions
-  } catch {
-    return defaultKpiDefinitions
-  }
-}
-
-export function saveKpiDefinitions(defs: KpiDefinition[]): void {
-  try {
-    window.localStorage.setItem(KPI_TARGETS_STORAGE_KEY, JSON.stringify(defs))
-  } catch {
-    // optional browser storage
-  }
-}
 
 export function buildTrendSeries(filter: KpiDateFilter): KpiTrendPoint[] {
   const labelsByPreset: Record<KpiDateFilter['preset'], string[]> = {

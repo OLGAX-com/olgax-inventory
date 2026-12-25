@@ -1,77 +1,78 @@
-import { useState } from 'react'
-import type { Workspace } from './branchApi'
-import type { StockLine } from '../data/portalData'
-import { RequestLines } from '../pages/RequestsPage'
+import { useState, type FormEvent } from 'react'
+import { RequestLines } from '../components/requests/RequestLines'
+import { Panel } from '../components/ui/BranchUI'
+import { emptyRequestLine, warehouseRequestError } from '../services/branchRules'
+import { activeProducts, productBySku } from '../services/branchViews'
+import type { StockLine } from '../types/branchTypes'
+import type { SaveBranchRecord, Workspace } from './branchApi'
 import { ManagerDialog } from './ManagerDialog'
-import { Panel } from '../pages/Shared'
-export function WarehouseRequest({
-  data,
-  save,
-}: {
-  data: Workspace
-  save: (p: string, m: string, b: unknown) => Promise<boolean>
-}) {
-  const [lines, setLines] = useState<StockLine[]>([{ sku: '', name: '', quantity: 1 }]),
-    [destination, setDestination] = useState('')
-  const [receipt, setReceipt] = useState<{ destination: string; lines: StockLine[] } | null>(null)
+
+export function WarehouseRequest({ data, save }: { data: Workspace; save: SaveBranchRecord }) {
+  const [lines, setLines] = useState<StockLine[]>([emptyRequestLine])
+  const [destination, setDestination] = useState('')
+  const [error, setError] = useState('')
+  const [receipt, setReceipt] = useState<{ warehouse: string; lines: StockLine[] } | null>(null)
+  const isIncomplete =
+    !destination || !lines.length || lines.some((line) => !line.sku || line.quantity < 1)
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const problem = warehouseRequestError(lines)
+    setError(problem)
+    if (problem) return
+    const saved = await save('warehouse-requests', 'POST', {
+      destinationId: destination,
+      lines: lines.map((line) => ({
+        skuId: productBySku(data, line.sku)?.id,
+        quantity: line.quantity,
+      })),
+    })
+    if (!saved) return
+    const warehouse = data.warehouses.find((item) => item.id === destination)
+    setReceipt({ warehouse: warehouse?.name ?? 'Warehouse', lines })
+    setLines([emptyRequestLine])
+  }
+
   return (
     <Panel title="New warehouse stock request" subtitle={data.member.name}>
-      <form
-        className="bm-warehouse-form"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (
-            await save('warehouse-requests', 'POST', {
-              destinationId: destination,
-              lines: lines.map((x) => ({
-                skuId: data.catalog.find((p) => p.sku === x.sku)?.id,
-                quantity: x.quantity,
-              })),
-            })
-          ) {
-            setReceipt({
-              destination: data.warehouses.find((w) => w.id === destination)?.name ?? 'Warehouse',
-              lines,
-            })
-            setLines([{ sku: '', name: '', quantity: 1 }])
-          }
-        }}
-      >
+      <form className="bm-warehouse-form" onSubmit={(event) => void send(event)}>
         <label>
           Destination warehouse
-          <select required value={destination} onChange={(e) => setDestination(e.target.value)}>
+          <select
+            required
+            value={destination}
+            onChange={(event) => setDestination(event.target.value)}
+          >
             <option value="">Select warehouse</option>
-            {data.warehouses.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
+            {data.warehouses.map((warehouse) => (
+              <option key={warehouse.id} value={warehouse.id}>
+                {warehouse.name}
               </option>
             ))}
           </select>
         </label>
-        <RequestLines
-          lines={lines}
-          setLines={setLines}
-          products={data.catalog.filter((p) => p.status === 'Active')}
-        />
+        <RequestLines lines={lines} setLines={setLines} products={activeProducts(data)} />
+        {error && (
+          <p className="bp-feedback" role="alert">
+            {error}
+          </p>
+        )}
         <div className="bp-request-submit">
           <p>
             <strong>
               {data.member.fullName ?? 'Branch manager'} · {data.member.name}
             </strong>
           </p>
-          <button
-            className="bp-primary"
-            disabled={!destination || !lines.length || lines.some((x) => !x.sku || x.quantity < 1)}
-          >
+          <button className="bp-primary" disabled={isIncomplete}>
             Send request
           </button>
         </div>
       </form>
       {receipt && (
         <ManagerDialog title="Stock request sent" onClose={() => setReceipt(null)}>
-          <p>{receipt.destination}</p>
-          {receipt.lines.map((line, i) => (
-            <div className="bp-detail" key={i}>
+          <p>{receipt.warehouse}</p>
+          {receipt.lines.map((line) => (
+            <div className="bp-detail" key={line.sku}>
               <span>
                 {line.name} · {line.sku}
               </span>

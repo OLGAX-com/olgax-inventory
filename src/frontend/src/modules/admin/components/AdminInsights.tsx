@@ -1,8 +1,8 @@
 import { DashboardPanel, SummaryMeter } from '../../../components/dashboard/DashboardUI'
-import type { AdminDashboardData } from '../types/types'
-import type { AdminIconName } from '../assets/assets'
 import type { AdminPage } from '../types/accessTypes'
-import { AdminIcon } from './AdminIcon'
+import type { AdminDashboardActivity, AdminDashboardData } from '../types/types'
+import { utcDateTime } from '../utils/dates'
+import { AdminIcon, type AdminIconId } from './AdminIcon'
 
 export function LowStockSummary({ data }: { data: AdminDashboardData }) {
   const rows = data.lowStock.value
@@ -96,6 +96,12 @@ export function TopSellers({ data }: { data: AdminDashboardData }) {
   )
 }
 
+function activityKind(item: AdminDashboardActivity) {
+  if (item.kind) return item.kind
+  if (item.category === 'inventory') return 'inventory'
+  return item.category === 'purchasing' ? 'order' : 'permissions'
+}
+
 export function RecentActivity({ data }: { data: AdminDashboardData }) {
   return (
     <DashboardPanel
@@ -109,110 +115,76 @@ export function RecentActivity({ data }: { data: AdminDashboardData }) {
         </p>
       ) : (
         <ul className="av-admin-activity-list">
-          {data.activity.map((item) => {
-            const kind =
-              item.kind ??
-              (item.category === 'inventory'
-                ? 'inventory'
-                : item.category === 'purchasing'
-                  ? 'order'
-                  : 'permissions')
-            const when = item.displayWhen ?? formatUtc(item.occurredAtUtc)
-            const description = item.description ?? `${item.category} · ${item.outcome}`
-            return kind === 'inventory' ? (
-              <li key={item.id} className="av-admin-activity-featured">
-                <span className="av-dashboard-icon-tile av-dashboard-icon-tile--teal">
-                  <AdminIcon name="inventoryActivity" />
-                </span>
-                <div>
-                  <strong>{item.title}</strong>
-                  <p>{description}</p>
-                  <span className="av-admin-activity-time">
-                    <AdminIcon name="clock" />
-                    {when}
-                  </span>
-                </div>
-                <AdminIcon name="activityArrow" />
-              </li>
-            ) : (
-              <li key={item.id} className="av-admin-activity-compact">
-                <AdminIcon name={kind === 'order' ? 'orderActivity' : 'permissionActivity'} />
-                <strong>{item.title}</strong>
-                <span>
-                  {description} · {when}
-                </span>
-              </li>
-            )
-          })}
+          {data.activity.map((item) => (
+            <ActivityRow key={item.id} item={item} />
+          ))}
         </ul>
       )}
     </DashboardPanel>
   )
 }
 
-function formatUtc(value: string): string {
-  return new Intl.DateTimeFormat('en', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'UTC',
-    timeZoneName: 'short',
-  }).format(new Date(value))
+function ActivityRow({ item }: { item: AdminDashboardActivity }) {
+  const kind = activityKind(item)
+  const when = item.displayWhen ?? utcDateTime(item.occurredAtUtc)
+  const description = item.description ?? `${item.category} · ${item.outcome}`
+  if (kind === 'inventory')
+    return (
+      <li className="av-admin-activity-featured">
+        <span className="av-dashboard-icon-tile av-dashboard-icon-tile--teal">
+          <AdminIcon name="inventoryActivity" />
+        </span>
+        <div>
+          <strong>{item.title}</strong>
+          <p>{description}</p>
+          <span className="av-admin-activity-time">
+            <AdminIcon name="clock" />
+            {when}
+          </span>
+        </div>
+        <AdminIcon name="activityArrow" />
+      </li>
+    )
+  return (
+    <li className="av-admin-activity-compact">
+      <AdminIcon name={kind === 'order' ? 'orderActivity' : 'permissionActivity'} />
+      <strong>{item.title}</strong>
+      <span>
+        {description} · {when}
+      </span>
+    </li>
+  )
 }
 
-const quickActions: { label: string; description: string; icon: AdminIconName }[] = [
-  { label: 'Manage users', description: 'Users', icon: 'manageUsers' },
-  { label: 'Manage branches', description: 'Branches', icon: 'manageBranches' },
-  { label: 'Product catalog', description: 'Products', icon: 'productCatalog' },
-  { label: 'Permissions', description: 'Roles', icon: 'permissions' },
-  { label: 'View reports', description: 'Reports', icon: 'viewReports' },
-  { label: 'Chat', description: 'Team messages', icon: 'chat' },
+const quickActions: { label: string; description: string; icon: AdminIconId; page: AdminPage }[] = [
+  { label: 'Manage users', description: 'Users', icon: 'manageUsers', page: 'users' },
+  { label: 'Manage branches', description: 'Branches', icon: 'manageBranches', page: 'branches' },
+  { label: 'Product catalog', description: 'Products', icon: 'productCatalog', page: 'products' },
+  { label: 'Permissions', description: 'Roles', icon: 'permissions', page: 'roles' },
+  { label: 'View reports', description: 'Reports', icon: 'viewReports', page: 'reports' },
+  { label: 'Chat', description: 'Team messages', icon: 'chat', page: 'chat' },
 ]
 
-export function QuickActions({ onNavigate }: { onNavigate?: (page: AdminPage) => void }) {
+export function QuickActions({ onNavigate }: { onNavigate: (page: AdminPage) => void }) {
   return (
     <DashboardPanel
       title="Quick actions"
-      subtitle="Available Admin workflows · other actions are unavailable"
+      subtitle="Open an Admin workflow"
       className="av-admin-quick-actions"
     >
       <div className="av-admin-quick-action-grid">
-        {quickActions.map(({ label, description, icon }) => {
-          const target =
-            label === 'Manage users'
-              ? 'users'
-              : label === 'Permissions'
-                ? 'roles'
-                : label === 'Manage branches'
-                  ? 'branches'
-                  : label === 'View reports'
-                    ? 'reports'
-                    : null
-          const available = !!target && !!onNavigate
-          return (
-            <button
-              key={label}
-              type="button"
-              disabled={!available}
-              aria-label={available ? label : `${label} — unavailable in this dashboard`}
-              title={available ? undefined : `${label} is not available in this dashboard`}
-              onClick={() => {
-                if (target) onNavigate?.(target)
-              }}
-            >
-              <span className="av-dashboard-icon-tile">
-                <AdminIcon name={icon} />
-              </span>
-              <span>
-                <strong>{label}</strong>
-                <small>{description}</small>
-              </span>
-              <AdminIcon name="actionArrow" className="av-admin-action-arrow" />
-            </button>
-          )
-        })}
+        {quickActions.map(({ label, description, icon, page }) => (
+          <button key={page} type="button" aria-label={label} onClick={() => onNavigate(page)}>
+            <span className="av-dashboard-icon-tile">
+              <AdminIcon name={icon} />
+            </span>
+            <span>
+              <strong>{label}</strong>
+              <small>{description}</small>
+            </span>
+            <AdminIcon name="actionArrow" className="av-admin-action-arrow" />
+          </button>
+        ))}
       </div>
     </DashboardPanel>
   )

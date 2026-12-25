@@ -12,7 +12,8 @@ import {
   ActionBar,
 } from '../components/WorkspaceUI'
 import { orderStatuses } from '../types/types'
-import { dateLabel, downloadCsv, supplierName, ordersForQueue } from '../utils/workspace'
+import { downloadCsv } from '../../../utils/csv'
+import { dateLabel, supplierName, ordersForQueue } from '../utils/workspace'
 
 const queueLabels: Record<QueueFilter, string> = {
   review: 'purchasing review',

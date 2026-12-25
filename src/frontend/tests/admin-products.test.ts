@@ -8,7 +8,6 @@ import {
   emptyProductFilters,
   emptyProductInput,
   filterProducts,
-  ProductValidationError,
   validateProduct,
   validateVariants,
 } from '../src/modules/admin/utils/products.ts'
@@ -19,6 +18,7 @@ import { createAdminDashboardService } from '../src/modules/admin/services/admin
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
 import type { ProductInput, VariantInput } from '../src/modules/admin/types/productTypes.ts'
 import type { RealSession } from '../src/services/auth.ts'
+import { FieldValidationError } from '../src/modules/admin/utils/fieldErrors.ts'
 
 const input = (sku = 'DEMO-NEW'): ProductInput => ({
   ...emptyProductInput,
@@ -169,7 +169,7 @@ test('demo create/edit/variants are atomic, clone inputs/results, trim fields an
     service.updateProduct(saved.id, { ...input(), name: 'Should not save' }, [
       variant('SKU-COF-001'),
     ]),
-    ProductValidationError,
+    FieldValidationError,
   )
   assert.deepEqual(await service.getCatalog(), before)
   const edited = await service.updateProduct(

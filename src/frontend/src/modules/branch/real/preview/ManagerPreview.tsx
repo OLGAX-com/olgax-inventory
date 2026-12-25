@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Panel } from '../../pages/Shared'
+import { Panel } from '../../components/ui/BranchUI'
 import { deliveries, lots, receiptTotals, shifts } from './fulfilment'
 
 type ExampleTable = { title: string; headers: string[]; rows: string[][]; filterColumn?: number }
@@ -45,8 +45,10 @@ const panels: Record<string, ExampleTable> = {
   },
 }
 
+const rowsPerPage = 5
+
 function ExampleRows({ table }: { table: ExampleTable }) {
-  const [query, search] = useState('')
+  const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(0)
   const column = table.filterColumn
@@ -65,7 +67,7 @@ function ExampleRows({ table }: { table: ExampleTable }) {
           placeholder="Search records…"
           value={query}
           onChange={(e) => {
-            search(e.target.value)
+            setQuery(e.target.value)
             setPage(0)
           }}
         />
@@ -95,7 +97,7 @@ function ExampleRows({ table }: { table: ExampleTable }) {
             </tr>
           </thead>
           <tbody>
-            {matches.slice(page * 5, page * 5 + 5).map((row) => (
+            {matches.slice(page * rowsPerPage, (page + 1) * rowsPerPage).map((row) => (
               <tr key={row[0]}>
                 {row.map((value, i) => (
                   <td key={i}>{value}</td>
@@ -113,9 +115,12 @@ function ExampleRows({ table }: { table: ExampleTable }) {
             Previous
           </button>
           <span>
-            {page + 1} / {Math.max(1, Math.ceil(matches.length / 5))}
+            {page + 1} / {Math.max(1, Math.ceil(matches.length / rowsPerPage))}
           </span>
-          <button disabled={(page + 1) * 5 >= matches.length} onClick={() => setPage(page + 1)}>
+          <button
+            disabled={(page + 1) * rowsPerPage >= matches.length}
+            onClick={() => setPage(page + 1)}
+          >
             Next
           </button>
         </div>

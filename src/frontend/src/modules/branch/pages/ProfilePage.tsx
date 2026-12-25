@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { Workspace } from '../real/branchApi'
-import type { Profile } from '../data/portalData'
+import type { Profile } from '../types/branchTypes'
 import { useBranchDemo } from '../data/branchDemoStore'
-import { Panel } from './Shared'
+import { Panel } from '../components/ui/BranchUI'
 import { showBranchPopup } from '../components/branchPopupEvents'
 import { ProfilePage as SharedProfilePage } from '../../shared'
+
 export function ProfilePage() {
   const { profile, setProfile } = useBranchDemo()
   return (

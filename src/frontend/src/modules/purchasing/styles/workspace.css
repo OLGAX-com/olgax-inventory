@@ -490,13 +490,6 @@
   gap: 12px;
   margin-top: 24px;
 }
-.p01 .p-notification-list > article {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--p-border);
-}
-.p01 .p-notification-list button {
-  margin-top: 10px;
-}
 /* Compact desktop spacing only; preserve the mobile and dialog layouts. */
 @media (min-width: 901px) {
   .p01 .p-filter-bar {
@@ -668,10 +661,6 @@
   }
   .p01 .p-dialog {
     padding: 38px 18px 24px;
-  }
-  .p01 .p01-bottom-nav details > div {
-    max-height: 70dvh;
-    overflow: auto;
   }
 }
 

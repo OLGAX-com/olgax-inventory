@@ -1,9 +1,9 @@
 import { BranchWorkspace } from '../branch/real/BranchWorkspace'
-// STAFF_NOTIFICATION_LOGIN_RESET_V3: reset notifications at every Staff logout.
 import { useState } from 'react'
 import type { Session } from '../../services/auth'
 import { usePersistedTheme } from '../shared'
 import { StaffProvider } from './data/staffDemo'
+import { clearStaffNotifications, staffStorageKey } from './data/staffStorage'
 import type { StaffPage } from './types/staffTypes'
 import { StaffSidebar, StaffHeader } from './components/StaffChrome'
 import { Home } from './pages/Home'
@@ -26,73 +26,50 @@ function DemoBranchStaffModule({
   onThemeChange: (v: 'light' | 'dark') => void
   onLogout: () => void
 }) {
-  // STAFF_THEME_LOGOUT_FIX_V2: Staff-only theme preference and logout cleanup.
-  const staffKey = `aurevix-branch-staff-v1-${session.user.username}-`
+  const { username } = session.user
   const { theme: staffTheme, changeTheme: changeStaffTheme } = usePersistedTheme(
-    staffKey + 'theme',
+    staffStorageKey(username, 'theme'),
     theme,
     onThemeChange,
   )
-  const handleStaffLogout = () => {
-    try {
-      window.sessionStorage.removeItem(staffKey + 'notifications')
-      window.sessionStorage.removeItem(staffKey + 'notifications-read')
-    } catch {
-      /* session storage optional */
-    }
-    try {
-      window.localStorage.removeItem(staffKey + 'notifications')
-      window.localStorage.removeItem(staffKey + 'notifications-read')
-    } catch {
-      /* local storage optional */
-    }
-
+  const signOut = () => {
+    clearStaffNotifications(username)
     onLogout()
   }
   const [page, setPage] = useState<StaffPage>('home')
   const [mobile, setMobile] = useState(false)
   return (
-    <StaffProvider username={session.user.username}>
+    <StaffProvider username={username}>
       <div
         className={`portal-chrome portal-chrome--${staffTheme} bs-shell bs-shell--${staffTheme}`}
       >
         <StaffSidebar
           page={page}
           setPage={setPage}
-          onLogout={handleStaffLogout}
+          onLogout={signOut}
           mobileOpen={mobile}
           setMobileOpen={setMobile}
         />
         <div className="bs-workspace">
           <StaffHeader
-            username={session.user.username}
+            username={username}
             theme={staffTheme}
             onThemeChange={changeStaffTheme}
-            onLogout={handleStaffLogout}
+            onLogout={signOut}
             onNavigate={setPage}
             mobileOpen={mobile}
             onMenu={() => setMobile(true)}
           />
           <main className="bs-content">
-            {page === 'home' ? (
-              <Home navigate={setPage} />
-            ) : page === 'scan' ? (
-              <Scan />
-            ) : page === 'requests' ? (
-              <Requests />
-            ) : page === 'exceptions' ? (
-              <Exceptions />
-            ) : page === 'profile' ? (
-              <Profile username={session.user.username} />
-            ) : page === 'settings' ? (
-              <Settings
-                username={session.user.username}
-                theme={staffTheme}
-                onThemeChange={changeStaffTheme}
-              />
-            ) : (
-              <Chat />
+            {page === 'home' && <Home navigate={setPage} />}
+            {page === 'scan' && <Scan />}
+            {page === 'requests' && <Requests />}
+            {page === 'exceptions' && <Exceptions />}
+            {page === 'profile' && <Profile username={username} />}
+            {page === 'settings' && (
+              <Settings username={username} theme={staffTheme} onThemeChange={changeStaffTheme} />
             )}
+            {page === 'chat' && <Chat />}
           </main>
         </div>
       </div>

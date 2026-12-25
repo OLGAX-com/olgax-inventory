@@ -10,7 +10,6 @@ import {
   isDescendant,
   locationCounts,
   locationInput,
-  LocationValidationError,
   nextLocationCode,
   validateLocation,
 } from '../src/modules/admin/utils/locations.ts'
@@ -19,6 +18,7 @@ import type { LocationInput } from '../src/modules/admin/types/locationTypes.ts'
 import type { DemoSession, RealSession } from '../src/services/auth.ts'
 import { productData } from '../src/modules/admin/data/mocks/productData.ts'
 import { accessData } from '../src/modules/admin/data/mocks/accessData.ts'
+import { FieldValidationError } from '../src/modules/admin/utils/fieldErrors.ts'
 
 const session: DemoSession = {
   mode: 'demo',
@@ -119,17 +119,14 @@ test('generated codes skip all existing codes; explicit duplicate code mutations
   assert.equal(nextLocationCode('Warehouse', locationData), 'WH-003')
   const service = createAdminLocationService(session),
     before = await service.getLocations()
-  await assert.rejects(
-    service.createLocation({ ...input(), code: 'wh-001' }),
-    LocationValidationError,
-  )
+  await assert.rejects(service.createLocation({ ...input(), code: 'wh-001' }), FieldValidationError)
   await assert.rejects(
     service.updateLocation(before[0].id, {
       ...locationInput(before[0]),
       code: 'br-001',
       name: 'Not partially saved',
     }),
-    LocationValidationError,
+    FieldValidationError,
   )
   assert.deepEqual(await service.getLocations(), before)
 })

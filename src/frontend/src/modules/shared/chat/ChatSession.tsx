@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { RealSession } from '../../../services/auth'
 import { createRealPrivateChatService } from '../../purchasing/chat/realService'
-import { startChatPolling } from '../../purchasing/chat/polling'
+import { pageVisibility, startChatPolling } from '../../purchasing/chat/polling'
 import type { ChatSnapshot } from '../../purchasing/chat/types'
-
 import { ChatSessionContext, ChatUnreadContext, type ActivePoll } from './chatSessionContext'
 
+/** Keeps the unread count of a signed-in user up to date on every page of the portal. */
 export function ChatSession({ session, children }: { session: RealSession; children: ReactNode }) {
   return (
     <ChatSessionState key={session.user.id} session={session}>
@@ -50,14 +50,9 @@ function ChatSessionState({ session, children }: { session: RealSession; childre
         if (!signal.aborted && !active.current) publish(snapshot)
       },
       {
-        isVisible: () => !document.hidden,
-        subscribeVisibility: (listener) => {
-          document.addEventListener('visibilitychange', listener)
-          return () => document.removeEventListener('visibilitychange', listener)
-        },
-        onError: () => {
-          /* Keep the last confirmed count while polling backs off. */
-        },
+        ...pageVisibility,
+        // The menu keeps the last known count while the next request waits longer.
+        onError: () => undefined,
       },
     )
   }, [service, expired, publish])

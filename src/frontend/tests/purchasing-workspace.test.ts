@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { csvText } from '../src/utils/csv.ts'
 import { workspaceData } from '../src/modules/purchasing/data/mocks/workspaceData.ts'
 import {
   createDemoWorkspaceService,
@@ -17,7 +18,6 @@ import {
   PurchasingApiError,
 } from '../src/modules/purchasing/services/realPurchasingService.ts'
 import {
-  csvText,
   parsePurchasingRoute,
   routeHash,
   ordersForQueue,
@@ -28,7 +28,6 @@ import {
   getRealDraftMetrics,
 } from '../src/modules/purchasing/utils/realDashboard.ts'
 import {
-  draftReportCsvRows,
   filterDraftsByDatePeriod,
   getDraftActivityReport,
 } from '../src/modules/purchasing/utils/draftReports.ts'
@@ -37,7 +36,6 @@ import {
   getDraftHistory,
 } from '../src/modules/purchasing/utils/draftHistory.ts'
 import {
-  compareDecimalStrings,
   filterQuotationActivity,
   getCompatibleQuotationGroups,
   getQuotationActivityReport,
@@ -191,18 +189,6 @@ test('REAL P03 reports only filtered Draft API records and exports no financial 
     search: selected.reference.toLowerCase(),
   })
   assert.deepEqual(filtered.orders, [selected])
-  const rows = draftReportCsvRows(filtered.orders, data)
-  assert.match(String(rows[0][0]), /Draft activity.*not spend/)
-  assert.deepEqual(rows[1], [
-    'PO reference',
-    'Supplier',
-    'Warehouse',
-    'Created',
-    'Lines',
-    'Quantity',
-    'Status',
-  ])
-  assert.ok(!JSON.stringify(rows).includes('LKR'))
 })
 
 test('REAL P03 applies the saved date period inclusively by UTC order date', () => {
@@ -329,8 +315,6 @@ test('REAL quotation comparisons require matching product, unit, and currency an
     groups[0].offers.map((item) => item.quotation.id),
     ['1', '2'],
   )
-  assert.equal(compareDecimalStrings('250.50', '251.5'), -1)
-  assert.equal(compareDecimalStrings('invalid', '1'), null)
 })
 
 test('REAL quotation CSV includes persisted quotation fields without financial totals', () => {

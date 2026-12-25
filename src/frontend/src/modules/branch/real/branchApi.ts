@@ -1,3 +1,4 @@
+import { readApiError, readErrorBody } from '../../../services/api/apiErrors.ts'
 import type { RealSession } from '../../../services/auth'
 
 export type CatalogItem = {
@@ -42,29 +43,37 @@ export type Workspace = {
   members: { id: string; name: string; username: string; roles: string[] }[]
 }
 
+export class SessionExpired extends Error {}
+
+/** Sends one save request. The result is false when it failed; the page shows the reason. */
+export type SaveBranchRecord = (path: string, method: string, body: unknown) => Promise<boolean>
+
 export async function branchApi(
   session: RealSession,
   path: string,
   method = 'GET',
   body?: unknown,
 ) {
-  const response = await fetch('/api/branch/' + path, {
-    method,
-    headers: { Authorization: 'Bearer ' + session.accessToken, 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: 'no-store',
-  })
+  let response: Response
+  try {
+    response = await fetch('/api/branch/' + path, {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + session.accessToken,
+        'Content-Type': 'application/json',
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+    })
+  } catch {
+    throw new Error('Could not reach the branch service. Check your connection and try again.')
+  }
+  if (response.status === 401) throw new SessionExpired()
+  if (response.status === 403)
+    throw new Error('Access denied. Check your active branch assignment and role.')
   if (!response.ok) {
-    if (response.status === 401) throw new SessionExpired()
-    if (response.status === 403)
-      throw new Error('Access denied. Check your active branch assignment and role.')
-    const message = await response.text()
-    throw new Error(
-      message.startsWith('{')
-        ? 'The operation failed (' + response.status + '). Check the fields and refresh.'
-        : message || 'The branch service is unavailable.',
-    )
+    const { message } = readApiError(response.status, await readErrorBody(response), 'Branch')
+    throw new Error(message)
   }
   return response.status === 204 ? undefined : ((await response.json()) as Workspace)
 }
-export class SessionExpired extends Error {}

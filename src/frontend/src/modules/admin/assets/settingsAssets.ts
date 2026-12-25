@@ -13,4 +13,3 @@ export const adminSettingsAssets = {
   settingsSwitchOn: { light: local('d86ce', 42, 24), dark: local('22b1c', 42, 24) },
   settingsSwitchOff: { light: local('43f7d', 42, 24), dark: local('ab479', 42, 24) },
 } as const
-export type AdminSettingsIconName = keyof typeof adminSettingsAssets

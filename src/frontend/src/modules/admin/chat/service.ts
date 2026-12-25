@@ -4,9 +4,13 @@ import { MAX_CHAT_MESSAGE_LENGTH } from '../../purchasing/chat/service.ts'
 import { adminChatContacts, adminChatConversations } from './data.ts'
 import { chatUsernameError, normalizeChatUsername } from './utils.ts'
 import type { AdminPrivateChatService, ChatConversation, ChatSnapshot } from './types.ts'
+
 export { MAX_CHAT_MESSAGE_LENGTH }
 
-// Session-owned memory only: never reads/writes P09 or other users' browser storage.
+const maximumDemoMessages = 200
+const requestIdPattern = /^[a-zA-Z0-9-]{1,100}$/
+
+/** The Demo chat keeps its messages in memory. It never uses the browser storage of another chat. */
 export function createAdminPrivateChatService(session: Session): AdminPrivateChatService {
   const owner = {
     id: session.user.id,
@@ -91,9 +95,12 @@ export function createAdminPrivateChatService(session: Session): AdminPrivateCha
       authorized(contactId)
       const text = body.trim()
       if (!text || body.length > MAX_CHAT_MESSAGE_LENGTH)
-        throw new Error('Enter a message of 1–2,000 characters.')
-      if (requestId && (requestId.length > 100 || !/^[a-zA-Z0-9-]+$/.test(requestId)))
+        throw new Error(
+          `Enter a message of 1–${MAX_CHAT_MESSAGE_LENGTH.toLocaleString('en-US')} characters.`,
+        )
+      if (requestId && !requestIdPattern.test(requestId))
         throw new Error('Invalid local message request.')
+      // The page can send the same request twice. Only the first one adds a message.
       const previous = requestId ? requests.get(requestId) : undefined
       if (previous) {
         if (previous.contactId !== contactId || previous.text !== text)
@@ -102,9 +109,9 @@ export function createAdminPrivateChatService(session: Session): AdminPrivateCha
       }
       const conversation = conversations!.find((item) => item.contactId === contactId)
       if (!conversation) throw new Error('Open this conversation before saving a message.')
-      if (conversation.messages.length >= 200)
+      if (conversation.messages.length >= maximumDemoMessages)
         throw new Error(
-          'This demo allows 200 messages per conversation. Start a fresh session to reset it.',
+          `This demo allows ${maximumDemoMessages} messages per conversation. Start a fresh session to reset it.`,
         )
       conversation.messages.push({
         id: `local-${crypto.randomUUID()}`,

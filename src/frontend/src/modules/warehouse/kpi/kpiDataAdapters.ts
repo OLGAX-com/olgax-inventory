@@ -4,15 +4,16 @@ import type {
   StorageZone,
   WarehouseException as ManagerException,
   WarehouseProduct as ManagerProduct,
-} from '../data/warehouseStore'
+} from '../types/warehouseTypes'
 import type {
   RelocationTask,
   WarehouseActivity,
   WarehouseException as StaffException,
   WarehouseProduct as StaffProduct,
   WarehouseTask,
-} from '../../warehouse-staff/data/warehouseStaffDemo'
+} from '../../warehouse-staff/types/warehouseStaffTypes'
 import type { KpiOperationalInputs } from './kpiTypes'
+import { belongsToZone } from '../data/demoRules.ts'
 
 export function deriveManagerKpiInputs(
   products: ManagerProduct[],
@@ -95,6 +96,26 @@ export function deriveManagerKpiInputs(
       expiredInventoryValueLkr,
     },
   }
+}
+
+/** The same calculation, limited to the records of one department (storage zone). */
+export function deriveDepartmentKpiInputs(
+  zone: StorageZone,
+  products: ManagerProduct[],
+  requests: BranchRequest[],
+  adjustments: StockAdjustment[],
+  exceptions: ManagerException[],
+) {
+  const zoneProducts = products.filter(
+    (product) => belongsToZone(product.zone, zone) || product.category === zone.category,
+  )
+  return deriveManagerKpiInputs(
+    zoneProducts.length > 0 ? zoneProducts : products,
+    requests,
+    adjustments.filter((adjustment) => belongsToZone(adjustment.location, zone)),
+    [zone],
+    exceptions.filter((exception) => belongsToZone(exception.zone, zone)),
+  )
 }
 
 export function deriveStaffKpiInputs(

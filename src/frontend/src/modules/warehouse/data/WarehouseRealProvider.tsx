@@ -1,21 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useWarehouseSync } from './useWarehouseSync'
+import { WarehouseSyncStatus } from '../components/WarehouseSyncStatus'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import type { RealSession } from '../../../services/auth'
-import {
-  warehouseService as api,
-  WarehouseApiError,
-  type WarehouseFullWorkspaceApi,
-  type WarehouseOverviewApi,
-} from '../../../services/api/warehouseService'
-import {
-  WarehouseContext,
-  type WarehouseStore,
-  type WarehousePage,
-  type WarehouseAuditLog,
-  type WarehouseProduct,
-  type StorageZone,
-  type WarehouseShelfRow,
-  type WarehouseException,
-} from './warehouseStore'
+import { warehouseService as api } from '../../../services/api/warehouseService'
+import type { WarehouseOverviewApi } from '../../../services/api/warehouseApiTypes'
+import { WarehouseContext } from './warehouseStore'
+import type {
+  WarehouseStore,
+  WarehousePage,
+  WarehouseAuditLog,
+  WarehouseProduct,
+  StorageZone,
+  WarehouseShelfRow,
+  WarehouseException,
+} from '../types/warehouseTypes'
 
 function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
   return overview.zones.map((z) => ({
@@ -99,12 +97,6 @@ type Props = {
   onThemeSync: (theme: 'light' | 'dark') => void
 }
 
-function message(error: unknown) {
-  return error instanceof Error
-    ? error.message
-    : 'Unable to reach the warehouse. Check your connection.'
-}
-
 export function WarehouseRealProvider({
   session,
   children,
@@ -115,99 +107,8 @@ export function WarehouseRealProvider({
 }: Props) {
   const token = session.accessToken
   const username = session.user.username
-  const [workspace, setWorkspace] = useState<WarehouseFullWorkspaceApi | null>(null)
-  const [syncError, setSyncError] = useState('')
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-  const busy = useRef(false)
-  const mounted = useRef(false)
-  const activeRead = useRef<AbortController | null>(null)
-
-  const report = useCallback(
-    (reason: unknown) => {
-      if (reason instanceof WarehouseApiError && reason.status === 401) onExpired?.()
-      return message(reason)
-    },
-    [onExpired],
-  )
-
-  const reload = useCallback(
-    async (saved = false) => {
-      activeRead.current?.abort()
-      const controller = new AbortController()
-      activeRead.current = controller
-      try {
-        const next = await api.getFullWorkspace(token, controller.signal)
-        if (controller.signal.aborted) return
-        if (
-          next.profile?.username !== username ||
-          next.profile.role !== 'WarehouseManager' ||
-          !next.overview
-        )
-          throw new Error('The warehouse profile does not match the signed-in account.')
-        setWorkspace(next)
-        setSyncError('')
-        const theme = next.profile.themePreference
-        if (theme === 'dark' || theme === 'light') onThemeSync(theme)
-      } catch (reason) {
-        if (!controller.signal.aborted)
-          setSyncError((saved ? 'Saved. Refresh failed. ' : '') + report(reason))
-      } finally {
-        if (activeRead.current === controller) activeRead.current = null
-      }
-    },
-    [token, username, onThemeSync, report],
-  )
-
-  useEffect(() => {
-    mounted.current = true
-    const initial = window.setTimeout(() => void reload(), 0)
-    const timer = window.setInterval(() => {
-      if (!document.hidden && !busy.current && !activeRead.current) void reload()
-    }, 15000)
-    return () => {
-      mounted.current = false
-      window.clearTimeout(initial)
-      window.clearInterval(timer)
-      activeRead.current?.abort()
-    }
-  }, [reload])
-
-  // A confirmed write is never retried because its subsequent refresh failed.
-  const save = useCallback(
-    async (work: () => Promise<unknown>) => {
-      if (busy.current) throw new Error('Another warehouse change is still saving.')
-      if (syncError) throw new Error('Refresh the workspace before making another change.')
-      busy.current = true
-      activeRead.current?.abort()
-      setPending(true)
-      setError('')
-      try {
-        await work()
-        if (mounted.current) await reload(true)
-      } catch (reason) {
-        const detail = report(reason)
-        if (mounted.current) setError(detail)
-        throw new Error(detail, { cause: reason })
-      } finally {
-        busy.current = false
-        if (mounted.current) setPending(false)
-      }
-    },
-    [reload, report, syncError],
-  )
-
-  const command = useCallback(
-    async (work: () => Promise<unknown>) => {
-      try {
-        await save(work)
-        return true
-      } catch {
-        return false
-      }
-    },
-    [save],
-  )
+  const { workspace, syncError, error, pending, clearError, reload, report, save, command } =
+    useWarehouseSync({ session, role: 'WarehouseManager', onExpired, onThemeSync })
 
   const fetchReports = useCallback<WarehouseStore['fetchReports']>(
     async (params) => {
@@ -376,41 +277,17 @@ export function WarehouseRealProvider({
   ])
 
   return (
-    <>
-      {(syncError || error) && (
-        <div role="alert" className="wm-save-feedback">
-          {syncError || error}
-          {syncError && (
-            <button type="button" onClick={() => void reload()}>
-              Retry refresh
-            </button>
-          )}
-          {syncError && !workspace && onLogout && (
-            <button type="button" onClick={onLogout}>
-              Sign out
-            </button>
-          )}
-          {error && (
-            <button type="button" onClick={() => setError('')}>
-              Dismiss
-            </button>
-          )}
-        </div>
-      )}
-      {pending && (
-        <div className="wm-save-feedback" role="status">
-          Saving warehouse changes…
-        </div>
-      )}
-      {workspace ? (
-        <WarehouseContext.Provider value={store}>{children}</WarehouseContext.Provider>
-      ) : (
-        !syncError && (
-          <p className="sp-page-state" role="status">
-            Loading your warehouse…
-          </p>
-        )
-      )}
-    </>
+    <WarehouseSyncStatus
+      className="wm-save-feedback"
+      loaded={workspace !== null}
+      syncError={syncError}
+      error={error}
+      pending={pending}
+      onRetry={() => void reload()}
+      onDismiss={clearError}
+      onLogout={onLogout}
+    >
+      <WarehouseContext.Provider value={store}>{children}</WarehouseContext.Provider>
+    </WarehouseSyncStatus>
   )
 }

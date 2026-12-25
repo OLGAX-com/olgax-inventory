@@ -1,30 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 
+const scanInterval = 200
+
 type Detector = { detect: (video: HTMLVideoElement) => Promise<{ rawValue: string }[]> }
+
+/** Reads barcodes with the camera when the browser supports it. It stops after the first code. */
 export function CameraScan({ onScan }: { onScan: (barcode: string) => void }) {
-  const [enabled, setEnabled] = useState(false),
-    [message, setMessage] = useState('')
-  const video = useRef<HTMLVideoElement>(null),
-    handler = useRef(onScan)
+  const [enabled, setEnabled] = useState(false)
+  const [message, setMessage] = useState('')
+  const video = useRef<HTMLVideoElement>(null)
+  const handler = useRef(onScan)
   useEffect(() => {
     handler.current = onScan
   }, [onScan])
   useEffect(() => {
     if (!enabled) return
-    let stopped = false,
-      stream: MediaStream | undefined,
-      timer: number | undefined
+    let stopped = false
+    let stream: MediaStream | undefined
+    let timer: number | undefined
     const stop = () => {
       stream?.getTracks().forEach((track) => track.stop())
     }
     async function start() {
       try {
-        const ctor = (window as Window & { BarcodeDetector?: new () => Detector }).BarcodeDetector
-        if (!ctor || !navigator.mediaDevices?.getUserMedia)
+        const BarcodeDetector = (window as Window & { BarcodeDetector?: new () => Detector })
+          .BarcodeDetector
+        if (!BarcodeDetector || !navigator.mediaDevices?.getUserMedia)
           throw new Error(
             'Camera decoding is unavailable in this browser. Enter a barcode or use a USB scanner.',
           )
-        const detector = new ctor()
+        const detector = new BarcodeDetector()
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' } },
           audio: false,
@@ -45,7 +50,7 @@ export function CameraScan({ onScan }: { onScan: (barcode: string) => void }) {
               setEnabled(false)
               return
             }
-            timer = window.setTimeout(() => void detect(), 200)
+            timer = window.setTimeout(() => void detect(), scanInterval)
           } catch {
             if (!stopped) {
               setMessage('Camera decoding failed. Enter the barcode below.')
@@ -54,10 +59,10 @@ export function CameraScan({ onScan }: { onScan: (barcode: string) => void }) {
           }
         }
         await detect()
-      } catch (e) {
+      } catch (error) {
         stop()
         if (!stopped) {
-          setMessage(e instanceof Error ? e.message : 'Camera unavailable.')
+          setMessage(error instanceof Error ? error.message : 'Camera unavailable.')
           setEnabled(false)
         }
       }

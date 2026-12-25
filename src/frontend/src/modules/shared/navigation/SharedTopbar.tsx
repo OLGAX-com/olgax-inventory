@@ -38,8 +38,7 @@ type Props = {
   mobileOpen?: boolean
   search?: PortalSearch
   notifications?:
-    | ReactNode
-    | ((state: { accountOpen: boolean; closeAccount: () => void }) => ReactNode)
+    ReactNode | ((state: { accountOpen: boolean; closeAccount: () => void }) => ReactNode)
   accountActions?: readonly PortalAccountAction[]
   onAccountOpen?: () => void
   className?: string

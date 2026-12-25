@@ -11,7 +11,6 @@ import {
   buildAdminReport,
   emptyReportFilters,
   eligibleReportLocations,
-  ReportValidationError,
   resolveReportRange,
   shiftReportDate,
   validReportDate,
@@ -21,6 +20,7 @@ import {
 import { adminPageHash, parseAdminPage } from '../src/modules/admin/utils/access.ts'
 import { emptyLocationInput, locationInput } from '../src/modules/admin/utils/locations.ts'
 import type { ReportFilters, ReportFormat } from '../src/modules/admin/types/reportTypes.ts'
+import { FieldValidationError } from '../src/modules/admin/utils/fieldErrors.ts'
 
 const session: DemoSession = {
   mode: 'demo',
@@ -147,7 +147,7 @@ test('A06 name changes and new active locations appear without modifying locatio
 test('unknown, planned and storage locations and unsupported periods are rejected without fallback', async () => {
   for (const locationId of ['missing', 'demo-overflow', 'demo-storage']) {
     assert.ok(validateReportFilters({ ...filters(), locationId }, locationData).locationId)
-    await assert.rejects(service().getReport({ ...filters(), locationId }), ReportValidationError)
+    await assert.rejects(service().getReport({ ...filters(), locationId }), FieldValidationError)
   }
   assert.ok(
     validateReportFilters({ ...filters(), period: '365' as ReportFilters['period'] }, locationData)

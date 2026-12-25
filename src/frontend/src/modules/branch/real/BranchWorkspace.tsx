@@ -1,33 +1,37 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { StaffHeaderView, StaffSidebar } from '../../branch-staff/components/StaffChrome'
+import type { StaffPage } from '../../branch-staff/types/staffTypes'
+import { SharedPrivateChatPage } from '../../shared/chat/SharedPrivateChatPage'
 import type { RealSession } from '../../../services/auth'
 import { BranchHeader } from '../components/BranchHeader'
 import { BranchSidebar } from '../components/BranchSidebar'
 import { HomePage } from '../pages/HomePage'
-import { StaffSidebar, StaffHeaderView } from '../../branch-staff/components/StaffChrome'
-import { StaffHomeView } from '../../branch-staff/pages/Home'
-import type { StaffPage } from '../../branch-staff/types/staffTypes'
-import { branchApi, SessionExpired, type Workspace } from './branchApi'
 import { BranchWorkflow } from './BranchWorkflow'
 import { ManagerNotifications } from './ManagerNotifications'
-import { SharedPrivateChatPage } from '../../shared/chat/SharedPrivateChatPage'
 import { PasswordSettings } from './PasswordSettings'
 import { PersonalProfile } from './PersonalProfile'
+import { RealStaffHome } from './RealStaffHome'
+import { useBranchWorkspace } from './useBranchWorkspace'
 import '../styles/real.css'
 
+// Vite sets this value. It is true only when the development preview is switched on.
 declare const __AUREVIX_MANAGER_PREVIEW__: boolean
 const Preview =
   typeof __AUREVIX_MANAGER_PREVIEW__ !== 'undefined' && __AUREVIX_MANAGER_PREVIEW__
     ? lazy(() => import('./preview/ManagerPreview'))
     : null
 
+type Theme = 'light' | 'dark'
 type Props = {
   session: RealSession
-  theme: 'light' | 'dark'
-  onThemeChange: (t: 'light' | 'dark') => void
+  theme: Theme
+  onThemeChange: (theme: Theme) => void
   onLogout: () => void
   onExpired: () => void
   onPasswordChanged?: () => void
 }
+
+/** The Real mode portal of one branch. Managers and staff share the data but not the screens. */
 export function BranchWorkspace({
   session,
   theme,
@@ -36,104 +40,31 @@ export function BranchWorkspace({
   onExpired,
   onPasswordChanged,
 }: Props) {
-  const manager = session.user.roles.includes('BranchManager')
-  const [page, setPage] = useState('home'),
-    [mobile, setMobile] = useState(false)
-  const [data, setData] = useState<Workspace>(),
-    [error, setError] = useState(''),
-    [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  const lock = useRef(false)
-  const expired = useRef(onExpired)
-  useEffect(() => {
-    expired.current = onExpired
-  }, [onExpired])
-  const reads = useRef({ version: 0 })
-  const report = useCallback((e: unknown) => {
-    if (e instanceof SessionExpired) expired.current()
-    else setError(e instanceof Error ? e.message : 'Connection failed.')
-  }, [])
-  const refresh = useCallback(async () => {
-    const read = ++reads.current.version
-    try {
-      const result = await branchApi(session, 'workspace')
-      if (read !== reads.current.version) return
-      if (!result) throw new Error('Branch data unavailable.')
-      setData(result)
-      setError('')
-      onThemeChange(result.member.theme)
-    } catch (e) {
-      if (read !== reads.current.version) return
-      setData(undefined)
-      report(e)
-    }
-  }, [session, onThemeChange, report])
-  useEffect(() => {
-    const generation = reads.current
-    let active = true
-    void Promise.resolve().then(() => {
-      if (active) return refresh()
-    })
-    return () => {
-      active = false
-      generation.version++
-    }
-  }, [refresh])
-  const save = async (path: string, method: string, body: unknown) => {
-    if (lock.current) return false
-    lock.current = true
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      await branchApi(session, path, method, body)
-      setNotice('Saved.')
-      await refresh()
-      return true
-    } catch (e) {
-      report(e)
-      return false
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
+  const { user } = session
+  const manager = user.roles.includes('BranchManager')
+  const [page, setPage] = useState('home')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { data, error, notice, busy, refresh, save, clearMessages } = useBranchWorkspace(
+    session,
+    onThemeChange,
+    onExpired,
+  )
+
+  const navigate = (nextPage: string) => {
+    if (manager) setMenuOpen(false)
+    setPage(nextPage)
+    clearMessages()
   }
-  const nav = (p: string) => {
-    if (manager) setMobile(false)
-    setPage(p)
-    setError('')
-    setNotice('')
-  }
-  const header = {
-    username: session.user.username,
-    theme,
-    onThemeChange: (t: 'light' | 'dark') => {
-      void save('settings', 'PUT', { theme: t })
-    },
-    onLogout,
-    onNavigate: nav,
-    onMenuClick: () => setMobile(true),
-    mobileOpen: mobile,
-    branchName: data?.member.name ?? 'Branch workspace',
-  }
-  const issues =
-    data?.entries.filter(
-      (e) =>
-        (e.actorId !== session.user.id || e.reviewedUtc) &&
-        (manager || e.recipientId === session.user.id || e.actorId === session.user.id) &&
-        (!data.member.notificationsReadUtc ||
-          (e.reviewedUtc ?? e.createdUtc) > data.member.notificationsReadUtc),
-    ) ?? []
-  const low = data?.stocks.filter((s) => s.quantity <= s.threshold) ?? []
+
   const notifications = (
     <ManagerNotifications
       key={page}
       data={data}
-      issues={issues}
-      low={low}
+      userId={user.id}
+      manager={manager}
       busy={busy}
-      read={() => void save('notifications/read', 'PUT', {})}
-      onChat={() => nav('chat')}
+      onMarkRead={() => void save('notifications/read', 'PUT', {})}
+      onChat={() => navigate('chat')}
       deliveryPreview={
         manager && data && Preview ? (
           <Suspense fallback={null}>
@@ -143,10 +74,50 @@ export function BranchWorkspace({
       }
     />
   )
-  const today = new Date().toISOString().slice(0, 10)
-  const mine =
-    data?.entries.filter((e) => e.actorId === session.user.id && e.createdUtc.startsWith(today)) ??
-    []
+  const header = {
+    username: user.username,
+    theme,
+    onThemeChange: (nextTheme: Theme) => void save('settings', 'PUT', { theme: nextTheme }),
+    onLogout,
+    onNavigate: navigate,
+    mobileOpen: menuOpen,
+    branchName: data?.member.name ?? 'Branch workspace',
+    notifications,
+  }
+
+  function openPage() {
+    if (!data) return null
+    if (page === 'home')
+      return manager ? (
+        <HomePage workspace={data} onNavigate={navigate} />
+      ) : (
+        <RealStaffHome data={data} user={user} navigate={navigate} save={save} />
+      )
+    if (page === 'profile')
+      return <PersonalProfile session={session} data={data} save={save} onExpired={onExpired} />
+    const staffClass = page === 'settings' ? 'bs-shared-settings' : 'branch-forms'
+    return (
+      <div className={manager ? 'bm-manager-forms' : staffClass}>
+        <BranchWorkflow
+          key={page}
+          data={data}
+          page={page}
+          manager={manager}
+          actor={user.id}
+          save={save}
+          passwordPanel={
+            <PasswordSettings
+              session={session}
+              onExpired={onExpired}
+              onPasswordChanged={onPasswordChanged}
+              manager={manager}
+            />
+          }
+        />
+      </div>
+    )
+  }
+
   const content =
     page === 'chat' ? (
       <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} />
@@ -170,81 +141,7 @@ export function BranchWorkspace({
               Refresh
             </button>
             <fieldset className="branch-content" disabled={busy}>
-              {page === 'home' ? (
-                manager ? (
-                  <HomePage workspace={data} onNavigate={nav} />
-                ) : (
-                  <StaffHomeView
-                    navigate={nav}
-                    live={{
-                      name: data.member.fullName ?? session.user.username,
-                      branch: data.member.name,
-                      scans: mine.filter((e) => e.kind === 'Scan').length,
-                      updates: mine.filter((e) => e.kind === 'Count').length,
-                      issues: mine.filter((e) =>
-                        ['Damage', 'Expiry', 'Near expiry'].includes(e.kind),
-                      ).length,
-                    }}
-                    tasks={data.entries
-                      .filter((e) => e.kind === 'Task' && e.recipientId === session.user.id)
-                      .map((e) => ({
-                        id: e.id,
-                        title: e.note,
-                        detail: new Date(e.createdUtc).toLocaleDateString(),
-                        status: e.status,
-                        tone: 'blue',
-                      }))}
-                    activities={data.entries
-                      .filter((e) => ['Count', 'Scan'].includes(e.kind))
-                      .map((e) => {
-                        const item = data.catalog.find((x) => x.id === e.productSkuId)
-                        return {
-                          id: e.id,
-                          product: item?.name ?? '',
-                          sku: item?.sku ?? '',
-                          action: e.kind,
-                          qty: e.quantity,
-                          time: new Date(e.createdUtc).toLocaleString(),
-                          status: e.status,
-                        }
-                      })}
-                    changeTask={(id) =>
-                      void save('entries/' + id, 'PATCH', { status: 'Completed' })
-                    }
-                  />
-                )
-              ) : page === 'profile' ? (
-                <PersonalProfile session={session} data={data} save={save} onExpired={onExpired} />
-              ) : (
-                <div
-                  className={
-                    manager
-                      ? 'bm-manager-forms'
-                      : page === 'settings'
-                        ? 'bs-shared-settings'
-                        : 'branch-forms'
-                  }
-                >
-                  <BranchWorkflow
-                    key={page}
-                    data={data}
-                    page={page}
-                    manager={manager}
-                    actor={session.user.id}
-                    save={save}
-                    passwordPanel={
-                      page === 'settings' ? (
-                        <PasswordSettings
-                          session={session}
-                          onExpired={onExpired}
-                          onPasswordChanged={onPasswordChanged}
-                          manager={manager}
-                        />
-                      ) : undefined
-                    }
-                  />
-                </div>
-              )}
+              {openPage()}
             </fieldset>
             {manager && Preview && (
               <Suspense fallback={<p role="status">Loading preview…</p>}>
@@ -255,37 +152,39 @@ export function BranchWorkspace({
         )}
       </>
     )
-  return manager ? (
-    <div
-      className={`portal-chrome portal-chrome--${theme} bm-shell bm-real-manager bm-shell--${theme}`}
-    >
-      <BranchSidebar
-        activePage={page}
-        onNavigate={nav}
-        onLogout={onLogout}
-        mobileOpen={mobile}
-        onMobileClose={() => setMobile(false)}
-      />
-      <div className="bm-workspace">
-        <BranchHeader {...header} notifications={notifications} />
-        <main className="bm-main">{content}</main>
+
+  if (manager)
+    return (
+      <div
+        className={`portal-chrome portal-chrome--${theme} bm-shell bm-real-manager bm-shell--${theme}`}
+      >
+        <BranchSidebar
+          activePage={page}
+          onNavigate={navigate}
+          onLogout={onLogout}
+          mobileOpen={menuOpen}
+          onMobileClose={() => setMenuOpen(false)}
+        />
+        <div className="bm-workspace">
+          <BranchHeader {...header} onMenuClick={() => setMenuOpen(true)} />
+          <main className="bm-main">{content}</main>
+        </div>
       </div>
-    </div>
-  ) : (
+    )
+  return (
     <div className={`portal-chrome portal-chrome--${theme} bs-shell bs-shell--${theme}`}>
       <StaffSidebar
         page={page as StaffPage}
-        setPage={nav}
+        setPage={navigate}
         onLogout={onLogout}
-        mobileOpen={mobile}
-        setMobileOpen={setMobile}
+        mobileOpen={menuOpen}
+        setMobileOpen={setMenuOpen}
       />
       <div className="bs-workspace">
         <StaffHeaderView
           {...header}
-          onMenu={() => setMobile(true)}
-          notifications={notifications}
-          profile={{ photo: '', displayName: data?.member.fullName ?? session.user.username }}
+          onMenu={() => setMenuOpen(true)}
+          profile={{ photo: '', displayName: data?.member.fullName ?? user.username }}
         />
         <main className="bs-content">{content}</main>
       </div>

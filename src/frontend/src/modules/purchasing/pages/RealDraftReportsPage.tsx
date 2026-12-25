@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from '../types/domain'
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
-import { downloadCsv, dateLabel } from '../utils/workspace'
+import { downloadCsv } from '../../../utils/csv'
 import {
   REPORT_PERIOD_DAYS,
   type ReportPeriodDays,
@@ -11,12 +11,18 @@ import {
 import { filterDraftsByDatePeriod, getDraftActivityReport } from '../utils/draftReports'
 import {
   filterQuotationActivity,
-  getCompatibleQuotationGroups,
+  activityMonths,
   getQuotationActivityReport,
   purchasingActivityCsvRows,
   quotationSupplierOptions,
-  sumDecimalStrings,
 } from '../utils/quotationActivity'
+import { ActivityChart } from '../reports/ActivityChart'
+import { DraftActivityTable, DraftsBySupplierTable } from '../reports/DraftReportTables'
+import {
+  ComparablePricesTable,
+  QuotationActivityTable,
+  QuotationsBySupplierTable,
+} from '../reports/QuotationReportTables'
 import { useRealQuotations } from '../hooks/useRealQuotations'
 
 export function RealDraftReportsPage({
@@ -44,61 +50,20 @@ export function RealDraftReportsPage({
   const reportData = filterDraftsByDatePeriod(data, periodDays)
   const report = getDraftActivityReport(reportData, { month, supplierId, search })
   const periodStart = reportPeriodStart(periodDays, today)
-  const quotations =
-    quotationState.status === 'ready'
-      ? filterQuotationActivity(quotationState.quotations, {
-          month,
-          supplierId,
-          search,
-          periodStart,
-        })
-      : []
+  const ready = quotationState.status === 'ready'
+  const savedQuotations = ready ? quotationState.quotations : []
+  const quotations = filterQuotationActivity(savedQuotations, {
+    month,
+    supplierId,
+    search,
+    periodStart,
+  })
   const quotationReport = getQuotationActivityReport(quotations)
   const quotationsMissing = quotationState.status === 'loading' ? 'Loading…' : 'Unavailable'
-  const quotationMetric = (value: string | number) =>
-    quotationState.status === 'ready' ? value : quotationsMissing
-  const compatibleGroups = getCompatibleQuotationGroups(quotations)
-  const suppliers = quotationSupplierOptions(
-    quotationState.status === 'ready' ? quotationState.quotations : [],
-    data,
-  )
-  const quotationsBySupplier = [
-    ...quotations
-      .reduce((groups, quotation) => {
-        const key = quotation.supplierExternalId
-        const existing = groups.get(key) ?? {
-          id: key,
-          name: quotation.supplierNameSnapshot,
-          quotations: [] as typeof quotations,
-        }
-        existing.quotations.push(quotation)
-        groups.set(key, existing)
-        return groups
-      }, new Map<string, { id: string; name: string; quotations: typeof quotations }>())
-      .values(),
-  ]
-  const months = [
-    ...new Set([
-      ...data.orders
-        .filter((order) => order.status === 'Draft')
-        .map((order) => order.createdOn.slice(0, 7)),
-      ...(quotationState.status === 'ready'
-        ? quotationState.quotations.map((quotation) => quotation.createdAtUtc.slice(0, 7))
-        : []),
-    ]),
-  ]
-    .sort()
-    .reverse()
-  const activity = new Map<string, number>()
-  for (const date of [
-    ...report.orders.map((order) => order.createdOn),
-    ...quotations.map((quote) => quote.createdAtUtc),
-  ]) {
-    const key = date.slice(0, 7)
-    activity.set(key, (activity.get(key) ?? 0) + 1)
-  }
-  const bars = [...activity].sort(([a], [b]) => a.localeCompare(b)).slice(-12)
-  const peak = Math.max(1, ...bars.map(([, value]) => value))
+  const quotationMetric = (value: string | number) => (ready ? value : quotationsMissing)
+  const suppliers = quotationSupplierOptions(savedQuotations, data)
+  const months = activityMonths(data, savedQuotations)
+
   const exportCsv = () => {
     try {
       downloadCsv(
@@ -205,26 +170,13 @@ export function RealDraftReportsPage({
         </div>
       )}
       <div className="p01-columns p-two-column">
-        <Panel
-          title="Purchasing activity"
-          subtitle="Drafts and quotations created in the latest 12 active months matching your filters."
-        >
-          {quotationState.status !== 'ready' && <p>Chart requires both activity sources.</p>}
-          {quotationState.status === 'ready' && bars.length === 0 && (
-            <p>No activity in this period.</p>
-          )}
-          {quotationState.status === 'ready' && bars.length > 0 && (
-            <ol className="p-activity-chart">
-              {bars.map(([label, count]) => (
-                <li key={label}>
-                  <strong>{count}</strong>
-                  <span style={{ height: (count / peak) * 135 + 'px' }} />
-                  <time dateTime={label}>{label}</time>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Panel>
+        <ActivityChart
+          ready={ready}
+          dates={[
+            ...report.orders.map((order) => order.createdOn),
+            ...quotations.map((quotation) => quotation.createdAtUtc),
+          ]}
+        />
         <Panel
           title="Report options and export"
           subtitle="Download the filtered drafts and quotations, including line quantities."
@@ -232,244 +184,19 @@ export function RealDraftReportsPage({
           <button
             type="button"
             className="p01-primary"
-            disabled={
-              (!report.orders.length && !quotations.length) || quotationState.status !== 'ready'
-            }
+            disabled={(!report.orders.length && !quotations.length) || !ready}
             onClick={exportCsv}
           >
             Export CSV
           </button>
         </Panel>
       </div>
-      <Panel
-        title="Saved Draft activity"
-        subtitle="This report contains only Drafts visible to your authenticated account. It does not represent approved spend or complete purchase history."
-      >
-        {report.orders.length === 0 ? (
-          <p className="p01-empty" role="status">
-            No saved Drafts match these filters.
-          </p>
-        ) : (
-          <div className="p-table-wrap">
-            <table className="p-table">
-              <caption className="p01-sr-only">Filtered saved Draft activity</caption>
-              <thead>
-                <tr>
-                  <th scope="col">PO reference</th>
-                  <th scope="col">Supplier</th>
-                  <th scope="col">Warehouse</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Lines</th>
-                  <th scope="col">Quantity</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.orders.map((order) => (
-                  <tr key={order.id}>
-                    <th scope="row">
-                      <button
-                        className="p-order-link"
-                        onClick={() => navigate({ screen: 'P05', orderId: order.id })}
-                      >
-                        {order.reference}
-                      </button>
-                    </th>
-                    <td>
-                      {data.suppliers.find((item) => item.id === order.supplierId)?.name ??
-                        'Saved supplier snapshot'}
-                    </td>
-                    <td>{order.warehouse}</td>
-                    <td>{dateLabel(order.createdOn)}</td>
-                    <td>{order.lines.length}</td>
-                    <td>{order.lines.reduce((sum, line) => sum + line.quantity, 0)}</td>
-                    <td>Draft</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-      <Panel
-        title="Saved quotation activity"
-        subtitle="Counts, lines, and quantities come from the quotation API. Unit-price comparisons are grouped only for the same product reference, unit, and currency; no winner is selected."
-      >
-        {quotationState.status === 'ready' && quotations.length === 0 && (
-          <p className="p01-empty" role="status">
-            No saved quotations match these filters.
-          </p>
-        )}
-        {quotationState.status === 'ready' && quotations.length > 0 && (
-          <div className="p-table-wrap">
-            <table className="p-table">
-              <caption className="p01-sr-only">Saved supplier quotation activity</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Quotation</th>
-                  <th scope="col">Supplier snapshot</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Products</th>
-                  <th scope="col">Lines</th>
-                  <th scope="col">Quantity</th>
-                  <th scope="col">Currency</th>
-                  <th scope="col">Open</th>
-                </tr>
-              </thead>
-              <tbody>
-                {quotations.map((quotation) => (
-                  <tr key={quotation.id}>
-                    <th scope="row">
-                      {quotation.reference}
-                      <small className="p-quote-secondary">
-                        {quotation.externalQuotationReference || 'No external reference'}
-                      </small>
-                    </th>
-                    <td>{quotation.supplierNameSnapshot}</td>
-                    <td>{dateLabel(quotation.quotationDate)}</td>
-                    <td>{new Set(quotation.lines.map((line) => line.productExternalId)).size}</td>
-                    <td>{quotation.lines.length}</td>
-                    <td>{sumDecimalStrings(quotation.lines.map((line) => line.quotedQuantity))}</td>
-                    <td>{quotation.currencyCode}</td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate({
-                            screen: 'P06',
-                            quotationId: quotation.id,
-                            supplierId: quotation.supplierExternalId,
-                          })
-                        }
-                      >
-                        View comparison
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-      <Panel
-        title="Comparable quoted unit prices"
-        subtitle="Rows appear only when quotations share an exact product reference, normalized unit, and currency. Values remain supplier-provided quotations."
-      >
-        {compatibleGroups.length === 0 ? (
-          <p className="p01-empty" role="status">
-            No compatible quotation pairs are present in this filtered report.
-          </p>
-        ) : (
-          <div className="p-table-wrap">
-            <table className="p-table">
-              <caption className="p01-sr-only">Compatible quotation unit-price groups</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Product</th>
-                  <th scope="col">Unit</th>
-                  <th scope="col">Currency</th>
-                  <th scope="col">Supplier snapshot</th>
-                  <th scope="col">Quote reference</th>
-                  <th scope="col">Quoted unit price</th>
-                </tr>
-              </thead>
-              <tbody>
-                {compatibleGroups.flatMap((group) =>
-                  group.offers.map(({ quotation, line }) => (
-                    <tr key={`${quotation.id}-${line.lineNumber}`}>
-                      <th scope="row">
-                        {group.productNameSnapshot}
-                        <small className="p-quote-secondary">{group.productCodeSnapshot}</small>
-                      </th>
-                      <td>{group.unitSnapshot}</td>
-                      <td>{group.currencyCode}</td>
-                      <td>{quotation.supplierNameSnapshot}</td>
-                      <td>{quotation.reference}</td>
-                      <td>{line.unitPrice}</td>
-                    </tr>
-                  )),
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-      <Panel
-        title="Quotation activity by supplier"
-        subtitle="Supplier snapshots are labels recorded with the quotation. Counts and quantities do not rate supplier performance."
-      >
-        {quotationsBySupplier.length === 0 ? (
-          <p className="p01-empty" role="status">
-            No supplier quotation activity matches these filters.
-          </p>
-        ) : (
-          <div className="p-table-wrap">
-            <table className="p-table">
-              <caption className="p01-sr-only">
-                Quotation activity by saved supplier reference
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Supplier snapshot</th>
-                  <th scope="col">Supplier reference</th>
-                  <th scope="col">Quotations</th>
-                  <th scope="col">Products</th>
-                  <th scope="col">Lines</th>
-                  <th scope="col">Quoted quantity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {quotationsBySupplier.map((group) => {
-                  const summary = getQuotationActivityReport(group.quotations)
-                  return (
-                    <tr key={group.id}>
-                      <th scope="row">{group.name}</th>
-                      <td>{group.id}</td>
-                      <td>{summary.quotationCount}</td>
-                      <td>{summary.productCount}</td>
-                      <td>{summary.lineCount}</td>
-                      <td>{summary.quantity}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+      <DraftActivityTable data={data} report={report} navigate={navigate} />
+      <QuotationActivityTable quotations={quotations} ready={ready} navigate={navigate} />
+      <ComparablePricesTable quotations={quotations} />
+      <QuotationsBySupplierTable quotations={quotations} />
       <div className="p01-columns p-two-column">
-        <Panel
-          title="Drafts by saved supplier"
-          subtitle="Counts and quantities are derived from the returned Draft records."
-        >
-          {report.suppliers.length ? (
-            <div className="p-table-wrap">
-              <table className="p-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Supplier snapshot</th>
-                    <th scope="col">Drafts</th>
-                    <th scope="col">Lines</th>
-                    <th scope="col">Quantity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.suppliers.map((item) => (
-                    <tr key={item.id}>
-                      <th scope="row">{item.name}</th>
-                      <td>{item.draftCount}</td>
-                      <td>{item.lineCount}</td>
-                      <td>{item.quantity}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="p01-empty">No supplier Draft activity for these filters.</p>
-          )}
-        </Panel>
+        <DraftsBySupplierTable report={report} />
         <Information title="Report limits">
           <p>
             Quotation prices are shown as recorded in their own currency and compatible product
@@ -481,7 +208,7 @@ export function RealDraftReportsPage({
       <ActionBar
         title="Purchasing activity report"
         note={
-          quotationState.status === 'ready'
+          ready
             ? 'CSV contains filtered authenticated Draft and quotation API records.'
             : 'Quotation export is disabled until authenticated quotation data loads.'
         }

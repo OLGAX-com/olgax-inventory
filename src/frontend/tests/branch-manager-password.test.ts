@@ -6,10 +6,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { tsImport } from 'tsx/esm/api'
 import type { RealSession } from '../src/services/auth.ts'
 import {
-  branchManagerPasswordRules,
-  branchManagerPasswordStrength,
+  passwordRules,
+  passwordStrength,
   passwordConfirmationError,
-} from '../src/modules/branch/real/passwordPolicy.ts'
+} from '../src/shared/auth/passwordPolicy.ts'
 
 const session: RealSession = {
   mode: 'real',
@@ -43,22 +43,22 @@ test('Branch Manager form renders each password field, visibility control and po
   assert.match(html, /Show new password/)
   assert.match(html, /Show confirm new password/)
   assert.match(html, /Password strength/)
-  for (const rule of branchManagerPasswordRules) assert.match(html, new RegExp(rule.label))
+  for (const rule of passwordRules) assert.match(html, new RegExp(rule.label))
   assert.match(html, /Update password/)
   assert.match(html, /Changing your password signs out active sessions/)
 })
 
 test('password requirement and strength indicators match the configured Identity policy', () => {
-  for (const rule of branchManagerPasswordRules) assert.equal(rule.test('Aa9!abcd'), true, rule.id)
+  for (const rule of passwordRules) assert.equal(rule.test('Aa9!abcd'), true, rule.id)
   assert.equal(
-    branchManagerPasswordRules
+    passwordRules
       .find((rule: { id: string; test: (value: string) => boolean }) => rule.id === 'length')
       ?.test('Aa9!abc'),
     false,
   )
-  assert.deepEqual(branchManagerPasswordStrength(''), { score: 0, label: 'Not entered' })
-  assert.deepEqual(branchManagerPasswordStrength('abcdefg'), { score: 1, label: 'Weak' })
-  assert.deepEqual(branchManagerPasswordStrength('Aa9!abcd'), { score: 5, label: 'Strong' })
+  assert.deepEqual(passwordStrength(''), { score: 0, label: 'Not entered' })
+  assert.deepEqual(passwordStrength('abcdefg'), { score: 1, label: 'Weak' })
+  assert.deepEqual(passwordStrength('Aa9!abcd'), { score: 5, label: 'Strong' })
 })
 
 test('password confirmation rejects mismatches before the form can submit', () => {

@@ -1,8 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import type { CatalogSnapshot, ProductFilters as Filters } from '../types/productTypes'
+import {
+  productStatuses,
+  type CatalogSnapshot,
+  type ProductFilters as Filters,
+} from '../types/productTypes'
 import { emptyProductFilters } from '../utils/products'
 import { AccessField, AdminDialog } from './AccessUI'
 
+/** The filters change only after "Apply Filters". */
 export function ProductFilters({
   data,
   applied,
@@ -48,8 +53,9 @@ export function ProductFilters({
             onChange={(status) => setDraft((previous) => ({ ...previous, status }))}
           >
             <option value="">All Statuses</option>
-            <option>Active</option>
-            <option>Inactive</option>
+            {productStatuses.map((status) => (
+              <option key={status}>{status}</option>
+            ))}
           </AccessField>
           <AccessField
             label="Variants"

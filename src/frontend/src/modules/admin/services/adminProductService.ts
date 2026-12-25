@@ -1,216 +1,80 @@
 import type { AppMode } from '../../../app/config.ts'
 import type { Session } from '../../../services/auth.ts'
-import { AuthServiceError } from '../../../services/auth.ts'
 import type {
   AdminProductService,
   CatalogProduct,
   CatalogSnapshot,
   ProductInput,
-  ProductStatus,
   VariantInput,
 } from '../types/productTypes.ts'
-import { productData } from '../data/mocks/productData.ts'
-import { ProductValidationError, validateProduct, validateVariants } from '../utils/products.ts'
-import type {
-  CatalogReference,
-  MeasurementType,
-  ReferenceInput,
-  ReferenceKind,
-} from '../types/referenceTypes.ts'
-import { ReferenceValidationError, referenceInput, validateReference } from '../utils/references.ts'
+import type { CatalogReference, ReferenceKind } from '../types/referenceTypes.ts'
+import { createAdminApi } from './adminApi.ts'
+import { createDemoProductService } from './demo/demoProductService.ts'
+
+const productsPath = '/api/admin/products'
+const referencePath = (kind: ReferenceKind, id?: string) =>
+  `/api/admin/references/${kind}${id ? `/${encodeURIComponent(id)}` : ''}`
+
+/** The product API has no supplier field, so the form value is not sent. */
+const productBody = (input: ProductInput, variants: VariantInput[]) => ({
+  ...input,
+  supplierId: undefined,
+  variants,
+})
 
 export function createAdminProductService(
-  modeOrSession: AppMode | Session,
+  sessionOrMode: AppMode | Session,
   onSessionRejected?: (session: Session) => void,
 ): AdminProductService {
-  const session = typeof modeOrSession === 'string' ? null : modeOrSession
-  const mode: AppMode = typeof modeOrSession === 'string' ? modeOrSession : modeOrSession.mode
-  const accessToken = session?.mode === 'real' ? session.accessToken : undefined
-  const data =
-    mode === 'demo'
-      ? structuredClone(productData)
-      : { products: [], categories: [], brands: [], suppliers: [], units: [] }
+  const session = typeof sessionOrMode === 'string' ? null : sessionOrMode
+  if ((session?.mode ?? sessionOrMode) === 'demo') return createDemoProductService()
+
+  const api = createAdminApi(session, {
+    name: 'Product Catalog',
+    failure: 'The catalog request could not be completed. Try again.',
+    onSessionRejected,
+  })
+  // The last version of each record. The API refuses a save when somebody else changed the record.
   const versions = new Map<string, number>()
-  const guard = () => {
-    if (mode !== 'demo' && !accessToken)
-      throw new Error(
-        'Real catalog operations require an authenticated session. No demo fallback in REAL mode.',
-      )
+  const remember = <T extends { id: string; version?: number }>(record: T) => {
+    versions.set(record.id, record.version ?? 1)
+    return record
   }
-  const api = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-    const headers = new Headers(init.headers)
-    headers.set('Authorization', `Bearer ${accessToken ?? ''}`)
-    if (init.body) headers.set('Content-Type', 'application/json')
-    const response = await fetch(path, { ...init, headers, cache: 'no-store' })
-    const body = (await response.json().catch(() => null)) as { message?: string } | T | null
-    if (response.status === 401 && session) {
-      onSessionRejected?.(session)
-      throw new AuthServiceError('Your session has expired. Sign in again.', 'authentication')
-    }
-    if (response.status === 403)
-      throw new AuthServiceError('Current Admin access is required.', 'authorization')
-    if (response.status === 409)
-      throw new Error(
-        (body as { message?: string } | null)?.message ||
-          'This catalog record changed or conflicts with another record. Reload and retry.',
-      )
-    if (!response.ok)
-      throw new Error(
-        (body as { message?: string } | null)?.message ||
-          'The catalog request could not be completed.',
-      )
-    return body as T
-  }
-  const referencePath = (kind: ReferenceKind) => `/api/admin/references/${kind}`
-  const mapCatalog = (snapshot: CatalogSnapshot): CatalogSnapshot => {
-    snapshot.products = snapshot.products.map((item) => ({ ...item, supplierId: '' }))
-    for (const item of snapshot.products) versions.set(item.id, item.version ?? 1)
-    for (const item of [...snapshot.categories, ...snapshot.brands, ...snapshot.units])
-      versions.set(item.id, item.version ?? 1)
-    return snapshot
-  }
-  const mapProduct = (item: CatalogProduct): CatalogProduct => {
-    const mapped = { ...item, supplierId: '' }
-    versions.set(mapped.id, mapped.version ?? 1)
-    return mapped
-  }
-  const mapReference = (item: CatalogReference): CatalogReference => {
-    versions.set(item.id, item.version ?? 1)
-    return item
-  }
-  const validatedReference = (kind: ReferenceKind, input: ReferenceInput, currentId?: string) => {
-    const errors = validateReference(kind, input, data, currentId)
-    if (Object.keys(errors).length) throw new ReferenceValidationError(errors)
-    return {
-      name: input.name.trim(),
-      code: input.code.trim(),
-      description: input.description.trim(),
-      status: input.status as ProductStatus,
-      ...(kind === 'units'
-        ? {
-            measurementType: input.measurementType as MeasurementType,
-            conversion: input.conversion.trim(),
-          }
-        : {}),
-    }
-  }
-  const updateReference = (kind: ReferenceKind, id: string, input: ReferenceInput) => {
-    guard()
-    const record = data[kind].find((item) => item.id === id)
-    if (!record) throw new Error('The selected demo reference no longer exists.')
-    Object.assign(record, validatedReference(kind, input, id))
-    return structuredClone(record)
-  }
-  const validated = (input: ProductInput, variants: VariantInput[], currentId?: string) => {
-    const errors = {
-      ...validateProduct(input, data, currentId),
-      ...validateVariants(variants, input.sku, data, currentId),
-    }
-    if (Object.keys(errors).length) throw new ProductValidationError(errors)
-    return {
-      name: input.name.trim(),
-      sku: input.sku.trim(),
-      categoryId: input.categoryId,
-      brandId: input.brandId,
-      supplierId: input.supplierId,
-      baseUnitId: input.baseUnitId,
-      packaging: input.packaging.trim(),
-      status: input.status as ProductStatus,
-      variants: variants.map((variant) => ({
-        size: variant.size.trim(),
-        sku: variant.sku.trim(),
-        barcode: variant.barcode.trim(),
-      })),
-    }
-  }
+  const toProduct = (product: CatalogProduct): CatalogProduct =>
+    remember({ ...product, supplierId: '' })
+
   return {
-    mode,
+    mode: 'real',
     async getCatalog() {
-      guard()
-      if (mode === 'real') return mapCatalog(await api<CatalogSnapshot>('/api/admin/products'))
-      return structuredClone(data)
+      const catalog = await api<CatalogSnapshot>(productsPath)
+      for (const reference of [...catalog.categories, ...catalog.brands, ...catalog.units])
+        remember(reference)
+      return { ...catalog, products: catalog.products.map(toProduct) }
     },
     async createProduct(input, variants) {
-      guard()
-      if (mode === 'real') {
-        return mapProduct(
-          await api<CatalogProduct>('/api/admin/products', {
-            method: 'POST',
-            body: JSON.stringify({ ...input, supplierId: undefined, variants }),
-          }),
-        )
-      }
-      const product: CatalogProduct = {
-        id: `local-product-${crypto.randomUUID()}`,
-        ...validated(input, variants),
-      }
-      data.products.push(product)
-      return structuredClone(product)
+      const body = productBody(input, variants)
+      return toProduct(await api<CatalogProduct>(productsPath, { method: 'POST', body }))
     },
     async updateProduct(id, input, variants) {
-      guard()
-      if (mode === 'real') {
-        return mapProduct(
-          await api<CatalogProduct>(`/api/admin/products/${encodeURIComponent(id)}`, {
-            method: 'PUT',
-            body: JSON.stringify({
-              ...input,
-              supplierId: undefined,
-              variants,
-              version: versions.get(id),
-            }),
-          }),
-        )
-      }
-      const product = data.products.find((item) => item.id === id)
-      if (!product) throw new Error('The selected demo product no longer exists.')
-      Object.assign(product, validated(input, variants, id))
-      return structuredClone(product)
+      const body = { ...productBody(input, variants), version: versions.get(id) }
+      const path = `${productsPath}/${encodeURIComponent(id)}`
+      return toProduct(await api<CatalogProduct>(path, { method: 'PUT', body }))
     },
     async createReference(kind, input) {
-      if (mode === 'real') {
-        guard()
-        return mapReference(
-          await api<CatalogReference>(referencePath(kind), {
-            method: 'POST',
-            body: JSON.stringify(input),
-          }),
-        )
-      }
-      guard()
-      const record: CatalogReference = {
-        id: `local-reference-${crypto.randomUUID()}`,
-        ...validatedReference(kind, input),
-      }
-      data[kind].push(record)
-      return structuredClone(record)
+      return remember(
+        await api<CatalogReference>(referencePath(kind), { method: 'POST', body: input }),
+      )
     },
     async updateReference(kind, id, input) {
-      if (mode === 'real') {
-        guard()
-        return mapReference(
-          await api<CatalogReference>(`${referencePath(kind)}/${encodeURIComponent(id)}`, {
-            method: 'PUT',
-            body: JSON.stringify({ ...input, version: versions.get(id) }),
-          }),
-        )
-      }
-      return updateReference(kind, id, input)
+      const body = { ...input, version: versions.get(id) }
+      return remember(await api<CatalogReference>(referencePath(kind, id), { method: 'PUT', body }))
     },
     async setReferenceStatus(kind, id, status) {
-      if (mode === 'real') {
-        guard()
-        await api(`${referencePath(kind)}/${encodeURIComponent(id)}/status`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status, version: versions.get(id) }),
-        })
-        versions.set(id, (versions.get(id) ?? 0) + 1)
-        return { id, status } as CatalogReference
-      }
-      guard()
-      const record = data[kind].find((item) => item.id === id)
-      if (!record) throw new Error('The selected demo reference no longer exists.')
-      return updateReference(kind, id, { ...referenceInput(record), status })
+      const body = { status, version: versions.get(id) }
+      await api(`${referencePath(kind, id)}/status`, { method: 'PATCH', body })
+      // This call returns no record, but the server also raises the version by one.
+      versions.set(id, (versions.get(id) ?? 0) + 1)
+      return { id, status } as CatalogReference
     },
   }
 }

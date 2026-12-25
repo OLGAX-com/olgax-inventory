@@ -1,5 +1,5 @@
 import type { WarehouseIconName } from './WarehouseIcons'
-import type { WarehousePage } from '../data/warehouseStore'
+import type { WarehousePage } from '../types/warehouseTypes'
 
 export const warehouseNavigation: { id: WarehousePage; label: string; icon: WarehouseIconName }[] =
   [

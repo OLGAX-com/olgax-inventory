@@ -36,9 +36,7 @@ import {
 import { parsePurchasingRoute, routeHash } from './utils/workspace'
 
 type LoadState = (
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; snapshot: WorkspaceSnapshot }
+  { status: 'loading' } | { status: 'error' } | { status: 'ready'; snapshot: WorkspaceSnapshot }
 ) & { mode: Session['mode'] }
 
 const readRoute = () => parsePurchasingRoute(location.hash)

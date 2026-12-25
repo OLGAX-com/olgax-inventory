@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Invoice } from '../../supplier/pages/LiveOperations'
+import { Invoice } from '../../supplier/components/documents/SupplierDocuments'
 import { dashboard, dateLabel, stage } from '../../supplier/services/presentation'
 import type { Workspace } from '../../supplier/types/portal'
 import {
@@ -13,7 +13,7 @@ import {
 } from '../components/WorkspaceUI'
 import type { PurchasingRoute } from '../types/domain'
 import { filterIssuedOrders, issuedOrderCsvRows } from '../utils/issuedOrders'
-import { downloadCsv } from '../utils/workspace'
+import { downloadCsv } from '../../../utils/csv'
 
 export function IssuedOrders({
   workspace,

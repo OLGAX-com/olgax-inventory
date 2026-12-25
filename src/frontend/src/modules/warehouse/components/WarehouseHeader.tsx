@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { SharedNotifications } from '../../shared/navigation/SharedNotifications'
 import { warehouseNavigation } from './warehouseNav'
-import { useWarehouse, type WarehousePage } from '../data/warehouseStore'
+import { useWarehouse } from '../data/warehouseStore'
+import type { WarehousePage } from '../types/warehouseTypes'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
 
 export function WarehouseHeader({

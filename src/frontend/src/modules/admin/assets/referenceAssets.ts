@@ -13,4 +13,3 @@ export const adminReferenceAssets = {
   referenceRadioEmpty: { light: local('6c73b', 12), dark: local('ff3a8', 12) },
   referenceRadioSelected: { light: local('dcabd', 12), dark: local('e9542', 12) },
 } as const
-export type AdminReferenceIconName = keyof typeof adminReferenceAssets

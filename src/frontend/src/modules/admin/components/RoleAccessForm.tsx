@@ -1,17 +1,22 @@
 import { useState, type FormEvent } from 'react'
-import { accessLevels, accessScopes, permissionNames } from '../types/accessTypes'
-import type {
-  AccessSnapshot,
-  AdminAccessService,
-  DirectoryRole,
-  NewRoleInput,
-  PermissionSetting,
-} from '../types/accessTypes'
 import { newRolePermissionKeys, unconfiguredPermissions } from '../data/mocks/accessData'
-import { AccessValidationError, validateNewRole } from '../utils/access'
+import { useFormSave } from '../hooks/useFormSave'
+import {
+  accessLevels,
+  accessScopes,
+  permissionNames,
+  type AccessSnapshot,
+  type AdminAccessService,
+  type DirectoryRole,
+  type NewRoleInput,
+  type PermissionSetting,
+} from '../types/accessTypes'
+import { validateNewRole } from '../utils/access'
+import { roleLimits } from '../utils/adminLimits'
+import { hasErrors } from '../utils/fieldErrors'
 import { AccessErrors, AccessField, AdminDialog } from './AccessUI'
 
-const descriptions: Partial<Record<string, string>> = {
+const levelDescriptions: Partial<Record<string, string>> = {
   'userAccounts:No Access': 'No access to user management.',
   'productCatalog:View Only': 'Can view product information.',
   'branchInventory:View Only': 'Can view assigned branch stock.',
@@ -19,7 +24,15 @@ const descriptions: Partial<Record<string, string>> = {
   'stockAdjustments:Request Only': 'Can request adjustments for review.',
   'reportsAudit:No Access': 'No access to reports or audit logs.',
 }
+function describeLevel({ key, level }: PermissionSetting) {
+  if (!level) return 'Not configured'
+  return levelDescriptions[`${key}:${level}`] ?? `${level} setting.`
+}
 
+/**
+ * Edits the access settings of a role. A new role has a first step for its name and scope.
+ * Only the Demo mode can add a role: the API has seven fixed roles.
+ */
 export function RoleAccessForm({
   data,
   service,
@@ -33,180 +46,180 @@ export function RoleAccessForm({
   onClose: () => void
   onSaved: (id: string) => Promise<void>
 }) {
-  const [step, setStep] = useState(role ? 1 : 0)
+  const [step, setStep] = useState<'details' | 'access'>(role ? 'access' : 'details')
   const [input, setInput] = useState<NewRoleInput>({ name: '', description: '', scope: '' })
   const [permissions, setPermissions] = useState<PermissionSetting[]>(() =>
     role ? structuredClone(role.permissions) : unconfiguredPermissions(newRolePermissionKeys),
   )
-  const [errors, setErrors] = useState<Record<string, string>>({}),
-    [saving, setSaving] = useState(false)
-  const change = (key: keyof NewRoleInput, value: string) => {
+  const { errors, setErrors, saving, save } = useFormSave('The role could not be saved. Try again.')
+  const change = (key: keyof NewRoleInput) => (value: string) => {
     setInput((previous) => ({ ...previous, [key]: value }))
     setErrors({})
   }
-  async function submit(event: FormEvent) {
+  const changeLevel = (changed: PermissionSetting, level: PermissionSetting['level']) =>
+    setPermissions((previous) =>
+      previous.map((item) => (item.key === changed.key ? { ...item, level } : item)),
+    )
+
+  function submit(event: FormEvent) {
     event.preventDefault()
     if (!role) {
       const invalid = validateNewRole(input, data)
-      if (Object.keys(invalid).length) {
-        setErrors(invalid)
-        setStep(0)
-        return
-      }
+      setErrors(invalid)
+      if (hasErrors(invalid)) return setStep('details')
     }
-    if (step === 0) {
-      setErrors({})
-      setStep(1)
-      return
-    }
-    setSaving(true)
-    setErrors({})
-    try {
-      if (role) {
-        await service.savePermissions(role.id, permissions)
-        await onSaved(role.id)
-      } else {
-        const created = await service.createRole(input, permissions)
-        await onSaved(created.id)
-      }
+    if (step === 'details') return setStep('access')
+    void save(async () => {
+      if (role) await service.savePermissions(role.id, permissions)
+      const id = role?.id ?? (await service.createRole(input, permissions)).id
+      await onSaved(id)
       onClose()
-    } catch (error) {
-      setErrors(
-        error instanceof AccessValidationError
-          ? error.fields
-          : { form: 'Could not save the demo role. Please retry.' },
-      )
-    } finally {
-      setSaving(false)
-    }
+    })
   }
+  function goBack() {
+    if (step === 'details' || role) return onClose()
+    setErrors({})
+    setStep('details')
+  }
+  const submitLabel = () => {
+    if (saving) return 'Saving…'
+    if (step === 'details') return 'Next: Configure Access'
+    return role ? 'Save Permissions' : 'Save role'
+  }
+
   return (
     <AdminDialog
-      title={step === 0 ? 'Create role' : 'Configure role access'}
+      title={step === 'details' ? 'Create role' : 'Configure role access'}
       subtitle={
-        step === 0
+        step === 'details'
           ? 'Define a role for your organization. Demo role only.'
-          : `${role?.name ?? input.name} · ${role?.scope ?? (role ? 'Scope not configured' : input.scope)}`
+          : `${role?.name ?? input.name} · ${role ? (role.scope ?? 'Scope not configured') : input.scope}`
       }
       onClose={onClose}
       className="av-access-role-dialog"
     >
       <form noValidate onSubmit={submit}>
-        {step === 0 ? (
-          <>
-            <span className="av-access-step">Step 1 of 2</span>
-            <div className="av-access-role-fields">
-              <AccessField
-                label="Role name"
-                required
-                value={input.name}
-                maxLength={80}
-                autoFocus
-                error={errors.name}
-                onChange={(value) => change('name', value)}
-              />
-              <AccessField
-                label="Description (optional)"
-                value={input.description}
-                maxLength={300}
-                error={errors.description}
-                onChange={(value) => change('description', value)}
-              />
-              <AccessField
-                label="Access Scope"
-                required
-                value={input.scope}
-                error={errors.scope}
-                onChange={(value) => change('scope', value)}
-              >
-                <option value="">Select access scope</option>
-                {accessScopes.map((scope) => (
-                  <option key={scope}>{scope}</option>
-                ))}
-              </AccessField>
-            </div>
-            <p className="av-access-scope-help">
-              Options: Organization-wide · Branch Level · Warehouse Level
-            </p>
-            <aside className="av-access-form-note">
-              <h3>No Access Granted by Default</h3>
-              <p>New demo roles start without permissions.</p>
-              <p>Configure the illustrative access in the next step.</p>
-            </aside>
-          </>
+        {step === 'details' ? (
+          <RoleDetailFields input={input} errors={errors} change={change} />
         ) : (
           <>
-            <p className="av-access-configure-note">
-              {role
-                ? 'Example permissions — edit the local demo settings below.'
-                : 'Permissions begin unassigned.'}{' '}
-              Real authorization is unchanged.
-            </p>
+            <p className="av-access-configure-note">{accessNote(service.mode === 'real', role)}</p>
             <div className="av-access-permission-fields">
               {permissions.map((setting, index) => (
-                <div key={setting.key} className="av-access-permission-field">
-                  <div>
-                    <strong>{permissionNames[setting.key]}</strong>
-                    <p>
-                      {setting.level
-                        ? (descriptions[`${setting.key}:${setting.level}`] ??
-                          `Illustrative ${setting.level.toLowerCase()} setting.`)
-                        : 'Not configured'}
-                    </p>
-                  </div>
-                  <label>
-                    <span className="av-dashboard-sr-only">
-                      {permissionNames[setting.key]} access
-                    </span>
-                    <select
-                      autoFocus={index === 0}
-                      value={setting.level ?? ''}
-                      onChange={(event) => {
-                        const level = event.target.value as PermissionSetting['level']
-                        setPermissions((previous) =>
-                          previous.map((item) =>
-                            item.key === setting.key ? { ...item, level: level || null } : item,
-                          ),
-                        )
-                      }}
-                    >
-                      <option value="">Set access</option>
-                      {accessLevels.map((level) => (
-                        <option key={level}>{level}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+                <PermissionField
+                  key={setting.key}
+                  setting={setting}
+                  autoFocus={index === 0}
+                  onChange={(level) => changeLevel(setting, level)}
+                />
               ))}
             </div>
           </>
         )}
         <AccessErrors errors={errors} />
         <footer className="av-access-dialog-actions">
-          <button
-            type="button"
-            className="av-access-cancel"
-            disabled={saving}
-            onClick={() => {
-              if (step === 1 && !role) {
-                setErrors({})
-                setStep(0)
-              } else onClose()
-            }}
-          >
-            {step === 0 ? 'Cancel' : 'Back'}
+          <button type="button" className="av-access-cancel" disabled={saving} onClick={goBack}>
+            {step === 'details' ? 'Cancel' : 'Back'}
           </button>
           <button type="submit" className="av-access-primary" disabled={saving}>
-            {saving
-              ? 'Saving demo…'
-              : step === 0
-                ? 'Next: Configure Access'
-                : role
-                  ? 'Save Permissions'
-                  : 'Save role'}
+            {submitLabel()}
           </button>
         </footer>
       </form>
     </AdminDialog>
+  )
+}
+
+function accessNote(real: boolean, role?: DirectoryRole) {
+  if (real) return 'Edit the stored settings below. Real authorization is unchanged.'
+  return role
+    ? 'Example permissions — edit the local demo settings below. Real authorization is unchanged.'
+    : 'Permissions begin unassigned. Real authorization is unchanged.'
+}
+
+function RoleDetailFields({
+  input,
+  errors,
+  change,
+}: {
+  input: NewRoleInput
+  errors: Record<string, string>
+  change: (key: keyof NewRoleInput) => (value: string) => void
+}) {
+  return (
+    <>
+      <span className="av-access-step">Step 1 of 2</span>
+      <div className="av-access-role-fields">
+        <AccessField
+          label="Role name"
+          placeholder="e.g. Stock Auditor"
+          required
+          value={input.name}
+          maxLength={roleLimits.name}
+          autoFocus
+          error={errors.name}
+          onChange={change('name')}
+        />
+        <AccessField
+          label="Description (optional)"
+          placeholder="Describe this role"
+          value={input.description}
+          maxLength={roleLimits.description}
+          error={errors.description}
+          onChange={change('description')}
+        />
+        <AccessField
+          label="Access Scope"
+          required
+          value={input.scope}
+          error={errors.scope}
+          onChange={change('scope')}
+        >
+          <option value="">Select access scope</option>
+          {accessScopes.map((scope) => (
+            <option key={scope}>{scope}</option>
+          ))}
+        </AccessField>
+      </div>
+      <p className="av-access-scope-help">Options: {accessScopes.join(' · ')}</p>
+      <aside className="av-access-form-note">
+        <h3>No Access Granted by Default</h3>
+        <p>New demo roles start without permissions.</p>
+        <p>Configure the illustrative access in the next step.</p>
+      </aside>
+    </>
+  )
+}
+
+function PermissionField({
+  setting,
+  autoFocus,
+  onChange,
+}: {
+  setting: PermissionSetting
+  autoFocus: boolean
+  onChange: (level: PermissionSetting['level']) => void
+}) {
+  const name = permissionNames[setting.key]
+  return (
+    <div className="av-access-permission-field">
+      <div>
+        <strong>{name}</strong>
+        <p>{describeLevel(setting)}</p>
+      </div>
+      <label>
+        <span className="av-dashboard-sr-only">{name} access</span>
+        <select
+          autoFocus={autoFocus}
+          value={setting.level ?? ''}
+          onChange={(event) => onChange((event.target.value || null) as PermissionSetting['level'])}
+        >
+          <option value="">Set access</option>
+          {accessLevels.map((level) => (
+            <option key={level}>{level}</option>
+          ))}
+        </select>
+      </label>
+    </div>
   )
 }

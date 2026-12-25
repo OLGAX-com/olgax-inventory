@@ -4,6 +4,7 @@ import type {
 } from '../modules/shared/settings/types'
 import type { AppMode } from '../app/config.ts'
 import { readLoginSession } from './api/authService.ts'
+import { isEmailAddress, isVerificationCode } from '../shared/auth/emailRules.ts'
 import { AuthServiceError, type RealSession, type Session } from './auth.ts'
 
 export const unavailableEmail =
@@ -12,6 +13,9 @@ export const recoveryHelp =
   'If your email is not registered or verified, or you cannot receive a code, please contact your administrator.'
 export const resetSuccess =
   'Your password has been changed successfully. You can now log in using your new password.'
+/** The API allows a new code after this time. */
+const resendDelaySeconds = 60
+// Other server messages could show if an account exists, so they are replaced by a general text.
 const safeMessages = new Set([
   unavailableEmail,
   'Current password is incorrect.',
@@ -34,6 +38,7 @@ type Reply = Parameters<typeof readLoginSession>[0] & {
   verifiedEmail?: unknown
 }
 
+/** Checks every value, because this answer decides if the account counts as verified. */
 function readEmailVerificationStatus(result: Reply): EmailVerificationStatus {
   const {
     maskedEmail,
@@ -44,11 +49,7 @@ function readEmailVerificationStatus(result: Reply): EmailVerificationStatus {
     verifiedEmail,
   } = result
   const parsedVerifiedEmail =
-    typeof verifiedEmail === 'string' &&
-    verifiedEmail.length <= 254 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(verifiedEmail)
-      ? verifiedEmail
-      : null
+    typeof verifiedEmail === 'string' && isEmailAddress(verifiedEmail) ? verifiedEmail : null
   if (
     (maskedEmail !== null && (typeof maskedEmail !== 'string' || !maskedEmail.includes('***@'))) ||
     typeof emailConfirmed !== 'boolean' ||
@@ -57,10 +58,9 @@ function readEmailVerificationStatus(result: Reply): EmailVerificationStatus {
     typeof resendCooldownSeconds !== 'number' ||
     !Number.isInteger(resendCooldownSeconds) ||
     resendCooldownSeconds < 0 ||
-    resendCooldownSeconds > 60 ||
+    resendCooldownSeconds > resendDelaySeconds ||
     (emailConfirmed && (!emailRegistered || parsedVerifiedEmail === null)) ||
-    (!emailConfirmed && verifiedEmail !== null) ||
-    (maskedEmail !== null && typeof maskedEmail !== 'string')
+    (!emailConfirmed && verifiedEmail !== null)
   ) {
     throw new AuthServiceError('Unable to read your verification status. Please retry.', 'service')
   }
@@ -206,7 +206,7 @@ export function createAccountSecurityService(mode: AppMode) {
             const body = email === undefined ? {} : { email: email.trim() }
             const reply = await requestJson(path + '/send', body, session)
             if (
-              reply.resendCooldownSeconds !== 60 ||
+              reply.resendCooldownSeconds !== resendDelaySeconds ||
               typeof reply.maskedEmail !== 'string' ||
               !reply.maskedEmail.includes('***@')
             ) {
@@ -219,7 +219,7 @@ export function createAccountSecurityService(mode: AppMode) {
           }),
         verify: (code, email) =>
           authorized(async () => {
-            if (!/^[0-9]{6}$/.test(code))
+            if (!isVerificationCode(code))
               throw new AuthServiceError('Enter all six digits.', 'service')
             const body = email === undefined ? { code } : { code, email: email.trim() }
             const next = await readLoginSession(await requestJson(path + '/verify', body, session))
@@ -242,7 +242,7 @@ export function createAccountSecurityService(mode: AppMode) {
         { email },
         session,
       )
-      if (reply.resendCooldownSeconds !== 60)
+      if (reply.resendCooldownSeconds !== resendDelaySeconds)
         throw new AuthServiceError('Unable to request a code.', 'service')
       return reply.resendCooldownSeconds
     },

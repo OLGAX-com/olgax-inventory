@@ -83,31 +83,17 @@ export const dateLabel = (date: string) =>
         timeZone: 'UTC',
       }).format(new Date(date))
     : 'Not confirmed'
-export function csvText(rows: (string | number | null)[][]): string {
-  return (
-    '\uFEFF' +
-    rows
-      .map((row) =>
-        row
-          .map((value) => {
-            let text = value === null ? '' : String(value)
-            if (/^[\s]*[=+@-]/.test(text)) text = "'" + text
-            return `"${text.replaceAll('"', '""')}"`
-          })
-          .join(','),
-      )
-      .join('\r\n')
-  )
-}
-export function downloadCsv(filename: string, rows: (string | number | null)[][]) {
-  const url = URL.createObjectURL(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+/** Shows a saved time in UTC, because every user must see the same history. */
+export function utcLabel(value: string): string {
+  const timestamp = new Date(value)
+  return Number.isNaN(timestamp.valueOf())
+    ? 'Invalid timestamp'
+    : `${new Intl.DateTimeFormat('en-GB', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }).format(timestamp)} UTC`
 }
 
 // Each dashboard queue shows the orders that have this flag.

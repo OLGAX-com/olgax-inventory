@@ -14,10 +14,10 @@ import {
   emptyDirectoryFilters,
   filterDirectory,
   parseAdminPage,
-  AccessValidationError,
 } from '../src/modules/admin/utils/access.ts'
 import { mockAuthService } from '../src/services/mock/authService.ts'
 import { demoUsers } from '../src/services/mock/data/demoUsers.ts'
+import { FieldValidationError } from '../src/modules/admin/utils/fieldErrors.ts'
 
 const invitation = () => ({
   name: ' Demo Tester ',
@@ -99,7 +99,7 @@ test('demo invitation validates references and uniqueness, stays Pending and nev
   assert.equal((await service.getSnapshot()).accounts.length, 19)
   await assert.rejects(
     service.inviteUser({ ...invitation(), email: 'TESTER@ORGANIZATION.EXAMPLE' }),
-    AccessValidationError,
+    FieldValidationError,
   )
   for (const invalid of [
     { name: ' ' },
@@ -107,7 +107,7 @@ test('demo invitation validates references and uniqueness, stays Pending and nev
     { roleId: 'not-a-role' },
     { locationId: 'not-a-location' },
   ])
-    await assert.rejects(service.inviteUser({ ...invitation(), ...invalid }), AccessValidationError)
+    await assert.rejects(service.inviteUser({ ...invitation(), ...invalid }), FieldValidationError)
   assert.deepEqual(
     await mockAuthService.signIn({
       mode: 'demo',
@@ -134,7 +134,7 @@ test('local account updates and deactivation preserve the initial Admin and rese
   )
   await assert.rejects(
     service.updateUser('U003', { ...invitation(), email: updated.email }),
-    AccessValidationError,
+    FieldValidationError,
   )
   await assert.rejects(service.deactivateUser('U001'), /cannot be changed/)
   await assert.rejects(service.updateUser('missing', invitation()), /cannot be changed/)
@@ -154,25 +154,25 @@ test('new-role access is unconfigured by default and edit/save rejects unknown o
   assert.equal((await service.getSnapshot()).roles.length, 7)
   await assert.rejects(
     service.createRole({ ...roleInput(), name: ' stock AUDITOR ' }, settings),
-    AccessValidationError,
+    FieldValidationError,
   )
   await assert.rejects(
     service.createRole(
       { ...roleInput(), name: 'Unknown Scope', scope: 'Global access grant' },
       settings,
     ),
-    AccessValidationError,
+    FieldValidationError,
   )
   await assert.rejects(
     service.savePermissions(role.id, [{ key: 'userAccounts', level: 'Full Access' } as never]),
-    AccessValidationError,
+    FieldValidationError,
   )
   await assert.rejects(
     service.savePermissions(
       role.id,
       settings.map(() => ({ key: 'userAccounts', level: null })),
     ),
-    AccessValidationError,
+    FieldValidationError,
   )
   const branch = (await service.getSnapshot()).roles.find((item) => item.id === 'branch-staff')!
   branch.permissions[0].level = 'View Only'

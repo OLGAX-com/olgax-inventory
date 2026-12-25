@@ -1,92 +1,49 @@
 import { useState } from 'react'
+import { downloadCsv } from '../../../utils/csv'
+import { matchesSearch } from '../../../utils/search'
+import { RequestTable } from '../components/requests/RequestTable'
+import { BranchTable, PageFrame, Panel, Status } from '../components/ui/BranchUI'
+import { branchReport, reportFromNote } from '../services/branchReports'
+import { isException, isWithinDays, reportPeriods } from '../services/branchRules'
+import { memberName, productById } from '../services/branchViews'
 import { ActivityHistory } from './ActivityHistory'
-import { saveCsv } from '../data/portalData'
-import { PageFrame, Panel, RequestTable, Status } from '../pages/Shared'
+import type { Entry, SaveBranchRecord, Workspace } from './branchApi'
 import { warehouseRequests } from './managerRecords'
-import type { Entry, Workspace } from './branchApi'
 
-type Save = (path: string, method: string, body: unknown) => Promise<boolean>
-function displayName(data: Workspace, id: string | null) {
-  return data.members.find((member) => member.id === id)?.name ?? 'Branch member'
-}
-export function RealManagerHistory({ data, save }: { data: Workspace; save: Save }) {
+const allDates = 'all'
+const sampleMark = '[DEVELOPMENT SAMPLE] '
+
+export function RealManagerHistory({ data, save }: { data: Workspace; save: SaveBranchRecord }) {
   const [query, setQuery] = useState('')
-  const [period, setPeriod] = useState('all')
-  const [asOf] = useState(() => Date.now())
+  const [period, setPeriod] = useState(allDates)
+  const [openedAt] = useState(() => Date.now())
+
   const entries = data.entries.filter(
-    (entry) => period === 'all' || Date.parse(entry.createdUtc) >= asOf - Number(period) * 86400000,
+    (entry) => period === allDates || isWithinDays(entry.createdUtc, Number(period), openedAt),
   )
+  const isFound = (...values: string[]) => matchesSearch(query, [values.join(' ')])
+  const productName = (entry: Entry) => productById(data, entry.productSkuId)?.name
+
   const requests = warehouseRequests(data, entries)
-  const matches = (values: (string | null | undefined)[]) =>
-    values.join(' ').toLowerCase().includes(query.toLowerCase())
   const removals = entries.filter(
     (entry) =>
-      ['Damage', 'Expiry', 'Near expiry'].includes(entry.kind) &&
+      isException(entry) &&
       ['Removed', 'Resolved'].includes(entry.status) &&
-      matches([
-        entry.id,
-        entry.note,
-        data.catalog.find((product) => product.id === entry.productSkuId)?.name,
-        displayName(data, entry.actorId),
-      ]),
+      isFound(entry.id, entry.note, productName(entry) ?? '', memberName(data, entry.actorId)),
   )
   const reports = entries.filter(
     (entry) =>
       entry.kind === 'Report export' &&
-      matches([entry.id, entry.note, displayName(data, entry.actorId)]),
+      isFound(entry.id, entry.note, memberName(data, entry.actorId)),
   )
-  const download = async (entry: Entry) => {
-    const report = entry.note.includes('Low stock')
-      ? 'Low stock'
-      : entry.note.includes('Movement')
-        ? 'Movement'
-        : entry.note.includes('Exceptions')
-          ? 'Exceptions'
-          : 'Inventory'
-    const ok = await save('report-exports', 'POST', { report, format: 'CSV' })
-    if (!ok) return
-    const rows =
-      report === 'Inventory' || report === 'Low stock'
-        ? data.stocks
-            .filter((stock) => report === 'Inventory' || stock.quantity <= stock.threshold)
-            .map((stock) => {
-              const item = data.catalog.find((product) => product.id === stock.skuId)
-              return [
-                item?.sku ?? '',
-                item?.name ?? '',
-                item?.category ?? '',
-                stock.quantity,
-                stock.threshold,
-              ]
-            })
-        : entries
-            .filter(
-              (item) =>
-                item.productSkuId &&
-                (report === 'Movement'
-                  ? item.kind === 'Count'
-                  : ['Expiry', 'Damage', 'Near expiry'].includes(item.kind)),
-            )
-            .map((item) => [
-              item.createdUtc,
-              data.catalog.find((product) => product.id === item.productSkuId)?.sku ?? '',
-              item.kind,
-              item.quantity,
-              item.status,
-            ])
-    const headings =
-      report === 'Inventory' || report === 'Low stock'
-        ? ['SKU', 'Product', 'Category', 'Quantity', 'Threshold']
-        : ['Date', 'SKU', 'Activity', 'Quantity', 'Status']
-    saveCsv(`branch-${report.toLowerCase().replaceAll(' ', '-')}.csv`, [
-      headings,
-      ...rows.map((row) =>
-        row.map((value) =>
-          typeof value === 'string' && /^\s*[=+@-]/.test(value) ? "'" + value : value,
-        ),
-      ),
-    ])
+
+  async function download(entry: Entry) {
+    const report = reportFromNote(entry.note)
+    if (!(await save('report-exports', 'POST', { report, format: 'CSV' }))) return
+    const { columns, rows } = branchReport(report, data, entries)
+    downloadCsv(`branch-${report.toLowerCase().replaceAll(' ', '-')}.csv`, [columns, ...rows])
   }
+
   return (
     <PageFrame
       workspace={data}
@@ -106,10 +63,12 @@ export function RealManagerHistory({ data, save }: { data: Workspace; save: Save
           onChange={(event) => setPeriod(event.target.value)}
           aria-label="Date filter"
         >
-          <option value="all">All dates</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
+          <option value={allDates}>All dates</option>
+          {reportPeriods.map((days) => (
+            <option value={days} key={days}>
+              Last {days} days
+            </option>
+          ))}
         </select>
         <span>Live branch records</span>
       </div>
@@ -121,9 +80,8 @@ export function RealManagerHistory({ data, save }: { data: Workspace; save: Save
       >
         <RequestTable
           requests={requests.filter((request) =>
-            matches([request.id, request.destination, ...request.items.map((item) => item.name)]),
+            isFound(request.id, request.destination, ...request.items.map((item) => item.name)),
           )}
-          showControls
           live
         />
         {!requests.length && (
@@ -136,46 +94,41 @@ export function RealManagerHistory({ data, save }: { data: Workspace; save: Save
         action={<span className="bp-pill">{removals.length} reviewed</span>}
       >
         <div className="bp-table-scroll">
-          <table className="bp-native-table">
-            <thead>
-              <tr>
-                <th>Request / Requesting staff</th>
-                <th>Item / Removal quantity</th>
-                <th>Batch / Expiry date</th>
-                <th>Reviewed by / Date</th>
-                <th>Status</th>
+          <BranchTable
+            columns={[
+              'Request / Requesting staff',
+              'Item / Removal quantity',
+              'Batch / Expiry date',
+              'Reviewed by / Date',
+              'Status',
+            ]}
+          >
+            {removals.map((entry) => (
+              <tr key={entry.id}>
+                <td>
+                  <b>{entry.id.slice(0, 8)}</b>
+                  <small>{memberName(data, entry.actorId)}</small>
+                </td>
+                <td>
+                  <b>
+                    {productName(entry) ?? 'Unknown SKU'} · {entry.quantity} units
+                  </b>
+                </td>
+                <td>Unavailable</td>
+                <td>
+                  {memberName(data, entry.reviewedById)}
+                  <small>
+                    {entry.reviewedUtc
+                      ? new Date(entry.reviewedUtc).toLocaleString()
+                      : 'Unavailable'}
+                  </small>
+                </td>
+                <td>
+                  <Status status={entry.status} />
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {removals.map((entry) => (
-                <tr key={entry.id}>
-                  <td>
-                    <b>{entry.id.slice(0, 8)}</b>
-                    <small>{displayName(data, entry.actorId)}</small>
-                  </td>
-                  <td>
-                    <b>
-                      {data.catalog.find((product) => product.id === entry.productSkuId)?.name ??
-                        'Unknown SKU'}{' '}
-                      · {entry.quantity} units
-                    </b>
-                  </td>
-                  <td>Unavailable</td>
-                  <td>
-                    {displayName(data, entry.reviewedById)}
-                    <small>
-                      {entry.reviewedUtc
-                        ? new Date(entry.reviewedUtc).toLocaleString()
-                        : 'Unavailable'}
-                    </small>
-                  </td>
-                  <td>
-                    <Status status={entry.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </BranchTable>
           {!removals.length && <p>No reviewed exception removals are recorded.</p>}
         </div>
         <p className="bp-info">
@@ -189,37 +142,28 @@ export function RealManagerHistory({ data, save }: { data: Workspace; save: Save
         action={<span className="bp-pill">{reports.length} export requests</span>}
       >
         <div className="bp-table-scroll">
-          <table className="bp-native-table">
-            <thead>
-              <tr>
-                <th>Report / Request ID</th>
-                <th>Requested on</th>
-                <th>Format</th>
-                <th>Requested by</th>
-                <th>Action</th>
+          <BranchTable
+            columns={['Report / Request ID', 'Requested on', 'Format', 'Requested by', 'Action']}
+          >
+            {reports.map((entry) => (
+              <tr key={entry.id}>
+                <td>
+                  <b>{entry.note.replace(sampleMark, '')}</b>
+                  <small>
+                    {entry.id.slice(0, 8)} · {data.member.name}
+                  </small>
+                </td>
+                <td>{new Date(entry.createdUtc).toLocaleString()}</td>
+                <td>{entry.note.split(' · ').at(-1) || 'Unavailable'}</td>
+                <td>{memberName(data, entry.actorId)}</td>
+                <td>
+                  <button className="bp-secondary bp-small" onClick={() => void download(entry)}>
+                    Download CSV
+                  </button>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {reports.map((entry) => (
-                <tr key={entry.id}>
-                  <td>
-                    <b>{entry.note.replace('[DEVELOPMENT SAMPLE] ', '')}</b>
-                    <small>
-                      {entry.id.slice(0, 8)} · {data.member.name}
-                    </small>
-                  </td>
-                  <td>{new Date(entry.createdUtc).toLocaleString()}</td>
-                  <td>{entry.note.split(' · ').at(-1) || 'Unavailable'}</td>
-                  <td>{displayName(data, entry.actorId)}</td>
-                  <td>
-                    <button className="bp-secondary bp-small" onClick={() => void download(entry)}>
-                      Download CSV
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </BranchTable>
           {!reports.length && <p>No report export requests are recorded.</p>}
         </div>
       </Panel>

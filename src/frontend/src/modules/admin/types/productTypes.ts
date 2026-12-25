@@ -1,5 +1,6 @@
 // Frontend catalog presentation contracts; not stock, pricing or backend DTOs.
 import type { CatalogReference, ReferenceInput, ReferenceKind } from './referenceTypes.ts'
+
 export const productStatuses = ['Active', 'Inactive'] as const
 export type ProductStatus = (typeof productStatuses)[number]
 export type ProductInput = {
@@ -32,6 +33,7 @@ export type ProductFilters = {
   status: string
   variants: '' | 'with' | 'without' | 'multiple'
 }
+
 export interface AdminProductService {
   readonly mode?: 'demo' | 'real'
   getCatalog(): Promise<CatalogSnapshot>

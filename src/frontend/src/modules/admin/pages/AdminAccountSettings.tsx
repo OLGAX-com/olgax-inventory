@@ -1,31 +1,37 @@
-import { useEffect, useState } from 'react'
-import type { DashboardTheme } from '../../../layouts/DashboardLayout'
+import { useCallback, useState } from 'react'
 import { AuthServiceError } from '../../../services/auth'
 import { passwordRules, passwordStrength } from '../../../shared/auth/passwordPolicy'
-import type {
-  AccountSettingsData,
-  AdminSettingsService,
-  AppearanceMode,
-  SettingsDraft,
+import { SettingsPage, type SharedSettingsAdapter } from '../../shared'
+import { LoadingMessage, LoadProblem } from '../components/AdminPageParts'
+import { SettingsSaveConfirmation } from '../components/SettingsDialogs'
+import { useAdminData } from '../hooks/useAdminData'
+import {
+  appearanceModes,
+  notificationPreferences,
+  type AccountSettingsData,
+  type AdminSettingsService,
+  type AppearanceMode,
+  type NotificationKey,
+  type SettingsDraft,
+  type SettingsProfile,
 } from '../types/settingsTypes'
-import { appearanceModes, notificationPreferences } from '../types/settingsTypes'
+import {
+  FieldValidationError,
+  hasErrors,
+  throwIfInvalid,
+  type FieldErrors,
+} from '../utils/fieldErrors'
 import {
   passwordUnavailableMessage,
   settingsDirty,
-  SettingsValidationError,
   validatePassword,
   validateSettings,
 } from '../utils/settings'
-import { SettingsSaveConfirmation } from '../components/SettingsDialogs'
-import { SettingsPage } from '../../shared'
-import type { SharedSettingsAdapter } from '../../shared'
 import '../styles/settings.css'
 
-type State =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; saved: AccountSettingsData }
+type AccountField = SharedSettingsAdapter['account'][number]
 
+/** Connects the Admin account to the settings page that all roles share. */
 export function AdminAccountSettings({
   service,
   appearance,
@@ -36,7 +42,6 @@ export function AdminAccountSettings({
   onAuthenticationFailure,
 }: {
   service: AdminSettingsService
-  theme: DashboardTheme
   appearance: AppearanceMode
   onAppearanceChange: (appearance: AppearanceMode) => void
   draft: SettingsDraft | null
@@ -44,224 +49,131 @@ export function AdminAccountSettings({
   onPasswordChanged?: () => void
   onAuthenticationFailure?: () => void
 }) {
-  const [state, setState] = useState<State>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  /** The API refused the user, so the page cannot continue with this session. */
+  const endRejectedSession = useCallback(
+    (error: unknown) => {
+      if (error instanceof AuthServiceError && error.kind !== 'service') onAuthenticationFailure?.()
+    },
+    [onAuthenticationFailure],
+  )
+  const load = useCallback(async () => {
+    try {
+      return await service.getSettings()
+    } catch (error) {
+      endRejectedSession(error)
+      throw error
+    }
+  }, [service, endRejectedSession])
+  const {
+    state,
+    data: saved,
+    retry,
+    setData,
+  } = useAdminData(load, 'Account Settings are unavailable.')
+  const [errors, setErrors] = useState<FieldErrors>({})
   const [saving, setSaving] = useState(false)
   const [confirmation, setConfirmation] = useState(false)
-  useEffect(() => {
-    let active = true
-    service
-      .getSettings()
-      .then((saved) => {
-        if (active) setState({ status: 'ready', saved })
-      })
-      .catch((error) => {
-        if (error instanceof AuthServiceError && error.kind !== 'service') {
-          onAuthenticationFailure?.()
-          return
-        }
-        if (active)
-          setState({
-            status: 'error',
-            message: error instanceof Error ? error.message : 'Account Settings are unavailable.',
-          })
-      })
-    return () => {
-      active = false
-    }
-  }, [service, attempt, onAuthenticationFailure])
-
-  const saved = state.status === 'ready' ? state.saved : null
-  const current: AccountSettingsData | null = saved ? { ...(draft ?? saved), appearance } : null
-  const dirty = Boolean(
-    saved &&
-    current &&
-    (service.mode === 'demo'
-      ? settingsDirty(saved, current)
-      : saved.profile.fullName !== current.profile.fullName ||
-        saved.profile.phone !== current.profile.phone),
-  )
-  const changeNotification = (
-    key: keyof AccountSettingsData['notifications'],
-    enabled: boolean,
-  ) => {
-    if (!current) return
-    onDraftChange({
-      profile: { ...current.profile },
-      notifications: { ...current.notifications, [key]: enabled },
-    })
-    setErrors({})
-  }
-  const adapter: SharedSettingsAdapter | null = current
-    ? {
-        account: [
-          ...(current.profile.username
-            ? [
-                {
-                  key: 'username',
-                  label: 'Username',
-                  value: current.profile.username,
-                  readOnly: true,
-                  required: true,
-                },
-              ]
-            : []),
-          {
-            key: 'fullName',
-            label: 'Full name',
-            value: current.profile.fullName,
-            required: true,
-            error: errors.fullName,
-          },
-          {
-            key: 'email',
-            label: 'Work email',
-            value: current.profile.email,
-            type: 'email',
-            readOnly: service.mode === 'real',
-            required: true,
-            error: errors.email,
-          },
-          {
-            key: 'phone',
-            label: 'Phone (optional)',
-            value: current.profile.phone,
-            type: 'tel',
-            error: errors.phone,
-          },
-        ],
-        theme: {
-          value: appearance,
-          options: [...appearanceModes],
-          supported: true,
-          onChange: (value) => onAppearanceChange(value as AppearanceMode),
-        },
-        notifications: {
-          items: notificationPreferences.map((item) => ({
-            key: item.key,
-            label: item.label,
-            description:
-              service.mode === 'real'
-                ? `${item.description} Not available in Real Mode; no preference is saved.`
-                : item.description,
-            enabled: current.notifications[item.key],
-            supported: service.mode === 'demo',
-          })),
-          onChange: (key, enabled) =>
-            changeNotification(key as keyof AccountSettingsData['notifications'], enabled),
-        },
-        extension: confirmation && (
-          <SettingsSaveConfirmation onClose={() => setConfirmation(false)} />
-        ),
-        password: {
-          supported: true,
-          unavailableMessage: passwordUnavailableMessage,
-          signsOut: service.mode === 'real',
-          rules: passwordRules,
-          strength: passwordStrength,
-          validate: (currentPassword, newPassword, confirmPassword) =>
-            Object.values(validatePassword({ currentPassword, newPassword, confirmPassword }))[0],
-          changePassword: async (currentPassword, newPassword) => {
-            try {
-              await service.changePassword(currentPassword, newPassword)
-              if (service.mode === 'real') onPasswordChanged?.()
-            } catch (error) {
-              if (error instanceof AuthServiceError && error.kind !== 'service')
-                onAuthenticationFailure?.()
-              throw error
-            }
-          },
-        },
-        onChangeAccount: (values) => {
-          onDraftChange({
-            profile: {
-              ...current.profile,
-              fullName: values.fullName ?? current.profile.fullName,
-              email:
-                service.mode === 'demo'
-                  ? (values.email ?? current.profile.email)
-                  : current.profile.email,
-              phone: values.phone ?? current.profile.phone,
-            },
-            notifications: { ...current.notifications },
-          })
-          setErrors({})
-        },
-        dirtyMessage: dirty
-          ? 'Unsaved changes · draft retained while navigating Admin.'
-          : 'No unsaved changes.',
-        onSaveAccount: async (values) => {
-          const next: AccountSettingsData = {
-            ...current,
-            profile: {
-              fullName: values.fullName ?? current.profile.fullName,
-              email: values.email ?? current.profile.email,
-              phone: values.phone ?? current.profile.phone,
-            },
-            appearance,
-          }
-          const invalid = validateSettings(next)
-          if (Object.keys(invalid).length) {
-            setErrors(invalid)
-            throw new Error(Object.values(invalid).join(' '))
-          }
-          setSaving(true)
-          setErrors({})
-          try {
-            const result = await service.saveSettings(next)
-            setState({ status: 'ready', saved: result })
-            onDraftChange(null)
-            if (service.mode === 'demo') setConfirmation(true)
-            else setErrors({})
-          } catch (reason) {
-            if (reason instanceof AuthServiceError && reason.kind !== 'service') {
-              onAuthenticationFailure?.()
-              throw reason
-            }
-            if (reason instanceof SettingsValidationError) setErrors(reason.fields)
-            throw reason
-          } finally {
-            setSaving(false)
-          }
-        },
-        onCancel: () => {
-          onDraftChange(null)
-          setErrors({})
-          if (saved) onAppearanceChange(saved.appearance)
-        },
-        cancelLabel: 'Discard changes',
-        saveDisabled: !dirty || saving,
-      }
-    : null
+  const real = service.mode === 'real'
 
   if (state.status === 'loading')
     return (
       <main className="av-admin-content av-settings-content">
-        <p className="av-admin-load-state" role="status">
-          Loading Account Settings…
-        </p>
+        <LoadingMessage>Loading Account Settings…</LoadingMessage>
       </main>
     )
-  if (state.status === 'error')
+  if (state.status === 'error' || !saved)
     return (
       <main className="av-admin-content av-settings-content">
-        <div className="av-admin-load-state" role="alert">
-          <h2>Account Settings unavailable</h2>
-          <p>{state.message}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setAttempt((value) => value + 1)
-            }}
-          >
-            Retry
-          </button>
-        </div>
+        <LoadProblem
+          title="Account Settings unavailable"
+          message={state.status === 'error' ? state.message : ''}
+          onRetry={retry}
+        />
       </main>
     )
-  if (!adapter || !current) return null
+
+  const current: AccountSettingsData = { ...(draft ?? saved), appearance }
+  const dirty = settingsDirty(saved, current, { savesOnlyProfile: real })
+  const changeDraft = (changes: Partial<SettingsDraft>) => {
+    onDraftChange({ profile: current.profile, notifications: current.notifications, ...changes })
+    setErrors({})
+  }
+
+  async function saveAccount(profile: SettingsProfile) {
+    const next = { ...current, profile }
+    setSaving(true)
+    setErrors({})
+    try {
+      throwIfInvalid(validateSettings(next))
+      setData(await service.saveSettings(next))
+      onDraftChange(null)
+      if (!real) setConfirmation(true)
+    } catch (error) {
+      endRejectedSession(error)
+      if (error instanceof FieldValidationError) setErrors(error.fields)
+      throw error
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const adapter: SharedSettingsAdapter = {
+    account: accountFields(current.profile, errors, real),
+    theme: {
+      value: appearance,
+      options: [...appearanceModes],
+      supported: true,
+      onChange: (value) => onAppearanceChange(value as AppearanceMode),
+    },
+    notifications: {
+      items: notificationPreferences.map((item) => ({
+        key: item.key,
+        label: item.label,
+        description: real
+          ? `${item.description} Not available in Real Mode; no preference is saved.`
+          : item.description,
+        enabled: current.notifications[item.key],
+        supported: service.mode === 'demo',
+      })),
+      onChange: (key, enabled) =>
+        changeDraft({
+          notifications: { ...current.notifications, [key as NotificationKey]: enabled },
+        }),
+    },
+    extension: confirmation && <SettingsSaveConfirmation onClose={() => setConfirmation(false)} />,
+    password: {
+      supported: true,
+      unavailableMessage: passwordUnavailableMessage,
+      signsOut: real,
+      rules: passwordRules,
+      strength: passwordStrength,
+      validate: (currentPassword, newPassword, confirmPassword) =>
+        Object.values(validatePassword({ currentPassword, newPassword, confirmPassword }))[0],
+      changePassword: async (currentPassword, newPassword) => {
+        try {
+          await service.changePassword(currentPassword, newPassword)
+          if (service.mode === 'real') onPasswordChanged?.()
+        } catch (error) {
+          endRejectedSession(error)
+          throw error
+        }
+      },
+    },
+    onChangeAccount: (values) =>
+      changeDraft({ profile: changedProfile(current.profile, values, real) }),
+    onSaveAccount: (values) => saveAccount(changedProfile(current.profile, values, real)),
+    dirtyMessage: dirty
+      ? 'Unsaved changes · draft retained while navigating Admin.'
+      : 'No unsaved changes.',
+    onCancel: () => {
+      onDraftChange(null)
+      setErrors({})
+      onAppearanceChange(saved.appearance)
+    },
+    cancelLabel: 'Discard changes',
+    saveDisabled: !dirty || saving,
+  }
+
   return (
     <main
       className="av-admin-content av-settings-content av-settings-profile-fields"
@@ -272,16 +184,73 @@ export function AdminAccountSettings({
         adapter={adapter}
         title="Account Settings"
         description={
-          service.mode === 'demo'
-            ? 'Manage your fictional profile and appearance. Changes stay in this Demo session.'
-            : 'Manage your profile, security and appearance.'
+          real
+            ? 'Manage your profile, security and appearance.'
+            : 'Manage your fictional profile and appearance. Changes stay in this Demo session.'
         }
       />
-      {Object.keys(errors).length > 0 && (
+      {hasErrors(errors) && (
         <p className="sp-profile-error" role="alert">
           {Object.values(errors).join(' ')}
         </p>
       )}
     </main>
   )
+}
+
+function accountFields(
+  profile: SettingsProfile,
+  errors: FieldErrors,
+  real: boolean,
+): AccountField[] {
+  const fields: AccountField[] = [
+    {
+      key: 'fullName',
+      label: 'Full name',
+      value: profile.fullName,
+      required: true,
+      error: errors.fullName,
+    },
+    {
+      key: 'email',
+      label: 'Work email',
+      value: profile.email,
+      type: 'email',
+      // Another Admin changes the work email, because the new address must be verified.
+      readOnly: real,
+      required: true,
+      error: errors.email,
+    },
+    {
+      key: 'phone',
+      label: 'Phone (optional)',
+      value: profile.phone,
+      type: 'tel',
+      error: errors.phone,
+    },
+  ]
+  if (!profile.username) return fields
+  return [
+    {
+      key: 'username',
+      label: 'Username',
+      value: profile.username,
+      readOnly: true,
+      required: true,
+    },
+    ...fields,
+  ]
+}
+
+function changedProfile(
+  profile: SettingsProfile,
+  values: Record<string, string>,
+  real: boolean,
+): SettingsProfile {
+  return {
+    ...profile,
+    fullName: values.fullName ?? profile.fullName,
+    email: real ? profile.email : (values.email ?? profile.email),
+    phone: values.phone ?? profile.phone,
+  }
 }
