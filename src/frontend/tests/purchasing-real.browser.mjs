@@ -2,6 +2,7 @@
 // API responses are intercepted synthetic fixtures; no backend is contacted.
 import { writeFile, mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl)
 await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }))

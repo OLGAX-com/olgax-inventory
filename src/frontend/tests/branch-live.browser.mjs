@@ -1,6 +1,7 @@
 // Uses only the two dedicated development accounts through the local Vite proxy.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+
 const base = 'http://127.0.0.1:5173'
 const roles = [
   [

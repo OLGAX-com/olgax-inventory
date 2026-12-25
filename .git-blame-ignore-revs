@@ -1,0 +1,6 @@
+# Commits that only change formatting. To hide them in blame, run once:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+c8d5396f9ef58c923dcec8df58978382fcb31231
+449433d46190a96465e888f4ac1c269cc487f76d
+ff93be26f4abc149f8850f81de9cfb60ac010613
+0bb8a8d969a36c8b5a2650317c625c0c13cdff23

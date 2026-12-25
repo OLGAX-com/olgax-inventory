@@ -186,13 +186,11 @@ try {
   )
   await invoicePdf('Delivery Note DN-INV', 'supplier-delivery-note-preview.pdf')
 
-  const geometry = await page
-    .locator('.sp-low-stock-opportunities')
-    .evaluate((card) => ({
-      card: card.getBoundingClientRect().left,
-      heading: card.querySelector('h2').getBoundingClientRect().left,
-      rowText: card.querySelector('.sp-low-stock-opportunity strong').getBoundingClientRect().left,
-    }))
+  const geometry = await page.locator('.sp-low-stock-opportunities').evaluate((card) => ({
+    card: card.getBoundingClientRect().left,
+    heading: card.querySelector('h2').getBoundingClientRect().left,
+    rowText: card.querySelector('.sp-low-stock-opportunity strong').getBoundingClientRect().left,
+  }))
   assert.ok(
     geometry.rowText >= geometry.card + 16,
     'opportunity text has consistent horizontal card padding',

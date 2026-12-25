@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { initialAccount } from '../src/modules/purchasing/account/model.ts'
 import { ACCOUNT_STORAGE_PREFIX } from '../src/modules/purchasing/account/service.ts'
 import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
+
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl)
 await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }))

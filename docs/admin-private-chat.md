@@ -1,5 +1,7 @@
 # Admin A11 — Private Chat
 
+> **Historical milestone.** The Admin role now uses the shared chat screen (`src/frontend/src/modules/shared/chat/`) in Demo and Real Mode. The separate Admin chat screen, its style sheet and its browser script described below were removed. See [Shared Portal Modules](shared-portal-modules.md).
+
 Implemented on `feature/admin-private-chat`, starting at `d6debc1`. A09 is absent from this branch and was not recreated. No authentication, backend, Purchasing implementation, dependencies, or other role modules were changed.
 
 ## Design references inspected

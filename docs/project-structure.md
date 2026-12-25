@@ -14,6 +14,16 @@ This repository is a **single React SPA and a single ASP.NET Core modular API**.
 | WarehouseStaff | `src/frontend/src/modules/warehouse-staff/` | `Modules/Warehouse/` (shared warehouse domain; endpoint permissions still distinguish roles) |
 | Supplier | `src/frontend/src/modules/supplier/` | `src/backend/Aurevix.Api/Modules/Supplier/` |
 
+The rest of the frontend is shared by all roles:
+
+| Folder in `src/frontend/src/` | Responsibility |
+|---|---|
+| `App.tsx` | Opens the login page or the portal that belongs to the role |
+| `app/` | Login page, session (login, restore, expiry, logout), Demo/Real mode |
+| `services/` | Login and account security, the warehouse API, reading of API errors |
+| `shared/auth/` | Password rules, email rules and the account security page |
+| `utils/` | Small helpers for dates, CSV files, search, focus and error text |
+
 `src/frontend/src/modules/shared/` contains role-neutral presentation components and hooks. Role modules supply the data, authorized service adapters, and callbacks. Shared UI must not invent records, call a role's API directly, or grant access.
 
 ## Frontend role-module layout
@@ -54,6 +64,7 @@ The shared presentation library lives separately:
 ```text
 modules/shared/
   chat/
+  navigation/
   profile/
   settings/
   styles/
@@ -74,32 +85,32 @@ Aurevix.Api/
     Models/
     Services/
   Common/
+    Validation/
   Data/
     Development/
     Migrations/
     Seeders/
   Modules/
+    ModuleServices.cs
     Admin/
-      Controllers/
-      MasterData/
-        Controllers/
-        Models/
+      Access/ Contracts/ Controllers/ Dashboard/ MasterData/ Services/ Validation/
     Branch/
-      Controllers/
-      Development/
-      Models/
+      Contracts/ Controllers/ Development/ Models/ Rules/ Services/
     Purchasing/
-      Orders/{Controllers,Contracts,Models,Services}/
-      Preferences/{Controllers,Contracts,Models,Services}/
-      Quotations/{Controllers,Contracts,Models,Services}/
+      Notifications/ Opportunities/ Orders/ Preferences/ Quotations/
     Supplier/
+      Contracts/ Controllers/ Models/ Rules/ Services/
     Warehouse/
-      Kpi/{Controllers,Contracts,Models,Services}/
+      Contracts/ Controllers/ Domain/ Errors/ Kpi/ Rules/ Seeding/ Services/
+  Shared/
+    Chat/
+    Email/
 ```
 
 - `Auth/` is cross-cutting identity, sessions, verification and password recovery.
 - `Data/` owns EF Core persistence, migrations, seeders and development-only utilities.
-- `Modules/<Domain>/` owns domain endpoints and behavior.
+- `Modules/<Domain>/` owns domain endpoints and behavior. Controllers read the request, services change the data, and `Rules/` or `Validation/` classes hold business rules that can be tested without a database.
+- `Modules/ModuleServices.cs` registers the services of all modules.
 - Branch Manager and Branch Staff share `Modules/Branch/`; Warehouse Manager and Warehouse Staff share `Modules/Warehouse/`. Their authorization attributes/policies remain server-enforced.
 - Purchasing capabilities are separated into Orders, Quotations, Preferences, Opportunities (shared low-stock requirements) and Notifications (email events).
 - `Modules/Supplier/` owns the Supplier portal: offers, proposals, order responses, deliveries and invoices. Do not reuse another role's permissions there.

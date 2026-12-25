@@ -2,6 +2,7 @@ import { demoPassword } from '../src/services/mock/data/demoUsers.ts'
 // Requires a DEMO production preview on 4173 and headless Chrome debugging on 9227.
 import { writeFile, mkdir, readdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+
 const targets = await (await fetch('http://127.0.0.1:9227/json')).json()
 const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl)
 await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }))

@@ -160,14 +160,12 @@ try {
         }
         const checkLayout = async (selector) => {
           await page.locator(selector).waitFor()
-          const bounds = await page
-            .locator(selector)
-            .evaluate((el) => ({
-              width: el.clientWidth,
-              scroll: el.scrollWidth,
-              page: document.documentElement.scrollWidth,
-              viewport: innerWidth,
-            }))
+          const bounds = await page.locator(selector).evaluate((el) => ({
+            width: el.clientWidth,
+            scroll: el.scrollWidth,
+            page: document.documentElement.scrollWidth,
+            viewport: innerWidth,
+          }))
           assert.ok(
             bounds.scroll <= bounds.width + 2 && bounds.page <= bounds.viewport + 2,
             JSON.stringify({ width, theme, selector, bounds }),

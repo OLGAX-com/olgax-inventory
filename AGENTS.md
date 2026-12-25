@@ -35,32 +35,14 @@ Known reference names (not guaranteed present in this repository):
 ## 3. Architecture and technology
 
 - **Frontend:** React, Vite, TypeScript, single shared SPA with role-specific features.
-- **Backend:** C# with ASP.NET Core Web API, one shared **modular** API (proposed foundation layout: `src/backend/Aurevix.Api`).
+- **Backend:** C# with ASP.NET Core Web API, one shared **modular** API (`src/backend/Aurevix.Api`).
 - **Database:** PostgreSQL with Entity Framework Core; one coordinated relational model and migration history.
 - **Auth:** ASP.NET Core Identity, JWT, and backend-enforced role-based access control.
 - **Planned integrations:** SignalR for supplier messaging/notifications; barcode scanning; dashboard charts; PDF/Excel/CSV reporting; Docker for repeatable environments.
-- **Framework decision:** `.NET 10`/`net10.0` and EF Core 10 are the foundation maintainer's **preferred targets**, **not yet confirmed as a team-wide decision**. Check with the user/team before generating shared framework-specific projects or packages.
+- **Framework:** the API and its tests target `net10.0` with EF Core 10. See `docs/dotnet10-upgrade.md`.
 - Do not add infrastructure or large dependencies without explaining their purpose and obtaining approval.
 
-Expected project organization (some directories currently contain only `.gitkeep`; verify state each time):
-
-```text
-src/
-  frontend/
-    src/
-      app/ components/ layouts/ services/
-      modules/{admin,branch,purchasing,warehouse,supplier}/
-  backend/
-    Aurevix.Api/
-      Auth/ Common/ Data/
-      Modules/{Admin,Branch,Purchasing,Warehouse,Supplier}/
-    Aurevix.Api.Tests/
-docs/
-infrastructure/{docker,postgres}/
-.github/workflows/
-```
-
-This is a **layout guide**, not evidence that frontend/backend apps, EF models, API endpoints, or Docker services already exist. Preserve the existing repository structure; propose migrations/renames before executing them.
+The current folder layout is described in [`docs/project-structure.md`](docs/project-structure.md). Preserve it; propose moves or renames before executing them.
 
 ## 4. Roles, domain ownership, and collaboration
 

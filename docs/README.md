@@ -41,6 +41,8 @@ The PDFs and DOCX files are **outside this Git repository** and are not copied h
 - The UI DOCX contains desktop Light illustrations only; its own introduction says mobile screenshots are absent from that export. The live Figma file exposes mobile frames, but its exact revision and stakeholder sign-off were not verified.
 - No final permission matrix, physical schema, API contract, measured test results, or formal SRS approval was supplied in the inspected sources.
 
+The `admin-*.md` and `branch-manager-ui.md` files describe a feature on the day it was finished, so some file names in them have changed. For the current files, read [Project Structure](project-structure.md) and the README of the module.
+
 For dated reports kept for reference, see `reports/historical/` (study notes from December 2026), `reports/supplier/` (Supplier completion reports) and [the team comparison of 17 December](reports/TEAM_DEVELOPMENT_COMPARISON.md). They describe the code on their own date.
 
 For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real API and database requirements remain applicable to real mode.

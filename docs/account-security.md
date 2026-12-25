@@ -229,10 +229,5 @@ Use an approved, dedicated test account and a mailbox you control. These checks 
 3. Sign in with the temporary credentials. Check that the setup page appears. Try a wrong temporary password and a weak or mismatched replacement. Choose a different password meeting all five requirements.
 4. Confirm the masked registered email. A mismatched address must fail. Send a code, check the countdown and enter the code received in that mailbox. A refresh during setup requires another login with the current password. Select **I already have a code** if delivery already succeeded.
 5. Confirm the correct role page. Check profile and Settings where implemented. Sign out and use **Forgot Password?** again. Request a new code and enter it with a different password and matching confirmation. Check the success message and return to login. Verify the previous password fails and the new one works.
-6. For an API-only run, create a fresh test user before running the interactive check supplied with the patch. Do not reuse an existing developer's account. The check refuses to change a user who is already through the password step. It prompts privately and exercises both real mail flows.
-
-```zsh
-python3 "$HOME/Documents/ChatGPT/OLGAX IMS/aurevix-account-security/check-account.py"
-```
 
 Existing Real Mode routes are preserved. [Warehouse Manager](warehouse-manager-real-mode.md) and [Warehouse Staff](warehouse-staff-real-mode.md) use the shared Settings verification panel and account password service after login. Supplier has a separate portal route. The Admin inventory overview still depends on its separate data service. Account management is available directly at [Users & Roles](http://127.0.0.1:5173/#/admin/users).
