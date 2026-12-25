@@ -77,6 +77,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
       {isRealMode && <PickingPanel />}
       <div className="ws-grid-2-1">
         <WarehouseStaffPanel
+          id="ws-section-home-tasks"
           title={isRealMode ? 'Shift tasks' : 'My warehouse tasks'}
           description={isRealMode ? 'Shared warehouse duties' : 'Assigned work for your current shift'}
           extra={

@@ -22,6 +22,7 @@ import {
   getDamageReasonsForZone,
   parseStructuredExceptionMeta,
 } from '../src/modules/warehouse-staff/data/exceptionCatalog.ts'
+import { parsePageAndSectionTarget } from '../src/modules/shared/navigation/sectionFocus.ts'
 
 test('Warehouse uses the current credential, preserves cancellation and encodes identifiers', async t => {
   const token = randomUUID()
@@ -338,7 +339,7 @@ test('Stock adjustments separate Damaged and Expired registers into supplier vs 
         qty: 6,
         reportedDate: 'Yesterday',
         reportedBy: 'Roshan',
-        status: 'Resolved',
+        status: 'Open',
         notes: 'Bags torn on delivery pallet',
         actionRequired: 'Claim logged',
       },
@@ -356,9 +357,45 @@ test('Stock adjustments separate Damaged and Expired registers into supplier vs 
         qty: 4,
         reportedDate: 'Today',
         reportedBy: 'Kapila',
-        status: 'Open',
+        status: 'Approved',
         notes: 'Carton punctured during pallet offloading',
         actionRequired: 'Isolate',
+      },
+      {
+        id: 'EXC-0913',
+        sku: 'SKU-SGR',
+        product: 'White Sugar 1kg',
+        zone: 'Zone C · Bin C02',
+        type: 'Damaged',
+        severity: 'High',
+        source: 'Within the Warehouse',
+        batch: 'SG-101',
+        supplier: 'Lanka Sugar',
+        expiryDate: '2027-02-01',
+        qty: 2,
+        reportedDate: 'Today',
+        reportedBy: 'Gayan',
+        status: 'Resolved',
+        notes: 'Sent to Quick Deal',
+        actionRequired: 'Sent to Branches (QD-101)',
+      },
+      {
+        id: 'EXC-0914',
+        sku: 'SKU-OIL',
+        product: 'Coconut Oil 1L',
+        zone: 'Zone C · Bin C05',
+        type: 'Damaged',
+        severity: 'Medium',
+        source: 'By Supplier',
+        batch: 'OL-205',
+        supplier: 'Ceylon Oils',
+        expiryDate: '2027-03-10',
+        qty: 3,
+        reportedDate: 'Today',
+        reportedBy: 'Gayan',
+        status: 'Rejected',
+        notes: 'Sealed intact upon inspection',
+        actionRequired: 'Rejected by Sahiru',
       },
     ],
     adjustments: [],
@@ -469,4 +506,24 @@ test('Exception catalog exposes 10 zones with 5 specific damage reasons each and
   assert.equal(damaged[0].unit, 'bottles')
   assert.equal(damaged[0].reportedBy, 'Kapila Gamage')
   assert.equal(damaged[0].details, 'Bottle Damage — 2 crates cracked during unload')
+})
+
+test('Notification target parser resolves page and exact table section anchors cleanly', () => {
+  const pages = ['home', 'adjustments', 'exceptions', 'requests', 'history'] as const
+  assert.deepEqual(
+    parsePageAndSectionTarget('adjustments:damaged', pages, 'home'),
+    { page: 'adjustments', section: 'damaged' }
+  )
+  assert.deepEqual(
+    parsePageAndSectionTarget('exceptions:quick-deals', pages, 'home'),
+    { page: 'exceptions', section: 'quick-deals' }
+  )
+  assert.deepEqual(
+    parsePageAndSectionTarget('requests', pages, 'home'),
+    { page: 'requests', section: undefined }
+  )
+  assert.deepEqual(
+    parsePageAndSectionTarget('unknown:ignored', pages, 'home'),
+    { page: 'home', section: 'ignored' }
+  )
 })

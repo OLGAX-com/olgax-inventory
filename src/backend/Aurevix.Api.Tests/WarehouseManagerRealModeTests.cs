@@ -324,6 +324,119 @@ public sealed class WarehouseManagerRealModeTests
     }
 
     [Fact]
+    public async Task ExceptionDispositionsSupportDisposalDeductStockAndPersistSeparately()
+    {
+        using var factory = new AuthenticationFactory();
+        WarehouseStockItemDto targetItem;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var svc = scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>();
+            await svc.EnsureBaselineSeededAsync(default);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var expiredItem = db.WarehouseStockItems.First(i => i.StockQty > 5);
+            expiredItem.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5));
+            await db.SaveChangesAsync();
+        }
+
+        using var manager = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
+        var initialWorkspace = await Load(manager);
+        targetItem = initialWorkspace.Overview.Inventory.First(i => i.StockQty > 5);
+        var originalQty = targetItem.StockQty;
+
+        // Disposing expired stock saves into WarehouseExceptionDisposals and deducts StockQty in WarehouseStockItems
+        var disposalResp = await manager.PostAsJsonAsync(Root + "exception-dispositions", new
+        {
+            dispositionType = "Disposal",
+            exceptionId = $"AUTO-EXP-OD-{targetItem.Sku}",
+            sku = targetItem.Sku,
+            productName = targetItem.Name,
+            qty = originalQty,
+            originalUnitPriceLkr = 0m,
+            discountPercent = 0,
+            targetOrOrganization = "Certified Waste Contractor",
+            reason = "Passed expiry date — unsafe for sale",
+            notes = "Destroyed after manager audit",
+            expiryDate = targetItem.ExpiryDate,
+            measureLabel = $"{originalQty} units (custom measure)",
+        });
+        disposalResp.EnsureSuccessStatusCode();
+        var disposed = await disposalResp.Content.ReadFromJsonAsync<ExceptionDispositionDto>();
+        Assert.NotNull(disposed);
+        Assert.Equal("Disposal", disposed.DispositionType);
+        Assert.Equal("Disposed", disposed.Status);
+        Assert.Equal($"{originalQty} units (custom measure)", disposed.MeasureLabel);
+        Assert.StartsWith("DSP-", disposed.Id);
+
+        var afterWorkspace = await Load(manager);
+        var updatedStock = afterWorkspace.Overview.Inventory.Single(i => i.Sku == targetItem.Sku);
+        Assert.Equal(0, updatedStock.StockQty);
+        Assert.Contains(afterWorkspace.ExceptionDispositions!, d => d.Id == disposed.Id && d.DispositionType == "Disposal");
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Contains(db.WarehouseExceptionDisposals, d => d.DisposalCode == disposed.Id && d.Sku == targetItem.Sku);
+        }
+    }
+
+    [Fact]
+    public async Task ExpiredExceptionApprovalDefersDeductionToExceptionRegisterHandling()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        using var staff = await Login(factory, await factory.CreateUserAsync("WarehouseStaff"));
+        using var manager = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
+
+        var target = (await Load(manager)).Overview.Inventory.First(i => i.StockQty > 10);
+        var beforeQty = target.StockQty;
+
+        // Staff reports expired batch -> Manager approves -> status becomes Approved without double-deducting yet
+        var excResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = target.Sku,
+            Product = target.Name,
+            Type = "Expired",
+            Source = "Within the Warehouse",
+            Qty = 5,
+            Unit = "units",
+            Department = "Dry department",
+            ExpiryDate = "2026-10-15",
+            Note = "Expired batch found during bin audit.",
+        });
+        Assert.Equal(HttpStatusCode.Created, excResp.StatusCode);
+        var created = await excResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(created);
+
+        (await manager.PostAsync($"{Root}exceptions/{created.Id}/approve", null)).EnsureSuccessStatusCode();
+        var afterApprove = await Load(manager);
+        var approvedExc = Assert.Single(afterApprove.Exceptions, e => e.Id == created.Id);
+        Assert.Equal("Approved", approvedExc.ManagerStatus);
+        Assert.Equal(beforeQty, afterApprove.Overview.Inventory.Single(i => i.Sku == target.Sku).StockQty);
+
+        // Manager handles approved exception in Exception Register -> Disposal deducts 5 units & sets Status = Resolved
+        var disposeResp = await manager.PostAsJsonAsync(Root + "exception-dispositions", new
+        {
+            dispositionType = "Disposal",
+            exceptionId = created.Id,
+            sku = target.Sku,
+            productName = target.Name,
+            qty = 5,
+            originalUnitPriceLkr = 0m,
+            discountPercent = 0,
+            targetOrOrganization = "Certified Waste Contractor",
+            reason = "Passed expiry date — unsafe for sale",
+            expiryDate = "2026-10-15",
+            measureLabel = "5 units",
+        });
+        disposeResp.EnsureSuccessStatusCode();
+
+        var afterDispose = await Load(manager);
+        Assert.Equal(beforeQty - 5, afterDispose.Overview.Inventory.Single(i => i.Sku == target.Sku).StockQty);
+        Assert.Equal("Resolved", afterDispose.Exceptions.Single(e => e.Id == created.Id).ManagerStatus);
+    }
+
+    [Fact]
     public async Task RequestDoesNotDispatchUntilEveryLineIsPackedAndCompleted()
     {
         using var factory = new AuthenticationFactory();
@@ -780,6 +893,8 @@ public sealed class WarehouseManagerRealModeTests
         var approvedExc = Assert.Single(afterApprove.Exceptions, e => e.Id == damagedDto.Id);
         Assert.Equal("Approved", approvedExc.ManagerStatus);
         Assert.Equal("Approved", approvedExc.StaffStatus);
+        var approvedDmgNotif = Assert.Single(afterApprove.Notifications, n => n.Title.Contains($"Exception {damagedDto.Id} Approved", StringComparison.Ordinal));
+        Assert.Equal("adjustments:damaged", approvedDmgNotif.Page);
 
         var historyResp = await manager.GetAsync($"{Root}inventory/{rice.Sku}/history");
         historyResp.EnsureSuccessStatusCode();
@@ -811,6 +926,8 @@ public sealed class WarehouseManagerRealModeTests
         (await manager.PostAsJsonAsync($"{Root}exceptions/{expiredDto.Id}/reject", new ExceptionDecisionInput { Note = "Verified valid date." }))
             .EnsureSuccessStatusCode();
         var afterReject = await Load(manager);
+        var rejectedExpNotif = Assert.Single(afterReject.Notifications, n => n.Title.Contains($"Exception {expiredDto.Id} Rejected", StringComparison.Ordinal));
+        Assert.Equal("history:expired", rejectedExpNotif.Page);
         Assert.Equal(initialStock - 4, afterReject.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
         var rejectedExc = Assert.Single(afterReject.Exceptions, e => e.Id == expiredDto.Id);
         Assert.Equal("Rejected", rejectedExc.ManagerStatus);
@@ -849,5 +966,158 @@ public sealed class WarehouseManagerRealModeTests
             Assert.False(string.IsNullOrWhiteSpace(log.EventCode));
             Assert.Matches("^(MOV|LOC)-\\d{3,}$", log.EventCode!);
         });
+    }
+
+    [Fact]
+    public async Task DamagedProductDispositionRoutesToExceptionsAndRespectsSourceStockDeduction()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        var mgrUser = await factory.CreateUserAsync("WarehouseManager");
+        using var staff = await Login(factory, staffUser);
+        using var manager = await Login(factory, mgrUser);
+
+        var initial = await Load(manager);
+        var rice = initial.Overview.Inventory.Single(item => item.Sku == "SKU-R25");
+        var initialStock = rice.StockQty;
+
+        // 1. Damaged Inside Warehouse -> Disposition QuickDeal deducts stock once, marks Resolved, and adds disposition row
+        var insideResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = rice.Sku,
+            Product = rice.Name,
+            Type = "Damaged",
+            Source = "Within the Warehouse",
+            Qty = 3,
+            Unit = "units",
+            Department = "Dry department",
+            Note = "Torn inner sacks found in bay.",
+        });
+        Assert.Equal(HttpStatusCode.Created, insideResp.StatusCode);
+        var insideExc = await insideResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(insideExc);
+
+        var qdResp = await manager.PostAsJsonAsync(Root + "exception-dispositions", new CreateExceptionDispositionInput
+        {
+            DispositionType = "QuickDeal",
+            ExceptionId = insideExc.Id,
+            Sku = rice.Sku,
+            ProductName = rice.Name,
+            Qty = 3,
+            OriginalUnitPriceLkr = rice.UnitPriceLkr,
+            DiscountPercent = 30,
+            TargetOrOrganization = "Moratuwa Branch (BR-001)",
+            Reason = "Minor packaging damage clearance",
+            MeasureLabel = "3 units",
+            DeductWarehouseStock = true,
+        });
+        Assert.Equal(HttpStatusCode.OK, qdResp.StatusCode);
+        var qdDto = await qdResp.Content.ReadFromJsonAsync<ExceptionDispositionDto>();
+        Assert.NotNull(qdDto);
+        Assert.Equal("QuickDeal", qdDto.DispositionType);
+
+        var afterInside = await Load(manager);
+        Assert.Equal(initialStock - 3, afterInside.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
+        var resolvedInside = Assert.Single(afterInside.Exceptions, e => e.Id == insideExc.Id);
+        Assert.Equal("Resolved", resolvedInside.ManagerStatus);
+        Assert.Equal("Resolved", resolvedInside.StaffStatus);
+        Assert.NotNull(afterInside.ExceptionDispositions);
+        Assert.Contains(afterInside.ExceptionDispositions, d => d.Id == qdDto.Id && d.ExceptionId == insideExc.Id);
+
+        // 2. Damaged by Supplier -> Disposition Disposal works even when qty > stock and leaves warehouse shelf stock unchanged
+        var supplierResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = rice.Sku,
+            Product = rice.Name,
+            Type = "Damaged",
+            Source = "By Supplier",
+            Qty = initialStock + 50,
+            Unit = "units",
+            Department = "Dry department",
+            Note = "Crushed supplier pallet rejected on dock.",
+        });
+        Assert.Equal(HttpStatusCode.Created, supplierResp.StatusCode);
+        var supplierExc = await supplierResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(supplierExc);
+
+        var dispResp = await manager.PostAsJsonAsync(Root + "exception-dispositions", new CreateExceptionDispositionInput
+        {
+            DispositionType = "Disposal",
+            ExceptionId = supplierExc.Id,
+            Sku = rice.Sku,
+            ProductName = rice.Name,
+            Qty = initialStock + 50,
+            OriginalUnitPriceLkr = 0,
+            DiscountPercent = 0,
+            TargetOrOrganization = "Certified Waste Contractor",
+            Reason = "Damaged / unsealed packaging beyond recovery",
+            Notes = "Supplier damaged batch quarantined at receiving dock.",
+            MeasureLabel = $"{initialStock + 50} units",
+            DeductWarehouseStock = false,
+        });
+        Assert.Equal(HttpStatusCode.OK, dispResp.StatusCode);
+        var dispDto = await dispResp.Content.ReadFromJsonAsync<ExceptionDispositionDto>();
+        Assert.NotNull(dispDto);
+        Assert.Equal("Disposal", dispDto.DispositionType);
+
+        var afterSupplier = await Load(manager);
+        Assert.Equal(initialStock - 3, afterSupplier.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
+        var resolvedSupplier = Assert.Single(afterSupplier.Exceptions, e => e.Id == supplierExc.Id);
+        Assert.Equal("Resolved", resolvedSupplier.ManagerStatus);
+        Assert.NotNull(afterSupplier.ExceptionDispositions);
+        Assert.Contains(afterSupplier.ExceptionDispositions, d => d.Id == dispDto.Id && d.ExceptionId == supplierExc.Id);
+
+        // 3. Approve first -> Skip disposition -> Complete disposition later WITHOUT double-deducting warehouse stock
+        var approveFirstResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = rice.Sku,
+            Product = rice.Name,
+            Type = "Damaged",
+            Source = "Within the Warehouse",
+            Qty = 2,
+            Unit = "units",
+            Department = "Dry department",
+            Note = "Damaged bags set aside before disposition.",
+        });
+        Assert.Equal(HttpStatusCode.Created, approveFirstResp.StatusCode);
+        var approveFirstExc = await approveFirstResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(approveFirstExc);
+
+        (await manager.PostAsJsonAsync($"{Root}exceptions/{approveFirstExc.Id}/approve", new ExceptionDecisionInput { Note = "Approved before disposition." }))
+            .EnsureSuccessStatusCode();
+        var afterOnlyApprove = await Load(manager);
+        Assert.Equal(initialStock - 5, afterOnlyApprove.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
+        Assert.Equal("Approved", Assert.Single(afterOnlyApprove.Exceptions, e => e.Id == approveFirstExc.Id).ManagerStatus);
+        Assert.NotNull(afterOnlyApprove.ExceptionDecisionHistory);
+        Assert.Contains(afterOnlyApprove.ExceptionDecisionHistory, h =>
+            h.ExceptionCode == approveFirstExc.Id &&
+            h.IssueCategory == "Damaged" &&
+            h.DecisionStatus == "Approved");
+
+        var laterDispResp = await manager.PostAsJsonAsync(Root + "exception-dispositions", new CreateExceptionDispositionInput
+        {
+            DispositionType = "Charity",
+            ExceptionId = approveFirstExc.Id,
+            Sku = rice.Sku,
+            ProductName = rice.Name,
+            Qty = 2,
+            OriginalUnitPriceLkr = 0,
+            DiscountPercent = 0,
+            TargetOrOrganization = "Colombo Food Bank",
+            Notes = "Delivered later after initial skip.",
+            MeasureLabel = "2 units",
+            DeductWarehouseStock = false,
+        });
+        Assert.Equal(HttpStatusCode.OK, laterDispResp.StatusCode);
+        var afterLaterDisp = await Load(manager);
+        Assert.Equal(initialStock - 5, afterLaterDisp.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
+        Assert.Equal("Resolved", Assert.Single(afterLaterDisp.Exceptions, e => e.Id == approveFirstExc.Id).ManagerStatus);
+        Assert.NotNull(afterLaterDisp.ExceptionDecisionHistory);
+        Assert.Contains(afterLaterDisp.ExceptionDecisionHistory, h =>
+            h.ExceptionCode == approveFirstExc.Id &&
+            h.IssueCategory == "Damaged" &&
+            h.DecisionStatus == "Approved");
     }
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   type CreateExceptionDispositionInput,
   type CreateShelfLocationInput,
+  type ExceptionDecisionHistoryApi,
   type ExceptionDispositionApi,
   type GoodsReceiptApi,
   type InboundPurchaseOrderApi,
@@ -9,6 +10,7 @@ import {
   type ProductExpiryRuleApi,
   type RegularPurchaseScheduleApi,
   type ReplenishmentRequestApi,
+  type StockAdjustmentHistoryApi,
   type SupplyAdjustmentRequestApi,
   type UpsertRegularPurchaseInput,
   type WarehouseReportsApi,
@@ -1614,6 +1616,8 @@ export type WarehouseStore = {
   regularPurchases?: RegularPurchaseScheduleApi[]
   expiryRules?: ProductExpiryRuleApi[]
   exceptionDispositions?: ExceptionDispositionApi[]
+  adjustmentHistory?: StockAdjustmentHistoryApi[]
+  exceptionDecisionHistory?: ExceptionDecisionHistoryApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -1656,6 +1660,7 @@ export type WarehouseStore = {
     source?: string
     note?: string
     reject?: boolean
+    deferRemovalToExceptionsRegister?: boolean
   }) => CommandResult
   addExceptionNote: (excId: string, note: string, status?: string, actionRequired?: string) => CommandResult
   submitSopRestorationSignoff: (deductionId: string) => CommandResult
@@ -2695,7 +2700,7 @@ export function WarehouseProvider({
         if (!matchedProduct) return
         const code = nextDemoCode('EXC-', exceptions.map((e) => e.id), 913, 4)
         const nowIso = new Date().toISOString()
-        const deducted = payload.reject ? 0 : Math.min(matchedProduct.stock, Math.max(0, payload.qty))
+        const deducted = payload.reject || payload.deferRemovalToExceptionsRegister ? 0 : Math.min(matchedProduct.stock, Math.max(0, payload.qty))
         const nextStock = Math.max(0, matchedProduct.stock - deducted)
         const newExc: WarehouseException = {
           id: code,
@@ -2704,7 +2709,7 @@ export function WarehouseProvider({
           zone: `${matchedProduct.zone} · ${matchedProduct.bin}`,
           type: 'Expired',
           severity: 'High',
-          qty: payload.reject ? payload.qty : deducted || payload.qty,
+          qty: payload.reject || payload.deferRemovalToExceptionsRegister ? payload.qty : deducted || payload.qty,
           unit: 'units',
           source: payload.source || 'Within the Warehouse',
           supplier: matchedProduct.manufacturer || 'Central Warehouse Stock',
@@ -2714,8 +2719,12 @@ export function WarehouseProvider({
           reportedBy: username,
           reportedByName: profile.name,
           status: payload.reject ? 'Rejected' : 'Approved',
-          notes: payload.note || `[Reason: Expired Stock | Scale: units] ${payload.reject ? 'Rejected' : `Removed ${deducted} expired units`} by ${profile.name}.`,
-          actionRequired: payload.reject ? `Rejected by ${profile.name}.` : `Approved by ${profile.name}.`,
+          notes: payload.note || `[Reason: Expired Stock | Scale: units] ${payload.reject ? 'Rejected' : payload.deferRemovalToExceptionsRegister ? 'Approved in Stock Adjustments for Exception Register handling' : `Removed ${deducted} expired units`} by ${profile.name}.`,
+          actionRequired: payload.reject
+            ? `Rejected by ${profile.name}.`
+            : payload.deferRemovalToExceptionsRegister
+            ? `Approved for Exception Register handling by ${profile.name}.`
+            : `Approved by ${profile.name}.`,
         }
         setExceptions((prev) => [newExc, ...prev])
         if (!payload.reject && deducted > 0) {

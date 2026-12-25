@@ -1440,7 +1440,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       </div>}
       {isRealMode && <>
         <AdjustmentPanel key={activeProduct?.sku} item={changed ? undefined : activeProduct} />
-        <RejectedAdjustmentsPanel />
+        <div id="ws-section-scan-rejected" style={{ scrollMarginTop: '16px' }}>
+          <RejectedAdjustmentsPanel />
+        </div>
         <AdjustmentHistoryPanel />
         <ScanIntakeHistoryPanel />
         <PickingPanel />

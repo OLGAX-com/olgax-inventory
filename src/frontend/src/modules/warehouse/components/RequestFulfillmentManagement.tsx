@@ -223,7 +223,7 @@ export function RequestFulfillmentManagement() {
   }
 
   return (
-    <section className="wm-card wm-fulfillment-section">
+    <section id="wm-section-requests-dispatch" className="wm-card wm-fulfillment-section" style={{ scrollMarginTop: '16px' }}>
       {/* Section Head */}
       <div className="wm-card-head">
         <div>

@@ -81,12 +81,14 @@ export function buildDamagedProductsRegister(params: {
   exceptions: WarehouseException[]
   adjustments: StockAdjustment[]
   products: WarehouseProduct[]
+  dispositionExceptionIds?: Set<string>
 }): DamagedProductRow[] {
-  const { exceptions, adjustments, products } = params
+  const { exceptions, adjustments, products, dispositionExceptionIds } = params
   const productMap = new Map(products.map((p) => [p.sku.toUpperCase(), p]))
   const rows: DamagedProductRow[] = []
 
   for (const ex of exceptions) {
+    if (ex.status === 'Resolved' || ex.status === 'Rejected' || dispositionExceptionIds?.has(ex.id)) continue
     const parsedMeta = parseStructuredExceptionMeta(ex.notes)
     const cleanNotes = parsedMeta.cleanNotes
     const resolvedReason = ex.reason || parsedMeta.reason
@@ -121,6 +123,13 @@ export function buildDamagedProductsRegister(params: {
   }
 
   for (const adj of adjustments) {
+    if (
+      adj.status === 'Rejected' ||
+      dispositionExceptionIds?.has(adj.id) ||
+      /\b(Sent to Branches|Disposed|Sent to Purchasing Manager|Allocated to Charity)\b/i.test(adj.reason)
+    ) {
+      continue
+    }
     if (!DAMAGE_HINT_RE.test(adj.reason)) continue
     const prod = productMap.get(adj.sku.toUpperCase())
     const affectedQty = Math.abs(adj.variance) > 0 ? Math.abs(adj.variance) : adj.recordedQty
@@ -162,6 +171,7 @@ export function buildExpiredProductsRegister(params: {
   const productMap = new Map(products.map((p) => [p.sku.toUpperCase(), p]))
   const rows: ExpiredProductRow[] = []
   const warehouseExpiredSkus = new Set<string>()
+  const reviewedMonitorBatchKeys = new Set<string>()
 
   for (const ex of exceptions) {
     const parsedMeta = parseStructuredExceptionMeta(ex.notes)
@@ -173,13 +183,18 @@ export function buildExpiredProductsRegister(params: {
     const isExp = EXPIRY_HINT_RE.test(combinedText)
     if (!isExp) continue
     const prod = productMap.get(ex.sku.toUpperCase())
+    const expDate = ex.expiryDate && ex.expiryDate !== 'N/A' ? ex.expiryDate : prod?.expiry || 'N/A'
+    const isReviewed = ex.status === 'Approved' || ex.status === 'Rejected' || ex.status === 'Resolved'
+    if (isReviewed) {
+      reviewedMonitorBatchKeys.add(`${ex.sku.toUpperCase()}::${expDate}`)
+      continue
+    }
     const category: ExpirySourceCategory = isSupplierOriginated(ex.source, combinedText)
       ? 'Expired by Supplier'
       : 'Expired Inside Warehouse'
     if (category === 'Expired Inside Warehouse') {
       warehouseExpiredSkus.add(ex.sku.toUpperCase())
     }
-    const expDate = ex.expiryDate && ex.expiryDate !== 'N/A' ? ex.expiryDate : prod?.expiry || 'N/A'
     const detailSummary = [resolvedReason, cleanNotes].filter(Boolean).join(' — ') || ex.type
 
     rows.push({
@@ -206,6 +221,7 @@ export function buildExpiredProductsRegister(params: {
 
   for (const adj of adjustments) {
     if (!EXPIRY_HINT_RE.test(adj.reason)) continue
+    if (adj.status === 'Approved' || adj.status === 'Rejected') continue
     const prod = productMap.get(adj.sku.toUpperCase())
     const affectedQty = Math.abs(adj.variance) > 0 ? Math.abs(adj.variance) : adj.recordedQty
     const category: ExpirySourceCategory = isSupplierOriginated(undefined, `${adj.reason} ${adj.location}`)
@@ -248,6 +264,8 @@ export function buildExpiredProductsRegister(params: {
   for (const alert of autoAlerts) {
     if (alert.type !== 'Already Expired') continue
     if (warehouseExpiredSkus.has(alert.sku.toUpperCase())) continue
+    if (reviewedMonitorBatchKeys.has(`${alert.sku.toUpperCase()}::${alert.expiryDate}`)) continue
+    if (reviewedMonitorBatchKeys.has(`${alert.sku.toUpperCase()}::N/A`)) continue
     const prod = productMap.get(alert.sku.toUpperCase())
     const overdueDays = `${Math.abs(alert.daysRemaining)}d overdue`
 

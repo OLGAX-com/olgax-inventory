@@ -450,7 +450,7 @@ export type ProductExpiryRuleApi = {
 
 export type ExceptionDispositionApi = {
   id: string
-  dispositionType: 'QuickDeal' | 'Return' | 'Charity'
+  dispositionType: 'QuickDeal' | 'Disposal' | 'Return' | 'Charity'
   exceptionId: string
   sku: string
   productName: string
@@ -463,11 +463,13 @@ export type ExceptionDispositionApi = {
   notes: string
   expiryDate: string
   createdAt: string
+  createdAtUtc?: string
   status: string
+  measureLabel?: string
 }
 
 export type CreateExceptionDispositionInput = {
-  dispositionType: 'QuickDeal' | 'Return' | 'Charity'
+  dispositionType: 'QuickDeal' | 'Disposal' | 'Return' | 'Charity'
   exceptionId: string
   sku: string
   productName: string
@@ -478,6 +480,31 @@ export type CreateExceptionDispositionInput = {
   reason?: string
   notes?: string
   expiryDate?: string
+  measureLabel?: string
+  deductWarehouseStock?: boolean
+}
+
+export type ExceptionDecisionHistoryApi = {
+  id: string
+  exceptionCode: string
+  issueCategory: 'Damaged' | 'Expired' | string
+  categoryLabel: string
+  sku: string
+  product: string
+  qty: number
+  unit: string
+  supplier: string
+  location: string
+  reason: string
+  expiryDate: string
+  reportedBy: string
+  reportedByName: string
+  decidedBy: string
+  decidedByName: string
+  decisionStatus: 'Approved' | 'Rejected' | string
+  notes: string
+  dateLabel: string
+  recordedAtUtc: string
 }
 
 export type WarehouseFullWorkspaceApi = {
@@ -507,6 +534,7 @@ export type WarehouseFullWorkspaceApi = {
   exceptionDispositions?: ExceptionDispositionApi[]
   adjustmentHistory?: StockAdjustmentHistoryApi[]
   scanIntakeHistory?: WarehouseStockEntryApi[]
+  exceptionDecisionHistory?: ExceptionDecisionHistoryApi[]
 }
 
 export type CreateShelfLocationInput = {
@@ -927,7 +955,16 @@ export const warehouseService = {
 
   writeOffExpiredException(
     accessToken: string,
-    payload: { sku: string; qty: number; expiryDate?: string; reason?: string; source?: string; note?: string; reject?: boolean }
+    payload: {
+      sku: string
+      qty: number
+      expiryDate?: string
+      reason?: string
+      source?: string
+      note?: string
+      reject?: boolean
+      deferRemovalToExceptionsRegister?: boolean
+    }
   ): Promise<ExceptionRecordApi> {
     return apiRequest('/api/warehouse/exceptions/writeoff-expired', accessToken, {
       method: 'POST',

@@ -175,6 +175,7 @@ export type WarehouseNotification = {
   categoryAccent: string // hex color
   symbol: string
   read: boolean
+  page?: string
 }
 
 const initialProducts: WarehouseProduct[] = [

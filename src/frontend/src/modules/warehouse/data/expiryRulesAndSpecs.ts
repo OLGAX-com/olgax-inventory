@@ -579,6 +579,7 @@ export type QuickDealRecord = {
   sku: string
   productName: string
   qty: number
+  measureLabel?: string
   originalUnitPriceLkr: number
   discountPercent: QuickDealDiscount
   discountedUnitPriceLkr: number
@@ -586,7 +587,24 @@ export type QuickDealRecord = {
   reason: string
   expiryDate: string
   createdAt: string
+  createdAtUtc?: string
   status: 'Sent to Branches'
+}
+
+export type DisposalRecord = {
+  id: string
+  exceptionId: string
+  sku: string
+  productName: string
+  qty: number
+  measureLabel?: string
+  disposalMethod: string
+  reason: string
+  notes: string
+  expiryDate: string
+  createdAt: string
+  createdAtUtc?: string
+  status: 'Disposed'
 }
 
 export type PurchasingReturnRecord = {
@@ -595,11 +613,13 @@ export type PurchasingReturnRecord = {
   sku: string
   productName: string
   qty: number
+  measureLabel?: string
   purchasingManager: string
   reason: string
   notes: string
   expiryDate: string
   createdAt: string
+  createdAtUtc?: string
   status: 'Sent to Purchasing Manager'
 }
 
@@ -609,15 +629,18 @@ export type CharityAllocationRecord = {
   sku: string
   productName: string
   qty: number
+  measureLabel?: string
   organization: string
   notes: string
   expiryDate: string
   createdAt: string
+  createdAtUtc?: string
   status: 'Allocated to Charity'
 }
 
 export type ExceptionDispositionsStore = {
   quickDeals: QuickDealRecord[]
+  disposals: DisposalRecord[]
   returns: PurchasingReturnRecord[]
   charities: CharityAllocationRecord[]
 }
@@ -626,6 +649,7 @@ const DISPOSITIONS_KEY = 'olgax_warehouse_exception_dispositions_v1'
 
 const EMPTY_DISPOSITIONS: ExceptionDispositionsStore = {
   quickDeals: [],
+  disposals: [],
   returns: [],
   charities: [],
 }
@@ -637,6 +661,7 @@ export function loadExceptionDispositions(): ExceptionDispositionsStore {
   )
   return {
     quickDeals: Array.isArray(loaded.quickDeals) ? loaded.quickDeals : [],
+    disposals: Array.isArray(loaded.disposals) ? loaded.disposals : [],
     returns: Array.isArray(loaded.returns) ? loaded.returns : [],
     charities: Array.isArray(loaded.charities) ? loaded.charities : [],
   }
@@ -653,5 +678,185 @@ export function computeDiscountedUnitPrice(
   const base = Math.max(0, Number.isFinite(originalUnitPriceLkr) ? originalUnitPriceLkr : 0)
   const pct = Math.min(100, Math.max(0, discountPercent))
   return Math.round(base * (1 - pct / 100))
+}
+
+export type ExceptionMeasureUnit = 'kg' | 'g' | 'units' | 'L' | 'ml'
+
+export const EXCEPTION_MEASURE_UNITS: ExceptionMeasureUnit[] = ['kg', 'g', 'units', 'L', 'ml']
+
+export type ResolvedExceptionMeasure = {
+  perUnitKg: number | null
+  perUnitL: number | null
+  perUnitLabel: string
+  defaultUnit: ExceptionMeasureUnit
+  defaultQty: number
+  primaryDisplay: string
+  secondaryDisplay: string
+}
+
+function roundMeasure(val: number): number {
+  return Math.round(val * 100) / 100
+}
+
+export function resolveExceptionQuantityMeasure(
+  productName: string,
+  netWeight: string | undefined,
+  stockQty: number
+): ResolvedExceptionMeasure {
+  const safeQty = Math.max(0, stockQty)
+  const source = `${netWeight || ''} ${productName || ''}`
+  const match = /(\d+(?:\.\d+)?)\s*(kg|g|l|ml)\b/i.exec(source)
+
+  if (!match) {
+    return {
+      perUnitKg: null,
+      perUnitL: null,
+      perUnitLabel: '',
+      defaultUnit: 'units',
+      defaultQty: safeQty,
+      primaryDisplay: `${safeQty} units`,
+      secondaryDisplay: '',
+    }
+  }
+
+  const rawNum = Number(match[1])
+  const rawUnit = match[2].toLowerCase()
+  if (!Number.isFinite(rawNum) || rawNum <= 0) {
+    return {
+      perUnitKg: null,
+      perUnitL: null,
+      perUnitLabel: '',
+      defaultUnit: 'units',
+      defaultQty: safeQty,
+      primaryDisplay: `${safeQty} units`,
+      secondaryDisplay: '',
+    }
+  }
+
+  if (rawUnit === 'kg' || rawUnit === 'g') {
+    const perUnitKg = rawUnit === 'kg' ? rawNum : rawNum / 1000
+    const totalKg = roundMeasure(safeQty * perUnitKg)
+    const totalG = roundMeasure(safeQty * perUnitKg * 1000)
+    const defaultUnit: ExceptionMeasureUnit = totalKg >= 1 || rawUnit === 'kg' ? 'kg' : 'g'
+    const defaultQty = defaultUnit === 'kg' ? totalKg : totalG
+    const perUnitLabel = rawUnit === 'kg' ? `${rawNum} kg/unit` : `${rawNum} g/unit`
+    return {
+      perUnitKg,
+      perUnitL: null,
+      perUnitLabel,
+      defaultUnit,
+      defaultQty,
+      primaryDisplay: `${defaultQty} ${defaultUnit}`,
+      secondaryDisplay: `${safeQty} units (${perUnitLabel})`,
+    }
+  }
+
+  const perUnitL = rawUnit === 'l' ? rawNum : rawNum / 1000
+  const totalL = roundMeasure(safeQty * perUnitL)
+  const totalMl = roundMeasure(safeQty * perUnitL * 1000)
+  const defaultUnit: ExceptionMeasureUnit = totalL >= 1 || rawUnit === 'l' ? 'L' : 'ml'
+  const defaultQty = defaultUnit === 'L' ? totalL : totalMl
+  const perUnitLabel = rawUnit === 'l' ? `${rawNum} L/unit` : `${rawNum} ml/unit`
+  return {
+    perUnitKg: null,
+    perUnitL,
+    perUnitLabel,
+    defaultUnit,
+    defaultQty,
+    primaryDisplay: `${defaultQty} ${defaultUnit}`,
+    secondaryDisplay: `${safeQty} units (${perUnitLabel})`,
+  }
+}
+
+export function convertMeasureAmount(
+  amount: number,
+  fromUnit: ExceptionMeasureUnit,
+  toUnit: ExceptionMeasureUnit,
+  perUnitKg: number | null,
+  perUnitL: number | null
+): number {
+  if (!Number.isFinite(amount) || amount <= 0 || fromUnit === toUnit) return amount
+  if (fromUnit === 'kg' && toUnit === 'g') return roundMeasure(amount * 1000)
+  if (fromUnit === 'g' && toUnit === 'kg') return roundMeasure(amount / 1000)
+  if (fromUnit === 'L' && toUnit === 'ml') return roundMeasure(amount * 1000)
+  if (fromUnit === 'ml' && toUnit === 'L') return roundMeasure(amount / 1000)
+
+  // Convert through stock units when per-unit ratio exists
+  let units = amount
+  if (fromUnit === 'kg' && perUnitKg) units = amount / perUnitKg
+  else if (fromUnit === 'g' && perUnitKg) units = amount / 1000 / perUnitKg
+  else if (fromUnit === 'L' && perUnitL) units = amount / perUnitL
+  else if (fromUnit === 'ml' && perUnitL) units = amount / 1000 / perUnitL
+  else if (fromUnit !== 'units') return amount
+
+  if (toUnit === 'units') return Math.max(1, Math.round(units))
+  if (toUnit === 'kg' && perUnitKg) return roundMeasure(units * perUnitKg)
+  if (toUnit === 'g' && perUnitKg) return roundMeasure(units * perUnitKg * 1000)
+  if (toUnit === 'L' && perUnitL) return roundMeasure(units * perUnitL)
+  if (toUnit === 'ml' && perUnitL) return roundMeasure(units * perUnitL * 1000)
+  return amount
+}
+
+export function resolveMeasureToStockAndLabel(
+  enteredAmount: number,
+  unit: ExceptionMeasureUnit,
+  measure: ResolvedExceptionMeasure,
+  maxAvailableUnits: number
+): { stockUnitsToDeduct: number; measureLabel: string; error?: string } {
+  if (!Number.isFinite(enteredAmount) || enteredAmount <= 0) {
+    return { stockUnitsToDeduct: 0, measureLabel: '', error: 'Enter a valid quantity greater than zero.' }
+  }
+
+  let stockUnitsToDeduct: number
+  if (unit === 'units') {
+    if (!Number.isInteger(enteredAmount)) {
+      return { stockUnitsToDeduct: 0, measureLabel: '', error: 'Enter a whole number when using "units".' }
+    }
+    stockUnitsToDeduct = enteredAmount
+  } else if ((unit === 'kg' || unit === 'g') && measure.perUnitKg) {
+    const kgAmount = unit === 'kg' ? enteredAmount : enteredAmount / 1000
+    stockUnitsToDeduct = Math.max(1, Math.round(kgAmount / measure.perUnitKg))
+  } else if ((unit === 'L' || unit === 'ml') && measure.perUnitL) {
+    const lAmount = unit === 'L' ? enteredAmount : enteredAmount / 1000
+    stockUnitsToDeduct = Math.max(1, Math.round(lAmount / measure.perUnitL))
+  } else {
+    stockUnitsToDeduct = Math.max(1, Math.round(enteredAmount))
+  }
+
+  if (maxAvailableUnits > 0 && stockUnitsToDeduct > maxAvailableUnits) {
+    const maxHint =
+      unit === 'units'
+        ? `${maxAvailableUnits} units`
+        : measure.perUnitKg && (unit === 'kg' || unit === 'g')
+        ? `${unit === 'kg' ? roundMeasure(maxAvailableUnits * measure.perUnitKg) : roundMeasure(maxAvailableUnits * measure.perUnitKg * 1000)} ${unit} (${maxAvailableUnits} units)`
+        : `${maxAvailableUnits} units`
+    return {
+      stockUnitsToDeduct,
+      measureLabel: '',
+      error: `Quantity exceeds available stock (max ${maxHint}).`,
+    }
+  }
+
+  const formattedEntered = roundMeasure(enteredAmount)
+  let measureLabel: string
+  if (unit === 'units') {
+    if (measure.perUnitKg) {
+      const kgTotal = roundMeasure(stockUnitsToDeduct * measure.perUnitKg)
+      measureLabel = `${stockUnitsToDeduct} units (${kgTotal} kg)`
+    } else if (measure.perUnitL) {
+      const lTotal = roundMeasure(stockUnitsToDeduct * measure.perUnitL)
+      measureLabel = `${stockUnitsToDeduct} units (${lTotal} L)`
+    } else {
+      measureLabel = `${stockUnitsToDeduct} units`
+    }
+  } else if ((unit === 'kg' || unit === 'g') && measure.perUnitKg) {
+    measureLabel = `${formattedEntered} ${unit} (${stockUnitsToDeduct} units)`
+  } else if ((unit === 'L' || unit === 'ml') && measure.perUnitL) {
+    measureLabel = `${formattedEntered} ${unit} (${stockUnitsToDeduct} units)`
+  } else {
+    measureLabel = `${formattedEntered} ${unit} (${stockUnitsToDeduct} units)`
+  }
+
+  return { stockUnitsToDeduct, measureLabel }
 }
 

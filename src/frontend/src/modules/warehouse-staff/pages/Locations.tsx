@@ -256,6 +256,7 @@ export function Locations() {
 
       {/* Manager Relocation Instructions (Figma 607:2553) */}
       <WarehouseStaffPanel
+        id="ws-section-locations-relocations"
         title="Location change instructions"
         description="Active movement directives from the Warehouse Manager"
         extra={

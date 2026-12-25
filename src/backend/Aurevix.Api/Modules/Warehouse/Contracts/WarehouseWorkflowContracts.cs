@@ -233,7 +233,30 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<ProductExpiryRuleDto>? ExpiryRules = null,
     IReadOnlyList<ExceptionDispositionDto>? ExceptionDispositions = null,
     IReadOnlyList<StockAdjustmentHistoryDto>? AdjustmentHistory = null,
-    IReadOnlyList<WarehouseStockEntryDto>? ScanIntakeHistory = null);
+    IReadOnlyList<WarehouseStockEntryDto>? ScanIntakeHistory = null,
+    IReadOnlyList<ExceptionDecisionHistoryDto>? ExceptionDecisionHistory = null);
+
+public sealed record ExceptionDecisionHistoryDto(
+    Guid Id,
+    string ExceptionCode,
+    string IssueCategory,
+    string CategoryLabel,
+    string Sku,
+    string Product,
+    int Qty,
+    string Unit,
+    string Supplier,
+    string Location,
+    string Reason,
+    string ExpiryDate,
+    string ReportedBy,
+    string ReportedByName,
+    string DecidedBy,
+    string DecidedByName,
+    string DecisionStatus,
+    string Notes,
+    string DateLabel,
+    DateTimeOffset RecordedAtUtc);
 
 public sealed record StockAdjustmentHistoryDto(
     Guid Id,
@@ -275,7 +298,9 @@ public sealed record ExceptionDispositionDto(
     string Notes,
     string ExpiryDate,
     string CreatedAt,
-    string Status);
+    string Status,
+    DateTimeOffset? CreatedAtUtc = null,
+    string? MeasureLabel = null);
 
 public sealed record RegularPurchaseScheduleDto(
     string Id,
@@ -538,6 +563,8 @@ public sealed class WriteOffExpiredExceptionInput
     public string? Note { get; set; }
 
     public bool Reject { get; set; }
+
+    public bool DeferRemovalToExceptionsRegister { get; set; }
 }
 
 public sealed class ExceptionTextInput
@@ -817,4 +844,9 @@ public sealed class CreateExceptionDispositionInput
 
     [MaxLength(32)]
     public string? ExpiryDate { get; set; }
+
+    [MaxLength(80)]
+    public string? MeasureLabel { get; set; }
+
+    public bool? DeductWarehouseStock { get; set; }
 }

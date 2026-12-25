@@ -889,7 +889,7 @@ export function KpiPage({
 
       {/* TAB 3: KPI TARGET MANAGEMENT (Governed by Central Operations Admin / Audit) */}
       {activeTab === 'targets' && (
-        <section className="wm-card">
+        <section id="wm-section-kpi-revisions" className="wm-card" style={{ scrollMarginTop: '16px' }}>
           <div className="wm-card-head">
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>KPI Target & Benchmark Audit Specifications</h3>

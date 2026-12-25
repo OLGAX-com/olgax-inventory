@@ -297,6 +297,7 @@ export function Exceptions() {
 
       {/* Instructions from Warehouse Manager (Figma 593:2549) */}
       <WarehouseStaffPanel
+        id="ws-section-exceptions-instructions"
         title="Instructions from Warehouse Manager"
         description={isRealMode ? 'Review shared warehouse instructions and acknowledge them once.' : 'Acknowledge your assigned tasks, then record the completed action separately.'}
         extra={
@@ -614,6 +615,7 @@ export function Exceptions() {
 
       {/* Exceptions History Table */}
       <WarehouseStaffPanel
+        id="ws-section-exceptions-reports"
         title="Submitted reports and Warehouse Manager decisions"
         description={isRealMode ? 'Your reports and manager approval status' : 'Case history log for Central Warehouse'}
         extra={<button type="button" className="ws-btn-secondary" onClick={() => void refreshStaffWarehouse()}>↻ Refresh</button>}

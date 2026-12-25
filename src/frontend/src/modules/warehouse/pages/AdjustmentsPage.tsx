@@ -2,7 +2,8 @@ import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type StockAdjustment } from '../data/warehouseStore'
-import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { ExceptionDispositionModal, type ExceptionDispositionTarget } from '../components/ExceptionDispositionModal'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
   buildDamagedProductsRegister,
@@ -10,7 +11,7 @@ import {
   type DamagedProductRow,
   type ExpiredProductRow,
 } from '../data/adjustmentRegisters'
-import { formatWarehouseLocalDateTime } from '../data/expiryRulesAndSpecs'
+import { formatWarehouseLocalDateTime, loadExceptionDispositions } from '../data/expiryRulesAndSpecs'
 
 function classifyAdjustment(adj: StockAdjustment) {
   const reasonLower = adj.reason.toLowerCase()
@@ -60,8 +61,10 @@ export function AdjustmentsPage() {
     staff,
     profile,
     expiryRules,
+    exceptionDispositions = [],
     approveStockAdjustment,
     rejectStockAdjustment,
+    resolveException,
     approveException,
     rejectException,
     writeOffExpiredException,
@@ -76,7 +79,6 @@ export function AdjustmentsPage() {
   const [reqPage, setReqPage] = useState(1)
   const [reviewModalAdjId, setReviewModalAdjId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
-  const [newModalOpen, setNewModalOpen] = useState(false)
   const [confirmNotice, setConfirmNotice] = useState<{ title: string; desc: string } | null>(null)
 
   const [historySearch, setHistorySearch] = useState('')
@@ -100,11 +102,27 @@ export function AdjustmentsPage() {
     | { kind: 'Expired'; row: ExpiredProductRow }
     | null
   >(null)
+  const [damagedDispositionTarget, setDamagedDispositionTarget] = useState<ExceptionDispositionTarget | null>(null)
+  const [, setDemoDispTick] = useState(0)
 
-  const damagedRows = useMemo(
-    () => buildDamagedProductsRegister({ exceptions, adjustments, products }),
-    [exceptions, adjustments, products]
-  )
+  const damagedDispositionIds = isRealMode
+    ? new Set(exceptionDispositions.map((d) => d.exceptionId))
+    : (() => {
+        const store = loadExceptionDispositions()
+        return new Set([
+          ...store.quickDeals.map((d) => d.exceptionId),
+          ...store.disposals.map((d) => d.exceptionId),
+          ...store.returns.map((d) => d.exceptionId),
+          ...store.charities.map((d) => d.exceptionId),
+        ])
+      })()
+
+  const damagedRows = buildDamagedProductsRegister({
+    exceptions,
+    adjustments,
+    products,
+    dispositionExceptionIds: damagedDispositionIds,
+  })
 
   const expiredRows = useMemo(
     () => buildExpiredProductsRegister({ exceptions, adjustments, products, expiryRules }),
@@ -279,19 +297,47 @@ export function AdjustmentsPage() {
     })
   }
 
+  const openDamagedDispositionModal = (row: DamagedProductRow, alreadyApprovedOverride?: boolean) => {
+    const matchedProd = products.find((p) => p.sku.toUpperCase() === row.sku.toUpperCase())
+    const isInsideWarehouse = row.category === 'Damaged Inside Warehouse'
+    const isAlreadyApproved = alreadyApprovedOverride ?? row.status === 'Approved'
+    setDamagedDispositionTarget({
+      exceptionId: row.id,
+      sku: row.sku,
+      productName: row.product,
+      qty: Math.max(1, row.qty),
+      issueLabel: row.category,
+      dueOrDetailText: row.reason ? `${row.reason} · ${row.location}` : row.location,
+      expiryDate: matchedProd?.expiry || '—',
+      allowedModes: ['quick_deal', 'disposal', 'return', 'charity'],
+      defaultMode: 'quick_deal',
+      deductWarehouseStock: isInsideWarehouse && !isAlreadyApproved,
+      stockAlreadyDeducted: isInsideWarehouse && isAlreadyApproved,
+      allowSkip: true,
+    })
+  }
+
   const handleApproveRegisterRow = async (
     row: DamagedProductRow | ExpiredProductRow,
     kindLabel: 'Damaged' | 'Expired'
   ) => {
+    if (kindLabel === 'Damaged') {
+      const damagedRow = row as DamagedProductRow
+      if (damagedRow.sourceKind === 'Exception') {
+        if (!approveException || (await approveException(damagedRow.id)) === false) return
+      } else if (damagedRow.sourceKind === 'Adjustment') {
+        if ((await approveStockAdjustment(damagedRow.id)) === false) return
+      }
+      setRegisterModal(null)
+      openDamagedDispositionModal(damagedRow, true)
+      return
+    }
     if (row.sourceKind === 'Exception') {
       if (!approveException || (await approveException(row.id)) === false) return
       setRegisterModal(null)
-      const isStored = row.category.includes('Inside Warehouse')
       setConfirmNotice({
-        title: `${kindLabel} Report Approved`,
-        desc: isStored
-          ? `${row.id} (${row.product} · ${row.qty} ${row.unit}) approved. Exact stock deducted from Warehouse Inventory database and recorded in Product History.`
-          : `${row.id} (${row.product} · ${row.qty} ${row.unit}, ${row.category}) approved for supplier claim / return handling.`,
+        title: 'Expired Report Approved',
+        desc: `${row.id} (${row.product} · ${row.qty} ${row.unit}) approved and removed from Expired Products Details. If not already listed in Exceptions → Exception Register, it has been added there for Disposal / Return / Charity.`,
       })
       return
     }
@@ -311,11 +357,12 @@ export function AdjustmentsPage() {
         expiryDate: row.expiryDate,
         reason: row.reason || 'Expired Stock',
         source: 'Within the Warehouse',
+        deferRemovalToExceptionsRegister: true,
       })) === false) return
       setRegisterModal(null)
       setConfirmNotice({
-        title: 'Expired Stock Approved & Removed',
-        desc: `${row.qty} ${row.unit} of ${row.product} (${row.sku}) removed from Warehouse Inventory database and logged under Product History.`,
+        title: 'Expired Report Approved',
+        desc: `${row.product} (${row.sku}) removed from Expired Products Details. It remains in Exceptions → Exception Register for Disposal / Return / Charity.`,
       })
     }
   }
@@ -389,16 +436,6 @@ export function AdjustmentsPage() {
             Review physical stock counts, inbound Purchasing delivery variances, and damage or short-supply scans reported by warehouse staff.
           </p>
         </div>
-        <div className="wm-page-header-actions">
-          <button
-            type="button"
-            className="wm-btn wm-btn--primary"
-            onClick={() => setNewModalOpen(true)}
-          >
-            <WarehouseIcon name="plus" size={16} />
-            <span>Record Adjustment</span>
-          </button>
-        </div>
       </div>
 
       {/* 4 KPI Cards */}
@@ -449,7 +486,7 @@ export function AdjustmentsPage() {
       </div>
 
       {/* Card 1: Stock Correction Requests + Inline Review Panel */}
-      <section className="wm-card">
+      <section id="wm-section-adjustments-corrections" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Correction Requests</h3>
@@ -638,7 +675,7 @@ export function AdjustmentsPage() {
       </section>
 
       {/* Card 2: Damaged Products Sector */}
-      <section className="wm-card">
+      <section id="wm-section-adjustments-damaged" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Damaged Products Details</h3>
@@ -742,7 +779,13 @@ export function AdjustmentsPage() {
                   <tr
                     key={`${row.sourceKind}-${row.id}`}
                     style={{ cursor: 'pointer' }}
-                    onClick={() => setRegisterModal({ kind: 'Damaged', row })}
+                    onClick={() => {
+                      if (row.status === 'Approved') {
+                        openDamagedDispositionModal(row)
+                      } else {
+                        setRegisterModal({ kind: 'Damaged', row })
+                      }
+                    }}
                   >
                     <td>
                       <strong>{row.id}</strong>
@@ -785,10 +828,18 @@ export function AdjustmentsPage() {
                       <button
                         type="button"
                         className="wm-eye-btn"
-                        title="View Damaged Product Details & Approve / Reject"
+                        title={
+                          row.status === 'Approved'
+                            ? 'Open Exception Disposition Action (Quick Deal / Disposal / Return / Charity)'
+                            : 'View Damaged Product Details & Approve / Reject'
+                        }
                         onClick={(e) => {
                           e.stopPropagation()
-                          setRegisterModal({ kind: 'Damaged', row })
+                          if (row.status === 'Approved') {
+                            openDamagedDispositionModal(row)
+                          } else {
+                            setRegisterModal({ kind: 'Damaged', row })
+                          }
                         }}
                       >
                         <WarehouseIcon name="eye" size={16} />
@@ -846,7 +897,7 @@ export function AdjustmentsPage() {
       </section>
 
       {/* Card 3: Expired Products Sector */}
-      <section className="wm-card">
+      <section id="wm-section-adjustments-expired" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Expired Products Details</h3>
@@ -1054,7 +1105,7 @@ export function AdjustmentsPage() {
       </section>
 
       {/* Card 4: Stock Correction History */}
-      <section className="wm-card">
+      <section id="wm-section-adjustments-history" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Correction History</h3>
@@ -1475,9 +1526,13 @@ export function AdjustmentsPage() {
               <div className="wm-notice-strip">
                 <WarehouseIcon name="alert" size={15} />
                 <span>
-                  {isInsideWarehouse
-                    ? `Approving deducts ${row.qty} ${row.unit} from Warehouse Inventory (database) and logs the ${isExpired ? 'expired' : 'damaged'} removal entry under Product History. Rejecting leaves live inventory unchanged.`
-                    : `Approving records this ${isExpired ? 'supplier expiry' : 'supplier damage'} claim without deducting stored warehouse inventory. Rejecting closes the report without stock changes.`}
+                  {isExpired
+                    ? isInsideWarehouse
+                      ? `Approving deducts ${row.qty} ${row.unit} from Warehouse Inventory (database) and logs the expired removal entry under Product History. Rejecting leaves live inventory unchanged.`
+                      : `Approving records this supplier expiry claim without deducting stored warehouse inventory. Rejecting closes the report without stock changes.`
+                    : isInsideWarehouse
+                    ? `Approving marks this item Approved, deducts ${row.qty} ${row.unit} once from Warehouse Inventory (database), logs Product History, and opens Quick Deal, Disposal, Return, or Charity actions (which you can skip and complete anytime later).`
+                    : `Approving marks this supplier damage report Approved without deducting stored warehouse inventory and opens Quick Deal, Disposal, Return, or Charity actions (which you can skip and complete anytime later).`}
                 </span>
               </div>
 
@@ -1507,7 +1562,7 @@ export function AdjustmentsPage() {
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
@@ -1515,6 +1570,20 @@ export function AdjustmentsPage() {
                   >
                     Close
                   </button>
+                  {!isExpired && row.status === 'Approved' && (
+                    <button
+                      type="button"
+                      className="wm-btn wm-btn--primary"
+                      onClick={() => {
+                        const damagedRow = row as DamagedProductRow
+                        setRegisterModal(null)
+                        openDamagedDispositionModal(damagedRow, true)
+                      }}
+                    >
+                      <WarehouseIcon name="arrowUpRight" size={16} />
+                      <span>Open Disposition Action</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1522,7 +1591,23 @@ export function AdjustmentsPage() {
         )
       })()}
 
-      {newModalOpen && <NewAdjustmentModal onClose={() => setNewModalOpen(false)} />}
+      {damagedDispositionTarget && (
+        <ExceptionDispositionModal
+          key={damagedDispositionTarget.exceptionId}
+          target={damagedDispositionTarget}
+          onClose={() => setDamagedDispositionTarget(null)}
+          onCompleted={(notice) => {
+            if (!isRealMode) {
+              if (!damagedDispositionTarget.exceptionId.startsWith('ADJ-') && resolveException) {
+                void resolveException(damagedDispositionTarget.exceptionId, notice.title)
+              }
+              setDemoDispTick((t) => t + 1)
+            }
+            setDamagedDispositionTarget(null)
+            setConfirmNotice(notice)
+          }}
+        />
+      )}
 
       {confirmNotice && (
         <WarehouseConfirmModal

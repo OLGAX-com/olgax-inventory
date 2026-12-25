@@ -247,6 +247,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
 
           {/* Priority action register */}
           <WarehouseStaffPanel
+            id="ws-section-sop-findings"
             title={'My assigned corrective actions (' + (isRealMode ? sopFindings.length : 5) + ')'}
             description={isRealMode ? profile.displayName + ' · Evidence requires review.' : 'Kapila Gamage · Shift actions. Evidence submission does not restore marks until admin verification.'}
           >

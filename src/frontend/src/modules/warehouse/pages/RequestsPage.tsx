@@ -744,7 +744,7 @@ export function RequestsPage() {
       </div>
 
       {/* Section 1: Branch Incoming Requests */}
-      <section ref={branchRequestsSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-requests-incoming" ref={branchRequestsSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Branch Incoming Requests</h3>
@@ -890,7 +890,7 @@ export function RequestsPage() {
       </section>
 
       {/* Regular Purchasing Schedule (between Branch Requests & Replenishment Requests) */}
-      <section className="wm-card">
+      <section id="wm-section-requests-regular" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Regular Purchasing Schedule</h3>
@@ -1048,7 +1048,7 @@ export function RequestsPage() {
       </section>
 
       {/* Section 2: Replenishment Requests to Purchasing Manager */}
-      <section ref={replenishmentsSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-requests-replenishment" ref={replenishmentsSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Replenishment Requests to Purchasing Manager</h3>
@@ -1145,7 +1145,7 @@ export function RequestsPage() {
       </section>
 
       {/* Section 3: Received Inventory & Inbound Purchasing */}
-      <section ref={receivedSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-requests-inbound" ref={receivedSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Received Inventory & Inbound Purchase Orders</h3>

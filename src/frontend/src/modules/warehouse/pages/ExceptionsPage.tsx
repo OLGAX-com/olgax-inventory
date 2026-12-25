@@ -3,19 +3,17 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { ExceptionDispositionModal } from '../components/ExceptionDispositionModal'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
   buildAutoExpiryAlerts,
-  computeDiscountedUnitPrice,
   evaluateProductExpiryMonitoring,
   formatThresholdWindowLabel,
   loadExceptionDispositions,
   loadNearExpiryRules,
   NEAR_EXPIRY_PRESETS,
   parseIsoDateOnly,
-  QUICK_DEAL_DISCOUNTS,
-  resolveInventoryProductSpecs,
-  saveExceptionDispositions,
+  resolveExceptionQuantityMeasure,
   saveNearExpiryRules,
   type AutoExpiryAlertRecord,
   type ExceptionDispositionsStore,
@@ -32,37 +30,6 @@ function isAutoExpiryCase(row: UnifiedExceptionRow): row is AutoExpiryAlertRecor
   return 'isAutoExpiry' in row && row.isAutoExpiry === true
 }
 
-const BRANCH_OPTIONS = [
-  'All Branches',
-  'Moratuwa Branch (BR-001)',
-  'Kandy City Branch (BR-002)',
-  'Galle Fort Branch (BR-003)',
-  'Kurunegala Branch (BR-004)',
-  'Negombo Coastal Branch (BR-005)',
-] as const
-
-const QUICK_DEAL_REASONS = [
-  'Lots of nearly expiry',
-  'Fast clearance before expiry',
-  'High batch stock volume',
-  'Other',
-] as const
-
-const RETURN_REASONS = [
-  'Already expired stock return',
-  'Near-expiry return before cutoff',
-  'Damaged / packaging defect',
-  'Supplier credit replacement claim',
-  'Other',
-] as const
-
-const CHARITY_ORGANIZATIONS = [
-  'Colombo Food Bank',
-  'Lanka Community Kitchen',
-  'Sarvodaya Elder Care',
-  'Other',
-] as const
-
 export function ExceptionsPage() {
   const {
     exceptions,
@@ -71,14 +38,12 @@ export function ExceptionsPage() {
     expiryRules: backendExpiryRules = [],
     exceptionDispositions: backendDispositions = [],
     saveProductExpiryRule,
-    createExceptionDisposition,
     createManagerInstruction,
     isRealMode,
   } = useWarehouse()
 
   const [localExpiryRules, setLocalExpiryRules] = useState<NearExpiryRuleConfig>(() => loadNearExpiryRules())
   const [savingRule, setSavingRule] = useState(false)
-  const [savingDisposition, setSavingDisposition] = useState(false)
   const [ruleSku, setRuleSku] = useState<string>(() => products[0]?.sku || '')
   const [productSearchText, setProductSearchText] = useState<string>(() =>
     products[0] ? `${products[0].name} (${products[0].sku})` : ''
@@ -114,25 +79,7 @@ export function ExceptionsPage() {
   const [instructionError, setInstructionError] = useState('')
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
-  // Exception Action Alert Modal (Quick Deal / Return / Charity)
   const [actionModalExc, setActionModalExc] = useState<UnifiedExceptionRow | null>(null)
-  const [dispositionMode, setDispositionMode] = useState<'quick_deal' | 'return' | 'charity'>('quick_deal')
-  const [dealDiscount, setDealDiscount] = useState<QuickDealDiscount>(30)
-  const [dealBranch, setDealBranch] = useState<string>(BRANCH_OPTIONS[0])
-  const [dealQty, setDealQty] = useState<string>('1')
-  const [dealReason, setDealReason] = useState<string>(QUICK_DEAL_REASONS[0])
-  const [dealCustomReason, setDealCustomReason] = useState<string>('')
-
-  const [returnQty, setReturnQty] = useState<string>('1')
-  const [returnReason, setReturnReason] = useState<string>(RETURN_REASONS[0])
-  const [returnCustomReason, setReturnCustomReason] = useState<string>('')
-  const [returnNotes, setReturnNotes] = useState<string>('')
-
-  const [charityOrg, setCharityOrg] = useState<string>(CHARITY_ORGANIZATIONS[0])
-  const [charityCustomOrg, setCharityCustomOrg] = useState<string>('')
-  const [charityQty, setCharityQty] = useState<string>('1')
-  const [charityNotes, setCharityNotes] = useState<string>('')
-  const [actionModalError, setActionModalError] = useState<string>('')
 
   const effectiveRuleSku = ruleSku || products[0]?.sku || ''
 
@@ -167,6 +114,7 @@ export function ExceptionsPage() {
           sku: d.sku,
           productName: d.productName,
           qty: d.qty,
+          measureLabel: d.measureLabel,
           originalUnitPriceLkr: d.originalUnitPriceLkr,
           discountPercent: d.discountPercent as QuickDealDiscount,
           discountedUnitPriceLkr: d.discountedUnitPriceLkr,
@@ -174,7 +122,25 @@ export function ExceptionsPage() {
           reason: d.reason,
           expiryDate: d.expiryDate,
           createdAt: d.createdAt,
+          createdAtUtc: d.createdAtUtc,
           status: 'Sent to Branches' as const,
+        })),
+      disposals: backendDispositions
+        .filter((d) => d.dispositionType === 'Disposal')
+        .map((d) => ({
+          id: d.id,
+          exceptionId: d.exceptionId,
+          sku: d.sku,
+          productName: d.productName,
+          qty: d.qty,
+          measureLabel: d.measureLabel,
+          disposalMethod: d.targetOrOrganization,
+          reason: d.reason,
+          notes: d.notes,
+          expiryDate: d.expiryDate,
+          createdAt: d.createdAt,
+          createdAtUtc: d.createdAtUtc,
+          status: 'Disposed' as const,
         })),
       returns: backendDispositions
         .filter((d) => d.dispositionType === 'Return')
@@ -184,11 +150,13 @@ export function ExceptionsPage() {
           sku: d.sku,
           productName: d.productName,
           qty: d.qty,
+          measureLabel: d.measureLabel,
           purchasingManager: d.targetOrOrganization,
           reason: d.reason,
           notes: d.notes,
           expiryDate: d.expiryDate,
           createdAt: d.createdAt,
+          createdAtUtc: d.createdAtUtc,
           status: 'Sent to Purchasing Manager' as const,
         })),
       charities: backendDispositions
@@ -199,10 +167,12 @@ export function ExceptionsPage() {
           sku: d.sku,
           productName: d.productName,
           qty: d.qty,
+          measureLabel: d.measureLabel,
           organization: d.targetOrOrganization,
           notes: d.notes,
           expiryDate: d.expiryDate,
           createdAt: d.createdAt,
+          createdAtUtc: d.createdAtUtc,
           status: 'Allocated to Charity' as const,
         })),
     }
@@ -213,31 +183,73 @@ export function ExceptionsPage() {
     [products, effectiveExpiryRules]
   )
 
-  const disposedKeys = useMemo(() => {
-    const ids = new Set<string>()
-    const skus = new Set<string>()
-    for (const d of effectiveDispositions.quickDeals) {
-      if (d.exceptionId) ids.add(d.exceptionId)
-      if (d.sku) skus.add(d.sku.toUpperCase())
-    }
-    for (const r of effectiveDispositions.returns) {
-      if (r.exceptionId) ids.add(r.exceptionId)
-      if (r.sku) skus.add(r.sku.toUpperCase())
-    }
-    for (const c of effectiveDispositions.charities) {
-      if (c.exceptionId) ids.add(c.exceptionId)
-      if (c.sku) skus.add(c.sku.toUpperCase())
-    }
-    return { ids, skus }
-  }, [effectiveDispositions])
-
-  const combinedExceptions = useMemo<UnifiedExceptionRow[]>(
-    () =>
-      [...autoExpiryAlerts, ...exceptions.map((e) => ({ ...e, isAutoExpiry: false as const }))].filter(
-        (e) => !disposedKeys.ids.has(e.id) && !disposedKeys.skus.has(e.sku.toUpperCase())
-      ),
-    [autoExpiryAlerts, exceptions, disposedKeys]
+  const allDispositionRefs = useMemo(
+    () => [
+      ...effectiveDispositions.quickDeals,
+      ...effectiveDispositions.disposals,
+      ...effectiveDispositions.returns,
+      ...effectiveDispositions.charities,
+    ],
+    [effectiveDispositions]
   )
+
+  const combinedExceptions = useMemo<UnifiedExceptionRow[]>(() => {
+    const productBySku = new Map(products.map((p) => [p.sku.toUpperCase(), p]))
+    const isSuppressed = (row: UnifiedExceptionRow) => {
+      const skuUpper = row.sku.toUpperCase()
+      const prod = productBySku.get(skuUpper)
+      const rowExpiry = isAutoExpiryCase(row) ? row.expiryDate : (prod?.expiry || row.reportedDate || '')
+      const prodUpdatedMs = prod?.addedAt ? Date.parse(prod.addedAt) : NaN
+      const excCreatedMs =
+        !isAutoExpiryCase(row) && row.createdAtUtc ? Date.parse(row.createdAtUtc) : NaN
+
+      return allDispositionRefs.some((ref) => {
+        const sameId = Boolean(ref.exceptionId) && ref.exceptionId === row.id
+        const sameBatch =
+          ref.sku.toUpperCase() === skuUpper &&
+          (!ref.expiryDate || ref.expiryDate === '—' || !rowExpiry || ref.expiryDate === rowExpiry)
+        if (!sameId && !sameBatch) return false
+
+        // Never let an older disposition hide a newer manual exception report.
+        if (!sameId && ref.createdAtUtc && Number.isFinite(excCreatedMs)) {
+          const dispMs = Date.parse(ref.createdAtUtc)
+          if (Number.isFinite(dispMs) && excCreatedMs > dispMs) return false
+        }
+
+        // If new stock for this SKU was scanned/restocked strictly after this disposition, allow fresh alerts.
+        if (ref.createdAtUtc && Number.isFinite(prodUpdatedMs) && (prod?.stock ?? 0) > 0) {
+          const dispMs = Date.parse(ref.createdAtUtc)
+          if (Number.isFinite(dispMs) && prodUpdatedMs > dispMs) return false
+        }
+        return true
+      })
+    }
+
+    const visibleAutoExpiryAlerts = autoExpiryAlerts.filter((a) => !isSuppressed(a))
+    const visibleAutoSkus = new Set(visibleAutoExpiryAlerts.map((a) => a.sku.toUpperCase()))
+    const eligibleManualExceptions = exceptions
+      .filter((e) => {
+        const isNearExpiryExc = e.type === 'Near Expiry' || e.type === 'Expiry within 48h'
+        const isExpiredExc =
+          !isNearExpiryExc &&
+          /expir|overdue|shelf.?life/i.test(`${e.type} ${e.reason || ''} ${e.notes}`)
+        if (!isNearExpiryExc && !isExpiredExc) return false
+        if (isExpiredExc) {
+          // Staff-submitted expired reports enter Exception Register only after Manager approval,
+          // and only if the system isn't already listing this product in Exception Register.
+          if (e.status !== 'Approved') return false
+          if ((e.actionRequired || '').includes('Direct write-off completed')) return false
+        } else {
+          if (e.status !== 'Open' && e.status !== 'Investigating' && e.status !== 'Approved') return false
+        }
+        if (visibleAutoSkus.has(e.sku.toUpperCase())) return false
+        return true
+      })
+      .map((e) => ({ ...e, isAutoExpiry: false as const }))
+      .filter((e) => !isSuppressed(e))
+
+    return [...eligibleManualExceptions, ...visibleAutoExpiryAlerts]
+  }, [autoExpiryAlerts, exceptions, allDispositionRefs, products])
 
   const zoneOptions = useMemo(() => {
     const list = new Set<string>()
@@ -258,7 +270,11 @@ export function ExceptionsPage() {
         e.product.toLowerCase().includes(search.toLowerCase()) ||
         e.sku.toLowerCase().includes(search.toLowerCase()) ||
         e.reportedBy.toLowerCase().includes(search.toLowerCase())
-      const mType = typeFilter === 'All' || e.type === typeFilter
+      const mType =
+        typeFilter === 'All' ||
+        e.type === typeFilter ||
+        (typeFilter === 'Near Expiry' && e.type === 'Expiry within 48h') ||
+        (typeFilter === 'Already Expired' && e.type === 'Expired')
       const zonePrefix = zoneFilter.split('·')[0].trim().toLowerCase()
       const mZone =
         zoneFilter === 'All' ||
@@ -282,16 +298,6 @@ export function ExceptionsPage() {
     setLocalExpiryRules((prev) => {
       const next = updater(prev)
       saveNearExpiryRules(next)
-      return next
-    })
-  }
-
-  const updateDispositions = (
-    updater: (prev: ExceptionDispositionsStore) => ExceptionDispositionsStore
-  ) => {
-    setLocalDispositions((prev) => {
-      const next = updater(prev)
-      saveExceptionDispositions(next)
       return next
     })
   }
@@ -366,20 +372,6 @@ export function ExceptionsPage() {
     }
   }
 
-  const resolveProductUnitPrice = (sku: string, productName: string): number => {
-    const matched = products.find((p) => p.sku === sku)
-    const specs = resolveInventoryProductSpecs(
-      matched || {
-        sku,
-        name: productName,
-        category: '',
-        stock: 0,
-        unitPrice: 'LKR 0',
-      }
-    )
-    return specs.pricePerUnitLkr
-  }
-
   const getRowExpiryInfo = (exc: UnifiedExceptionRow): { expiryDate: string; dueText: string; isOverdue: boolean; isNear: boolean } => {
     if (isAutoExpiryCase(exc)) {
       if (exc.daysRemaining < 0) {
@@ -400,7 +392,8 @@ export function ExceptionsPage() {
     }
 
     const matched = products.find((p) => p.sku === exc.sku)
-    const rawExpiry = matched?.expiry || ''
+    const reportedExpiry = 'expiryDate' in exc && exc.expiryDate && exc.expiryDate !== 'N/A' ? exc.expiryDate : ''
+    const rawExpiry = reportedExpiry || matched?.expiry || ''
     const parsed = parseIsoDateOnly(rawExpiry)
     if (!parsed) {
       return { expiryDate: exc.reportedDate || '—', dueText: '—', isOverdue: false, isNear: false }
@@ -417,6 +410,14 @@ export function ExceptionsPage() {
         isNear: false,
       }
     }
+    if (String(exc.type) === 'Expired' || String(exc.type) === 'Already Expired') {
+      return {
+        expiryDate: rawExpiry,
+        dueText: 'Reported Expired',
+        isOverdue: true,
+        isNear: false,
+      }
+    }
     return {
       expiryDate: rawExpiry,
       dueText: diffDays === 0 ? 'Due today' : `Due in ${diffDays} day${diffDays === 1 ? '' : 's'}`,
@@ -425,219 +426,13 @@ export function ExceptionsPage() {
     }
   }
 
-  const openActionModalForException = (exc: UnifiedExceptionRow) => {
-    setActionModalExc(exc)
-    setActionModalError('')
-    const qtyStr = String(Math.max(1, exc.qty))
-    setDealQty(qtyStr)
-    setReturnQty(qtyStr)
-    setCharityQty(qtyStr)
-
+  const isRowAlreadyExpired = (exc: UnifiedExceptionRow): boolean => {
     const typeStr = String(exc.type)
-    if (typeStr === 'Already Expired' || typeStr === 'Expired') {
-      setDispositionMode('return')
-      setReturnReason(RETURN_REASONS[0])
-    } else {
-      setDispositionMode('quick_deal')
-      setDealDiscount(30)
-      setDealReason(QUICK_DEAL_REASONS[0])
-    }
-    setDealCustomReason('')
-    setReturnCustomReason('')
-    setReturnNotes('')
-    setCharityOrg(CHARITY_ORGANIZATIONS[0])
-    setCharityCustomOrg('')
-    setCharityNotes('')
+    return typeStr === 'Already Expired' || typeStr === 'Expired' || getRowExpiryInfo(exc).isOverdue
   }
 
-  const handleSubmitDisposition = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!actionModalExc) return
-    const { expiryDate } = getRowExpiryInfo(actionModalExc)
-    const nowLabel = new Date().toLocaleDateString('en-CA')
-
-    if (dispositionMode === 'quick_deal') {
-      const qtyNum = Number(dealQty)
-      if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
-        setActionModalError('Enter a valid quantity (1 or more).')
-        return
-      }
-      const finalReason = dealReason === 'Other' ? dealCustomReason.trim() : dealReason
-      if (!finalReason) {
-        setActionModalError('Enter the reason for this Quick Deal.')
-        return
-      }
-      const origPrice = resolveProductUnitPrice(actionModalExc.sku, actionModalExc.product)
-      const dealPrice = computeDiscountedUnitPrice(origPrice, dealDiscount)
-      setSavingDisposition(true)
-      try {
-        if (isRealMode && createExceptionDisposition) {
-          await createExceptionDisposition({
-            dispositionType: 'QuickDeal',
-            exceptionId: actionModalExc.id,
-            sku: actionModalExc.sku,
-            productName: actionModalExc.product,
-            qty: qtyNum,
-            originalUnitPriceLkr: origPrice,
-            discountPercent: dealDiscount,
-            targetOrOrganization: dealBranch,
-            reason: finalReason,
-            expiryDate,
-          })
-        } else {
-          updateDispositions((prev) => ({
-            ...prev,
-            quickDeals: [
-              {
-                id: `QD-${Date.now().toString().slice(-4)}`,
-                exceptionId: actionModalExc.id,
-                sku: actionModalExc.sku,
-                productName: actionModalExc.product,
-                qty: qtyNum,
-                originalUnitPriceLkr: origPrice,
-                discountPercent: dealDiscount,
-                discountedUnitPriceLkr: dealPrice,
-                targetBranch: dealBranch,
-                reason: finalReason,
-                expiryDate,
-                createdAt: nowLabel,
-                status: 'Sent to Branches' as const,
-              },
-              ...prev.quickDeals,
-            ],
-          }))
-        }
-        setActionModalExc(null)
-        setNotice({
-          title: 'Quick Deal Sent to Branches',
-          desc: `${actionModalExc.product} (${qtyNum} units) sent to ${dealBranch} at ${dealDiscount}% discount (LKR ${dealPrice.toLocaleString()}/unit) — Reason: ${finalReason}.`,
-        })
-      } catch (err) {
-        setActionModalError(err instanceof Error ? err.message : 'Unable to save Quick Deal.')
-      } finally {
-        setSavingDisposition(false)
-      }
-      return
-    }
-
-    if (dispositionMode === 'return') {
-      const qtyNum = Number(returnQty)
-      if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
-        setActionModalError('Enter a valid return quantity (1 or more).')
-        return
-      }
-      const finalReason = returnReason === 'Other' ? returnCustomReason.trim() : returnReason
-      if (!finalReason) {
-        setActionModalError('Enter the reason for returning to Purchasing Manager.')
-        return
-      }
-      const finalNotes = returnNotes.trim() || 'Awaiting Purchasing Manager pickup / supplier credit confirmation.'
-      setSavingDisposition(true)
-      try {
-        if (isRealMode && createExceptionDisposition) {
-          await createExceptionDisposition({
-            dispositionType: 'Return',
-            exceptionId: actionModalExc.id,
-            sku: actionModalExc.sku,
-            productName: actionModalExc.product,
-            qty: qtyNum,
-            originalUnitPriceLkr: 0,
-            discountPercent: 0,
-            targetOrOrganization: 'Sakith Wijesinghe',
-            reason: finalReason,
-            notes: finalNotes,
-            expiryDate,
-          })
-        } else {
-          updateDispositions((prev) => ({
-            ...prev,
-            returns: [
-              {
-                id: `RET-${Date.now().toString().slice(-4)}`,
-                exceptionId: actionModalExc.id,
-                sku: actionModalExc.sku,
-                productName: actionModalExc.product,
-                qty: qtyNum,
-                purchasingManager: 'Sakith Wijesinghe',
-                reason: finalReason,
-                notes: finalNotes,
-                expiryDate,
-                createdAt: nowLabel,
-                status: 'Sent to Purchasing Manager' as const,
-              },
-              ...prev.returns,
-            ],
-          }))
-        }
-        setActionModalExc(null)
-        setNotice({
-          title: 'Return Sent to Purchasing Manager',
-          desc: `${actionModalExc.product} (${qtyNum} units) logged for return to Purchasing Manager — Reason: ${finalReason}.`,
-        })
-      } catch (err) {
-        setActionModalError(err instanceof Error ? err.message : 'Unable to send return.')
-      } finally {
-        setSavingDisposition(false)
-      }
-      return
-    }
-
-    const qtyNum = Number(charityQty)
-    if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
-      setActionModalError('Enter a valid charity donation quantity (1 or more).')
-      return
-    }
-    const finalOrg = charityOrg === 'Other' ? charityCustomOrg.trim() : charityOrg
-    if (!finalOrg) {
-      setActionModalError('Enter the charity organization name.')
-      return
-    }
-    const finalCharityNotes = charityNotes.trim() || 'Cleared after warehouse quality screening for community donation.'
-    setSavingDisposition(true)
-    try {
-      if (isRealMode && createExceptionDisposition) {
-        await createExceptionDisposition({
-          dispositionType: 'Charity',
-          exceptionId: actionModalExc.id,
-          sku: actionModalExc.sku,
-          productName: actionModalExc.product,
-          qty: qtyNum,
-          originalUnitPriceLkr: 0,
-          discountPercent: 0,
-          targetOrOrganization: finalOrg,
-          notes: finalCharityNotes,
-          expiryDate,
-        })
-      } else {
-        updateDispositions((prev) => ({
-          ...prev,
-          charities: [
-            {
-              id: `CHR-${Date.now().toString().slice(-4)}`,
-              exceptionId: actionModalExc.id,
-              sku: actionModalExc.sku,
-              productName: actionModalExc.product,
-              qty: qtyNum,
-              organization: finalOrg,
-              notes: finalCharityNotes,
-              expiryDate,
-              createdAt: nowLabel,
-              status: 'Allocated to Charity' as const,
-            },
-            ...prev.charities,
-          ],
-        }))
-      }
-      setActionModalExc(null)
-      setNotice({
-        title: 'Charity Allocation Recorded',
-        desc: `${actionModalExc.product} (${qtyNum} units) allocated to ${finalOrg}.`,
-      })
-    } catch (err) {
-      setActionModalError(err instanceof Error ? err.message : 'Unable to record charity allocation.')
-    } finally {
-      setSavingDisposition(false)
-    }
+  const openActionModalForException = (exc: UnifiedExceptionRow) => {
+    setActionModalExc(exc)
   }
 
   const resetFilters = () => {
@@ -675,11 +470,6 @@ export function ExceptionsPage() {
       setSavingInstruction(false)
     }
   }
-
-  const actionModalOrigPrice = actionModalExc
-    ? resolveProductUnitPrice(actionModalExc.sku, actionModalExc.product)
-    : 0
-  const actionModalDealPrice = computeDiscountedUnitPrice(actionModalOrigPrice, dealDiscount)
 
   return (
     <div className="wm-page wm-fade-in">
@@ -889,10 +679,10 @@ export function ExceptionsPage() {
       </section>
 
       {/* Exception Register & Filters */}
-      <section className="wm-card">
+      <section id="wm-section-exceptions-register" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Exception Register</h3>
-          <p>Review product, issue status, due / overdue countdown, zone, expiry date, and click Action to launch Quick Deal, Return, or Charity.</p>
+          <p>Review Near Expiry and Already Expired products, due / overdue countdown, zone, expiry date, and click Action for Quick Deal, Disposal, Return, or Charity.</p>
         </div>
 
         <div className="wm-filter-grid--4 wm-filter-grid">
@@ -919,11 +709,6 @@ export function ExceptionsPage() {
             <option value="All">All Issue Statuses</option>
             <option value="Near Expiry">Near Expiry</option>
             <option value="Already Expired">Already Expired</option>
-            <option value="Damaged in transit">Damaged in transit</option>
-            <option value="Expiry within 48h">Expiry within 48h</option>
-            <option value="Temperature break">Temperature break</option>
-            <option value="Damaged">Damaged</option>
-            <option value="Expired">Expired</option>
           </select>
           <select
             className="wm-select"
@@ -951,6 +736,7 @@ export function ExceptionsPage() {
               <tr>
                 <th>ID</th>
                 <th>Product</th>
+                <th>Quantity</th>
                 <th>Issue Status</th>
                 <th>Due / Overdue</th>
                 <th>Zone / Alert Window</th>
@@ -960,20 +746,28 @@ export function ExceptionsPage() {
             </thead>
             <tbody>
               {pagedExceptions.length === 0 && (
-                <tr><td className="wm-empty-cell" colSpan={7}>No exceptions match this view.</td></tr>
+                <tr><td className="wm-empty-cell" colSpan={8}>No exceptions match this view.</td></tr>
               )}
               {pagedExceptions.map((exc) => {
                 const isAuto = isAutoExpiryCase(exc)
                 const expiryInfo = getRowExpiryInfo(exc)
+                const matchedProd = products.find((p) => p.sku.toUpperCase() === exc.sku.toUpperCase())
+                const qtyMeasure = resolveExceptionQuantityMeasure(exc.product, matchedProd?.netWeight, exc.qty)
                 return (
                   <tr key={exc.id}>
                     <td><strong className="wm-text-primary">{exc.id}</strong></td>
                     <td>
                       <strong>{exc.product}</strong>
                       <small className="wm-d-block wm-td-muted">
-                        {exc.sku} · {exc.qty} units
+                        {exc.sku}
                         {isAuto ? ` · ${exc.thresholdLabel}` : ''}
                       </small>
+                    </td>
+                    <td>
+                      <strong>{qtyMeasure.primaryDisplay}</strong>
+                      {qtyMeasure.secondaryDisplay && (
+                        <small className="wm-d-block wm-td-muted">{qtyMeasure.secondaryDisplay}</small>
+                      )}
                     </td>
                     <td>
                       <span
@@ -985,7 +779,7 @@ export function ExceptionsPage() {
                             : 'wm-status-pill--blue'
                         }`}
                       >
-                        {exc.type}
+                        {exc.type === 'Expired' ? 'Already Expired' : exc.type}
                       </span>
                     </td>
                     <td>
@@ -1074,7 +868,7 @@ export function ExceptionsPage() {
       </section>
 
       {/* Separate Disposition Sections Below: Quick Deal, Return (Purchasing Manager), Charity */}
-      <section className="wm-card">
+      <section id="wm-section-exceptions-quick-deals" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Quick Deals Sent to Branches</h3>
@@ -1112,7 +906,7 @@ export function ExceptionsPage() {
                       <small className="wm-d-block wm-td-muted">{qd.sku} · {qd.createdAt}</small>
                     </td>
                     <td>{qd.targetBranch}</td>
-                    <td><strong>{qd.qty} units</strong></td>
+                    <td><strong>{qd.measureLabel || `${qd.qty} units`}</strong></td>
                     <td>
                       <strong>{qd.discountPercent}% off · LKR {qd.discountedUnitPriceLkr.toLocaleString()}/unit</strong>
                       <small className="wm-d-block wm-td-muted">Original: LKR {qd.originalUnitPriceLkr.toLocaleString()}</small>
@@ -1129,49 +923,12 @@ export function ExceptionsPage() {
 
         <div className="wm-pagination-bar">
           <span>
-            Showing {filtered.length === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
-            {Math.min(safePage * rowsPerPage, filtered.length)} of {filtered.length} exceptions
+            Showing {effectiveDispositions.quickDeals.length} quick deal record{effectiveDispositions.quickDeals.length === 1 ? '' : 's'}
           </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              aria-label="Rows per page for exceptions"
-              value={rowsPerPage}
-              onChange={(e) => {
-                setRowsPerPage(Number(e.target.value))
-                setPageIdx(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage <= 1}
-              onClick={() => setPageIdx((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safePage}</span>
-            <span>of {totalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage >= totalPages}
-              onClick={() => setPageIdx((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
         </div>
       </section>
 
-      <section className="wm-card">
+      <section id="wm-section-exceptions-returns" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Returns Sent to Purchasing Manager</h3>
@@ -1209,7 +966,7 @@ export function ExceptionsPage() {
                       <small className="wm-d-block wm-td-muted">{ret.sku} · {ret.createdAt}</small>
                     </td>
                     <td>{ret.purchasingManager}</td>
-                    <td><strong>{ret.qty} units</strong></td>
+                    <td><strong>{ret.measureLabel || `${ret.qty} units`}</strong></td>
                     <td>{ret.reason}</td>
                     <td className="wm-td-muted">{ret.notes}</td>
                     <td className="wm-td-muted">{ret.expiryDate}</td>
@@ -1223,49 +980,12 @@ export function ExceptionsPage() {
 
         <div className="wm-pagination-bar">
           <span>
-            Showing {filtered.length === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
-            {Math.min(safePage * rowsPerPage, filtered.length)} of {filtered.length} exceptions
+            Showing {effectiveDispositions.returns.length} return record{effectiveDispositions.returns.length === 1 ? '' : 's'}
           </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              aria-label="Rows per page for exceptions"
-              value={rowsPerPage}
-              onChange={(e) => {
-                setRowsPerPage(Number(e.target.value))
-                setPageIdx(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage <= 1}
-              onClick={() => setPageIdx((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safePage}</span>
-            <span>of {totalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage >= totalPages}
-              onClick={() => setPageIdx((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
         </div>
       </section>
 
-      <section className="wm-card">
+      <section id="wm-section-exceptions-charity" className="wm-card" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Charity Allocations</h3>
@@ -1302,7 +1022,7 @@ export function ExceptionsPage() {
                       <small className="wm-d-block wm-td-muted">{ch.sku} · {ch.createdAt}</small>
                     </td>
                     <td><strong>{ch.organization}</strong></td>
-                    <td><strong>{ch.qty} units</strong></td>
+                    <td><strong>{ch.measureLabel || `${ch.qty} units`}</strong></td>
                     <td className="wm-td-muted">{ch.notes}</td>
                     <td className="wm-td-muted">{ch.expiryDate}</td>
                     <td><span className="wm-status-pill wm-status-pill--resolved">{ch.status}</span></td>
@@ -1315,45 +1035,65 @@ export function ExceptionsPage() {
 
         <div className="wm-pagination-bar">
           <span>
-            Showing {filtered.length === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
-            {Math.min(safePage * rowsPerPage, filtered.length)} of {filtered.length} exceptions
+            Showing {effectiveDispositions.charities.length} charity record{effectiveDispositions.charities.length === 1 ? '' : 's'}
           </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              aria-label="Rows per page for exceptions"
-              value={rowsPerPage}
-              onChange={(e) => {
-                setRowsPerPage(Number(e.target.value))
-                setPageIdx(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage <= 1}
-              onClick={() => setPageIdx((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safePage}</span>
-            <span>of {totalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage >= totalPages}
-              onClick={() => setPageIdx((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </button>
+        </div>
+      </section>
+
+      <section id="wm-section-exceptions-disposals" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <div className="wm-card-head">
+          <div>
+            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Disposed Products</h3>
+            <p>Already-expired or unsafe batches permanently disposed and deducted from Central Warehouse stock.</p>
           </div>
+          <span className="wm-status-pill wm-status-pill--error">{effectiveDispositions.disposals.length} Disposed</span>
+        </div>
+        <div className="wm-table-wrap">
+          <table className="wm-table">
+            <thead>
+              <tr>
+                <th>Disposal ID</th>
+                <th>Product / SKU</th>
+                <th>Disposal Method</th>
+                <th>Quantity</th>
+                <th>Reason</th>
+                <th>Notes</th>
+                <th>Expiry Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {effectiveDispositions.disposals.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="wm-empty-cell">
+                    No product disposals recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                effectiveDispositions.disposals.map((dsp) => (
+                  <tr key={dsp.id}>
+                    <td><strong className="wm-text-primary">{dsp.id}</strong></td>
+                    <td>
+                      <strong>{dsp.productName}</strong>
+                      <small className="wm-d-block wm-td-muted">{dsp.sku} · {dsp.createdAt}</small>
+                    </td>
+                    <td><strong>{dsp.disposalMethod}</strong></td>
+                    <td><strong>{dsp.measureLabel || `${dsp.qty} units`}</strong></td>
+                    <td>{dsp.reason}</td>
+                    <td className="wm-td-muted">{dsp.notes}</td>
+                    <td className="wm-td-muted">{dsp.expiryDate}</td>
+                    <td><span className="wm-status-pill wm-status-pill--error">{dsp.status}</span></td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="wm-pagination-bar">
+          <span>
+            Showing {effectiveDispositions.disposals.length} disposal record{effectiveDispositions.disposals.length === 1 ? '' : 's'}
+          </span>
         </div>
       </section>
 
@@ -1361,306 +1101,41 @@ export function ExceptionsPage() {
       <section className="wm-card" style={{ padding: '16px 20px' }}>
         <strong style={{ fontSize: '14px' }}>Exception handling workflow</strong>
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', fontSize: '12px', color: 'var(--wm-text-secondary)' }}>
-          <span>Detected / Reported &nbsp;→&nbsp; Quick Deal / Return / Charity &nbsp;→&nbsp; Resolved</span>
+          <span>Detected / Reported &nbsp;→&nbsp; Quick Deal / Disposal / Return / Charity &nbsp;→&nbsp; Removed from Register &amp; Stock Updated</span>
           <span className="wm-td-muted">Keep decisions and notes in the audit history.</span>
         </div>
       </section>
 
-      {/* Action Alert Modal: Quick Deal / Return / Charity */}
-      {actionModalExc && (
-        <div
-          className="wm-modal-scrim"
-          role="presentation"
-          onMouseDown={(e) => e.target === e.currentTarget && setActionModalExc(null)}
-        >
-          <div className="wm-modal-card wm-action-alert-modal" role="dialog" aria-modal="true" aria-label="Exception Action Dispatch">
-            <button
-              type="button"
-              className="wm-modal-close"
-              onClick={() => setActionModalExc(null)}
-              aria-label="Close"
-            >
-              ×
-            </button>
-
-            <span className="wm-eyebrow">EXCEPTION DISPOSITION ACTION</span>
-            <h2 style={{ marginBottom: '4px' }}>{actionModalExc.product}</h2>
-            <p style={{ marginTop: 0, fontSize: '12.5px', color: 'var(--wm-text-muted)' }}>
-              {actionModalExc.sku} · {actionModalExc.type} · {getRowExpiryInfo(actionModalExc).dueText} · Expiry: {getRowExpiryInfo(actionModalExc).expiryDate} · Available: {actionModalExc.qty} units
-            </p>
-
-            <div className="wm-disposition-tabs" role="tablist" aria-label="Select exception action type">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dispositionMode === 'quick_deal'}
-                className={`wm-disposition-tab ${dispositionMode === 'quick_deal' ? 'active' : ''}`}
-                onClick={() => {
-                  setDispositionMode('quick_deal')
-                  setActionModalError('')
-                }}
-              >
-                Quick Deal (Branches)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dispositionMode === 'return'}
-                className={`wm-disposition-tab ${dispositionMode === 'return' ? 'active' : ''}`}
-                onClick={() => {
-                  setDispositionMode('return')
-                  setActionModalError('')
-                }}
-              >
-                Return (Purchasing Manager)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dispositionMode === 'charity'}
-                className={`wm-disposition-tab ${dispositionMode === 'charity' ? 'active' : ''}`}
-                onClick={() => {
-                  setDispositionMode('charity')
-                  setActionModalError('')
-                }}
-              >
-                Charity (Donation)
-              </button>
-            </div>
-
-            <form onSubmit={(e) => { void handleSubmitDisposition(e) }} className="wm-form-vertical" style={{ marginTop: '14px' }}>
-              {dispositionMode === 'quick_deal' && (
-                <>
-                  <div className="wm-field">
-                    <label>SELECT PRICE REDUCTION PERCENTAGE FOR BRANCHES *</label>
-                    <div className="wm-discount-grid">
-                      {QUICK_DEAL_DISCOUNTS.map((pct) => (
-                        <button
-                          key={pct}
-                          type="button"
-                          className={`wm-discount-btn ${dealDiscount === pct ? 'active' : ''}`}
-                          onClick={() => setDealDiscount(pct)}
-                        >
-                          {pct}% Off
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="wm-deal-price-preview">
-                    <div>
-                      <span>Original Price / Unit</span>
-                      <strong>LKR {actionModalOrigPrice.toLocaleString()}</strong>
-                    </div>
-                    <div>
-                      <span>Quick Deal Price ({dealDiscount}% Off)</span>
-                      <strong className="wm-text-primary">
-                        {dealDiscount === 100 ? 'LKR 0 (100% Off)' : `LKR ${actionModalDealPrice.toLocaleString()} / unit`}
-                      </strong>
-                    </div>
-                    <div>
-                      <span>Total Deal Value ({Number(dealQty) || 0} units)</span>
-                      <strong>LKR {(actionModalDealPrice * Math.max(0, Number(dealQty) || 0)).toLocaleString()}</strong>
-                    </div>
-                  </div>
-
-                  <div className="wm-form-grid-2">
-                    <div className="wm-field">
-                      <label>TARGET BRANCH *</label>
-                      <select
-                        className="wm-select"
-                        value={dealBranch}
-                        onChange={(e) => setDealBranch(e.target.value)}
-                      >
-                        {BRANCH_OPTIONS.map((b) => (
-                          <option key={b} value={b}>{b}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="wm-field">
-                      <label>QUANTITY TO SEND *</label>
-                      <input
-                        type="number"
-                        min={1}
-                        className="wm-input"
-                        value={dealQty}
-                        onChange={(e) => setDealQty(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="wm-field">
-                    <label>QUICK DEAL REASON *</label>
-                    <select
-                      className="wm-select"
-                      value={dealReason}
-                      onChange={(e) => setDealReason(e.target.value)}
-                    >
-                      {QUICK_DEAL_REASONS.map((r) => (
-                        <option key={r} value={r}>{r}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {dealReason === 'Other' && (
-                    <div className="wm-field">
-                      <label>TYPE CUSTOM REASON *</label>
-                      <input
-                        className="wm-input"
-                        value={dealCustomReason}
-                        onChange={(e) => setDealCustomReason(e.target.value)}
-                        placeholder="Enter reason for this quick deal..."
-                        required
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-
-              {dispositionMode === 'return' && (
-                <>
-                  <div className="wm-deal-price-preview">
-                    <div>
-                      <span>Destination</span>
-                      <strong>Purchasing Manager (Sakith Wijesinghe)</strong>
-                    </div>
-                    <div>
-                      <span>Product / Expiry</span>
-                      <strong>{actionModalExc.sku} · {getRowExpiryInfo(actionModalExc).expiryDate}</strong>
-                    </div>
-                  </div>
-
-                  <div className="wm-form-grid-2">
-                    <div className="wm-field">
-                      <label>RETURN QUANTITY *</label>
-                      <input
-                        type="number"
-                        min={1}
-                        className="wm-input"
-                        value={returnQty}
-                        onChange={(e) => setReturnQty(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="wm-field">
-                      <label>RETURN REASON *</label>
-                      <select
-                        className="wm-select"
-                        value={returnReason}
-                        onChange={(e) => setReturnReason(e.target.value)}
-                      >
-                        {RETURN_REASONS.map((r) => (
-                          <option key={r} value={r}>{r}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {returnReason === 'Other' && (
-                    <div className="wm-field">
-                      <label>TYPE CUSTOM RETURN REASON *</label>
-                      <input
-                        className="wm-input"
-                        value={returnCustomReason}
-                        onChange={(e) => setReturnCustomReason(e.target.value)}
-                        placeholder="Enter return reason..."
-                        required
-                      />
-                    </div>
-                  )}
-
-                  <div className="wm-field">
-                    <label>NOTES FOR PURCHASING MANAGER</label>
-                    <textarea
-                      rows={3}
-                      className="wm-textarea"
-                      value={returnNotes}
-                      onChange={(e) => setReturnNotes(e.target.value)}
-                      placeholder="Optional credit note or pickup details..."
-                    />
-                  </div>
-                </>
-              )}
-
-              {dispositionMode === 'charity' && (
-                <>
-                  <div className="wm-form-grid-2">
-                    <div className="wm-field">
-                      <label>CHARITY ORGANIZATION *</label>
-                      <select
-                        className="wm-select"
-                        value={charityOrg}
-                        onChange={(e) => setCharityOrg(e.target.value)}
-                      >
-                        {CHARITY_ORGANIZATIONS.map((org) => (
-                          <option key={org} value={org}>{org}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="wm-field">
-                      <label>QUANTITY TO DONATE *</label>
-                      <input
-                        type="number"
-                        min={1}
-                        className="wm-input"
-                        value={charityQty}
-                        onChange={(e) => setCharityQty(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {charityOrg === 'Other' && (
-                    <div className="wm-field">
-                      <label>TYPE ORGANIZATION NAME *</label>
-                      <input
-                        className="wm-input"
-                        value={charityCustomOrg}
-                        onChange={(e) => setCharityCustomOrg(e.target.value)}
-                        placeholder="Enter charity organization name..."
-                        required
-                      />
-                    </div>
-                  )}
-
-                  <div className="wm-field">
-                    <label>HANDLING &amp; VERIFICATION NOTES</label>
-                    <textarea
-                      rows={3}
-                      className="wm-textarea"
-                      value={charityNotes}
-                      onChange={(e) => setCharityNotes(e.target.value)}
-                      placeholder="Record quality screening / dispatch details..."
-                    />
-                  </div>
-                </>
-              )}
-
-              {actionModalError && (
-                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
-                  {actionModalError}
-                </p>
-              )}
-
-              <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setActionModalExc(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingDisposition}>
-                  {savingDisposition
-                    ? 'Saving…'
-                    : dispositionMode === 'quick_deal'
-                    ? `Send ${dealDiscount}% Quick Deal to Branches`
-                    : dispositionMode === 'return'
-                    ? 'Send Return to Purchasing Manager'
-                    : 'Confirm Charity Allocation'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Action Alert Modal: Quick Deal / Disposal / Return / Charity */}
+      {actionModalExc && (() => {
+        const alreadyExpired = isRowAlreadyExpired(actionModalExc)
+        const expiryInfo = getRowExpiryInfo(actionModalExc)
+        return (
+          <ExceptionDispositionModal
+            key={actionModalExc.id}
+            target={{
+              exceptionId: actionModalExc.id,
+              sku: actionModalExc.sku,
+              productName: actionModalExc.product,
+              qty: Math.max(1, actionModalExc.qty),
+              issueLabel: actionModalExc.type,
+              dueOrDetailText: expiryInfo.dueText,
+              expiryDate: expiryInfo.expiryDate,
+              allowedModes: alreadyExpired ? ['disposal', 'return', 'charity'] : ['quick_deal', 'return', 'charity'],
+              defaultMode: alreadyExpired ? 'disposal' : 'quick_deal',
+              deductWarehouseStock: true,
+            }}
+            onClose={() => setActionModalExc(null)}
+            onCompleted={(msg, demoNextStore) => {
+              if (demoNextStore) {
+                setLocalDispositions(demoNextStore)
+              }
+              setActionModalExc(null)
+              setNotice(msg)
+            }}
+          />
+        )
+      })()}
 
       {instructionOpen && (
         <div

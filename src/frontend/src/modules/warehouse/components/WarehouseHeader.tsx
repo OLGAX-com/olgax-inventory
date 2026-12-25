@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { SharedNotifications } from '../../shared/navigation/SharedNotifications'
+import { parsePageAndSectionTarget, scrollToTargetSection } from '../../shared/navigation/sectionFocus'
 import { warehouseNavigation } from './warehouseNav'
 import { useWarehouse, type WarehousePage } from '../data/warehouseStore'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
+
+const ALL_WAREHOUSE_PAGES: readonly WarehousePage[] = [
+  'home', 'inventory', 'requests', 'adjustments', 'locations', 'exceptions',
+  'sop', 'kpi', 'staff', 'history', 'reports', 'profile', 'settings', 'chat',
+]
 
 export function WarehouseHeader({
   username, theme, onThemeChange, onLogout, onNavigate, onMenuClick, mobileOpen,
@@ -41,7 +47,15 @@ export function WarehouseHeader({
       subtitle={isRealMode ? 'Location movement & alerts' : 'Demo · Location movement & alerts'}
       items={notifications.map(n => ({ id: n.id, title: n.title, detail: n.detail, time: n.time, read: n.read,
         icon: n.tone === 'red' || n.tone === 'amber' ? 'exceptions' : 'inventory',
-        onOpen: n.page ? () => navigate(n.page!) : undefined, onDismiss: () => { void updateNotifications(() => dismissNotification(n.id)) } }))}
+        onOpen: () => {
+          void updateNotifications(() => dismissNotification(n.id))
+          if (n.page) {
+            const { page, section } = parsePageAndSectionTarget(n.page, ALL_WAREHOUSE_PAGES, 'home')
+            navigate(page)
+            scrollToTargetSection('wm-section-', section)
+          }
+        },
+        onDismiss: () => { void updateNotifications(() => dismissNotification(n.id)) } }))}
       notice={notificationError || (syncError ? 'Warehouse updates could not be refreshed.' : isRealMode && !notificationsEnabled ? 'Warehouse notifications are turned off in Settings.' : undefined)}
       busy={notificationBusy} onMarkAllRead={() => { void updateNotifications(markAllNotificationsRead) }} onOpen={closeAccount} onChat={() => navigate('chat')} />}
     themeLabel={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}

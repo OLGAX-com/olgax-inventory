@@ -1,10 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { SharedNotifications } from '../../shared/navigation/SharedNotifications'
+import { parsePageAndSectionTarget, scrollToTargetSection } from '../../shared/navigation/sectionFocus'
 import { SharedSidebar, type PortalNavigationItem } from '../../shared/navigation/SharedSidebar'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
 import { WarehouseIcon } from './WarehouseStaffIcons'
 import { useWarehouseStaff, type WarehouseStaffPage } from '../data/warehouseStaffStore'
 import { ZoneFilterModal } from './WarehouseStaffPopups'
+
+const STAFF_PAGES: readonly WarehouseStaffPage[] = [
+  'home', 'scan', 'requests', 'sop', 'kpi', 'locations', 'exceptions', 'profile', 'settings', 'chat',
+]
 
 const navigationMenu: readonly PortalNavigationItem<WarehouseStaffPage>[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -73,6 +78,39 @@ export function WarehouseStaffHeader({
     onNavigate(page)
   }
 
+  const resolveStaffNotificationTarget = (
+    rawPage?: string,
+    title?: string
+  ): { page: WarehouseStaffPage; section?: string } => {
+    if (rawPage && rawPage.includes(':')) {
+      const parsed = parsePageAndSectionTarget(rawPage, STAFF_PAGES, 'home')
+      if (STAFF_PAGES.includes(parsed.page)) {
+        return parsed
+      }
+    }
+    const key = (rawPage || '').split(':')[0].trim().toLowerCase()
+    const titleLower = (title || '').toLowerCase()
+    if (key === 'exceptions' || titleLower.includes('exception')) {
+      return {
+        page: 'exceptions',
+        section: titleLower.includes('instruction') ? 'exceptions-instructions' : 'exceptions-reports',
+      }
+    }
+    if (key === 'requests' || titleLower.includes('request') || titleLower.includes('picking') || titleLower.includes('dispatch')) {
+      return { page: 'requests' }
+    }
+    if (key === 'sop' || titleLower.includes('sop')) return { page: 'sop', section: 'sop-findings' }
+    if (key === 'locations' || key === 'inventory' || titleLower.includes('relocat') || titleLower.includes('location')) {
+      return { page: 'locations', section: 'locations-relocations' }
+    }
+    if (key === 'adjustments' || key === 'scan' || titleLower.includes('correction') || titleLower.includes('adjustment')) {
+      return { page: 'scan', section: 'scan-rejected' }
+    }
+    if (key === 'kpi' || titleLower.includes('kpi')) return { page: 'kpi' }
+    if (key === 'chat' || titleLower.includes('chat')) return { page: 'chat' }
+    return { page: 'home', section: 'home-tasks' }
+  }
+
   return <SharedTopbar
     title={isRealMode ? profile.facility || 'Central Warehouse' : 'Central Warehouse'}
     subtitle="Multi-branch inventory management"
@@ -97,7 +135,14 @@ export function WarehouseStaffHeader({
       subtitle={isRealMode ? 'Warehouse updates and alerts' : 'Demo · Warehouse updates and alerts'}
       items={notifications.map(item => ({
         id: item.id, title: item.title, detail: item.detail, time: item.time, read: item.read,
-        icon: 'bell', onDismiss: () => { void updateNotifications(() => dismissNotification(item.id)) },
+        icon: 'bell',
+        onOpen: () => {
+          void updateNotifications(() => dismissNotification(item.id))
+          const { page, section } = resolveStaffNotificationTarget(item.page, item.title)
+          navigate(page)
+          scrollToTargetSection('ws-section-', section)
+        },
+        onDismiss: () => { void updateNotifications(() => dismissNotification(item.id)) },
       }))}
       notice={notificationError || (syncError ? 'Warehouse updates could not be refreshed.'
         : !notificationsEnabled ? 'Warehouse notifications are turned off in Settings.' : undefined)}
@@ -189,18 +234,20 @@ export function WarehouseStaffMetrics({
 }
 
 export function WarehouseStaffPanel({
+  id,
   title,
   description,
   children,
   extra,
 }: {
+  id?: string
   title: string
   description?: string
   children: ReactNode
   extra?: ReactNode
 }) {
   return (
-    <section className="ws-panel">
+    <section id={id} className="ws-panel" style={id ? { scrollMarginTop: '16px' } : undefined}>
       <div className="ws-panel-header">
         <div>
           <h2>{title}</h2>

@@ -176,6 +176,7 @@ public sealed class WarehouseWorkflowService(
                 s.Status, s.Phone, s.Email, s.CompletedTasks))
             .ToListAsync(ct);
 
+        var excByCode = exceptionsRaw.ToDictionary(e => e.ExceptionCode, StringComparer.OrdinalIgnoreCase);
         var notifications = (await db.WarehouseNotifications
             .AsNoTracking()
             .Where(n => n.WarehouseCode == DefaultWarehouseCode && !n.IsDismissed &&
@@ -183,7 +184,8 @@ public sealed class WarehouseWorkflowService(
             .ToListAsync(ct))
             .OrderByDescending(n => n.CreatedAtUtc)
             .Select(n => new NotificationDto(
-                n.Id.ToString(), n.Title, n.Detail, n.CreatedAtUtc.ToUniversalTime().ToString("dd MMM yyyy HH:mm 'UTC'"), n.Tone, n.Symbol, n.CategoryAccent, n.IsRead, n.TargetPage))
+                n.Id.ToString(), n.Title, n.Detail, n.CreatedAtUtc.ToUniversalTime().ToString("dd MMM yyyy HH:mm 'UTC'"),
+                n.Tone, n.Symbol, n.CategoryAccent, n.IsRead, ResolveNotificationTargetPage(n, manager, excByCode)))
             .ToList();
 
         var convosRaw = (await db.WarehouseChatConversations
@@ -337,12 +339,18 @@ public sealed class WarehouseWorkflowService(
                 .Select(r => new ProductExpiryRuleDto(r.Sku, r.ThresholdDays, r.UpdatedBy, r.UpdatedAtUtc))
                 .ToList();
 
-            exceptionDispositions = (await db.WarehouseExceptionDispositions
+            var baseDispositions = await db.WarehouseExceptionDispositions
                 .AsNoTracking()
                 .Where(d => d.WarehouseCode == DefaultWarehouseCode)
-                .ToListAsync(ct))
-                .OrderByDescending(d => d.CreatedAtUtc)
+                .ToListAsync(ct);
+            var disposalRecords = await db.WarehouseExceptionDisposals
+                .AsNoTracking()
+                .Where(d => d.WarehouseCode == DefaultWarehouseCode)
+                .ToListAsync(ct);
+            exceptionDispositions = baseDispositions
                 .Select(ToDispositionDto)
+                .Concat(disposalRecords.Select(ToDisposalDto))
+                .OrderByDescending(d => d.CreatedAtUtc ?? DateTimeOffset.MinValue)
                 .ToList();
         }
 
@@ -446,13 +454,63 @@ public sealed class WarehouseWorkflowService(
             })
             .ToList();
 
+        var exceptionDecisionCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await EnsureExceptionDecisionHistorySchemaAsync(ct);
+        var rawExcHistory = (await db.WarehouseExceptionDecisionHistories
+            .AsNoTracking()
+            .Where(h => h.WarehouseCode == DefaultWarehouseCode && (manager || h.ReportedBy == currentUsername))
+            .ToListAsync(ct))
+            .OrderByDescending(h => h.RecordedAtUtc)
+            .ToList();
+        foreach (var item in rawExcHistory)
+            exceptionDecisionCodes.Add(item.ExceptionCode);
+
+        var backfilledExcHistory = exceptionsRaw
+            .Where(e => e.ManagerStatus is "Approved" or "Resolved" or "Rejected" && !exceptionDecisionCodes.Contains(e.ExceptionCode))
+            .Select(e => BuildDecisionHistoryRecord(
+                e,
+                e.ManagerStatus == "Rejected" ? "Rejected" : "Approved",
+                actor: currentUsername,
+                decisionNote: e.ActionRequired,
+                nowUtc: e.CreatedAtUtc))
+            .ToList();
+        var combinedExcHistory = rawExcHistory.Concat(backfilledExcHistory)
+            .OrderByDescending(h => h.RecordedAtUtc)
+            .ToList();
+        var excHistoryNames = await ResolveDisplayNamesAsync(
+            combinedExcHistory.Select(h => h.ReportedBy).Concat(combinedExcHistory.Select(h => h.DecidedBy)),
+            ct);
+        var exceptionDecisionHistory = combinedExcHistory
+            .Select(h => new ExceptionDecisionHistoryDto(
+                h.Id,
+                h.ExceptionCode,
+                h.IssueCategory,
+                h.CategoryLabel,
+                h.Sku,
+                h.ProductName,
+                h.AffectedQty,
+                h.Unit,
+                h.Supplier,
+                h.Location,
+                h.Reason,
+                h.ExpiryDate,
+                h.ReportedBy,
+                excHistoryNames.GetValueOrDefault(h.ReportedBy, h.ReportedBy),
+                h.DecidedBy,
+                excHistoryNames.GetValueOrDefault(h.DecidedBy, h.DecidedBy),
+                h.DecisionStatus,
+                h.Notes,
+                h.DateLabel,
+                h.RecordedAtUtc))
+            .ToList();
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
             supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions,
-            adjustmentHistory, scanIntakeHistory);
+            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory);
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct, string? assignedStaff = null)
@@ -509,7 +567,7 @@ public sealed class WarehouseWorkflowService(
 
         await SyncLinkedBranchEntriesAsync(req, "Approved", creditBranchStock: false, ct);
         AddAudit("Dispatch", requestCode, $"Approved dispatch of {req.TotalUnits} units to {req.BranchName}.", actor, req.DestinationBay);
-        AddNotification("All", $"Branch Request {requestCode} Approved", $"{req.TotalUnits} units queued for picking to {req.BranchName}.", "blue", "◈", "#2563eb", "requests");
+        AddNotification("All", $"Branch Request {requestCode} Approved", $"{req.TotalUnits} units queued for picking to {req.BranchName}.", "blue", "◈", "#2563eb", "requests:dispatch");
         await db.SaveChangesAsync(ct);
     }
 
@@ -647,7 +705,7 @@ public sealed class WarehouseWorkflowService(
         }
 
         AddAudit("Request", requestCode, $"Adjusted supply quantity for {requestCode} to {req.TotalUnits} units. Reason: {reasonText}", actor, req.DestinationBay);
-        AddNotification("All", $"Branch Request {requestCode} Quantity Updated", $"Adjusted {req.BranchName} supply to {req.TotalUnits} units ({reasonText}).", "amber", "◈", "#d97706", "requests");
+        AddNotification("All", $"Branch Request {requestCode} Quantity Updated", $"Adjusted {req.BranchName} supply to {req.TotalUnits} units ({reasonText}).", "amber", "◈", "#d97706", "requests:incoming");
         await db.SaveChangesAsync(ct);
     }
 
@@ -841,7 +899,7 @@ public sealed class WarehouseWorkflowService(
                 {
                     AddNotification("All", $"Ready for Dispatch ({task.PackingSlipId ?? taskCode})",
                         $"{actor} completed picking & packing for {task.ProductName} ({task.ApprovedQty} units) to {task.BranchName}.",
-                        "blue", "◈", "#2563eb", "requests");
+                        "blue", "◈", "#2563eb", "requests:dispatch");
                 }
                 break;
             case "hold_dispatch":
@@ -900,7 +958,7 @@ public sealed class WarehouseWorkflowService(
                 }
                 AddNotification("All", $"Dispatch Rejected ({taskCode})",
                     $"{actor} rejected dispatch {taskCode} for {task.BranchName}: {rejectReason}",
-                    "amber", "⚠", "#dc2626", "requests");
+                    "amber", "⚠", "#dc2626", "requests:dispatch");
                 break;
             case "complete":
                 task.Status = "Completed";
@@ -978,7 +1036,7 @@ public sealed class WarehouseWorkflowService(
         };
         db.WarehouseStaffTasks.Add(entity);
         AddAudit("Task", code, $"Assigned shift task '{entity.Title}'.", actor, "Central Warehouse");
-        AddNotification("WarehouseStaff", $"New Shift Task ({code})", entity.Title, tone, "✓", "#2563eb", "home");
+        AddNotification("WarehouseStaff", $"New Shift Task ({code})", entity.Title, tone, "✓", "#2563eb", "home:tasks");
         await db.SaveChangesAsync(ct);
         return new StaffTaskDto(entity.TaskCode, entity.Title, entity.Detail, entity.Status, entity.Tone, entity.ReferenceCode);
     }
@@ -1031,7 +1089,7 @@ public sealed class WarehouseWorkflowService(
         };
         db.WarehouseRelocationTasks.Add(entity);
         AddAudit("Relocation", code, $"Assigned {assignee} to move {input.Qty}x {stock.Sku} from {source} to {dest}.", actor, dest);
-        AddNotification("WarehouseStaff", $"Relocation Task ({code})", $"{stock.Name} -> {dest}", tone, "⇄", "#2563eb", "locations");
+        AddNotification("WarehouseStaff", $"Relocation Task ({code})", $"{stock.Name} -> {dest}", tone, "⇄", "#2563eb", "locations:relocations");
         await db.SaveChangesAsync(ct);
 
         return new RelocationTaskDto(
@@ -1216,7 +1274,7 @@ public sealed class WarehouseWorkflowService(
         var actorName = names.GetValueOrDefault(actor, actor);
         RecordAdjustmentHistory(adj, "Resubmitted", actor, nowUtc);
         AddAudit("Adjustment", adj.AdjustmentCode, $"Resubmitted rejected adjustment {adj.AdjustmentCode} for {adj.ProductName} ({adj.Variance:+#;-#;0} units).", actorName, adj.Location);
-        AddNotification("All", $"Resubmitted Correction {adj.AdjustmentCode}", $"{actorName} updated and resubmitted {adj.ProductName} ({adj.Variance:+#;-#;0} units) for review.", "blue", "◈", "#2563eb", "adjustments");
+        AddNotification("All", $"Resubmitted Correction {adj.AdjustmentCode}", $"{actorName} updated and resubmitted {adj.ProductName} ({adj.Variance:+#;-#;0} units) for review.", "blue", "◈", "#2563eb", "adjustments:corrections");
         await db.SaveChangesAsync(ct);
 
         return new StockAdjustmentDto(adj.AdjustmentCode, adj.Sku, adj.ProductName, adj.Location, adj.RecordedQty, adj.CountedQty, adj.Variance, adj.Reason, adj.DateLabel, adj.ReportedBy, adj.Status, adj.CreatedAtUtc, reportedName);
@@ -1340,7 +1398,8 @@ public sealed class WarehouseWorkflowService(
         var names = await ResolveDisplayNamesAsync([actor], ct);
         var actorName = names.GetValueOrDefault(actor, actor);
         AddAudit("Exception", code, $"{entity.ExceptionType} reported on {entity.ProductName} ({entity.Quantity} {unitLabel}).", actorName, entity.Zone);
-        AddNotification("All", $"New Exception {code}", $"{actorName} reported {entity.ExceptionType} ({entity.Source}) on {entity.ProductName}.", "amber", "⚠", "#d97706", "adjustments");
+        var isExpiredNew = entity.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+        AddNotification("All", $"New Exception {code}", $"{actorName} reported {entity.ExceptionType} ({entity.Source}) on {entity.ProductName}.", "amber", "⚠", "#d97706", isExpiredNew ? "adjustments:expired" : "adjustments:damaged");
         await db.SaveChangesAsync(ct);
 
         return ToExceptionDto(entity, names);
@@ -1358,18 +1417,29 @@ public sealed class WarehouseWorkflowService(
         var managerName = names.GetValueOrDefault(actor, actor);
         var nowUtc = DateTimeOffset.UtcNow;
 
+        var isExpired = exc.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+
         exc.ManagerStatus = "Approved";
         exc.StaffStatus = "Approved";
-        exc.ActionRequired = string.IsNullOrWhiteSpace(decisionNote)
-            ? Limit($"Approved by {managerName}.", 300)
-            : Limit($"Approved by {managerName}: {decisionNote.Trim()}", 300);
+        if (isExpired)
+        {
+            exc.ActionRequired = string.IsNullOrWhiteSpace(decisionNote)
+                ? Limit($"Approved by {managerName} — moved to Exception Register for Disposal / Return / Charity.", 300)
+                : Limit($"Approved by {managerName}: {decisionNote.Trim()}", 300);
+        }
+        else
+        {
+            exc.ActionRequired = string.IsNullOrWhiteSpace(decisionNote)
+                ? Limit($"Approved by {managerName}.", 300)
+                : Limit($"Approved by {managerName}: {decisionNote.Trim()}", 300);
+        }
         exc.Version++;
 
         var isStored =
             string.Equals(exc.Source, "Within the Warehouse", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(exc.Source, "Stored stock", StringComparison.OrdinalIgnoreCase);
 
-        if (isStored)
+        if (isStored && !isExpired)
         {
             var normalizedSku = exc.Sku.Trim().ToUpperInvariant();
             var stock = await db.WarehouseStockItems
@@ -1392,13 +1462,10 @@ public sealed class WarehouseWorkflowService(
                     stock.ShelfLocation.Version++;
                 }
 
-                var isExpired = exc.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase);
                 var excMeta = ToExceptionDto(exc, names);
                 var unitLabel = string.IsNullOrWhiteSpace(excMeta.Unit) ? "units" : excMeta.Unit!;
                 var slTime = FormatSriLankaDateTime(nowUtc);
-                var historyNote = isExpired
-                    ? $"{code}: Removed {deducted} {unitLabel} due to Expired Stock{(!string.IsNullOrWhiteSpace(exc.ExpiryDate) ? $" (Exp: {exc.ExpiryDate})" : "")} — Approved by {managerName} on {slTime}."
-                    : $"{code}: Removed {deducted} {unitLabel} due to Damaged ({excMeta.Reason ?? exc.ExceptionType}) — Approved by {managerName} on {slTime}.";
+                var historyNote = $"{code}: Removed {deducted} {unitLabel} due to Damaged ({excMeta.Reason ?? exc.ExceptionType}) — Approved by {managerName} on {slTime}.";
 
                 db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
                 {
@@ -1407,7 +1474,7 @@ public sealed class WarehouseWorkflowService(
                     Sku = stock.Sku,
                     Barcode = stock.Barcode,
                     ProductName = stock.Name,
-                    EntryType = isExpired ? "Expired Write-off (-)" : "Damaged Write-off (-)",
+                    EntryType = "Damaged Write-off (-)",
                     AddedQty = -deducted,
                     StockBefore = prevQty,
                     StockAfter = stock.StockQty,
@@ -1423,8 +1490,10 @@ public sealed class WarehouseWorkflowService(
             }
         }
 
+        await EnsureExceptionDecisionHistorySchemaAsync(ct);
+        RecordExceptionDecisionHistory(exc, "Approved", actor, decisionNote, nowUtc);
         AddAudit("Exception", code, $"Approved {exc.ExceptionType} report {code} ({exc.Quantity} units, {exc.Source}).", managerName, exc.Zone);
-        AddNotification("All", $"Exception {code} Approved", $"{managerName} approved {exc.ExceptionType} report on {exc.ProductName}.", "green", "✓", "#16a34a", "exceptions");
+        AddNotification("All", $"Exception {code} Approved", $"{managerName} approved {exc.ExceptionType} report on {exc.ProductName}.", "green", "✓", "#16a34a", isExpired ? "exceptions:register" : "adjustments:damaged");
         await db.SaveChangesAsync(ct);
     }
 
@@ -1445,8 +1514,11 @@ public sealed class WarehouseWorkflowService(
             : Limit($"Rejected by {managerName}: {decisionNote.Trim()}", 300);
         exc.Version++;
 
+        await EnsureExceptionDecisionHistorySchemaAsync(ct);
+        RecordExceptionDecisionHistory(exc, "Rejected", actor, decisionNote, DateTimeOffset.UtcNow);
         AddAudit("Exception", code, $"Rejected {exc.ExceptionType} report {code}.", managerName, exc.Zone);
-        AddNotification("All", $"Exception {code} Rejected", $"{managerName} rejected {exc.ExceptionType} report on {exc.ProductName}.", "red", "✕", "#dc2626", "exceptions");
+        var isExpiredRej = exc.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+        AddNotification("All", $"Exception {code} Rejected", $"{managerName} rejected {exc.ExceptionType} report on {exc.ProductName}.", "red", "✕", "#dc2626", isExpiredRej ? "history:expired" : "history:damaged");
         await db.SaveChangesAsync(ct);
     }
 
@@ -1475,9 +1547,9 @@ public sealed class WarehouseWorkflowService(
         var sourceLabel = string.IsNullOrWhiteSpace(input.Source) ? "Within the Warehouse" : input.Source.Trim();
 
         var prevQty = stock.StockQty;
-        var deducted = input.Reject ? 0 : Math.Min(prevQty, Math.Max(0, input.Qty));
+        var deducted = (input.Reject || input.DeferRemovalToExceptionsRegister) ? 0 : Math.Min(prevQty, Math.Max(0, input.Qty));
 
-        if (!input.Reject && deducted > 0)
+        if (!input.Reject && !input.DeferRemovalToExceptionsRegister && deducted > 0)
         {
             if (db.Database.IsNpgsql())
                 await WarehouseStockEntrySchema.EnsureTableAsync(db, ct);
@@ -1517,7 +1589,9 @@ public sealed class WarehouseWorkflowService(
             ? input.Note.Trim()
             : input.Reject
                 ? $"[Reason: Expired Stock | Scale: units] Auto-flagged expired stock rejected by {managerName} on {slTime}."
-                : $"[Reason: Expired Stock | Scale: units] Removed {deducted} expired units (Exp: {expiryStr}) — Approved by {managerName} on {slTime}.";
+                : input.DeferRemovalToExceptionsRegister
+                    ? $"[Reason: Expired Stock | Scale: units] Approved in Stock Adjustments & kept in Exception Register by {managerName} on {slTime}."
+                    : $"[Reason: Expired Stock | Scale: units] Removed {deducted} expired units (Exp: {expiryStr}) — Approved by {managerName} on {slTime}.";
 
         var entity = new WarehouseExceptionRecord
         {
@@ -1533,7 +1607,7 @@ public sealed class WarehouseWorkflowService(
             BatchNumber = stock.BatchNumber,
             Supplier = stock.Supplier,
             ExpiryDate = expiryStr,
-            Quantity = input.Reject ? input.Qty : (deducted > 0 ? deducted : input.Qty),
+            Quantity = (input.Reject || input.DeferRemovalToExceptionsRegister) ? input.Qty : (deducted > 0 ? deducted : input.Qty),
             ReportedDateLabel = slTime,
             ReportedBy = actor,
             ManagerStatus = input.Reject ? "Rejected" : "Approved",
@@ -1541,10 +1615,14 @@ public sealed class WarehouseWorkflowService(
             Notes = Limit(noteText, 1000),
             ActionRequired = input.Reject
                 ? Limit($"Rejected expired write-off by {managerName}.", 300)
-                : Limit($"Approved expired write-off ({deducted} units removed) by {managerName}.", 300),
+                : input.DeferRemovalToExceptionsRegister
+                    ? Limit($"Approved for Exception Register handling by {managerName}.", 300)
+                    : Limit($"Approved expired write-off ({deducted} units removed) — Direct write-off completed by {managerName}.", 300),
             CreatedAtUtc = nowUtc,
         };
+        await EnsureExceptionDecisionHistorySchemaAsync(ct);
         db.WarehouseExceptionRecords.Add(entity);
+        RecordExceptionDecisionHistory(entity, input.Reject ? "Rejected" : "Approved", actor, input.Note, nowUtc);
         AddAudit(
             "Exception",
             code,
@@ -1603,7 +1681,7 @@ public sealed class WarehouseWorkflowService(
         exc.Notes = $"{exc.Notes} · Resolved: {resolutionNotes.Trim()}";
         exc.Version++;
         AddAudit("Exception", code, $"Resolved exception {code}: {resolutionNotes.Trim()}", actor, exc.Zone);
-        AddNotification("All", $"Exception {code} Resolved", $"{actor} resolved {exc.Sku} exception.", "green", "✓", "#16a34a", "exceptions");
+        AddNotification("All", $"Exception {code} Resolved", $"{actor} resolved {exc.Sku} exception.", "green", "✓", "#16a34a", "exceptions:register");
         await db.SaveChangesAsync(ct);
     }
 
@@ -1634,7 +1712,7 @@ public sealed class WarehouseWorkflowService(
         };
         db.WarehouseManagerInstructions.Add(entity);
         AddAudit("Exception", code, $"Issued manager instruction '{entity.Title}' for {entity.ProductName}.", actor, "Central Warehouse");
-        AddNotification("WarehouseStaff", $"New Manager Instruction ({code})", entity.Title, tone, "!", "#d97706", "exceptions");
+        AddNotification("WarehouseStaff", $"New Manager Instruction ({code})", entity.Title, tone, "!", "#d97706", "exceptions:instructions");
         await db.SaveChangesAsync(ct);
 
         return new ManagerInstructionDto(
@@ -1670,7 +1748,7 @@ public sealed class WarehouseWorkflowService(
         finding.Version++;
 
         AddAudit("SOP", findingCode, $"Submitted SOP corrective evidence for {finding.Criterion}.", actor, finding.Zone);
-        AddNotification("All", $"SOP Evidence Submitted ({findingCode})", $"{actor} submitted corrective action for Manager sign-off.", "blue", "◈", "#2563eb", "sop");
+        AddNotification("All", $"SOP Evidence Submitted ({findingCode})", $"{actor} submitted corrective action for Manager sign-off.", "blue", "◈", "#2563eb", "sop:findings");
         await db.SaveChangesAsync(ct);
     }
 
@@ -1704,7 +1782,7 @@ public sealed class WarehouseWorkflowService(
         }
 
         AddAudit("SOP", findingCode, $"Manager signed off SOP restoration for {finding.Criterion}.", actor, finding.Zone);
-        AddNotification("All", $"SOP Verified ({findingCode})", $"{actor} verified SOP compliance restoration.", "green", "✓", "#16a34a", "sop");
+        AddNotification("All", $"SOP Verified ({findingCode})", $"{actor} verified SOP compliance restoration.", "green", "✓", "#16a34a", "sop:findings");
         await db.SaveChangesAsync(ct);
     }
 
@@ -1739,7 +1817,7 @@ public sealed class WarehouseWorkflowService(
     public async Task RequestSopFollowUpAsync(string actor, CancellationToken ct)
     {
         AddAudit("SOP", "SOP", "Warehouse Manager requested Central Operations Admin SOP restoration follow-up review.", actor, "Central Warehouse");
-        AddNotification("All", "SOP Restoration Follow-Up Requested", $"{actor} submitted an SOP follow-up review request to Operations Admin.", "blue", "◈", "#2563eb", "sop");
+        AddNotification("All", "SOP Restoration Follow-Up Requested", $"{actor} submitted an SOP follow-up review request to Operations Admin.", "blue", "◈", "#2563eb", "sop:findings");
         await db.SaveChangesAsync(ct);
     }
 
@@ -1788,7 +1866,7 @@ public sealed class WarehouseWorkflowService(
         };
         db.WarehouseSupplyAdjustmentRequests.Add(entity);
         AddAudit("Adjustment", code, $"Submitted recurring supply adjustment {code} for {entity.ProductSummary} ({entity.RequestedQtyLabel}).", actor, "Central Warehouse");
-        AddNotification("All", $"Supply Adjustment {code}", $"Requested {entity.RequestedQtyLabel} ({entity.DeliveryFrequency}) for {entity.ProductSummary}.", "blue", "◈", "#2563eb", "adjustments");
+        AddNotification("All", $"Supply Adjustment {code}", $"Requested {entity.RequestedQtyLabel} ({entity.DeliveryFrequency}) for {entity.ProductSummary}.", "blue", "◈", "#2563eb", "requests:regular");
         await db.SaveChangesAsync(ct);
 
         return new SupplyAdjustmentRequestDto(
@@ -1821,7 +1899,7 @@ public sealed class WarehouseWorkflowService(
         };
         db.WarehouseReplenishmentRequests.Add(entity);
         AddAudit("Request", code, $"Recorded replenishment request {code} for {entity.ItemsSummary}.", actor, "Central Warehouse");
-        AddNotification("All", $"Replenishment Requested ({code})", $"Requested {entity.ItemsSummary} from Purchasing.", "blue", "◈", "#2563eb", "requests");
+        AddNotification("All", $"Replenishment Requested ({code})", $"Requested {entity.ItemsSummary} from Purchasing.", "blue", "◈", "#2563eb", "requests:replenishment");
         await db.SaveChangesAsync(ct);
 
         return new ReplenishmentRequestDto(
@@ -2081,7 +2159,7 @@ public sealed class WarehouseWorkflowService(
 
         db.WarehouseRegularPurchaseSchedules.Add(entity);
         AddAudit("Request", code, $"Added regular purchase schedule {code} for {entity.ItemSku} / {entity.ItemName} ({entity.Quantity} {entity.Unit} every {entity.FrequencyDays} days).", actor, "Central Warehouse");
-        AddNotification("All", $"Regular Purchase Added ({code})", $"Scheduled {entity.Quantity} {entity.Unit} of {entity.ItemName} every {entity.FrequencyDays} days for Purchasing.", "blue", "◈", "#2563eb", "requests");
+        AddNotification("All", $"Regular Purchase Added ({code})", $"Scheduled {entity.Quantity} {entity.Unit} of {entity.ItemName} every {entity.FrequencyDays} days for Purchasing.", "blue", "◈", "#2563eb", "requests:regular");
         await db.SaveChangesAsync(ct);
 
         return ToRegularPurchaseDto(entity);
@@ -2185,26 +2263,75 @@ public sealed class WarehouseWorkflowService(
         var canonicalType = rawType.ToLowerInvariant() switch
         {
             "quickdeal" or "quick_deal" => "QuickDeal",
+            "disposal" or "dispose" => "Disposal",
             "return" => "Return",
             "charity" => "Charity",
-            _ => throw new WarehouseValidationException(nameof(input.DispositionType), "Choose QuickDeal, Return, or Charity."),
+            _ => throw new WarehouseValidationException(nameof(input.DispositionType), "Choose QuickDeal, Disposal, Return, or Charity."),
         };
         if (input.Qty < 1)
             throw new WarehouseValidationException(nameof(input.Qty), "Quantity must be at least 1.");
 
         await WarehouseExpiryMonitoringSchema.EnsureTablesAsync(db, ct);
+        await workspaceService.EnsureStockEntrySchemaAsync(ct);
+
+        var normalizedSku = input.Sku.Trim().ToUpperInvariant();
+        var trimmedRefId = input.ExceptionId.Trim();
+        WarehouseExceptionRecord? excRecord = null;
+        WarehouseStockAdjustment? adjRecord = null;
+        if (!string.IsNullOrWhiteSpace(trimmedRefId) &&
+            !trimmedRefId.StartsWith("AUTO-EXP-", StringComparison.OrdinalIgnoreCase))
+        {
+            if (trimmedRefId.StartsWith("ADJ-", StringComparison.OrdinalIgnoreCase))
+            {
+                adjRecord = await db.WarehouseStockAdjustments
+                    .SingleOrDefaultAsync(a => a.WarehouseCode == DefaultWarehouseCode && a.AdjustmentCode == trimmedRefId, ct);
+            }
+            else
+            {
+                excRecord = await db.WarehouseExceptionRecords
+                    .SingleOrDefaultAsync(e => e.WarehouseCode == DefaultWarehouseCode && e.ExceptionCode == trimmedRefId, ct);
+            }
+        }
+
+        var isSupplierNonExpiry = excRecord is not null
+            && excRecord.Source.Contains("Supplier", StringComparison.OrdinalIgnoreCase)
+            && !excRecord.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+        var alreadyDeductedOnApprove =
+            (excRecord is not null && excRecord.ManagerStatus == "Approved" && !excRecord.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase)) ||
+            (adjRecord is not null && adjRecord.Status == "Approved");
+        var shouldDeductStock = !alreadyDeductedOnApprove && (input.DeductWarehouseStock ?? !isSupplierNonExpiry);
+
+        var stock = await db.WarehouseStockItems
+            .Include(s => s.Zone)
+            .Include(s => s.ShelfLocation)
+            .SingleOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.NormalizedSku == normalizedSku, ct);
+        if (shouldDeductStock && stock is not null && stock.StockQty > 0 && input.Qty > stock.StockQty)
+        {
+            throw new WarehouseValidationException(
+                nameof(input.Qty),
+                $"Quantity exceeds available stock ({stock.StockQty} units).");
+        }
+
         var prefix = canonicalType switch
         {
             "QuickDeal" => "QD-",
+            "Disposal" => "DSP-",
             "Return" => "RET-",
             _ => "CHR-",
         };
-        var code = await NextCodeAsync(
-            prefix,
-            db.WarehouseExceptionDispositions
-                .Where(d => d.WarehouseCode == DefaultWarehouseCode && d.DispositionType == canonicalType)
-                .Select(d => d.DispositionCode),
-            101, 3, ct);
+        var code = canonicalType == "Disposal"
+            ? await NextCodeAsync(
+                prefix,
+                db.WarehouseExceptionDisposals
+                    .Where(d => d.WarehouseCode == DefaultWarehouseCode)
+                    .Select(d => d.DisposalCode),
+                101, 3, ct)
+            : await NextCodeAsync(
+                prefix,
+                db.WarehouseExceptionDispositions
+                    .Where(d => d.WarehouseCode == DefaultWarehouseCode && d.DispositionType == canonicalType)
+                    .Select(d => d.DispositionCode),
+                101, 3, ct);
 
         var origPrice = Math.Max(0m, decimal.Round(input.OriginalUnitPriceLkr, 2));
         var discountPct = Math.Clamp(input.DiscountPercent, 0, 100);
@@ -2214,44 +2341,220 @@ public sealed class WarehouseWorkflowService(
         var status = canonicalType switch
         {
             "QuickDeal" => "Sent to Branches",
+            "Disposal" => "Disposed",
             "Return" => "Sent to Purchasing Manager",
             _ => "Allocated to Charity",
         };
         var now = DateTimeOffset.UtcNow;
         var dateLabel = now.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
-        var entity = new WarehouseExceptionDisposition
-        {
-            Id = Guid.NewGuid(),
-            WarehouseCode = DefaultWarehouseCode,
-            DispositionCode = code,
-            DispositionType = canonicalType,
-            ExceptionId = input.ExceptionId.Trim(),
-            Sku = input.Sku.Trim().ToUpperInvariant(),
-            ProductName = input.ProductName.Trim(),
-            Quantity = input.Qty,
-            OriginalUnitPriceLkr = origPrice,
-            DiscountPercent = discountPct,
-            DiscountedUnitPriceLkr = dealPrice,
-            TargetOrOrganization = input.TargetOrOrganization.Trim(),
-            Reason = input.Reason?.Trim() ?? string.Empty,
-            Notes = input.Notes?.Trim() ?? string.Empty,
-            ExpiryDate = input.ExpiryDate?.Trim() ?? "—",
-            DateLabel = dateLabel,
-            Status = status,
-            CreatedBy = actor,
-            CreatedAtUtc = now,
-        };
+        ExceptionDispositionDto resultDto;
+        var target = Limit(input.TargetOrOrganization.Trim(), 160);
+        var reasonText = Limit(input.Reason?.Trim() ?? string.Empty, 240);
+        var notesText = Limit(input.Notes?.Trim() ?? string.Empty, 500);
+        var expiryText = Limit(input.ExpiryDate?.Trim() ?? "—", 32);
+        var measureLabel = Limit(
+            string.IsNullOrWhiteSpace(input.MeasureLabel) ? $"{input.Qty} units" : input.MeasureLabel.Trim(),
+            80);
 
-        db.WarehouseExceptionDispositions.Add(entity);
-        AddAudit("Exception", code, $"{canonicalType} disposition {code} for {entity.ProductName} ({entity.Sku}, {entity.Quantity} units) -> {entity.TargetOrOrganization}.", actor, "Central Warehouse");
+        if (canonicalType == "Disposal")
+        {
+            var disposalEntity = new WarehouseExceptionDisposal
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                DisposalCode = code,
+                ExceptionId = input.ExceptionId.Trim(),
+                Sku = normalizedSku,
+                ProductName = input.ProductName.Trim(),
+                Quantity = input.Qty,
+                DisposalMethod = target,
+                Reason = reasonText,
+                Notes = notesText,
+                ExpiryDate = expiryText,
+                DateLabel = dateLabel,
+                Status = status,
+                MeasureLabel = measureLabel,
+                CreatedBy = actor,
+                CreatedAtUtc = now,
+            };
+            db.WarehouseExceptionDisposals.Add(disposalEntity);
+            resultDto = ToDisposalDto(disposalEntity);
+        }
+        else
+        {
+            var entity = new WarehouseExceptionDisposition
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                DispositionCode = code,
+                DispositionType = canonicalType,
+                ExceptionId = input.ExceptionId.Trim(),
+                Sku = normalizedSku,
+                ProductName = input.ProductName.Trim(),
+                Quantity = input.Qty,
+                OriginalUnitPriceLkr = origPrice,
+                DiscountPercent = discountPct,
+                DiscountedUnitPriceLkr = dealPrice,
+                TargetOrOrganization = target,
+                Reason = reasonText,
+                Notes = notesText,
+                ExpiryDate = expiryText,
+                DateLabel = dateLabel,
+                Status = status,
+                MeasureLabel = measureLabel,
+                CreatedBy = actor,
+                CreatedAtUtc = now,
+            };
+            db.WarehouseExceptionDispositions.Add(entity);
+            resultDto = ToDispositionDto(entity);
+        }
+
+        // Remove the affected quantity from warehouse inventory in the database when the stock is stored inside the warehouse.
+        if (shouldDeductStock && stock is not null && stock.StockQty > 0)
+        {
+            var prevQty = stock.StockQty;
+            var removedQty = Math.Min(prevQty, input.Qty);
+            stock.StockQty = prevQty - removedQty;
+            stock.UpdatedAtUtc = now;
+            stock.Version++;
+
+            if (stock.ShelfLocation is not null && stock.ShelfLocation.Status != "Unavailable / Maintenance")
+            {
+                var shelfStillUsed = stock.StockQty > 0 || await db.WarehouseStockItems.AnyAsync(
+                    s => s.Id != stock.Id && s.ShelfLocationId == stock.ShelfLocationId && s.StockQty > 0, ct);
+                stock.ShelfLocation.Status = shelfStillUsed ? "Occupied" : "Available";
+                stock.ShelfLocation.Version++;
+            }
+
+            var actorNames = await ResolveDisplayNamesAsync([actor], ct);
+            var actorDisplay = actorNames.GetValueOrDefault(actor, actor);
+            var entryType = canonicalType switch
+            {
+                "QuickDeal" => "Exception Quick Deal (-)",
+                "Disposal" => "Exception Disposal (-)",
+                "Return" => "Exception Return (-)",
+                _ => "Exception Charity (-)",
+            };
+            db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                Sku = stock.Sku,
+                Barcode = stock.Barcode,
+                ProductName = stock.Name,
+                EntryType = entryType,
+                AddedQty = -removedQty,
+                StockBefore = prevQty,
+                StockAfter = stock.StockQty,
+                UnitPriceLkr = stock.UnitPriceLkr,
+                TotalPriceLkr = removedQty * stock.UnitPriceLkr,
+                ExpiryDate = stock.ExpiryDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? expiryText,
+                ZoneCode = stock.Zone.Code,
+                LocationSummary = $"{stock.Zone.Code} · {stock.Bin}",
+                Actor = actorDisplay,
+                Notes = Limit($"{code}: {status} ({measureLabel}) -> {target}{(string.IsNullOrWhiteSpace(reasonText) ? "" : $" ({reasonText})")}.", 500),
+                RecordedAtUtc = now,
+            });
+        }
+
+        // Resolve matching stored exception or adjustment record once handled via disposition.
+        if (excRecord is not null && excRecord.ManagerStatus != "Resolved")
+        {
+            if (excRecord.ManagerStatus is "Open" or "Investigating")
+            {
+                await EnsureExceptionDecisionHistorySchemaAsync(ct);
+                RecordExceptionDecisionHistory(excRecord, "Approved", actor, $"{status} ({code})", now);
+            }
+            excRecord.ManagerStatus = "Resolved";
+            excRecord.StaffStatus = "Resolved";
+            excRecord.ActionRequired = Limit($"{status} ({code})", 300);
+            excRecord.Version++;
+        }
+        if (adjRecord is not null && adjRecord.Status != "Approved")
+        {
+            adjRecord.Status = "Approved";
+            adjRecord.Reason = Limit($"{adjRecord.Reason} — {status} ({code})", 300);
+            adjRecord.Version++;
+        }
+
+        AddAudit("Exception", code, $"{canonicalType} disposition {code} for {resultDto.ProductName} ({normalizedSku}, {input.Qty} units) -> {target}.", actor, "Central Warehouse");
         if (canonicalType == "Return")
         {
-            AddNotification("All", $"Exception Return Sent ({code})", $"{entity.ProductName} ({entity.Quantity} units) routed to {entity.TargetOrOrganization}.", "amber", "↩", "#d97706", "exceptions");
+            AddNotification("All", $"Exception Return Sent ({code})", $"{resultDto.ProductName} ({input.Qty} units) routed to {target}.", "amber", "↩", "#d97706", "exceptions:returns");
+        }
+        else if (canonicalType == "Disposal")
+        {
+            AddNotification("All", $"Expired Stock Disposed ({code})", $"{resultDto.ProductName} ({input.Qty} units) disposed via {target}.", "red", "✕", "#dc2626", "exceptions:disposals");
+        }
+        else if (canonicalType == "QuickDeal")
+        {
+            AddNotification("WarehouseManager", $"Quick Deal Sent ({code})", $"{resultDto.ProductName} ({measureLabel}) offered to {target} at {discountPct}% off.", "blue", "◈", "#2563eb", "exceptions:quick-deals");
+        }
+        else if (canonicalType == "Charity")
+        {
+            AddNotification("WarehouseManager", $"Charity Allocation ({code})", $"{resultDto.ProductName} ({measureLabel}) allocated to {target}.", "green", "✓", "#16a34a", "exceptions:charity");
         }
         await db.SaveChangesAsync(ct);
 
-        return ToDispositionDto(entity);
+        return resultDto;
+    }
+
+    private Task EnsureExceptionDecisionHistorySchemaAsync(CancellationToken ct) =>
+        db.Database.IsNpgsql()
+            ? WarehouseExceptionDecisionHistorySchema.EnsureTableAsync(db, ct)
+            : Task.CompletedTask;
+
+    private void RecordExceptionDecisionHistory(
+        WarehouseExceptionRecord exc,
+        string decisionStatus,
+        string decidedBy,
+        string? decisionNote,
+        DateTimeOffset nowUtc) =>
+        db.WarehouseExceptionDecisionHistories.Add(BuildDecisionHistoryRecord(exc, decisionStatus, decidedBy, decisionNote, nowUtc));
+
+    private static WarehouseExceptionDecisionHistoryRecord BuildDecisionHistoryRecord(
+        WarehouseExceptionRecord exc,
+        string decisionStatus,
+        string actor,
+        string? decisionNote,
+        DateTimeOffset nowUtc)
+    {
+        var dto = ToExceptionDto(exc, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+        var isExpired = exc.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase)
+            || exc.Notes.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+        var isSupplier = exc.Source.Contains("Supplier", StringComparison.OrdinalIgnoreCase)
+            || exc.Source.Contains("arrival", StringComparison.OrdinalIgnoreCase);
+        var issueCategory = isExpired ? "Expired" : "Damaged";
+        var categoryLabel = isExpired
+            ? (isSupplier ? "Expired by Supplier" : "Expired Inside Warehouse")
+            : (isSupplier ? "Damaged by Supplier" : "Damaged Inside Warehouse");
+        var reasonText = !string.IsNullOrWhiteSpace(dto.Reason)
+            ? dto.Reason!
+            : (!string.IsNullOrWhiteSpace(decisionNote) ? decisionNote.Trim() : exc.ExceptionType);
+
+        return new WarehouseExceptionDecisionHistoryRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = exc.WarehouseCode,
+            ExceptionCode = exc.ExceptionCode,
+            IssueCategory = issueCategory,
+            CategoryLabel = categoryLabel,
+            Sku = exc.Sku,
+            ProductName = exc.ProductName,
+            AffectedQty = Math.Max(0, exc.Quantity),
+            Unit = string.IsNullOrWhiteSpace(dto.Unit) ? "units" : dto.Unit!,
+            Supplier = string.IsNullOrWhiteSpace(exc.Supplier) ? "Central Supplier" : exc.Supplier,
+            Location = exc.Zone,
+            Reason = Limit(reasonText, 300),
+            ExpiryDate = string.IsNullOrWhiteSpace(exc.ExpiryDate) ? "N/A" : exc.ExpiryDate,
+            ReportedBy = exc.ReportedBy,
+            DecidedBy = actor,
+            DecisionStatus = decisionStatus,
+            Notes = Limit(string.IsNullOrWhiteSpace(decisionNote) ? exc.ActionRequired : decisionNote.Trim(), 500),
+            DateLabel = FormatSriLankaDateTime(nowUtc),
+            RecordedAtUtc = nowUtc,
+        };
     }
 
     private static ExceptionDispositionDto ToDispositionDto(WarehouseExceptionDisposition d) =>
@@ -2270,7 +2573,29 @@ public sealed class WarehouseWorkflowService(
             d.Notes,
             d.ExpiryDate,
             d.DateLabel,
-            d.Status);
+            d.Status,
+            d.CreatedAtUtc,
+            string.IsNullOrWhiteSpace(d.MeasureLabel) ? $"{d.Quantity} units" : d.MeasureLabel);
+
+    private static ExceptionDispositionDto ToDisposalDto(WarehouseExceptionDisposal d) =>
+        new(
+            d.DisposalCode,
+            "Disposal",
+            d.ExceptionId,
+            d.Sku,
+            d.ProductName,
+            d.Quantity,
+            0m,
+            0,
+            0m,
+            d.DisposalMethod,
+            d.Reason,
+            d.Notes,
+            d.ExpiryDate,
+            d.DateLabel,
+            d.Status,
+            d.CreatedAtUtc,
+            string.IsNullOrWhiteSpace(d.MeasureLabel) ? $"{d.Quantity} units" : d.MeasureLabel);
 
     public async Task<GoodsReceiptDto> ReceiveInboundGoodsAsync(
         ReceiveInboundGoodsInput input, string actor, CancellationToken ct, string? supplierSite = null)
@@ -2387,7 +2712,7 @@ public sealed class WarehouseWorkflowService(
         }
 
         AddAudit("Receipt", receiptCode, $"Received {totalReceived} units ({linkedRef}) from {receipt.SupplierName}.", actor, receivingCode);
-        AddNotification("All", $"Goods Received ({receiptCode})", $"Checked in {totalReceived} units against {linkedRef}.", "green", "✓", "#16a34a", "requests");
+        AddNotification("All", $"Goods Received ({receiptCode})", $"Checked in {totalReceived} units against {linkedRef}.", "green", "✓", "#16a34a", "requests:inbound");
         await db.SaveChangesAsync(ct);
 
         return new GoodsReceiptDto(
@@ -2425,7 +2750,7 @@ public sealed class WarehouseWorkflowService(
         };
         db.WarehouseKpiRevisionRequests.Add(entity);
         AddAudit("KPI", entity.KpiCode, $"Requested KPI target revision for {entity.KpiName} ({entity.CurrentTarget} -> {entity.RequestedTarget}): {entity.Reason}", actor, "Central Warehouse");
-        AddNotification("All", $"KPI Target Revision Requested ({entity.KpiName})", $"{actor} requested audit review for {entity.KpiName}.", "amber", "◈", "#d97706", "kpi");
+        AddNotification("All", $"KPI Target Revision Requested ({entity.KpiName})", $"{actor} requested audit review for {entity.KpiName}.", "amber", "◈", "#d97706", "kpi:revisions");
         await db.SaveChangesAsync(ct);
 
         return new KpiRevisionRequestDto(
@@ -2634,7 +2959,7 @@ public sealed class WarehouseWorkflowService(
                 CreatedAtUtc = new DateTimeOffset(DateTime.SpecifyKind(first.CreatedUtc, DateTimeKind.Utc)),
                 Items = items,
             });
-            AddNotification("All", $"Branch Request {requestCode}", $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests");
+            AddNotification("All", $"Branch Request {requestCode}", $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests:incoming");
         }
 
         await db.SaveChangesAsync(ct);
@@ -2917,9 +3242,86 @@ public sealed class WarehouseWorkflowService(
             Tone = tone,
             Symbol = symbol,
             CategoryAccent = accent,
-            TargetPage = page,
+            TargetPage = Limit(page, 32),
             CreatedAtUtc = DateTimeOffset.UtcNow,
         });
+    }
+
+    private static string ResolveNotificationTargetPage(
+        WarehouseNotificationRecord n,
+        bool isManager,
+        IReadOnlyDictionary<string, WarehouseExceptionRecord> excByCode)
+    {
+        var title = n.Title ?? string.Empty;
+        var detail = n.Detail ?? string.Empty;
+        var stored = (n.TargetPage ?? string.Empty).Trim();
+
+        if (!isManager)
+        {
+            if (title.Contains("Instruction", StringComparison.OrdinalIgnoreCase)) return "exceptions:instructions";
+            if (title.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
+                title.Contains("Return Sent", StringComparison.OrdinalIgnoreCase) ||
+                title.Contains("Disposed", StringComparison.OrdinalIgnoreCase))
+            {
+                return "exceptions:reports";
+            }
+            if (title.Contains("Relocation", StringComparison.OrdinalIgnoreCase)) return "locations:relocations";
+            if (title.Contains("Shift Task", StringComparison.OrdinalIgnoreCase)) return "home:tasks";
+            if (title.Contains("Branch Request", StringComparison.OrdinalIgnoreCase) ||
+                title.Contains("Dispatch", StringComparison.OrdinalIgnoreCase))
+            {
+                return "requests";
+            }
+            if (title.Contains("SOP", StringComparison.OrdinalIgnoreCase)) return "sop:findings";
+            if (title.Contains("Correction", StringComparison.OrdinalIgnoreCase)) return "scan:rejected";
+            if (title.Contains("KPI", StringComparison.OrdinalIgnoreCase)) return "kpi";
+            return stored.Contains(':') ? stored : "home:tasks";
+        }
+
+        var excMatch = System.Text.RegularExpressions.Regex.Match(title, @"EXC-\d+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (excMatch.Success)
+        {
+            excByCode.TryGetValue(excMatch.Value, out var matchedExc);
+            var isExpired = matchedExc is not null
+                ? matchedExc.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase)
+                : title.Contains("Expir", StringComparison.OrdinalIgnoreCase) || detail.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+
+            if (title.Contains("New Exception", StringComparison.OrdinalIgnoreCase))
+                return isExpired ? "adjustments:expired" : "adjustments:damaged";
+            if (title.Contains("Rejected", StringComparison.OrdinalIgnoreCase))
+                return isExpired ? "history:expired" : "history:damaged";
+            if (title.Contains("Resolved", StringComparison.OrdinalIgnoreCase))
+                return isExpired ? "history:expired" : "history:damaged";
+            if (title.Contains("Approved", StringComparison.OrdinalIgnoreCase))
+            {
+                if (isExpired) return "exceptions:register";
+                return matchedExc?.ManagerStatus == "Resolved" ? "history:damaged" : "adjustments:damaged";
+            }
+        }
+
+        if (stored.Contains(':')) return stored;
+        if (title.Contains("Quick Deal", StringComparison.OrdinalIgnoreCase)) return "exceptions:quick-deals";
+        if (title.Contains("Return Sent", StringComparison.OrdinalIgnoreCase)) return "exceptions:returns";
+        if (title.Contains("Charity", StringComparison.OrdinalIgnoreCase)) return "exceptions:charity";
+        if (title.Contains("Disposed", StringComparison.OrdinalIgnoreCase)) return "exceptions:disposals";
+        if (title.Contains("Correction", StringComparison.OrdinalIgnoreCase)) return "adjustments:corrections";
+        if (title.Contains("Ready for Dispatch", StringComparison.OrdinalIgnoreCase) ||
+            title.Contains("Dispatch Rejected", StringComparison.OrdinalIgnoreCase) ||
+            (title.Contains("Branch Request", StringComparison.OrdinalIgnoreCase) && title.Contains("Approved", StringComparison.OrdinalIgnoreCase)))
+        {
+            return "requests:dispatch";
+        }
+        if (title.Contains("Branch Request", StringComparison.OrdinalIgnoreCase)) return "requests:incoming";
+        if (title.Contains("Goods Received", StringComparison.OrdinalIgnoreCase)) return "requests:inbound";
+        if (title.Contains("Replenishment", StringComparison.OrdinalIgnoreCase)) return "requests:replenishment";
+        if (title.Contains("Regular Purchase", StringComparison.OrdinalIgnoreCase) ||
+            title.Contains("Supply Adjustment", StringComparison.OrdinalIgnoreCase))
+        {
+            return "requests:regular";
+        }
+        if (title.Contains("SOP", StringComparison.OrdinalIgnoreCase)) return "sop:findings";
+        if (title.Contains("KPI", StringComparison.OrdinalIgnoreCase)) return "kpi:revisions";
+        return string.IsNullOrWhiteSpace(stored) ? "home" : stored;
     }
 
     private static string ComputeInitials(string name)

@@ -259,7 +259,7 @@ export function SopPage() {
             </div>
           </div>
 
-          <section className="wm-card">
+          <section id="wm-section-sop-findings" className="wm-card" style={{ scrollMarginTop: '16px' }}>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Priority audit findings ({priorityFindings.length})</h3>
               <p>Critical findings need containment now. Warnings are linked to existing deductions, not extra penalties.</p>

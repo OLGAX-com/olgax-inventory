@@ -558,14 +558,38 @@ public sealed class WarehouseExceptionDisposition
     public string ExpiryDate { get; set; } = string.Empty;
     public string DateLabel { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public string MeasureLabel { get; set; } = string.Empty;
+    public string CreatedBy { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class WarehouseExceptionDisposal
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string DisposalCode { get; set; } = string.Empty;
+    public string ExceptionId { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public string DisposalMethod { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public string ExpiryDate { get; set; } = string.Empty;
+    public string DateLabel { get; set; } = string.Empty;
+    public string Status { get; set; } = "Disposed";
+    public string MeasureLabel { get; set; } = string.Empty;
     public string CreatedBy { get; set; } = string.Empty;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
 internal static class WarehouseExpiryMonitoringSchema
 {
-    public static Task EnsureTablesAsync(ApplicationDbContext db, CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync("""
+    public static async Task EnsureTablesAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql()) return;
+
+        await db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS "WarehouseProductExpiryRules" (
                 "Id" uuid NOT NULL,
                 "WarehouseCode" character varying(32) NOT NULL,
@@ -596,13 +620,39 @@ internal static class WarehouseExpiryMonitoringSchema
                 "ExpiryDate" character varying(32) NOT NULL,
                 "DateLabel" character varying(32) NOT NULL,
                 "Status" character varying(48) NOT NULL,
+                "MeasureLabel" character varying(80) NOT NULL DEFAULT '',
                 "CreatedBy" character varying(120) NOT NULL,
                 "CreatedAtUtc" timestamp with time zone NOT NULL,
                 CONSTRAINT "PK_WarehouseExceptionDispositions" PRIMARY KEY ("Id")
             );
+            ALTER TABLE "WarehouseExceptionDispositions" ADD COLUMN IF NOT EXISTS "MeasureLabel" character varying(80) NOT NULL DEFAULT '';
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_WarehouseExceptionDispositions_WarehouseCode_DispositionCode"
             ON "WarehouseExceptionDispositions" ("WarehouseCode", "DispositionCode");
+
+            CREATE TABLE IF NOT EXISTS "WarehouseExceptionDisposals" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "DisposalCode" character varying(32) NOT NULL,
+                "ExceptionId" character varying(64) NOT NULL,
+                "Sku" character varying(64) NOT NULL,
+                "ProductName" character varying(200) NOT NULL,
+                "Quantity" integer NOT NULL,
+                "DisposalMethod" character varying(160) NOT NULL,
+                "Reason" character varying(240) NOT NULL,
+                "Notes" character varying(500) NOT NULL,
+                "ExpiryDate" character varying(32) NOT NULL,
+                "DateLabel" character varying(32) NOT NULL,
+                "Status" character varying(48) NOT NULL,
+                "MeasureLabel" character varying(80) NOT NULL DEFAULT '',
+                "CreatedBy" character varying(120) NOT NULL,
+                "CreatedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_WarehouseExceptionDisposals" PRIMARY KEY ("Id")
+            );
+            ALTER TABLE "WarehouseExceptionDisposals" ADD COLUMN IF NOT EXISTS "MeasureLabel" character varying(80) NOT NULL DEFAULT '';
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_WarehouseExceptionDisposals_WarehouseCode_DisposalCode"
+            ON "WarehouseExceptionDisposals" ("WarehouseCode", "DisposalCode");
             """, ct);
+    }
 }
 
 public sealed class WarehouseStockEntryRecord
@@ -743,5 +793,59 @@ internal static class WarehouseAuditCodeSchema
             );
             CREATE INDEX IF NOT EXISTS "IX_WarehouseAuditCodes_WarehouseCode"
             ON "WarehouseAuditCodes" ("WarehouseCode");
+            """, ct);
+}
+
+public sealed class WarehouseExceptionDecisionHistoryRecord
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string ExceptionCode { get; set; } = string.Empty;
+    public string IssueCategory { get; set; } = "Damaged";
+    public string CategoryLabel { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public int AffectedQty { get; set; }
+    public string Unit { get; set; } = "units";
+    public string Supplier { get; set; } = string.Empty;
+    public string Location { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public string ExpiryDate { get; set; } = string.Empty;
+    public string ReportedBy { get; set; } = string.Empty;
+    public string DecidedBy { get; set; } = string.Empty;
+    public string DecisionStatus { get; set; } = "Approved";
+    public string Notes { get; set; } = string.Empty;
+    public string DateLabel { get; set; } = string.Empty;
+    public DateTimeOffset RecordedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal static class WarehouseExceptionDecisionHistorySchema
+{
+    public static Task EnsureTableAsync(ApplicationDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseExceptionDecisionHistories" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "ExceptionCode" character varying(64) NOT NULL,
+                "IssueCategory" character varying(24) NOT NULL,
+                "CategoryLabel" character varying(64) NOT NULL,
+                "Sku" character varying(64) NOT NULL,
+                "ProductName" character varying(200) NOT NULL,
+                "AffectedQty" integer NOT NULL,
+                "Unit" character varying(32) NOT NULL,
+                "Supplier" character varying(160) NOT NULL,
+                "Location" character varying(160) NOT NULL,
+                "Reason" character varying(300) NOT NULL,
+                "ExpiryDate" character varying(32) NOT NULL,
+                "ReportedBy" character varying(120) NOT NULL,
+                "DecidedBy" character varying(120) NOT NULL,
+                "DecisionStatus" character varying(32) NOT NULL,
+                "Notes" character varying(500) NOT NULL,
+                "DateLabel" character varying(48) NOT NULL,
+                "RecordedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_WarehouseExceptionDecisionHistories" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_WarehouseExceptionDecisionHistories_WarehouseCode_RecordedAtUtc"
+            ON "WarehouseExceptionDecisionHistories" ("WarehouseCode", "RecordedAtUtc");
             """, ct);
 }
