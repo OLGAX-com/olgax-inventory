@@ -124,5 +124,5 @@ These rules need team approval, so the related actions are not available yet.
 | TBD-11 | Incoming/reserved/open-order replenishment formula: no computed suggested quantity |
 | TBD-12 | Quotes, tax, freight, discounts, rounding: demo line subtotal only; no final financial total |
 | TBD-13 | Partial/damaged receipts and stock/closure posting: Warehouse owns this; read-only evidence |
-| TBD-14 | Supplier-facing visibility: no Supplier portal or communication API |
+| TBD-14 | Supplier-facing visibility: a supplier sees only their own orders and offers; wider access needs approval |
 | TBD-21/22 | Expenses, report inclusion, on-time/lead-time/performance definitions: no financial spend or reliability scores |
