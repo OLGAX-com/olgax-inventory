@@ -6,8 +6,8 @@ export function demoDeliveries(data: PurchasingData): DeliveryRecord[] {
   return deliveryFixtures.flatMap((fixture) => {
     const order = data.orders.find((item) => item.id === fixture.orderId)
     if (!order || order.origin !== 'fixture') return []
-    const line = order.lines[0],
-      product = data.products.find((item) => item.id === line?.productId)
+    const line = order.lines[0]
+    const product = data.products.find((item) => item.id === line?.productId)
     if (!line || !product) return []
     const received = line.receivedQuantity
     const receipt =

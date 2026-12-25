@@ -6,18 +6,18 @@ import { downloadCsv, supplierName } from '../utils/workspace'
 import { orderStatuses } from '../types/types'
 
 export function ReportsPage({ data, navigate, notify }: PageProps) {
-  const [supplier, setSupplier] = useState(''),
-    [status, setStatus] = useState(''),
-    [month, setMonth] = useState(''),
-    [type, setType] = useState('orders')
+  const [supplier, setSupplier] = useState('')
+  const [status, setStatus] = useState('')
+  const [month, setMonth] = useState('')
+  const [type, setType] = useState('orders')
   const orders = data.orders.filter(
     (order) =>
       (!supplier || order.supplierId === supplier) &&
       (!status || order.status === status) &&
       (!month || order.createdOn.startsWith(month)),
   )
-  const weeks = getWeeklyOrderCounts({ ...data, orders }),
-    max = Math.max(1, ...weeks.map((week) => week.count))
+  const weeks = getWeeklyOrderCounts({ ...data, orders })
+  const max = Math.max(1, ...weeks.map((week) => week.count))
   const rows: (string | number | null)[][] =
     type === 'orders'
       ? [

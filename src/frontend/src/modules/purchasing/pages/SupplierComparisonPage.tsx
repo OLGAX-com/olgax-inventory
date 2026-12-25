@@ -20,11 +20,11 @@ export function SupplierComparisonPage({
   onSearch,
   notify,
 }: PageProps) {
-  const [productId, setProductId] = useState(route.productId ?? data.products[0]?.id ?? ''),
-    [category, setCategory] = useState(''),
-    [supplier, setSupplier] = useState(route.supplierId ?? '')
-  const [checked, setChecked] = useState<string[]>([]),
-    [selectedId, setSelectedId] = useState(route.offerId ?? '')
+  const [productId, setProductId] = useState(route.productId ?? data.products[0]?.id ?? '')
+  const [category, setCategory] = useState('')
+  const [supplier, setSupplier] = useState(route.supplierId ?? '')
+  const [checked, setChecked] = useState<string[]>([])
+  const [selectedId, setSelectedId] = useState(route.offerId ?? '')
   const products = data.products.filter(
     (item) =>
       (!category || item.category === category) &&

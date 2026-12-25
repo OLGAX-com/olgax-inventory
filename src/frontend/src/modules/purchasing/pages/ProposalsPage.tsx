@@ -15,10 +15,10 @@ import { findProduct, supplierName, warehouseName } from '../utils/workspace'
 
 export function ProposalsPage(props: PageProps) {
   const { data, route, navigate, search, onSearch } = props
-  const [source, setSource] = useState(''),
-    [status, setStatus] = useState(''),
-    [urgency, setUrgency] = useState(''),
-    [selectedId, setSelectedId] = useState(route.proposalId ?? '')
+  const [source, setSource] = useState('')
+  const [status, setStatus] = useState('')
+  const [urgency, setUrgency] = useState('')
+  const [selectedId, setSelectedId] = useState(route.proposalId ?? '')
   const records = data.proposals.filter(
     (proposal) =>
       (!source || proposal.source === source) &&
@@ -191,8 +191,8 @@ function ReviewNote({
   onChanged,
   notify,
 }: PageProps & { proposalId: string }) {
-  const [note, setNote] = useState(data.reviewNotes[proposalId] ?? ''),
-    [saving, setSaving] = useState(false)
+  const [note, setNote] = useState(data.reviewNotes[proposalId] ?? '')
+  const [saving, setSaving] = useState(false)
   const save = async () => {
     setSaving(true)
     try {

@@ -49,18 +49,18 @@ export function createPrivateChatService(options: ChatServiceOptions): PrivateCh
         contacts.some((contact) => contact.id === conversation.contactId),
       ),
     )
-  let conversations = seed(),
-    initialized = false,
-    blocked = false,
-    storageWarning: string | null = null
+  let conversations = seed()
+  let initialized = false
+  let blocked = false
+  let storageWarning: string | null = null
   const authorized = (id: string) => {
     if (!contacts.some((contact) => contact.id === id))
       throw new Error('This contact is not available in the authorized demo directory.')
   }
   function validConversations(value: unknown): value is ChatConversation[] {
     if (!Array.isArray(value) || value.length > contacts.length) return false
-    const ids = new Set<string>(),
-      messageIds = new Set<string>()
+    const ids = new Set<string>()
+    const messageIds = new Set<string>()
     return value.every((item) => {
       if (
         !record(item) ||

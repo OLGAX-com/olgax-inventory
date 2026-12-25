@@ -15,10 +15,10 @@ import { dateLabel, downloadCsv, supplierName, ordersForQueue } from '../utils/w
 
 export function HistoryPage({ data, route, navigate, search, onSearch, notify }: PageProps) {
   const [period, setPeriod] = useState('')
-  const [status, setStatus] = useState(''),
-    [supplier, setSupplier] = useState(route.supplierId ?? ''),
-    [scope, setScope] = useState(route.orderId || route.queue ? 'all' : 'historical'),
-    [selectedId, setSelectedId] = useState(route.orderId ?? '')
+  const [status, setStatus] = useState('')
+  const [supplier, setSupplier] = useState(route.supplierId ?? '')
+  const [scope, setScope] = useState(route.orderId || route.queue ? 'all' : 'historical')
+  const [selectedId, setSelectedId] = useState(route.orderId ?? '')
   const records = ordersForQueue(data.orders, route.queue).filter(
     (order) =>
       (scope === 'all' || order.status === 'Received' || order.status === 'Closed') &&

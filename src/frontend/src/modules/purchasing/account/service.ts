@@ -30,9 +30,9 @@ export function createDemoAccountService(
   storage?: DemoStorage,
 ) {
   const key = ACCOUNT_STORAGE_PREFIX + encodeURIComponent(identity)
-  let account = initialAccount(username, theme),
-    warning = '',
-    blocked = false
+  let account = initialAccount(username, theme)
+  let warning = ''
+  let blocked = false
   try {
     const raw = storage?.getItem(key)
     if (raw) {

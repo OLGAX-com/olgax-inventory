@@ -94,15 +94,15 @@ export function PurchasingModule({
   const parseRoute = useCallback(() => parsePurchasingRoute(location.hash), [])
   const [route, setRoute] = useState(parseRoute)
   const [search, setSearch] = useState(
-      route.screen === 'P06' && session.mode === 'real' ? (route.alertId ?? '') : '',
-    ),
-    [filters, setFilters] = useState(emptyFilters)
+    route.screen === 'P06' && session.mode === 'real' ? (route.alertId ?? '') : '',
+  )
+  const [filters, setFilters] = useState(emptyFilters)
   const [displayDensity, setDisplayDensity] = useState<'comfortable' | 'compact'>('comfortable')
   const [preferences, setPreferences] = useState<PurchasingPreferences | null>(null)
   const [preferencesUnavailable, setPreferencesUnavailable] = useState(false)
   const [dialog, setDialog] = useState<DialogContent | null>(null)
-  const dirty = useRef(false),
-    currentHash = useRef(routeHash(route))
+  const dirty = useRef(false)
+  const currentHash = useRef(routeHash(route))
   const onAccountDirty = useCallback((value: boolean) => {
     dirty.current = value
   }, [])

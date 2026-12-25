@@ -57,8 +57,8 @@ function validEnvelope(value: unknown): value is Envelope {
     !record(value.reviewNotes)
   )
     return false
-  const ids = new Set<string>(),
-    references = new Set<string>()
+  const ids = new Set<string>()
+  const references = new Set<string>()
   for (const draft of value.drafts) {
     if (
       !record(draft) ||
@@ -147,8 +147,8 @@ export function createDemoWorkspaceService(
   storageProvider: () => DemoStorage = () => window.localStorage,
 ): PurchasingWorkspaceService {
   let envelope: Envelope = { version: 1, drafts: [], reviewNotes: {} }
-  let initialized = false,
-    blockedPersistence = false
+  let initialized = false
+  let blockedPersistence = false
   let warning: string | null = null
   function initialize() {
     if (initialized) return

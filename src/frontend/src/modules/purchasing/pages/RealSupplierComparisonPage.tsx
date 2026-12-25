@@ -969,23 +969,23 @@ function SupplierOfferComparison({
   data: PageProps['data']
   service: PageProps['service']
 }) {
-  const [offers, setOffers] = useState<SupplierPublishedOffer[]>([]),
-    [total, setTotal] = useState(0),
-    [state, setState] = useState<LoadState>('loading'),
-    [message, setMessage] = useState('')
-  const [productSkuId, setProductSkuId] = useState(''),
-    [supplierId, setSupplierId] = useState(''),
-    [search, setSearch] = useState(''),
-    [availableOnly, setAvailableOnly] = useState(false)
+  const [offers, setOffers] = useState<SupplierPublishedOffer[]>([])
+  const [total, setTotal] = useState(0)
+  const [state, setState] = useState<LoadState>('loading')
+  const [message, setMessage] = useState('')
+  const [productSkuId, setProductSkuId] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const [search, setSearch] = useState('')
+  const [availableOnly, setAvailableOnly] = useState(false)
   const [page, setPage] = useState(1)
   const requestSequence = useRef(0)
   // Raising the number makes load() ignore the answer of any request that is still running.
   const ignorePendingRequest = useCallback(() => {
     requestSequence.current++
   }, [])
-  const [historyFor, setHistoryFor] = useState<SupplierPublishedOffer>(),
-    [history, setHistory] = useState<SupplierPublishedOfferRevision[] | null>(null),
-    [historyMessage, setHistoryMessage] = useState('')
+  const [historyFor, setHistoryFor] = useState<SupplierPublishedOffer>()
+  const [history, setHistory] = useState<SupplierPublishedOfferRevision[] | null>(null)
+  const [historyMessage, setHistoryMessage] = useState('')
   const load = useCallback(async () => {
     const token = ++requestSequence.current
     setState('loading')

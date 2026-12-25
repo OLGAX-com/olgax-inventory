@@ -54,10 +54,10 @@ function initialDraft({ data, route }: PageProps): DraftInput {
 }
 export function PurchaseOrderEditor(props: PageProps) {
   const { data, route, navigate, service, onChanged, onDirty, notify, mode = 'demo' } = props
-  const [input, setInput] = useState<DraftInput>(() => initialDraft(props)),
-    [errors, setErrors] = useState<Record<string, string>>({}),
-    [saving, setSaving] = useState(false),
-    [dirty, setDirty] = useState(false)
+  const [input, setInput] = useState<DraftInput>(() => initialDraft(props))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [dirty, setDirty] = useState(false)
   useEffect(() => {
     if (Object.keys(errors).length) document.getElementById('draft-errors')?.focus()
   }, [errors])
@@ -350,8 +350,8 @@ export function PurchaseOrderEditor(props: PageProps) {
             </div>
             <ol className="p-edit-lines">
               {input.lines.map((line, index) => {
-                const cents = priceToCents(line.unitPriceLkr),
-                  quantity = Number(line.quantity)
+                const cents = priceToCents(line.unitPriceLkr)
+                const quantity = Number(line.quantity)
                 return (
                   <li key={index}>
                     <label className="p-form-label">

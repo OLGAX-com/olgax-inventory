@@ -14,9 +14,9 @@ import {
 import { findProduct, pendingOrders, warehouseName } from '../utils/workspace'
 
 export function LowStockPage({ data, route, navigate, search, onSearch }: PageProps) {
-  const [severity, setSeverity] = useState(''),
-    [warehouse, setWarehouse] = useState(''),
-    [state, setState] = useState('Active')
+  const [severity, setSeverity] = useState('')
+  const [warehouse, setWarehouse] = useState('')
+  const [state, setState] = useState('Active')
   const [selectedId, setSelectedId] = useState(route.alertId ?? '')
   const records = data.alerts.filter((alert) => {
     const product = findProduct(data, alert.productId)!

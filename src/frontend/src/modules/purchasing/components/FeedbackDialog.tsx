@@ -15,8 +15,8 @@ export function FeedbackDialog({
   content: DialogContent
   onClose: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null),
-    titleId = useId()
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()

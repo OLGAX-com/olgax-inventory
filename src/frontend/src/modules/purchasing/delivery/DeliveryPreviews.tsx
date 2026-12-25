@@ -48,8 +48,8 @@ export function TrackingPreview({ record }: { record: DeliveryRecord }) {
 export function InvoicePreview({ record }: { record: DeliveryRecord }) {
   const invoice = record.invoice
   if (!invoice) return <p>No invoice recorded.</p>
-  const quantity = record.shipped,
-    gross = quantity * Number(record.unitPriceLkr)
+  const quantity = record.shipped
+  const gross = quantity * Number(record.unitPriceLkr)
   const pending = invoice.state === 'Adjustment needed'
   return (
     <div className="p11-invoice-preview">

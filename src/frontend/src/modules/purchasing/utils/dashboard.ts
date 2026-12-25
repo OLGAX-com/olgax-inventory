@@ -32,8 +32,8 @@ export function getDashboardCounts(data: DashboardData) {
 }
 // Eight recent weeks aligned with the fixtures, plus an earlier-records bucket when needed.
 export function getWeeklyOrderCounts(data: DashboardData) {
-  const anchor = Date.UTC(2026, 8, 1),
-    weekMs = 7 * 86400000
+  const anchor = Date.UTC(2026, 8, 1)
+  const weekMs = 7 * 86400000
   const dates = data.orders.map((order) => Date.parse(`${order.createdOn}T00:00:00Z`))
   const latest = dates.reduce((max, date) => Math.max(max, date), anchor)
   const start = anchor + Math.max(0, Math.floor((latest - anchor) / weekMs) - 7) * weekMs

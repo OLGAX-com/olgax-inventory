@@ -38,8 +38,8 @@ export function DeliveryTrackingPage({
     () => trackingService ?? createDeliveryService(mode),
     [trackingService, mode],
   )
-  const [state, setState] = useState<DeliveryState>({ status: 'loading' }),
-    [attempt, setAttempt] = useState(0)
+  const [state, setState] = useState<DeliveryState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [preview, setPreview] = useState<{
     record: DeliveryRecord
