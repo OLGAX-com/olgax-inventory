@@ -96,7 +96,6 @@ node tests/admin-products.browser.mjs
 node tests/admin-references.browser.mjs
 node tests/purchasing.browser.mjs
 node tests/purchasing-workspace.browser.mjs
-node tests/purchasing-chat.browser.mjs
 node tests/purchasing-account.browser.mjs
 node tests/purchasing-delivery.browser.mjs
 node tests/purchasing-integration.browser.mjs
