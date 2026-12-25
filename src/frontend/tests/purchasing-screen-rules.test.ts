@@ -11,7 +11,9 @@ import {
   isSearchEnabled,
   needsWorkspace,
   screenHeading,
+  screenSubtitle,
 } from '../src/modules/purchasing/utils/screenRules.ts'
+import { lifecycleStage } from '../src/modules/purchasing/utils/orderLifecycle.ts'
 import { screenNames } from '../src/modules/purchasing/utils/workspace.ts'
 import type { Workspace } from '../src/modules/supplier/types/portal.ts'
 
@@ -51,6 +53,23 @@ test('a real screen heading matches what the real page does', () => {
   assert.equal(screenHeading('P05', 'real'), 'Order Management')
   assert.equal(screenHeading('P08', 'real'), 'Draft History')
   assert.equal(screenHeading('P01', 'real'), 'Purchase Order Dashboard')
+})
+
+test('every page with the common heading explains itself in both modes', () => {
+  for (const screen of screens.filter((item) => !hasOwnHeading(item)))
+    for (const mode of ['demo', 'real'] as const)
+      assert.ok(screenSubtitle(screen, mode), `${mode} ${screen}`)
+  assert.equal(screenSubtitle('P05', 'demo'), 'Review PO detail and approved lifecycle states')
+  assert.doesNotMatch(screenSubtitle('P05', 'real') ?? '', /approv/i)
+})
+
+test('an order stage is completed only when the history recorded it', () => {
+  const order = { status: 'Ordered' as const, history: [{ title: 'Draft' }] }
+
+  assert.equal(lifecycleStage(order, 'Draft'), 'Completed')
+  assert.equal(lifecycleStage(order, 'Approved'), 'Not recorded')
+  assert.equal(lifecycleStage(order, 'Ordered'), 'Current')
+  assert.equal(lifecycleStage(order, 'Received'), 'Upcoming')
 })
 
 const workspace = {

@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Theme } from '../types/types'
+import { AccountSummary } from './AccountSummary'
 import { ageFromBirth, validateAccount, type DemoAccount } from './model'
 import { ProfilePage, SettingsPage } from '../../shared'
 
 export function AccountPages({
   page,
+  tabs,
   account,
   theme,
   onThemeChange,
@@ -13,6 +15,7 @@ export function AccountPages({
   onDirty,
 }: {
   page: 'profile' | 'settings'
+  tabs: ReactNode
   account: DemoAccount
   theme: Theme
   onThemeChange: (theme: Theme) => void
@@ -55,6 +58,7 @@ export function AccountPages({
             {
               id: 'personal',
               title: 'Personal information',
+              description: 'Edit the name and personal details on your profile.',
               fields: [
                 { key: 'firstName', label: 'First name *', value: draft.firstName, required: true },
                 { key: 'middleName', label: 'Middle name', value: draft.middleName },
@@ -85,6 +89,7 @@ export function AccountPages({
             {
               id: 'contact',
               title: 'Contact & address',
+              description: 'Update your preferred contact methods and address.',
               fields: [
                 {
                   key: 'email',
@@ -124,6 +129,7 @@ export function AccountPages({
             {
               id: 'employment',
               title: 'Employment & purchasing access',
+              description: 'Workplace and role permissions are assigned by an administrator.',
               fields: [
                 { key: 'jobRole', label: 'Job role', value: 'Purchasing Manager', readOnly: true },
                 {
@@ -202,7 +208,19 @@ export function AccountPages({
           },
           onCancel,
         }}
-        description="Manage your purchasing profile and assigned access details."
+        title="Settings"
+        description="Profile, contact information and assigned purchasing access."
+        tag="My account • Purchasing · DEMO"
+        tabs={tabs}
+        photoCard={{
+          title: 'Profile picture',
+          description: 'Upload or update the image shown on your profile.',
+          note: 'JPG or PNG • Max 5 MB • Recommended 400 × 400 px',
+        }}
+        saveHint={{
+          title: 'Review your purchasing profile before saving',
+          note: 'Demo changes are saved in this browser only.',
+        }}
       />
     )
 
@@ -220,6 +238,7 @@ export function AccountPages({
   ]
   const adapter = {
     account: accountFields,
+    accountDescription: 'Review account details and sign-in preferences.',
     theme: {
       value: theme,
       options: ['light', 'dark'],
@@ -260,7 +279,18 @@ export function AccountPages({
   return (
     <SettingsPage
       adapter={adapter}
-      description="Profile, contact information and appearance for this purchasing Demo account."
+      description="Account security, appearance and preferences for your purchasing role."
+      tag="Account settings · DEMO"
+      tabs={tabs}
+      accountSummary={
+        <AccountSummary
+          name={draft.displayName}
+          detail="Purchasing Manager • Colombo Purchasing Center"
+          photo={draft.photo}
+          status="Demo active"
+        />
+      }
+      saveBar={{ title: 'Preferences', note: 'Demo changes are saved in this browser only.' }}
     />
   )
 }

@@ -12,6 +12,7 @@ import { routeHash } from '../utils/workspace'
 import { BranchRequests } from './BranchRequests'
 import { IssuedOrders } from './IssuedOrders'
 import { OrderDetailsPage } from './OrderDetailsPage'
+import { chatDescription, chatSearchHelp } from '../utils/screenRules'
 import type { ScreenProps } from './pageTypes'
 import { PurchaseOrderEditor } from './PurchaseOrderEditor'
 import { RealDraftDashboard } from './RealDraftDashboard'
@@ -75,6 +76,9 @@ export function RealPurchasingScreens({
       search={search}
       onSearch={onSearch}
     />
+  )
+  const settingsTabs = (
+    <AccountSections section={route.section ?? 'security'} theme={theme} navigate={navigate} />
   )
   const showReleasedOrder = async () => {
     supplierUpdates.refresh()
@@ -190,32 +194,26 @@ export function RealPurchasingScreens({
           session={session}
           search={search}
           onReauthenticate={onLogout}
+          description={chatDescription}
+          searchHelp={chatSearchHelp}
         />
       )
     case 'P10Settings':
-      return (
-        <>
-          <AccountSections
-            section={route.section ?? 'security'}
-            theme={theme}
-            navigate={navigate}
-          />
-          {route.section === 'profile' ? (
-            <RealPurchasingProfilePage key={key} session={session} />
-          ) : (
-            <RealPurchasingPreferencesPage
-              key={key}
-              session={session}
-              service={service}
-              theme={theme}
-              onThemeChange={onThemeChange}
-              onDirty={onDirty}
-              onPreferencesChange={onPreferencesChange}
-              onExpired={onExpired}
-              onPasswordChanged={onPasswordChanged}
-            />
-          )}
-        </>
+      return route.section === 'profile' ? (
+        <RealPurchasingProfilePage key={key} tabs={settingsTabs} session={session} />
+      ) : (
+        <RealPurchasingPreferencesPage
+          key={key}
+          tabs={settingsTabs}
+          session={session}
+          service={service}
+          theme={theme}
+          onThemeChange={onThemeChange}
+          onDirty={onDirty}
+          onPreferencesChange={onPreferencesChange}
+          onExpired={onExpired}
+          onPasswordChanged={onPasswordChanged}
+        />
       )
     case 'P11':
       return (

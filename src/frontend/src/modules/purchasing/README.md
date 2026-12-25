@@ -59,6 +59,7 @@ The [open decisions](../../../../../docs/open-decisions.md) cover PO approval, c
 | `utils/purchaseOrderLimits.ts`, `utils/quotationLimits.ts`, `utils/reportPeriods.ts` | Limits and report periods, checked against the C# values by `tests/purchasing-limits.test.ts` |
 | `utils/issuedOrders.ts`                                                              | Filters, sorting and CSV columns of the issued-order list                                     |
 | `utils/screenRules.ts`                                                               | Which screens need the drafts, allow search and use which heading                             |
+| `utils/orderLifecycle.ts`                                                            | Which label each lifecycle stage gets on the P05 page                                         |
 | `utils/notifications.ts`                                                             | Turns supplier updates into notification items                                                |
 | `utils/businessDate.ts`                                                              | The current business date in Sri Lankan time                                                  |
 | `utils/lowStock.ts`                                                                  | Status filter, sorting and the quantity check of the P02 page                                 |
@@ -66,6 +67,7 @@ The [open decisions](../../../../../docs/open-decisions.md) cover PO approval, c
 | `utils/draftReports.ts`, `utils/quotationActivity.ts`, `utils/draftHistory.ts`       | Report and history rules, with their CSV columns                                              |
 | `utils/workspace.ts`                                                                 | Route parsing, names and dates. CSV files are written by `src/utils/csv.ts`                   |
 | `hooks/`                                                                             | Shared React hooks                                                                            |
+| `styles/`                                                                            | Purchasing styles that follow Figma. The import order in `PurchasingModule.tsx` matters       |
 | `chat/`                                                                              | Chat services used by the shared chat page                                                    |
 | `types/domain.ts`                                                                    | Records, routes and the service contract                                                      |
 | `data/mocks/`                                                                        | Fictional demo records                                                                        |

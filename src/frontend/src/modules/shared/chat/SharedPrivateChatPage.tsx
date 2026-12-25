@@ -15,6 +15,8 @@ type SharedPrivateChatPageProps = {
   contactSearch?: string
   service?: PrivateChatService
   onReauthenticate?: () => void
+  description?: string
+  searchHelp?: string
 }
 
 /** Connects the chat screen to the chat API (Real mode) or to this browser (Demo mode). */
@@ -24,6 +26,8 @@ export function SharedPrivateChatPage({
   contactSearch,
   service: suppliedService,
   onReauthenticate,
+  description,
+  searchHelp,
 }: SharedPrivateChatPageProps) {
   const portal = useContext(ChatSessionContext)
   const real = session.mode === 'real'
@@ -82,6 +86,8 @@ export function SharedPrivateChatPage({
         error={chat.error || undefined}
         selectedConversationId={chat.activeContactId}
         onRetry={chat.retry}
+        description={description}
+        searchHelp={searchHelp}
         initialSearch={search}
         initialContactSearch={contactSearch}
         deliveryMode={real ? 'live' : 'local'}

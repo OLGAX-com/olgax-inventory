@@ -13,6 +13,9 @@ export type ChatPageProps = {
   contacts: SharedChatContact[]
   service: SharedChatService
   branchName?: string
+  /** Text below the page title and below the conversation search. */
+  description?: string
+  searchHelp?: string
   deliveryMode?: 'local' | 'live'
   initialConversationId?: string
   /** Controlled by the shared live adapter so inbound updates never switch the recipient. */
@@ -50,6 +53,8 @@ export function ChatPage({
   contacts,
   service,
   branchName,
+  description = branchName ?? 'Find an authorized user to start a one-to-one conversation.',
+  searchHelp = branchName ? 'Find a branch member' : 'Find a conversation',
   deliveryMode = 'local',
   initialConversationId,
   selectedConversationId,
@@ -184,7 +189,7 @@ export function ChatPage({
       <header className="sp-chat-title">
         <div>
           <h1>Private Chat</h1>
-          <p>{branchName ?? 'Find an authorized user to start a one-to-one conversation.'}</p>
+          <p>{description}</p>
         </div>
         {service.addContact && !unavailable && (
           <button
@@ -245,7 +250,7 @@ export function ChatPage({
             selectedId={conversation?.id}
             query={query}
             onQueryChange={setQuery}
-            help={branchName ? 'Find a branch member' : 'Find a conversation'}
+            help={searchHelp}
             disabled={busy}
             onSelect={selectConversation}
           />

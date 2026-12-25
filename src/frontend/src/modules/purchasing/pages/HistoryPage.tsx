@@ -81,7 +81,7 @@ export function HistoryPage({ data, route, navigate, search, onSearch, notify }:
           },
           {
             label: 'On-time delivery rate',
-            value: '-',
+            value: '—',
             note: 'Definition and receipt evidence required',
           },
         ]}

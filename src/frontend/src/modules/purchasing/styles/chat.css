@@ -1,0 +1,49 @@
+/* P09 colours of the Figma design. Sizes, fonts and position stay the same for all roles. */
+.p01 .sp-chat-page.sp-chat-page .sp-chat-title h1 {
+  font-weight: 600;
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-layout {
+  border-radius: 14px;
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-info {
+  color: var(--p-tint-text);
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-directory {
+  background: var(--p-surface);
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-directory-title span {
+  border-radius: 13px;
+  font-weight: 600;
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-help {
+  margin: 6px 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--p-border);
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-contacts > button:is(:hover, .is-active) {
+  border-color: transparent;
+  background: var(--p-tint);
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-history {
+  background: var(--p-page);
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-bubble {
+  border-color: transparent;
+  border-radius: 11px;
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-bubble:not(.is-me) {
+  background: var(--p-subtle);
+}
+.p01 .sp-chat-page.sp-chat-page .sp-chat-recipient-actions > b {
+  padding: 7px 14px;
+  border-radius: 8px;
+}
+@media (min-width: 961px) {
+  .p01 .sp-chat-page.sp-chat-page .sp-chat-title .sp-chat-primary {
+    min-width: 234px;
+  }
+  .p01 .sp-chat-page.sp-chat-page .sp-chat-composer .sp-chat-primary {
+    min-width: 110px;
+    min-height: 44px;
+  }
+}

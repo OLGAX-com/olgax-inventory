@@ -16,7 +16,7 @@ function lineSubtotalLabel(line: OrderLineInput): string {
     Number.isSafeInteger(quantity) &&
     quantity > 0 &&
     Number.isSafeInteger(quantity * cents)
-  return isValid ? formatLkr((cents * quantity) / 100) : '-'
+  return isValid ? formatLkr((cents * quantity) / 100) : '—'
 }
 
 /** The product lines of a draft. Real drafts have no price, because it is entered when the order is issued. */
@@ -39,17 +39,13 @@ export function OrderLinesEditor({
     onChange(
       lines.map((line, lineIndex) => (lineIndex === index ? { ...line, [field]: value } : line)),
     )
+  const cannotAdd = disabled || lines.length >= MAX_ORDER_LINES
+  const addLine = () => onChange([...lines, { productId: '', quantity: '1', unitPriceLkr: '' }])
   return (
-    <>
-      <div className="p-editor-toolbar">
-        <button
-          type="button"
-          disabled={disabled || lines.length >= MAX_ORDER_LINES}
-          onClick={() => onChange([...lines, { productId: '', quantity: '1', unitPriceLkr: '' }])}
-        >
-          + Add product
-        </button>
-      </div>
+    <div className={mode === 'real' ? 'p-draft-lines' : undefined}>
+      <button type="button" className="p-add-first-line" disabled={cannotAdd} onClick={addLine}>
+        + Add product
+      </button>
       <div className="p-line-header" aria-hidden="true">
         <span>PRODUCT / SKU</span>
         <span>QTY</span>
@@ -125,11 +121,14 @@ export function OrderLinesEditor({
               disabled={disabled || lines.length === 1}
               onClick={() => onChange(lines.filter((_, lineIndex) => lineIndex !== index))}
             >
-              x
+              ×
             </button>
           </li>
         ))}
       </ol>
-    </>
+      <button type="button" className="p-add-line" disabled={cannotAdd} onClick={addLine}>
+        + Add another product
+      </button>
+    </div>
   )
 }

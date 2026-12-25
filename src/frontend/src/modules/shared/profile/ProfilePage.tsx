@@ -1,5 +1,5 @@
 import { errorText } from '../../../utils/errorText'
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { SharedProfileAdapter, SharedProfileField, SharedProfileSection } from './types'
 
 const maxPhotoBytes = 5 * 1024 * 1024
@@ -20,25 +20,77 @@ function savedValues(sections: SharedProfileSection[]): Record<string, string> {
   )
 }
 
+type PhotoCard = { title: string; description: string; note: string }
+
 function ProfileOverview({
   account,
   avatar,
   editable,
+  photoCard,
   onUpload,
   onRemove,
 }: {
   account: SharedProfileAdapter['account']
   avatar: string
   editable: boolean
+  photoCard?: PhotoCard
   onUpload: (file?: File) => void
   onRemove: () => void
 }) {
   const file = useRef<HTMLInputElement>(null)
+  const picture = (
+    <div className="sp-profile-avatar" aria-label={`${account.name} avatar`}>
+      {avatar ? <img src={avatar} alt="Profile" /> : initials(account.name)}
+    </div>
+  )
+  const photoActions = editable && (
+    <div className="sp-profile-photo-actions">
+      <input
+        ref={file}
+        type="file"
+        accept="image/png,image/jpeg"
+        hidden
+        onChange={(event) => {
+          onUpload(event.target.files?.[0])
+          event.currentTarget.value = ''
+        }}
+      />
+      <button
+        type="button"
+        className={photoCard ? 'sp-button-primary' : 'sp-button-secondary'}
+        onClick={() => file.current?.click()}
+      >
+        Upload photo
+      </button>
+      <button
+        type="button"
+        className={photoCard ? 'sp-button-secondary' : 'sp-button-quiet'}
+        disabled={!avatar}
+        onClick={onRemove}
+      >
+        {photoCard ? 'Remove photo' : 'Remove'}
+      </button>
+    </div>
+  )
+  if (photoCard)
+    return (
+      <section className="sp-profile-card">
+        <header>
+          <h2>{photoCard.title}</h2>
+          <p>{photoCard.description}</p>
+        </header>
+        <div className="sp-profile-photo-card">
+          {picture}
+          <div>
+            {photoActions}
+            <small>{photoCard.note}</small>
+          </div>
+        </div>
+      </section>
+    )
   return (
     <section className="sp-profile-card sp-profile-overview">
-      <div className="sp-profile-avatar" aria-label={`${account.name} avatar`}>
-        {avatar ? <img src={avatar} alt="Profile" /> : initials(account.name)}
-      </div>
+      {picture}
       <div>
         <h2>{account.name || 'Account profile'}</h2>
         <p>
@@ -46,30 +98,7 @@ function ProfileOverview({
           {account.status ? ` · ${account.status}` : ''}
         </p>
       </div>
-      {editable && (
-        <div className="sp-profile-photo-actions">
-          <input
-            ref={file}
-            type="file"
-            accept="image/png,image/jpeg"
-            hidden
-            onChange={(event) => {
-              onUpload(event.target.files?.[0])
-              event.currentTarget.value = ''
-            }}
-          />
-          <button
-            type="button"
-            className="sp-button-secondary"
-            onClick={() => file.current?.click()}
-          >
-            Upload photo
-          </button>
-          <button type="button" className="sp-button-quiet" disabled={!avatar} onClick={onRemove}>
-            Remove
-          </button>
-        </div>
-      )}
+      {photoActions}
     </section>
   )
 }
@@ -86,7 +115,7 @@ function ProfileSection({
   onChange: (field: SharedProfileField, value: string) => void
 }) {
   return (
-    <section className="sp-profile-card">
+    <section className="sp-profile-card" data-section={section.id}>
       <header>
         <h2>{section.title}</h2>
         {section.description && <p>{section.description}</p>}
@@ -129,10 +158,24 @@ export function ProfilePage({
   adapter,
   title = 'My Profile',
   description = 'Manage your personal information and account details.',
+  tag,
+  tabs,
+  photoCard,
+  saveHint = {
+    title: 'Profile changes',
+    note: 'Review your updates before saving to this account.',
+  },
 }: {
   adapter: SharedProfileAdapter
   title?: string
   description?: string
+  /** Text beside the page title. The username is shown without it. */
+  tag?: string
+  /** Links to the other settings pages, shown below the page title. */
+  tabs?: ReactNode
+  /** Shows the photo in its own card with this text. */
+  photoCard?: PhotoCard
+  saveHint?: { title: string; note: string }
 }) {
   const [values, setValues] = useState(() => savedValues(adapter.sections))
   const [avatar, setAvatar] = useState(adapter.account.avatar ?? '')
@@ -216,8 +259,11 @@ export function ProfilePage({
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
-        <span className="sp-account-tag">{adapter.account.username ?? adapter.account.role}</span>
+        <span className="sp-account-tag">
+          {tag ?? adapter.account.username ?? adapter.account.role}
+        </span>
       </header>
+      {tabs}
       {adapter.state === 'loading' && (
         <p className="sp-page-state" role="status">
           Loading profile…
@@ -244,6 +290,7 @@ export function ProfilePage({
             account={adapter.account}
             avatar={avatar}
             editable={canEditAvatar}
+            photoCard={photoCard}
             onUpload={upload}
             onRemove={() => changeAvatar('')}
           />
@@ -272,8 +319,8 @@ export function ProfilePage({
           {adapter.onSave && (
             <footer className="sp-profile-actions">
               <div>
-                <strong>Profile changes</strong>
-                <small>Review your updates before saving to this account.</small>
+                <strong>{saveHint.title}</strong>
+                <small>{saveHint.note}</small>
               </div>
               {adapter.onCancel && (
                 <button className="sp-button-secondary" type="button" onClick={adapter.onCancel}>
