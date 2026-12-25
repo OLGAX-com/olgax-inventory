@@ -3,7 +3,11 @@ import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
 import { downloadCsv, dateLabel } from '../utils/workspace'
-import { REPORT_PERIOD_DAYS, type ReportPeriodDays } from '../utils/reportPeriods'
+import {
+  REPORT_PERIOD_DAYS,
+  type ReportPeriodDays,
+  reportPeriodStart,
+} from '../utils/reportPeriods'
 import { filterDraftsByDatePeriod, getDraftActivityReport } from '../utils/draftReports'
 import {
   filterQuotationActivity,
@@ -39,12 +43,7 @@ export function RealDraftReportsPage({
   const { state: quotationState, retry } = useRealQuotations(service)
   const reportData = filterDraftsByDatePeriod(data, periodDays)
   const report = getDraftActivityReport(reportData, { month, supplierId, search })
-  const periodStart =
-    periodDays === null
-      ? undefined
-      : new Date(Date.parse(`${today}T00:00:00Z`) - periodDays * 86_400_000)
-          .toISOString()
-          .slice(0, 10)
+  const periodStart = reportPeriodStart(periodDays, today)
   const quotations =
     quotationState.status === 'ready'
       ? filterQuotationActivity(quotationState.quotations, {
@@ -55,6 +54,9 @@ export function RealDraftReportsPage({
         })
       : []
   const quotationReport = getQuotationActivityReport(quotations)
+  const quotationsMissing = quotationState.status === 'loading' ? 'Loading…' : 'Unavailable'
+  const quotationMetric = (value: string | number) =>
+    quotationState.status === 'ready' ? value : quotationsMissing
   const compatibleGroups = getCompatibleQuotationGroups(quotations)
   const suppliers = quotationSupplierOptions(
     quotationState.status === 'ready' ? quotationState.quotations : [],
@@ -138,32 +140,19 @@ export function RealDraftReportsPage({
           },
           {
             label: 'Saved quotations',
-            value:
-              quotationState.status === 'ready'
-                ? quotationReport.quotationCount
-                : quotationState.status === 'loading'
-                  ? 'Loading…'
-                  : 'Unavailable',
+            value: quotationMetric(quotationReport.quotationCount),
             note: 'Authenticated Purchasing quotation records',
           },
           {
             label: 'Quoted products / lines',
-            value:
-              quotationState.status === 'ready'
-                ? `${quotationReport.productCount} / ${quotationReport.lineCount}`
-                : quotationState.status === 'loading'
-                  ? 'Loading…'
-                  : 'Unavailable',
+            value: quotationMetric(
+              `${quotationReport.productCount} / ${quotationReport.lineCount}`,
+            ),
             note: 'Distinct product references and recorded lines',
           },
           {
             label: 'Quoted units',
-            value:
-              quotationState.status === 'ready'
-                ? quotationReport.quantity
-                : quotationState.status === 'loading'
-                  ? 'Loading…'
-                  : 'Unavailable',
+            value: quotationMetric(quotationReport.quantity),
             note: 'Quoted quantities; no value total inferred',
           },
         ]}
@@ -220,9 +209,11 @@ export function RealDraftReportsPage({
           title="Purchasing activity"
           subtitle="Drafts and quotations created in the latest 12 active months matching your filters."
         >
-          {quotationState.status !== 'ready' ? (
-            <p>Chart requires both activity sources.</p>
-          ) : bars.length ? (
+          {quotationState.status !== 'ready' && <p>Chart requires both activity sources.</p>}
+          {quotationState.status === 'ready' && bars.length === 0 && (
+            <p>No activity in this period.</p>
+          )}
+          {quotationState.status === 'ready' && bars.length > 0 && (
             <ol className="p-activity-chart">
               {bars.map(([label, count]) => (
                 <li key={label}>
@@ -232,8 +223,6 @@ export function RealDraftReportsPage({
                 </li>
               ))}
             </ol>
-          ) : (
-            <p>No activity in this period.</p>
           )}
         </Panel>
         <Panel

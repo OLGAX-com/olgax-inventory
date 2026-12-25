@@ -1,6 +1,13 @@
-import type { PurchasingData } from '../types/domain.ts'
+import type { PurchasingData, PurchasingRoute } from '../types/domain.ts'
 import { deliveryFixtures } from './fixtures.ts'
 import type { DeliveryRecord, DeliveryTrackingService } from './types.ts'
+
+const statusByKind = {
+  transit: 'In Transit',
+  damaged: 'Received · Damaged',
+  expired: 'Received · Expired',
+  accepted: 'Received · Accepted',
+} as const
 
 export function demoDeliveries(data: PurchasingData): DeliveryRecord[] {
   return deliveryFixtures.flatMap((fixture) => {
@@ -36,14 +43,7 @@ export function demoDeliveries(data: PurchasingData): DeliveryRecord[] {
         product: product.name,
         shipped: line.quantity,
         unitPriceLkr: line.unitPriceLkr,
-        status:
-          fixture.kind === 'transit'
-            ? 'In Transit'
-            : fixture.kind === 'damaged'
-              ? 'Received · Damaged'
-              : fixture.kind === 'expired'
-                ? 'Received · Expired'
-                : 'Received · Accepted',
+        status: statusByKind[fixture.kind],
         supplierStatus: fixture.kind === 'transit' ? 'In Transit' : 'Arrived at Warehouse',
         supplierReportedAt: `${order.createdOn}T14:00:00Z`,
         receipt,
@@ -80,13 +80,9 @@ export function deliveryMetrics(records: DeliveryRecord[]) {
   ]
 }
 export function deliveryTone(record: DeliveryRecord) {
-  return record.receipt
-    ? record.receipt.damaged
-      ? 'damaged'
-      : record.receipt.expired
-        ? 'expired'
-        : 'accepted'
-    : 'transit'
+  if (!record.receipt) return 'transit'
+  if (record.receipt.damaged) return 'damaged'
+  return record.receipt.expired ? 'expired' : 'accepted'
 }
 
 export function receiptSummary(record: DeliveryRecord) {
@@ -94,13 +90,23 @@ export function receiptSummary(record: DeliveryRecord) {
     ? `${record.receipt.received} received · ${record.receipt.accepted} accepted`
     : 'Not yet received'
 }
-export function discrepancySummary(record: DeliveryRecord) {
-  const receipt = record.receipt
-  return !receipt
-    ? 'No warehouse receipt or inspection recorded.'
-    : receipt.damaged
-      ? `${receipt.damaged} damaged units · ${receipt.returnReference}. Credit resolution is pending.`
-      : receipt.expired
-        ? `${receipt.expired} expired units · ${receipt.returnReference}. Warehouse verifies accepted quantities.`
-        : 'No damage or expiry recorded.'
+export function discrepancySummary({ receipt }: DeliveryRecord) {
+  if (!receipt) return 'No warehouse receipt or inspection recorded.'
+  if (receipt.damaged)
+    return `${receipt.damaged} damaged units · ${receipt.returnReference}. Credit resolution is pending.`
+  if (receipt.expired)
+    return `${receipt.expired} expired units · ${receipt.returnReference}. Warehouse verifies accepted quantities.`
+  return 'No damage or expiry recorded.'
+}
+
+/** The record that the user clicked, or the one named in the link, or the first record. */
+export function findSelectedDelivery(
+  records: DeliveryRecord[],
+  clickedId: string | null,
+  route: PurchasingRoute,
+): DeliveryRecord | undefined {
+  const deliveryId = clickedId ?? route.deliveryId
+  if (deliveryId) return records.find((record) => record.id === deliveryId)
+  if (route.orderId) return records.find((record) => record.orderId === route.orderId)
+  return records[0]
 }

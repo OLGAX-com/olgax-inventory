@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { QueueFilter } from '../types/domain'
 import type { PageProps } from './pageTypes'
 import {
   Metrics,
@@ -12,6 +13,12 @@ import {
 } from '../components/WorkspaceUI'
 import { orderStatuses } from '../types/types'
 import { dateLabel, downloadCsv, supplierName, ordersForQueue } from '../utils/workspace'
+
+const queueLabels: Record<QueueFilter, string> = {
+  review: 'purchasing review',
+  replies: 'supplier reply review',
+  receipts: 'receipt review',
+}
 
 export function HistoryPage({ data, route, navigate, search, onSearch, notify }: PageProps) {
   const [period, setPeriod] = useState('')
@@ -120,15 +127,7 @@ export function HistoryPage({ data, route, navigate, search, onSearch, notify }:
       </div>
       {route.queue && (
         <Information title="Dashboard work queue">
-          <p>
-            Showing records flagged for{' '}
-            {route.queue === 'review'
-              ? 'purchasing review'
-              : route.queue === 'replies'
-                ? 'supplier reply review'
-                : 'receipt review'}
-            . This is a read-only queue.
-          </p>
+          <p>Showing records flagged for {queueLabels[route.queue]}. This is a read-only queue.</p>
           <button onClick={() => navigate({ screen: 'P08' })}>Clear queue filter</button>
         </Information>
       )}

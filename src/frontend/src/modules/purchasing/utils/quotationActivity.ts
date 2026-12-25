@@ -226,7 +226,8 @@ export function compareDecimalStrings(left: string, right: string): number | nul
   const scale = Math.max(a.scale, b.scale)
   const x = a.coefficient * 10n ** BigInt(scale - a.scale)
   const y = b.coefficient * 10n ** BigInt(scale - b.scale)
-  return x < y ? -1 : x > y ? 1 : 0
+  if (x === y) return 0
+  return x < y ? -1 : 1
 }
 
 function parseDecimal(value: string): { coefficient: bigint; scale: number } | null {

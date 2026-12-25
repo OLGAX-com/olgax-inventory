@@ -7,6 +7,14 @@ export type RealQuotationState =
   | { status: 'ready'; quotations: PurchasingQuotation[] }
   | { status: 'error'; unauthorized: boolean; message: string }
 
+/** Explains a 401 or 403 answer. Any other problem uses the given text. */
+export function quotationAccessMessage(error: unknown, records: string, otherwise: string): string {
+  const status = error instanceof PurchasingApiError ? error.status : 0
+  if (status === 401) return `Your session may have expired. Sign in again to view ${records}.`
+  if (status === 403) return `Your account is not authorized to view ${records}.`
+  return otherwise
+}
+
 export function useRealQuotations(service: PurchasingWorkspaceService) {
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<RealQuotationState>({ status: 'loading' })
@@ -25,14 +33,11 @@ export function useRealQuotations(service: PurchasingWorkspaceService) {
         if (!active) return
         const status = error instanceof PurchasingApiError ? error.status : 0
         const unauthorized = status === 401 || status === 403
-        const message =
-          status === 401
-            ? 'Your session may have expired. Sign in again to view saved quotations.'
-            : status === 403
-              ? 'Your account is not authorized to view saved quotations.'
-              : error instanceof Error
-                ? error.message
-                : 'Saved quotations could not be loaded.'
+        const message = quotationAccessMessage(
+          error,
+          'saved quotations',
+          error instanceof Error ? error.message : 'Saved quotations could not be loaded.',
+        )
         setState({ status: 'error', unauthorized, message })
       })
 

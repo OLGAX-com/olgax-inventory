@@ -108,17 +108,16 @@ export function downloadCsv(filename: string, rows: (string | number | null)[][]
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+// Each dashboard queue shows the orders that have this flag.
+const queueFlags = {
+  review: 'awaitingReview',
+  replies: 'supplierReplyToReview',
+  receipts: 'receiptToReview',
+} as const satisfies Record<QueueFilter, keyof PurchaseOrderSummary>
 export function ordersForQueue<T extends PurchaseOrderSummary>(
   orders: T[],
   queue?: QueueFilter,
 ): T[] {
-  return orders.filter(
-    (order) =>
-      !queue ||
-      (queue === 'review'
-        ? order.awaitingReview
-        : queue === 'replies'
-          ? order.supplierReplyToReview
-          : order.receiptToReview),
-  )
+  if (!queue) return orders
+  return orders.filter((order) => order[queueFlags[queue]])
 }

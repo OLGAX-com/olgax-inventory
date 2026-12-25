@@ -8,6 +8,8 @@ export type DialogContent = {
   primary?: { label: string; run: () => void }
   secondary?: { label: string; run: () => void }
 }
+const dialogIcons = { error: '!', success: '\u2713', notice: 'i' }
+
 export function FeedbackDialog({
   content,
   onClose,
@@ -48,7 +50,7 @@ export function FeedbackDialog({
         x
       </button>
       <div className="p-dialog-icon" aria-hidden="true">
-        {content.kind === 'error' ? '!' : content.kind === 'success' ? '\u2713' : 'i'}
+        {dialogIcons[content.kind ?? 'notice']}
       </div>
       <p className="p-dialog-label">{content.label ?? 'PURCHASING DEMO'}</p>
       <h2 id={titleId}>{content.title}</h2>

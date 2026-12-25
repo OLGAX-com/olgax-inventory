@@ -11,6 +11,7 @@ import {
   deliveryTone,
   receiptSummary,
   discrepancySummary,
+  findSelectedDelivery,
 } from './service'
 import { supplierMilestones, trackingWorkflow } from './fixtures'
 import { InvoicePreview, TrackingPreview } from './DeliveryPreviews'
@@ -61,13 +62,7 @@ export function DeliveryTrackingPage({
   }, [adapter, data, attempt])
   const view = mode === 'real' ? { status: 'error' as const } : state
   const records = view.status === 'ready' ? view.records : []
-  const selected = selectedId
-    ? records.find((record) => record.id === selectedId)
-    : route.deliveryId
-      ? records.find((record) => record.id === route.deliveryId)
-      : route.orderId
-        ? records.find((record) => record.orderId === route.orderId)
-        : records[0]
+  const selected = findSelectedDelivery(records, selectedId, route)
   const visible = records.filter((record) =>
     `${record.id} ${record.orderReference} ${record.product} ${record.supplier} ${record.warehouse} ${record.status}`
       .toLowerCase()

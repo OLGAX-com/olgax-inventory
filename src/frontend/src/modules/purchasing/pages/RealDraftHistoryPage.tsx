@@ -22,8 +22,7 @@ import {
 import { dateLabel, downloadCsv, supplierName } from '../utils/workspace'
 import { draftHistoryCsvRows, getDraftHistory } from '../utils/draftHistory'
 import { filterQuotationActivity, quotationSupplierOptions } from '../utils/quotationActivity'
-import { useRealQuotations } from '../hooks/useRealQuotations'
-import { PurchasingApiError } from '../services/realPurchasingService'
+import { quotationAccessMessage, useRealQuotations } from '../hooks/useRealQuotations'
 
 type HistoryState = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -133,11 +132,11 @@ export function RealDraftHistoryPage({
       } catch (error: unknown) {
         if (requestId === quotationHistoryRequest.current) {
           setQuotationHistoryError(
-            error instanceof PurchasingApiError && error.status === 401
-              ? 'Your session may have expired. Sign in again to view quotation history.'
-              : error instanceof PurchasingApiError && error.status === 403
-                ? 'Your account is not authorized to view this quotation history.'
-                : 'Quotation revision history could not be loaded. No demo history was substituted.',
+            quotationAccessMessage(
+              error,
+              'quotation history',
+              'Quotation revision history could not be loaded. No demo history was substituted.',
+            ),
           )
           setQuotationHistoryState('error')
         }

@@ -8,6 +8,11 @@ import './account.css'
 import { FigmaIcon } from '../components/FigmaIcon'
 import { browserAccountStorage, createDemoAccountService } from './service'
 
+const sectionIcons = {
+  profile: { active: 'profile', inactive: 'settings-profile-inactive' },
+  security: { active: 'settings-security-active', inactive: 'settings' },
+}
+
 export function AccountSections({
   section,
   theme,
@@ -21,14 +26,7 @@ export function AccountSections({
     <nav className="p10-sections" aria-label="Settings sections">
       {(['profile', 'security'] as const).map((target) => {
         const active = section === target
-        const icon =
-          target === 'profile'
-            ? active
-              ? 'profile'
-              : 'settings-profile-inactive'
-            : active
-              ? 'settings-security-active'
-              : 'settings'
+        const icon = sectionIcons[target][active ? 'active' : 'inactive']
         return (
           <button
             key={target}
@@ -119,17 +117,14 @@ export function AccountWorkspace({
         onSave={(value) => {
           try {
             const result = adapter.save(value)
+            const savedTitle = settings ? 'Settings saved (demo)' : 'Profile updated (demo)'
             setSnapshot(result)
             savedTheme.current = value.theme
             onDirty(false)
             notify({
               kind: result.warning ? 'notice' : 'success',
               label: settings ? 'PURCHASING SETTINGS' : 'PURCHASING PROFILE',
-              title: result.warning
-                ? 'Changes kept for this session'
-                : settings
-                  ? 'Settings saved (demo)'
-                  : 'Profile updated (demo)',
+              title: result.warning ? 'Changes kept for this session' : savedTitle,
               message:
                 result.warning ||
                 'Your fictional account changes are saved in this browser only. No database or login credentials were changed.',

@@ -1,4 +1,5 @@
 import type { PurchaseOrder, PurchasingData } from '../types/domain'
+import { reportPeriodStart } from './reportPeriods.ts'
 
 export type DraftReportFilters = { month: string; supplierId: string; search: string }
 
@@ -7,10 +8,8 @@ export function filterDraftsByDatePeriod(
   periodDays: number | null,
   now = new Date(),
 ): PurchasingData {
-  if (periodDays === null) return data
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-  start.setUTCDate(start.getUTCDate() - periodDays)
-  const startDate = start.toISOString().slice(0, 10)
+  const startDate = reportPeriodStart(periodDays, now.toISOString().slice(0, 10))
+  if (!startDate) return data
   return { ...data, orders: data.orders.filter((order) => order.createdOn >= startDate) }
 }
 

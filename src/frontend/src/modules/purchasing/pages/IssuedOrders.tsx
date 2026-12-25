@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Invoice } from '../../supplier/pages/LiveOperations'
-import { dashboard, dateLabel, match, stage } from '../../supplier/services/presentation'
+import { dashboard, dateLabel, stage } from '../../supplier/services/presentation'
 import type { Workspace } from '../../supplier/types/portal'
 import {
   DefinitionList,
@@ -12,6 +12,7 @@ import {
   SelectField,
 } from '../components/WorkspaceUI'
 import type { PurchasingRoute } from '../types/domain'
+import { filterIssuedOrders, issuedOrderCsvRows } from '../utils/issuedOrders'
 import { downloadCsv } from '../utils/workspace'
 
 export function IssuedOrders({
@@ -47,54 +48,11 @@ export function IssuedOrders({
   const report = route.screen === 'P03'
   const { orders, events } = workspace
   const { open, awaiting } = dashboard(workspace, '')
-  const visible = orders
-    .filter(
-      (order) =>
-        (!filter || stage(order) === filter) &&
-        match(
-          search,
-          order.reference,
-          order.warehouse,
-          order.supplier,
-          stage(order),
-          order.shipment,
-          order.response,
-          ...order.lines.flatMap((line) => [line.sku, line.product]),
-          ...order.receipts.map((receipt) => receipt.reference),
-        ),
-    )
-    .sort((a, b) =>
-      sort === 'supplier'
-        ? a.supplier.localeCompare(b.supplier)
-        : Date.parse(b.issuedAt) - Date.parse(a.issuedAt),
-    )
+  const visible = filterIssuedOrders(orders, { search, stage: filter, sort })
   const selected = visible.find((order) => order.id === selectedId) ?? visible[0]
   const exportRows = () => {
     try {
-      downloadCsv('aurevix-issued-orders.csv', [
-        [
-          'Order',
-          'Issued UTC',
-          'Supplier',
-          'Warehouse',
-          'Response',
-          'Shipment',
-          'Stage',
-          'Invoice UTC',
-          'Order value LKR',
-        ],
-        ...visible.map((order) => [
-          order.reference,
-          order.issuedAt,
-          order.supplier,
-          order.warehouse,
-          order.response,
-          order.shipment,
-          stage(order),
-          order.invoicedAt,
-          order.total,
-        ]),
-      ])
+      downloadCsv('aurevix-issued-orders.csv', issuedOrderCsvRows(visible))
       setExportError(false)
     } catch {
       setExportError(true)
@@ -112,15 +70,11 @@ export function IssuedOrders({
               value: orders.filter((order) => stage(order) === 'Partially received').length,
               note: 'Warehouse receipts recorded',
             },
-            ...(tracking
-              ? [
-                  {
-                    label: 'Invoiced',
-                    value: orders.filter((order) => order.invoicedAt).length,
-                    note: 'Supplier invoices received',
-                  },
-                ]
-              : []),
+            {
+              label: 'Invoiced',
+              value: orders.filter((order) => order.invoicedAt).length,
+              note: 'Supplier invoices received',
+            },
           ]}
         />
       )}
