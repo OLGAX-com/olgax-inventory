@@ -4,6 +4,7 @@ import type { DraftInput } from '../types/domain'
 import { Panel, Information, DefinitionList, Badge } from '../components/WorkspaceUI'
 import { DraftValidationError, draftSubtotal, priceToCents, validateDraft, validateRealDraft } from '../utils/drafts'
 import { formatLkr } from '../utils/dashboard'
+import { businessToday } from '../utils/businessDate'
 import { supplierName, warehouseName } from '../utils/workspace'
 
 function initialDraft({ data, route }: PageProps): DraftInput {
@@ -67,8 +68,8 @@ export function PurchaseOrderEditor(props: PageProps) {
     <Panel title="Order information" subtitle={mode === 'real' ? data.referenceChoicesAvailable === false ? 'The saved Draft is read-only until supplier and warehouse references are available.' : data.referenceChoicesAreDevelopmentSample ? 'Choose registered accounts and active catalogue records to issue orders. Development samples can only be saved as drafts.' : 'Select references returned by the Purchasing API.' : 'Select a fictional supplier and the warehouse where goods would be received.'}>
       <div className="p-form-grid"><label className="p-form-label">Supplier *<select required disabled={realReferencesMissing} value={input.supplierId} {...invalidProps('supplierId')} onChange={event => update({ ...input, supplierId: event.target.value })}><option value="">Select a supplier</option>{data.suppliers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{error('supplierId')}</label>
         <label className="p-form-label">Destination warehouse *<select required disabled={realReferencesMissing} value={input.warehouseId} {...invalidProps('warehouseId')} onChange={event => update({ ...input, warehouseId: event.target.value })}><option value="">Select a warehouse</option>{data.warehouses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>{error('warehouseId')}</label>
-        <label className="p-form-label">Expected delivery<input type="date" {...invalidProps('expectedOn')} value={input.expectedOn} onChange={event => update({ ...input, expectedOn: event.target.value })} />{error('expectedOn')}</label>
-        <label className="p-form-label">Purchase order reference<input readOnly value={existing?.reference ?? (mode === 'real' ? 'Generated on save' : 'Generated on save - DEMO reference')} /></label><label className="p-form-label">Order date<input readOnly value={existing?.createdOn ?? new Date().toISOString().slice(0, 10)} /></label>{mode === 'demo' && <label className="p-form-label">Currency<input readOnly value="LKR - fictional demo prices" /></label>}
+        <label className="p-form-label">Expected delivery<input type="date" min={mode === 'real' ? businessToday() : undefined} {...invalidProps('expectedOn')} value={input.expectedOn} onChange={event => update({ ...input, expectedOn: event.target.value })} />{error('expectedOn')}</label>
+        <label className="p-form-label">Purchase order reference<input readOnly value={existing?.reference ?? (mode === 'real' ? 'Generated on save' : 'Generated on save - DEMO reference')} /></label><label className="p-form-label">Order date<input readOnly value={existing?.createdOn ?? businessToday()} /></label>{mode === 'demo' && <label className="p-form-label">Currency<input readOnly value="LKR - fictional demo prices" /></label>}
       </div>
     </Panel>
     <div className="p01-columns p-editor-columns"><Panel title="Purchase order lines" subtitle={mode === 'real' ? 'Set quantities now. Enter unit prices when issuing the order.' : 'Demo input supports whole units and prices with at most two decimal places.'}>

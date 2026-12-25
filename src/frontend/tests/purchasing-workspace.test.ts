@@ -10,6 +10,7 @@ import { filterRealDrafts, getRealDraftMetrics } from '../src/modules/purchasing
 import { draftReportCsvRows, filterDraftsByDatePeriod, getDraftActivityReport } from '../src/modules/purchasing/utils/draftReports.ts'
 import { draftHistoryCsvRows, getDraftHistory } from '../src/modules/purchasing/utils/draftHistory.ts'
 import { compareDecimalStrings, filterQuotationActivity, getCompatibleQuotationGroups, getQuotationActivityReport, purchasingActivityCsvRows, sumDecimalStrings } from '../src/modules/purchasing/utils/quotationActivity.ts'
+import { businessToday } from '../src/modules/purchasing/utils/businessDate.ts'
 import type { DraftInput } from '../src/modules/purchasing/types/domain.ts'
 
 const draft = (): DraftInput => ({ supplierId: 'sup-01', warehouseId: workspaceData.warehouses[0].id, expectedOn: '', notes: 'Fictional test draft', lines: [{ productId: workspaceData.products[0].id, quantity: '3', unitPriceLkr: '123.45' }] })
@@ -44,6 +45,34 @@ test('REAL P04 validation excludes fictional price fields and validates API refe
   input.lines[0].unitPriceLkr = ''
   assert.deepEqual(validateRealDraft(input, workspaceData), {})
   assert.equal(validateRealDraft({ ...input, supplierId: 'unknown' }, workspaceData).supplierId, 'Select an available supplier.')
+})
+
+test('a real draft accepts each product only once', () => {
+  const [coffee, oil] = workspaceData.products
+  const line = (productId: string) => ({ productId, quantity: '1', unitPriceLkr: '' })
+  const withLines = (...ids: string[]) => validateRealDraft({ ...draft(), lines: ids.map(line) }, workspaceData)
+  assert.deepEqual(withLines(coffee.id, oil.id), {})
+  assert.deepEqual(withLines(coffee.id, oil.id, coffee.id), {
+    'lines.2.productId': 'This product is already in the order. Use one line for each product.',
+  })
+  assert.deepEqual(withLines('', ''), {
+    'lines.0.productId': 'Select an available product.', 'lines.1.productId': 'Select an available product.',
+  })
+})
+
+test('a real draft rejects a past or malformed delivery date', () => {
+  const dateError = (expectedOn: string) =>
+    validateRealDraft({ ...draft(), expectedOn }, workspaceData, '2026-12-25').expectedOn
+  assert.equal(dateError('2026-12-24'), 'Expected delivery date cannot be in the past.')
+  assert.equal(dateError('2026-12-25'), undefined)
+  assert.equal(dateError('2026-12-26'), undefined)
+  assert.equal(dateError(''), undefined)
+  assert.equal(dateError('2026-02-31'), 'Enter a valid delivery date.')
+})
+
+test('the business date changes at midnight in Sri Lanka, not at midnight UTC', () => {
+  assert.equal(businessToday(new Date('2026-12-25T18:29:59Z')), '2026-12-25')
+  assert.equal(businessToday(new Date('2026-12-25T18:30:00Z')), '2026-12-26')
 })
 
 test('REAL draft dashboard filters only persisted Draft records and derives truthful counts', () => {

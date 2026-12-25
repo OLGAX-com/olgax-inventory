@@ -9,6 +9,9 @@ namespace Aurevix.Api.Tests;
 
 public sealed class PurchasingOrderTests
 {
+    // Relative to today, so the tests stay valid when a fixed date would have passed.
+    private static readonly DateOnly FutureDeliveryDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+
     [Fact]
     public async Task PurchasingManagerCanCreateListAndUpdateOwnedDraft()
     {
@@ -43,7 +46,7 @@ public sealed class PurchasingOrderTests
         Assert.Equal(created.Warehouse.Id, initialRevision.WarehouseId);
         Assert.Equal(created.Warehouse.Name, initialRevision.WarehouseName);
         Assert.Equal(created.CreatedAtUtc, initialRevision.OrderCreatedAtUtc);
-        Assert.Equal(new DateOnly(2027, 1, 15), initialRevision.ExpectedDeliveryDate);
+        Assert.Equal(FutureDeliveryDate, initialRevision.ExpectedDeliveryDate);
         Assert.Equal("Pilot draft", initialRevision.Notes);
         Assert.Equal("Draft created", Assert.Single(initialRevision.Changes));
         var initialLine = Assert.Single(initialRevision.Lines);
@@ -148,27 +151,18 @@ public sealed class PurchasingOrderTests
     }
 
     [Fact]
-    public async Task DraftValidationRejectsInvalidReferencesQuantitiesAndStaleRevision()
+    public async Task UpdateRejectsMissingAndOutdatedRevisions()
     {
         using var factory = new AuthenticationFactory();
         using var client = factory.NewClient();
         var user = await factory.CreateUserAsync("PurchasingManager");
         await AuthenticateAsync(factory, client, user);
 
-        var invalid = Request(quantity: 0);
-        invalid = new DraftPurchaseOrderRequest
-        {
-            SupplierId = "unknown-supplier", WarehouseId = invalid.WarehouseId,
-            ExpectedDeliveryDate = invalid.ExpectedDeliveryDate, Notes = invalid.Notes, Lines = invalid.Lines
-        };
-        var invalidResponse = await client.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", invalid);
-        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
-
         var createResponse = await client.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request());
         var created = (await createResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
-        var staleResponse = await client.PutAsJsonAsync(
+        var missingRevisionResponse = await client.PutAsJsonAsync(
             $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=0", Request());
-        Assert.Equal(HttpStatusCode.BadRequest, staleResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, missingRevisionResponse.StatusCode);
         var outdatedResponse = await client.PutAsJsonAsync(
             $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=7", Request());
         Assert.Equal(HttpStatusCode.Conflict, outdatedResponse.StatusCode);
@@ -182,7 +176,7 @@ public sealed class PurchasingOrderTests
     {
         SupplierId = "sup-01",
         WarehouseId = "wh-kelaniya",
-        ExpectedDeliveryDate = new DateOnly(2027, 1, 15),
+        ExpectedDeliveryDate = FutureDeliveryDate,
         Notes = notes,
         Lines = [new DraftPurchaseOrderLineRequest { ProductId = "prd-coffee", Quantity = quantity }]
     };

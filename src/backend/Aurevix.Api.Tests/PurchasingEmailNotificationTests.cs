@@ -12,13 +12,6 @@ namespace Aurevix.Api.Tests;
 
 public sealed class PurchasingEmailNotificationTests
 {
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset current = now;
-        public override DateTimeOffset GetUtcNow() => current;
-        public void Advance(TimeSpan amount) => current = current.Add(amount);
-    }
-
     private sealed class RecordingSender : IAurevixEmailSender
     {
         public List<(string Email, string Name, string Subject, string Html, string Text)> Messages { get; } = [];

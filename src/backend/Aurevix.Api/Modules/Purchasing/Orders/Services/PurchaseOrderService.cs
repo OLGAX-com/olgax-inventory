@@ -248,14 +248,21 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
         var errors = new Dictionary<string, string[]>();
         if (!references.TryGetSupplier(request.SupplierId, out var supplier)) errors["supplierId"] = ["Select an active supplier."];
         if (!references.TryGetWarehouse(request.WarehouseId, out var warehouse)) errors["warehouseId"] = ["Select an active warehouse."];
+        // Only new input is checked. Older drafts keep their saved date and can still be opened and corrected.
+        if (request.ExpectedDeliveryDate < BusinessCalendar.Today(clock))
+            errors["expectedDeliveryDate"] = ["Expected delivery date cannot be in the past."];
         if (request.Lines is null || request.Lines.Count is < 1 or > 50) errors["lines"] = ["Add between 1 and 50 product lines."];
         var resolvedLines = new List<(ProductChoice Product, int Quantity)>();
+        // An order can be issued only when each product appears once, so stop duplicates before saving.
+        var productIds = new HashSet<string>();
         if (request.Lines is not null)
             for (var i = 0; i < request.Lines.Count; i++)
             {
                 var line = request.Lines[i];
                 if (line.Quantity is < 1 or > 1_000_000) errors[$"lines[{i}].quantity"] = ["Quantity must be between 1 and 1,000,000."];
                 if (!references.TryGetProduct(line.ProductId, out var product)) errors[$"lines[{i}].productId"] = ["Select an active product."];
+                else if (!productIds.Add(product.Id))
+                    errors[$"lines[{i}].productId"] = ["This product is already in the order. Use one line for each product."];
                 else resolvedLines.Add((product, line.Quantity));
             }
         if (request.Notes?.Length > 2000) errors["notes"] = ["Notes may not exceed 2,000 characters."];
