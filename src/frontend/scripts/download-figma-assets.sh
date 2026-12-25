@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Exact original asset URLs surfaced for Figma node 421:2388 (Light).
 # These are time-limited download URLs: if they expire, re-export assets from Figma.
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../public/figma-assets"
 
 get_asset() {
   local name="$1" url="$2"
