@@ -216,7 +216,7 @@ export function RealSupplierComparisonPage({ data, service, navigate, notify, se
           })}>Prepare draft for {product.sku}</button>
         })}
         <div className="p-inline-actions"><button type="button" onClick={() => void openHistory(selected)}>View record history</button><button type="button" disabled={!!editing} onClick={() => beginEdit(selected)}>Edit quotation record</button></div>
-        <Information title="Purchase-order links"><p>Only Drafts owned by your authenticated account are checked. Supplier/product references are external snapshots; this record cannot be handed to P04 until the Purchasing reference catalog can validate the same IDs.</p>
+        <Information title="Purchase-order links"><p>Your saved drafts for this supplier that include a quoted product are listed here. A draft can be prepared when the quoted supplier and product match registered records.</p>
           {data.orders.filter(order => order.supplierId === selected.supplierExternalId && order.lines.some(orderLine => selected.lines.some(quoteLine => quoteLine.productExternalId === orderLine.productId))).map(order => <p key={order.id}><button type="button" className="p-order-link" onClick={() => navigate({ screen: 'P05', orderId: order.id })}>{order.reference} · {order.supplierId}</button></p>)}
         </Information>
       </Panel>

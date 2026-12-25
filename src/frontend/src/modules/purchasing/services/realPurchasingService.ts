@@ -186,7 +186,7 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
       revisions.set(saved.id, saved.revision)
       return { order: toPurchaseOrder(saved), storageWarning: null }
     },
-    async saveReviewNote() { throw new PurchasingApiError('Proposal review is not part of the P04 REAL pilot.', 501) },
-    async resetDemoData() { throw new PurchasingApiError('Demo data reset is unavailable in REAL Mode.', 501) },
+    async saveReviewNote() { throw new PurchasingApiError('Review notes are available in demo mode only.', 501) },
+    async resetDemoData() { throw new PurchasingApiError('Demo data can be reset in demo mode only.', 501) },
   }
 }

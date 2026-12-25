@@ -142,11 +142,11 @@ export function RealDraftDashboard({ data, filters, onFiltersChange, navigate, s
           </table></div>}
       </Panel>
       <Panel title="Recent saved quotation activity" subtitle="Quotation records are Purchasing-owned captures of values supplied externally; the Supplier API has not verified them.">
-        {quotationState.status === 'loading' && <p role="status">Loading persisted quotations…</p>}
+        {quotationState.status === 'loading' && <p role="status">Loading saved quotations…</p>}
         {quotationState.status === 'error' && <div role="alert"><p>{quotationState.message} No demo quotations were substituted.</p><button type="button" onClick={retry}>Retry quotation request</button></div>}
-        {quotationState.status === 'ready' && recentQuotes.length === 0 && <p className="p01-empty" role="status">No persisted quotations match the current search and filters.</p>}
+        {quotationState.status === 'ready' && recentQuotes.length === 0 && <p className="p01-empty" role="status">No saved quotations match the current search and filters.</p>}
         {quotationState.status === 'ready' && recentQuotes.length > 0 && <div className="p-table-wrap"><table className="p-table">
-          <caption className="p01-sr-only">Recent persisted quotation activity</caption>
+          <caption className="p01-sr-only">Recent saved quotation activity</caption>
           <thead><tr><th scope="col">Record</th><th scope="col">Supplier snapshot</th><th scope="col">Saved</th><th scope="col">Products</th><th scope="col">Lines</th><th scope="col">Currency</th><th scope="col">Open</th></tr></thead>
           <tbody>{recentQuotes.map(quotation => <tr key={quotation.id}>
             <th scope="row">{quotation.reference}<small className="p-quote-secondary">{quotation.externalQuotationReference || 'No external reference'}</small></th>

@@ -32,7 +32,7 @@ export function PurchasingDashboard({ session, theme, onThemeChange, onLogout, s
   return <PurchasingLayout user={session.user} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout}
     search={filters.search} onSearch={search => changeFilters({ ...filters, search })}>
     <main className="p01-content">
-      <p className="p01-eyebrow">PURCHASING / #7</p><h1>Purchase Order Dashboard</h1>
+      <p className="p01-eyebrow">PURCHASING / Dashboard</p><h1>Purchase Order Dashboard</h1>
       <p className="p01-subtitle"><span className="p01-desktop-copy">Monitor draft, outstanding, and received purchase orders</span><span className="p01-mobile-copy">Track current purchase orders</span></p>
       <div className="p01-demo-notice"><strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo'
         ? 'Fictional records. Read-only preview; no real approvals, purchases, or stock updates.'

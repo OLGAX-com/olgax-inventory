@@ -172,7 +172,7 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
     search={search} onSearch={value => { setSearch(value); setFilters({ ...filters, search: value }) }}>
     <main className={`p01-content p-content p-screen-${route.screen}${session.mode === 'real' && displayDensity === 'compact' ? ' p-purchasing-density-compact' : ''}`} data-settings-section={route.screen === 'P10Settings' ? route.section ?? 'profile' : undefined}>
       {!hasOwnHeading && <>
-        <p className="p01-eyebrow">PURCHASING / {route.screen === 'P01' ? '#7' : pageLabel}</p>
+        <p className="p01-eyebrow">PURCHASING / {pageLabel}</p>
         <h1 tabIndex={-1}>{session.mode === 'real' && ['P05', 'P06', 'P07', 'P08'].includes(route.screen) ? pageLabel : screenNames[route.screen]}</h1>
         {route.screen === 'P01' && <p className="p01-subtitle">Monitor draft, outstanding, and received purchase orders</p>}
         {route.screen === 'P08' && <div className="p-history-heading">
@@ -187,13 +187,13 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
         <strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> - {session.mode === 'demo'
           ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.'
           : pilotOnly
-            ? 'P01, P03, P04, P05 and P08 use persisted Drafts; P06 compares authenticated Supplier-published offers and records buyer-entered external quotations; P10 stores Purchasing preferences. Development P04 references remain fictional. Other screens do not use demo data in REAL mode.'
+            ? 'This screen shows saved AUREVIX records only. Demo data is never used here.'
             : 'Purchasing API integration is unavailable. No mock fallback.'}
       </div>}
       {route.screen !== 'P09' && session.mode === 'real' && preferencesUnavailable && route.screen !== 'P10Settings' && <div className="p-storage-warning" role="status">Purchasing preferences could not be loaded. Current screen defaults are in use; open Settings to retry. No demo data was used.</div>}
       {route.screen !== 'P09' && ready?.storageWarning && <div className="p-storage-warning" role="alert">{ready.storageWarning}</div>}
       {needsWorkspace && view.status === 'loading' && <div className="p01-panel p01-load-state" role="status">Loading Purchasing workspace...</div>}
-      {needsWorkspace && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing API is not connected. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
+      {needsWorkspace && view.status === 'error' && <div className="p01-panel p01-load-state" role="alert"><h2>Purchasing unavailable</h2><p>{session.mode === 'real' ? 'Purchasing records could not be loaded. Check your connection and retry. No demo data is used in REAL mode.' : 'Could not load Purchasing data. Retry to try again.'}</p><button onClick={() => { setState({ status: 'loading', mode: session.mode }); setAttempt(value => value + 1) }}>Retry</button></div>}
       {(route.screen === 'P11' || route.screen === 'P01') && issuedOrders}
       {ready && route.screen === 'P01' && (session.mode === 'real'
         ? <RealDraftDashboard data={ready.data} filters={filters} onFiltersChange={next => { setFilters(next); setSearch(next.search) }}

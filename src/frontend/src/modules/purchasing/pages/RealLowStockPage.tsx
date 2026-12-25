@@ -76,7 +76,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
     let active = true
     if (!service.getLowStockOpportunities) return () => { active = false }
     service.getLowStockOpportunities().then(rows => { if (active) setOpportunities(rows) })
-      .catch((error: unknown) => { if (active) showFailure(error, 'Shared requirements could not be loaded. Refresh P02 to try again.') })
+      .catch((error: unknown) => { if (active) showFailure(error, 'Shared requirements could not be loaded. Refresh the page to try again.') })
     return () => { active = false }
   }, [service, showFailure])
   useEffect(() => {
@@ -108,7 +108,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       await refreshOpportunities()
       setOpportunityNotice('The selected requirement is now visible to the chosen Supplier only.')
     } catch (error) {
-      showFailure(error, error instanceof Error ? error.message : 'The requirement could not be shared. Refresh P02 and try again.')
+      showFailure(error, error instanceof Error ? error.message : 'The requirement could not be shared. Refresh the page and try again.')
       await refreshOpportunities().catch(() => undefined)
     } finally { setOpportunityBusy(false) }
   }
@@ -120,7 +120,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       await refreshOpportunities()
       setOpportunityNotice('The requirement was withdrawn and is no longer available in the Supplier workspace.')
     } catch (error) {
-      showFailure(error, error instanceof Error ? error.message : 'The requirement could not be withdrawn. Refresh P02 and try again.')
+      showFailure(error, error instanceof Error ? error.message : 'The requirement could not be withdrawn. Refresh the page and try again.')
     } finally { setOpportunityBusy(false) }
   }
 

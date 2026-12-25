@@ -55,7 +55,7 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, Purch
     {
         try { return Ok(await service.GetDraftAsync(id, CurrentUserId(), cancellationToken)); }
         catch (PurchaseOrderNotFoundException) { return NotFound(); }
-        catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders are available in this pilot." }); }
+        catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders can be opened as drafts." }); }
         catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
     }
 

@@ -179,10 +179,10 @@ export function RealDraftHistoryPage({ data, search, onSearch, navigate, notify,
     <Panel title="Quotation history" subtitle="Review supplier quotations, prices and revisions.">
       {quotationState.status === 'loading' && <p role="status">Loading saved quotations…</p>}
       {quotationState.status === 'error' && <div role="alert"><p>{quotationState.message} No demo quotation history was substituted.</p><button type="button" onClick={retryQuotations}>Retry quotation request</button></div>}
-      {quotationState.status === 'ready' && quotations.length === 0 && <p className="p01-empty" role="status">No persisted quotations match these filters.</p>}
+      {quotationState.status === 'ready' && quotations.length === 0 && <p className="p01-empty" role="status">No saved quotations match these filters.</p>}
       {quotationState.status === 'ready' && quotations.length > 0 && <div className="p-table-wrap"><table className="p-table">
-        <caption className="p01-sr-only">Persisted quotation records available for history inspection</caption>
-        <thead><tr><th scope="col">Quotation</th><th scope="col">Supplier snapshot</th><th scope="col">Saved</th><th scope="col">Current revision</th><th scope="col">Lines</th><th scope="col">History</th><th scope="col">P06</th></tr></thead>
+        <caption className="p01-sr-only">Saved quotation records available for history inspection</caption>
+        <thead><tr><th scope="col">Quotation</th><th scope="col">Supplier snapshot</th><th scope="col">Saved</th><th scope="col">Current revision</th><th scope="col">Lines</th><th scope="col">History</th><th scope="col">Comparison</th></tr></thead>
         <tbody>{quotations.map(quotation => <tr key={quotation.id}>
           <th scope="row">{quotation.reference}</th><td>{quotation.supplierNameSnapshot}</td><td>{utcLabel(quotation.updatedAtUtc)}</td>
           <td>{quotation.revision}</td><td>{quotation.lines.length}</td>
@@ -215,7 +215,7 @@ export function RealDraftHistoryPage({ data, search, onSearch, navigate, notify,
       </>}
     </Panel>}
     {showingTimeline && <div id="p-revisions"><Panel title={issuedHistory && revisions.length ? `Draft revisions · ${revisions[0].reference}` : 'Revision timeline'} subtitle="Each snapshot records the state saved by its authenticated user at the displayed UTC timestamp.">
-      {historyState === 'idle' && <p>Choose "View revisions" for this Draft to load its persisted history.</p>}
+      {historyState === 'idle' && <p>Choose "View revisions" for this Draft to load its saved history.</p>}
       {historyState === 'loading' && <p role="status">Loading revision history…</p>}
       {historyState === 'error' && <div role="alert"><p>Revision history could not be loaded. No sample history was substituted.</p><button type="button" onClick={() => void loadHistory(selectedOrderId)}>Retry</button></div>}
       {historyState === 'ready' && revisions.length === 0 && <p className="p01-empty" role="status">No revisions were recorded for this Draft. Existing records are not backfilled with invented actor or change data.</p>}

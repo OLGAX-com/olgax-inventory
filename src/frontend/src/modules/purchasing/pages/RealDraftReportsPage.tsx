@@ -51,7 +51,7 @@ export function RealDraftReportsPage({ data, search, onSearch: setSearch, naviga
   const exportCsv = () => {
     try {
       downloadCsv('aurevix-real-purchasing-activity.csv', purchasingActivityCsvRows(report.orders, data, quotations))
-      notify({ kind: 'success', title: 'Purchasing activity exported', message: `${report.orders.length} Drafts and ${quotations.length} persisted quotations were included. No spend or savings were calculated.` })
+      notify({ kind: 'success', title: 'Purchasing activity exported', message: `${report.orders.length} Drafts and ${quotations.length} saved quotations were included. No spend or savings were calculated.` })
     } catch {
       notify({ kind: 'error', title: 'Activity report export failed', message: 'The browser could not prepare the CSV download.' })
     }
@@ -72,7 +72,7 @@ export function RealDraftReportsPage({ data, search, onSearch: setSearch, naviga
       <SelectField label="Activity month" value={month} onChange={setMonth} options={months.map(value => ({ value, label: value }))} />
       <SelectField label="Supplier" value={supplierId} onChange={setSupplierId} options={suppliers.map(([value, label]) => ({ value, label }))} />
     </div>
-    {quotationState.status === 'loading' && <p role="status">Loading persisted quotation report data…</p>}
+    {quotationState.status === 'loading' && <p role="status">Loading saved quotation report data…</p>}
     {quotationState.status === 'error' && <div role="alert"><p>{quotationState.message} Quotation counts and exports are unavailable; no demo records were substituted.</p><button type="button" onClick={retry}>Retry quotation request</button></div>}
     <div className="p01-columns p-two-column">
       <Panel title="Purchasing activity" subtitle="Drafts and quotations created in the latest 12 active months matching your filters.">
@@ -98,10 +98,10 @@ export function RealDraftReportsPage({ data, search, onSearch: setSearch, naviga
           </tr>)}</tbody>
         </table></div>}
     </Panel>
-    <Panel title="Persisted quotation activity" subtitle="Counts, lines, and quantities come from the quotation API. Unit-price comparisons are grouped only for the same product reference, unit, and currency; no winner is selected.">
-      {quotationState.status === 'ready' && quotations.length === 0 && <p className="p01-empty" role="status">No persisted quotations match these filters.</p>}
+    <Panel title="Saved quotation activity" subtitle="Counts, lines, and quantities come from the quotation API. Unit-price comparisons are grouped only for the same product reference, unit, and currency; no winner is selected.">
+      {quotationState.status === 'ready' && quotations.length === 0 && <p className="p01-empty" role="status">No saved quotations match these filters.</p>}
       {quotationState.status === 'ready' && quotations.length > 0 && <div className="p-table-wrap"><table className="p-table">
-        <caption className="p01-sr-only">Persisted supplier quotation activity</caption>
+        <caption className="p01-sr-only">Saved supplier quotation activity</caption>
         <thead><tr><th scope="col">Quotation</th><th scope="col">Supplier snapshot</th><th scope="col">Date</th><th scope="col">Products</th><th scope="col">Lines</th><th scope="col">Quantity</th><th scope="col">Currency</th><th scope="col">Open</th></tr></thead>
         <tbody>{quotations.map(quotation => <tr key={quotation.id}>
           <th scope="row">{quotation.reference}<small className="p-quote-secondary">{quotation.externalQuotationReference || 'No external reference'}</small></th>

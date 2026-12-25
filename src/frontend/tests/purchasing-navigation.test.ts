@@ -33,7 +33,7 @@ test('active menu selection follows the current route, including Order Managemen
   }
 })
 
-test('DEMO and REAL pilot navigation expose all eleven existing routes', () => {
+test('DEMO and REAL navigation expose all eleven existing routes', () => {
   const allScreens = expected.map(([, target]) => target)
   assert.deepEqual(visiblePurchasingNavigation().map(item => item.target), allScreens)
   assert.deepEqual(visiblePurchasingNavigation(allScreens).map(item => item.target), allScreens)
