@@ -35,7 +35,7 @@ const dashboardNames: Record<string, string> = {
 function hasRestorableRealSession() {
   if (typeof window === 'undefined') return false
   try {
-    return ['aurevix-admin-user', 'aurevix-branch-user', 'aurevix-warehouse-user', 'aurevix-supplier-user']
+    return ['aurevix-admin-user', 'aurevix-branch-user', 'aurevix-warehouse-user', 'aurevix-supplier-user', 'aurevix-purchasing-user']
       .some(key => Boolean(sessionStorage.getItem(key)))
   } catch {
     return false
@@ -80,11 +80,13 @@ function App() {
     let expectedBranch: string | null
     let expectedWarehouse: string | null
     let expectedSupplier: string | null
+    let expectedPurchasing: string | null
     try {
       expectedAdmin = sessionStorage.getItem('aurevix-admin-user')
       expectedBranch = sessionStorage.getItem('aurevix-branch-user')
       expectedSupplier = sessionStorage.getItem('aurevix-supplier-user')
       expectedWarehouse = sessionStorage.getItem('aurevix-warehouse-user')
+      expectedPurchasing = sessionStorage.getItem('aurevix-purchasing-user')
     } catch {
       return
     }
@@ -96,7 +98,9 @@ function App() {
         ? { kind: 'other' as const, expected: expectedWarehouse, url: '/api/auth/warehouse-session', key: 'aurevix-warehouse-user' }
         : expectedSupplier
           ? { kind: 'other' as const, expected: expectedSupplier, url: '/api/auth/supplier-session', key: 'aurevix-supplier-user' }
-          : null
+          : expectedPurchasing
+            ? { kind: 'other' as const, expected: expectedPurchasing, url: '/api/auth/purchasing-session', key: 'aurevix-purchasing-user' }
+            : null
     if (!target) {
       return
     }
@@ -160,6 +164,8 @@ function App() {
       else sessionStorage.removeItem('aurevix-admin-user')
       if (role === 'Supplier') sessionStorage.setItem('aurevix-supplier-user', nextSession.user.username)
       else sessionStorage.removeItem('aurevix-supplier-user')
+      if (role === 'PurchasingManager') sessionStorage.setItem('aurevix-purchasing-user', nextSession.user.username)
+      else sessionStorage.removeItem('aurevix-purchasing-user')
       if (role && ['BranchStaff', 'BranchManager'].includes(role)) {
         sessionStorage.setItem('aurevix-branch-user', nextSession.user.username)
         sessionStorage.removeItem('aurevix-warehouse-user')
@@ -229,6 +235,7 @@ function App() {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
       sessionStorage.removeItem('aurevix-supplier-user')
+      sessionStorage.removeItem('aurevix-purchasing-user')
       sessionStorage.removeItem('aurevix-admin-user')
     } catch { /* Storage is optional. */ }
     logoutStarted.current = true
@@ -253,6 +260,7 @@ function App() {
       sessionStorage.removeItem('aurevix-branch-user')
       sessionStorage.removeItem('aurevix-warehouse-user')
       sessionStorage.removeItem('aurevix-supplier-user')
+      sessionStorage.removeItem('aurevix-purchasing-user')
       sessionStorage.removeItem('aurevix-admin-user')
     } catch { /* Storage is optional. */ }
     sessionRef.current = null

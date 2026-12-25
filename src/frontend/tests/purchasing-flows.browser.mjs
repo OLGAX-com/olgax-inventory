@@ -87,6 +87,11 @@ async function check(mode) {
     }
     if (real) {
       await page.setViewportSize({ width: 1440, height: 950 })
+      // A browser refresh must restore the Purchasing session on the same screen.
+      await go('P05')
+      await page.reload()
+      await page.locator('.p-screen-P05').waitFor()
+      assert.equal(new URL(page.url()).hash, '#/purchasing/P05')
       await go('P07')
       await page.getByText('Tea × 5').waitFor()
       await go('P02')

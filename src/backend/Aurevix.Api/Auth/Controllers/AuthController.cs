@@ -68,6 +68,11 @@ public class AuthController(
         else
             response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
 
+        if (login.SetupStep is null && login.User.Roles is ["PurchasingManager"])
+            response.Cookies.Append(PurchasingCookie, login.AccessToken, PurchasingCookieOptions());
+        else
+            response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
+
         if (login.SetupStep is null && login.User.Roles.Contains("Admin", StringComparer.Ordinal))
             response.Cookies.Append(AdminCookie, login.AccessToken, AdminCookieOptions());
         else
@@ -93,6 +98,7 @@ public class AuthController(
 
     internal const string BranchCookie = "aurevix-branch-session";
     internal const string SupplierCookie = "aurevix-supplier-session";
+    internal const string PurchasingCookie = "aurevix-purchasing-session";
     internal const string WarehouseCookie = "aurevix-warehouse-session";
     internal const string AdminCookie = "aurevix-admin-session";
     private static CookieOptions BranchCookieOptions() => new() {
@@ -100,6 +106,10 @@ public class AuthController(
     };
     private static CookieOptions SupplierCookieOptions() => new() {
         HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/supplier-session"
+    };
+
+    private static CookieOptions PurchasingCookieOptions() => new() {
+        HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/api/auth/purchasing-session"
     };
 
     private static CookieOptions WarehouseCookieOptions() => new() {
@@ -118,6 +128,9 @@ public class AuthController(
 
     [HttpPost("supplier-session"), Authorize(Roles = "Supplier")]
     public IActionResult RestoreSupplierSession() => RestoreSession(SupplierCookie);
+
+    [HttpPost("purchasing-session"), Authorize(Roles = "PurchasingManager")]
+    public IActionResult RestorePurchasingSession() => RestoreSession(PurchasingCookie);
 
     [HttpPost("admin-session"), Authorize(Policy = AuthenticationPolicies.AdminAccess)]
     public IActionResult RestoreAdminSession() => RestoreSession(AdminCookie);
@@ -143,6 +156,7 @@ public class AuthController(
         Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
         Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
         Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
+        Response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
         Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
@@ -185,6 +199,7 @@ public class AuthController(
             }
             Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
             Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
+            Response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
             Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
             return await audit.CommitAsync(transaction, audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser), cancellationToken)
                 ? NoContent() : StatusCode(503, new { message = "Unable to change password." });
