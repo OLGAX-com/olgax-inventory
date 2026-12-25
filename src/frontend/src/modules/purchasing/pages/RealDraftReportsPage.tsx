@@ -3,6 +3,7 @@ import type { PurchasingData, PurchasingRoute, PurchasingWorkspaceService } from
 import type { DialogContent } from '../components/FeedbackDialog'
 import { ActionBar, Information, Metrics, Panel, SelectField } from '../components/WorkspaceUI'
 import { downloadCsv, dateLabel } from '../utils/workspace'
+import { REPORT_PERIOD_DAYS, type ReportPeriodDays } from '../utils/reportPeriods'
 import { filterDraftsByDatePeriod, getDraftActivityReport } from '../utils/draftReports'
 import {
   filterQuotationActivity,
@@ -28,7 +29,7 @@ export function RealDraftReportsPage({
   onSearch: (value: string) => void
   navigate: (route: PurchasingRoute) => void
   notify: (content: DialogContent) => void
-  defaultReportPeriodDays: 30 | 90 | 180 | 365
+  defaultReportPeriodDays: ReportPeriodDays
   service: PurchasingWorkspaceService
 }) {
   const [month, setMonth] = useState('')
@@ -182,7 +183,7 @@ export function RealDraftReportsPage({
           value={periodDays === null ? '' : String(periodDays)}
           onChange={(value) => setPeriodDays(value ? Number(value) : null)}
           all="All dates"
-          options={[30, 90, 180, 365].map((days) => ({
+          options={REPORT_PERIOD_DAYS.map((days) => ({
             value: String(days),
             label: `Last ${days} days`,
           }))}

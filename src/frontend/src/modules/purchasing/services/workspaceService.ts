@@ -7,6 +7,7 @@ import type {
   WorkspaceSnapshot,
 } from '../types/domain.ts'
 import type { PurchasingMode } from '../types/types.ts'
+import { MAX_NOTES_LENGTH } from '../utils/purchaseOrderLimits.ts'
 import { workspaceData } from '../data/mocks/workspaceData.ts'
 import { DraftValidationError, draftSubtotal, validateDraft } from '../utils/drafts.ts'
 
@@ -89,7 +90,7 @@ function validEnvelope(value: unknown): value is Envelope {
     ([id, note]) =>
       workspaceData.proposals.some((proposal) => proposal.id === id) &&
       typeof note === 'string' &&
-      note.length <= 2000,
+      note.length <= MAX_NOTES_LENGTH,
   )
 }
 function materialize(draft: StoredDraft): PurchaseOrder {
@@ -228,7 +229,7 @@ export function createDemoWorkspaceService(
       initialize()
       if (
         !workspaceData.proposals.some((proposal) => proposal.id === proposalId) ||
-        note.length > 2000
+        note.length > MAX_NOTES_LENGTH
       )
         throw new Error('Invalid proposal note.')
       persist({ ...envelope, reviewNotes: { ...envelope.reviewNotes, [proposalId]: note } })

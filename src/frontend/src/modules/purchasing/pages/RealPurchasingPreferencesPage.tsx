@@ -7,6 +7,7 @@ import type {
   PurchasingWorkspaceService,
 } from '../types/domain'
 import { ActionBar, Information, Panel } from '../components/WorkspaceUI'
+import { DEFAULT_REPORT_PERIOD_DAYS, REPORT_PERIOD_DAYS } from '../utils/reportPeriods'
 import { ProfilePage, SettingsPage } from '../../shared'
 import { PurchasingApiError } from '../services/realPurchasingService'
 import type { RealSession } from '../../../services/auth'
@@ -21,16 +22,28 @@ const screenOptions: { value: PurchasingPreferences['defaultScreen']; label: str
   { value: 'P06', label: 'Supplier Comparison' },
   { value: 'P08', label: 'Purchase History' },
 ]
-const reportPeriods: PurchasingPreferences['defaultReportPeriodDays'][] = [30, 90, 180, 365]
 const defaults: PurchasingPreferencesDraft = {
   defaultScreen: 'P01',
   displayDensity: 'comfortable',
   defaultSearchText: '',
-  defaultReportPeriodDays: 90,
+  defaultReportPeriodDays: DEFAULT_REPORT_PERIOD_DAYS,
   notifyOnSupplierResponses: false,
   notifyOnDeliveryUpdates: false,
   notifyOnInvoiceUpdates: false,
   revision: 0,
+}
+// The form edits a copy, so the saved values stay available until the server accepts the change.
+function toEditableDraft(preferences: PurchasingPreferences): PurchasingPreferencesDraft {
+  return {
+    defaultScreen: preferences.defaultScreen,
+    displayDensity: preferences.displayDensity,
+    defaultSearchText: preferences.defaultSearchText,
+    defaultReportPeriodDays: preferences.defaultReportPeriodDays,
+    notifyOnSupplierResponses: preferences.notifyOnSupplierResponses,
+    notifyOnDeliveryUpdates: preferences.notifyOnDeliveryUpdates,
+    notifyOnInvoiceUpdates: preferences.notifyOnInvoiceUpdates,
+    revision: preferences.revision,
+  }
 }
 const realAccountSecurity = createAccountSecurityService('real')
 
@@ -72,16 +85,7 @@ export function RealPurchasingPreferencesPage({
         throw new Error('Purchasing preferences API is unavailable.')
       const result = await service.getPurchasingPreferences()
       setSaved(result)
-      setDraft({
-        defaultScreen: result.defaultScreen,
-        displayDensity: result.displayDensity,
-        defaultSearchText: result.defaultSearchText,
-        defaultReportPeriodDays: result.defaultReportPeriodDays,
-        notifyOnSupplierResponses: result.notifyOnSupplierResponses,
-        notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
-        notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates,
-        revision: result.revision,
-      })
+      setDraft(toEditableDraft(result))
       onPreferencesChange(result)
       setLoadState('ready')
     } catch (reason) {
@@ -106,16 +110,7 @@ export function RealPurchasingPreferencesPage({
     try {
       const result = await service.savePurchasingPreferences({ ...draft, revision: saved.revision })
       setSaved(result)
-      setDraft({
-        defaultScreen: result.defaultScreen,
-        displayDensity: result.displayDensity,
-        defaultSearchText: result.defaultSearchText,
-        defaultReportPeriodDays: result.defaultReportPeriodDays,
-        notifyOnSupplierResponses: result.notifyOnSupplierResponses,
-        notifyOnDeliveryUpdates: result.notifyOnDeliveryUpdates,
-        notifyOnInvoiceUpdates: result.notifyOnInvoiceUpdates,
-        revision: result.revision,
-      })
+      setDraft(toEditableDraft(result))
       onPreferencesChange(result)
       onDirty(false)
       setConfirmed(true)
@@ -257,7 +252,7 @@ export function RealPurchasingPreferencesPage({
                       )
                     }
                   >
-                    {reportPeriods.map((days) => (
+                    {REPORT_PERIOD_DAYS.map((days) => (
                       <option key={days} value={days}>
                         {days} days
                       </option>

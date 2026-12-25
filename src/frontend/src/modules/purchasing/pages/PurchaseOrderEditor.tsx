@@ -10,6 +10,12 @@ import {
   validateRealDraft,
 } from '../utils/drafts'
 import { formatLkr } from '../utils/dashboard'
+import {
+  MAX_NOTES_LENGTH,
+  MAX_ORDER_LINES,
+  MAX_QUANTITY,
+  MIN_QUANTITY,
+} from '../utils/purchaseOrderLimits'
 import { businessToday } from '../utils/businessDate'
 import { supplierName, warehouseName } from '../utils/workspace'
 
@@ -326,7 +332,7 @@ export function PurchaseOrderEditor(props: PageProps) {
             <div className="p-editor-toolbar">
               <button
                 type="button"
-                disabled={realReferencesMissing || input.lines.length >= 50}
+                disabled={realReferencesMissing || input.lines.length >= MAX_ORDER_LINES}
                 onClick={() =>
                   update({
                     ...input,
@@ -381,8 +387,8 @@ export function PurchaseOrderEditor(props: PageProps) {
                       <input
                         required
                         type="number"
-                        min="1"
-                        max="1000000"
+                        min={MIN_QUANTITY}
+                        max={MAX_QUANTITY}
                         step="1"
                         aria-label={`Quantity line ${index + 1}`}
                         {...invalidProps(`lines.${index}.quantity`)}
@@ -476,7 +482,7 @@ export function PurchaseOrderEditor(props: PageProps) {
             <label className="p-form-label">
               Notes
               <textarea
-                maxLength={2000}
+                maxLength={MAX_NOTES_LENGTH}
                 {...invalidProps('notes')}
                 value={input.notes}
                 onChange={(event) => update({ ...input, notes: event.target.value })}

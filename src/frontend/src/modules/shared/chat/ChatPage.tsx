@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ReactNode } from 'react'
 import type { SharedChatContact, SharedChatConversation, SharedChatService } from './types'
+import { MAX_CHAT_MESSAGE_LENGTH } from '../../purchasing/chat/limits'
 import { sharedChatRoleOptions, type SharedChatRole } from './types'
 import './chat.css'
 
@@ -146,7 +147,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
   const send = async (event: FormEvent) => {
     event.preventDefault()
     const text = draft.trim()
-    if (!text || !conversation || draftContactId !== conversation.id || !canSend || text.length > 2000) return
+    if (!text || !conversation || draftContactId !== conversation.id || !canSend || text.length > MAX_CHAT_MESSAGE_LENGTH) return
     setSending(true)
     setSendError('')
     try {
@@ -260,7 +261,7 @@ export function ChatPage({ conversations, contacts, service, branchName, deliver
             {conversation.messages.map((message) => <article key={message.id} className={`sp-chat-bubble ${message.from === 'me' ? 'is-me' : ''}`}><p>{message.text}</p><time>{message.time}</time></article>)}
             {!conversation.messages.length && <p className="sp-chat-empty">No messages yet. Start a conversation below.</p>}
           </div>
-          <form className="sp-chat-composer" onSubmit={(event) => void send(event)}><input disabled={!canSend} maxLength={2000} value={draftContactId === conversation.id ? draft : ''} onChange={(event) => { setDraftContactId(conversation.id); setDraft(event.target.value) }} placeholder={conversation.active === false ? 'This account is inactive' : 'Type your private message...'} aria-label="Type a message" /><button className="sp-chat-primary" type="submit" disabled={!canSend || draftContactId !== conversation.id || !draft.trim()}>{sending ? 'Sending…' : 'Send ➤'}</button></form>
+          <form className="sp-chat-composer" onSubmit={(event) => void send(event)}><input disabled={!canSend} maxLength={MAX_CHAT_MESSAGE_LENGTH} value={draftContactId === conversation.id ? draft : ''} onChange={(event) => { setDraftContactId(conversation.id); setDraft(event.target.value) }} placeholder={conversation.active === false ? 'This account is inactive' : 'Type your private message...'} aria-label="Type a message" /><button className="sp-chat-primary" type="submit" disabled={!canSend || draftContactId !== conversation.id || !draft.trim()}>{sending ? 'Sending…' : 'Send ➤'}</button></form>
         </section> : <section className="sp-chat-conversation sp-chat-empty" aria-live="polite">Select a conversation.</section>}
       </div>}
     {actions}

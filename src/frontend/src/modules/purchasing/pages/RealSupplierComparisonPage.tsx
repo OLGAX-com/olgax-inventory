@@ -18,6 +18,7 @@ import {
   SearchField,
   SelectField,
 } from '../components/WorkspaceUI'
+import { MAX_NOTES_LENGTH, MAX_ORDER_LINES } from '../utils/purchaseOrderLimits'
 import { dateLabel } from '../utils/workspace'
 import { formatLocalDateTime } from '../../../utils/dateTime'
 
@@ -802,7 +803,7 @@ export function RealSupplierComparisonPage({
                 Quotation notes
                 <textarea
                   value={editing.notes ?? ''}
-                  maxLength={2000}
+                  maxLength={MAX_NOTES_LENGTH}
                   onChange={(event) => setEditing({ ...editing, notes: event.target.value })}
                 />
               </label>
@@ -925,7 +926,7 @@ export function RealSupplierComparisonPage({
               <div className="p-inline-actions">
                 <button
                   type="button"
-                  disabled={editing.lines.length >= 50}
+                  disabled={editing.lines.length >= MAX_ORDER_LINES}
                   onClick={() => setEditing({ ...editing, lines: [...editing.lines, newLine()] })}
                 >
                   Add product line

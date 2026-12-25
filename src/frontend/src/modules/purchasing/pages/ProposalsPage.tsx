@@ -12,6 +12,7 @@ import {
   ActionBar,
 } from '../components/WorkspaceUI'
 import { findProduct, supplierName, warehouseName } from '../utils/workspace'
+import { MAX_NOTES_LENGTH } from '../utils/purchaseOrderLimits'
 
 export function ProposalsPage(props: PageProps) {
   const { data, route, navigate, search, onSearch } = props
@@ -217,7 +218,11 @@ function ReviewNote({
     <div className="p-review-note">
       <label className="p-form-label">
         Local review note
-        <textarea value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
+        <textarea
+          value={note}
+          maxLength={MAX_NOTES_LENGTH}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </label>
       <button disabled={saving} onClick={save}>
         {saving ? 'Saving...' : 'Save review note'}

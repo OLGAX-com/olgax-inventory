@@ -1,3 +1,4 @@
+import type { ReportPeriodDays } from '../utils/reportPeriods.ts'
 import type { DashboardData, PurchaseOrderSummary } from './types.ts'
 
 export type QueueFilter = 'review' | 'replies' | 'receipts'
@@ -174,7 +175,7 @@ export type PurchasingPreferences = {
   defaultScreen: 'P01' | 'P03' | 'P06' | 'P08'
   displayDensity: 'comfortable' | 'compact'
   defaultSearchText: string
-  defaultReportPeriodDays: 30 | 90 | 180 | 365
+  defaultReportPeriodDays: ReportPeriodDays
   notifyOnSupplierResponses: boolean
   notifyOnDeliveryUpdates: boolean
   notifyOnInvoiceUpdates: boolean

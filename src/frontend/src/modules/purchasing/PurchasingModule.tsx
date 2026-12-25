@@ -13,6 +13,7 @@ import type {
 } from './types/domain'
 import { createWorkspaceService } from './services/workspaceService'
 import { parsePurchasingRoute, routeHash, screenNames } from './utils/workspace'
+import { DEFAULT_REPORT_PERIOD_DAYS } from './utils/reportPeriods'
 import { emptyFilters } from './utils/dashboard'
 import { PurchasingLayout } from './components/PurchasingLayout'
 import { FeedbackDialog, type DialogContent } from './components/FeedbackDialog'
@@ -503,7 +504,9 @@ export function PurchasingModule({
             search={search}
             navigate={navigate}
             notify={setDialog}
-            defaultReportPeriodDays={preferences?.defaultReportPeriodDays ?? 90}
+            defaultReportPeriodDays={
+              preferences?.defaultReportPeriodDays ?? DEFAULT_REPORT_PERIOD_DAYS
+            }
             service={adapter}
           />
         )}
