@@ -35,26 +35,31 @@ const invoiceOrder = (id: string, reference: string, invoicedAt: string | null, 
 type Harness = { calls: { path: string; body: object }[]; behavior: 'success' | 'fail' | 'pending'; finishPending: () => void }
 declare global { interface Window { __supplierRefinementHarness: Harness } }
 
-function Fixture() {
+const pendingOperation = new EventTarget()
+const harness: Harness = {
+  calls: [],
+  behavior: 'success',
+  finishPending: () => pendingOperation.dispatchEvent(new Event('finish')),
+}
+window.__supplierRefinementHarness = harness
+
+export function Fixture() {
   const [orders, setOrders] = useState([deliveryOrder, invoiceOrder('invoice-1', 'PO-INVOICE-1', null, true), invoiceOrder('printed-1', 'PO-PRINT-1', '2026-12-21T09:00:00Z', false)])
   const [error, setError] = useState('')
-  const harness: Harness = window.__supplierRefinementHarness ?? {
-    calls: [], behavior: 'success', finishPending: () => {},
-  }
-  window.__supplierRefinementHarness = harness
-  let finish: (() => void) | undefined
-  harness.finishPending = () => finish?.()
   const portal = {
     data: { profile: { name: 'Supplier A', username: 'supplier-a', email: '', phone: '', company: 'Supplier A', theme: 'light' as const, notifications: true, version: 1 }, contacts: [], events: [], proposals: [], opportunities: [], drafts: null, orders },
     error, busy: false,
     save: async (path: string, body: object) => {
       harness.calls.push({ path, body })
       if (harness.behavior === 'fail') { setError('Server validation: invoice eligibility changed.'); return false }
-      if (harness.behavior === 'pending') return await new Promise<boolean>(resolve => { finish = () => {
-        harness.behavior = 'success'
-        if (path.endsWith('/invoice')) setOrders(current => current.map(order => order.id === 'invoice-1' ? { ...order, invoicedAt: '2026-12-21T10:00:00Z', canInvoice: false } : order))
-        resolve(true)
-      } })
+      if (harness.behavior === 'pending') return await new Promise<boolean>(resolve => {
+        pendingOperation.addEventListener('finish', () => {
+          harness.behavior = 'success'
+          setError('')
+          if (path.endsWith('/invoice')) setOrders(current => current.map(order => order.id === 'invoice-1' ? { ...order, invoicedAt: '2026-12-21T10:00:00Z', canInvoice: false } : order))
+          resolve(true)
+        }, { once: true })
+      })
       setError('')
       if (path.endsWith('/invoice')) setOrders(current => current.map(order => order.id === 'invoice-1' ? { ...order, invoicedAt: '2026-12-21T10:00:00Z', canInvoice: false } : order))
       return true

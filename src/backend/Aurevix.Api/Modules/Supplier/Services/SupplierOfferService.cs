@@ -156,10 +156,14 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var total = await query.CountAsync(ct);
+        var offset = ((long)page - 1) * pageSize;
+        if (offset > int.MaxValue)
+            return new SupplierOfferPage(Array.Empty<SupplierOfferResponse>(), page, pageSize, total);
+
         var now = Now;
         var items = await query.OrderBy(x => x.ProductSku.Product.Name).ThenBy(x => x.Supplier.FullName)
             .ThenBy(x => x.Supplier.UserName).ThenBy(x => x.UnitPrice)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+            .Skip((int)offset).Take(pageSize).ToListAsync(ct);
         var ids = items.Select(x => x.Id).ToArray();
         var revisions = await db.SupplierOfferRevisions.AsNoTracking().Where(x => ids.Contains(x.SupplierOfferId))
             .GroupBy(x => x.SupplierOfferId).Select(g => new { Id = g.Key, Revision = g.Max(x => x.Revision) })
