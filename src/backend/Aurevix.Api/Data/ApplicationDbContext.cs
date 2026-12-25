@@ -79,6 +79,7 @@ public class ApplicationDbContext
     public DbSet<WarehouseRegularPurchaseSchedule> WarehouseRegularPurchaseSchedules => Set<WarehouseRegularPurchaseSchedule>();
     public DbSet<WarehouseProductExpiryRule> WarehouseProductExpiryRules => Set<WarehouseProductExpiryRule>();
     public DbSet<WarehouseExceptionDisposition> WarehouseExceptionDispositions => Set<WarehouseExceptionDisposition>();
+    public DbSet<WarehouseStockEntryRecord> WarehouseStockEntries => Set<WarehouseStockEntryRecord>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -580,6 +581,24 @@ public class ApplicationDbContext
             entity.Property(x => x.Version).IsConcurrencyToken();
             entity.HasIndex(x => new { x.WarehouseCode, x.RequestCode }).IsUnique();
             entity.HasIndex(x => x.BranchEntryGroupId);
+        });
+
+        builder.Entity<WarehouseStockEntryRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Barcode).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.EntryType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.UnitPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.TotalPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.ExpiryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ZoneCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.LocationSummary).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Actor).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.Sku });
         });
 
         builder.Entity<WarehouseBranchRequestItem>(entity =>

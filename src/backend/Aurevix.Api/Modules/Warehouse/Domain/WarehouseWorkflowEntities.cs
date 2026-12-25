@@ -604,3 +604,53 @@ internal static class WarehouseExpiryMonitoringSchema
             ON "WarehouseExceptionDispositions" ("WarehouseCode", "DispositionCode");
             """, ct);
 }
+
+public sealed class WarehouseStockEntryRecord
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string Sku { get; set; } = string.Empty;
+    public string Barcode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public string EntryType { get; set; } = "Scan Add";
+    public int AddedQty { get; set; }
+    public int StockBefore { get; set; }
+    public int StockAfter { get; set; }
+    public decimal UnitPriceLkr { get; set; }
+    public decimal TotalPriceLkr { get; set; }
+    public string ExpiryDate { get; set; } = string.Empty;
+    public string ZoneCode { get; set; } = string.Empty;
+    public string LocationSummary { get; set; } = string.Empty;
+    public string Actor { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public DateTimeOffset RecordedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal static class WarehouseStockEntrySchema
+{
+    public static Task EnsureTableAsync(ApplicationDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseStockEntries" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "Sku" character varying(64) NOT NULL,
+                "Barcode" character varying(64) NOT NULL,
+                "ProductName" character varying(200) NOT NULL,
+                "EntryType" character varying(32) NOT NULL,
+                "AddedQty" integer NOT NULL,
+                "StockBefore" integer NOT NULL,
+                "StockAfter" integer NOT NULL,
+                "UnitPriceLkr" numeric(18,2) NOT NULL,
+                "TotalPriceLkr" numeric(18,2) NOT NULL,
+                "ExpiryDate" character varying(32) NOT NULL,
+                "ZoneCode" character varying(32) NOT NULL,
+                "LocationSummary" character varying(160) NOT NULL,
+                "Actor" character varying(120) NOT NULL,
+                "Notes" character varying(500) NOT NULL,
+                "RecordedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_WarehouseStockEntries" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_WarehouseStockEntries_WarehouseCode_Sku"
+            ON "WarehouseStockEntries" ("WarehouseCode", "Sku");
+            """, ct);
+}

@@ -50,11 +50,13 @@ public sealed class WarehouseWorkspaceService(
             .OrderBy(s => s.LocationCode)
             .ToListAsync(ct);
 
-        var items = await db.WarehouseStockItems
+        var items = (await db.WarehouseStockItems
             .AsNoTracking()
             .Where(i => i.WarehouseCode == DefaultWarehouseCode)
-            .OrderBy(i => i.Sku)
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .OrderByDescending(i => i.UpdatedAtUtc)
+            .ThenBy(i => i.Sku)
+            .ToList();
 
         var logs = (await db.WarehouseAuditLogs
             .AsNoTracking()
@@ -420,14 +422,45 @@ public sealed class WarehouseWorkspaceService(
         {
             item.Category = request.Category.Trim();
         }
+        if (request.UnitPriceLkr.HasValue && request.UnitPriceLkr.Value >= 0)
+        {
+            item.UnitPriceLkr = request.UnitPriceLkr.Value;
+        }
 
+        await EnsureStockEntrySchemaAsync(ct);
+
+        var nowUtc = DateTimeOffset.UtcNow;
         item.StockQty = request.StockQty;
-        item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        item.UpdatedAtUtc = nowUtc;
         item.Version++;
 
+        var deltaQty = item.StockQty - previousQty;
+        var entryTotal = Math.Abs(deltaQty) * item.UnitPriceLkr;
+        var entryExpiry = item.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";
         var detail = string.IsNullOrWhiteSpace(request.Reason)
             ? $"Updated {item.Sku} stock from {previousQty} to {item.StockQty} units (bin: {previousBin} -> {item.Bin})."
             : $"{request.Reason.Trim()} ({item.Sku}: {previousQty} -> {item.StockQty} units, bin {item.Bin}).";
+
+        db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Sku = item.Sku,
+            Barcode = item.Barcode,
+            ProductName = item.Name,
+            EntryType = deltaQty > 0 ? "Scan Restock" : deltaQty < 0 ? "Stock Reduction" : "Stock Update",
+            AddedQty = deltaQty,
+            StockBefore = previousQty,
+            StockAfter = item.StockQty,
+            UnitPriceLkr = item.UnitPriceLkr,
+            TotalPriceLkr = entryTotal,
+            ExpiryDate = entryExpiry,
+            ZoneCode = item.Zone.Code,
+            LocationSummary = $"{item.Zone.Code} · {item.Bin}",
+            Actor = actorUsername,
+            Notes = detail,
+            RecordedAtUtc = nowUtc,
+        });
 
         db.WarehouseAuditLogs.Add(new WarehouseAuditLog
         {
@@ -438,7 +471,7 @@ public sealed class WarehouseWorkspaceService(
             Detail = detail,
             Actor = actorUsername,
             Location = $"{item.Zone.Code} · {item.Bin}",
-            CreatedAtUtc = DateTimeOffset.UtcNow,
+            CreatedAtUtc = nowUtc,
         });
 
         await db.SaveChangesAsync(ct);
@@ -446,9 +479,118 @@ public sealed class WarehouseWorkspaceService(
         return ToStockDto(item, item.Zone);
     }
 
+    public async Task<WarehouseStockItemDto> UpdateReorderLevelAsync(
+        string sku, UpdateReorderLevelRequest request, string actorUsername, CancellationToken ct)
+    {
+        var normalizedSku = sku.Trim().ToUpperInvariant();
+        var item = await db.WarehouseStockItems
+            .Include(i => i.Zone)
+            .SingleOrDefaultAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == normalizedSku, ct);
+
+        if (item is null)
+            throw new WarehouseNotFoundException($"Warehouse SKU '{sku}' was not found.");
+
+        if (request.Version.HasValue && item.Version != request.Version.Value)
+            throw new WarehouseConflictException($"Stock record for '{sku}' changed in another session. Reload and retry.");
+
+        if (request.ReorderLevel < 0)
+            throw new WarehouseValidationException(nameof(request.ReorderLevel), "Reorder level must be zero or greater.");
+
+        var previousReorder = item.ReorderLevel;
+        item.ReorderLevel = request.ReorderLevel;
+        item.Version++;
+
+        var nextStatus = ComputeManagerStatus(item);
+        db.WarehouseAuditLogs.Add(new WarehouseAuditLog
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Type = "Reorder Threshold",
+            Reference = item.Sku,
+            Detail = $"Updated {item.Sku} reorder threshold from {previousReorder} to {item.ReorderLevel} units (status: {nextStatus}).",
+            Actor = actorUsername,
+            Location = $"{item.Zone.Code} · {item.Bin}",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        });
+
+        await db.SaveChangesAsync(ct);
+        return ToStockDto(item, item.Zone);
+    }
+
+    public async Task<IReadOnlyList<WarehouseStockEntryDto>> GetStockHistoryAsync(
+        string sku, CancellationToken ct)
+    {
+        await EnsureStockEntrySchemaAsync(ct);
+
+        var normalizedSku = sku.Trim().ToUpperInvariant();
+        var item = await db.WarehouseStockItems
+            .AsNoTracking()
+            .Include(i => i.Zone)
+            .SingleOrDefaultAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == normalizedSku, ct);
+
+        if (item is null)
+            throw new WarehouseNotFoundException($"Warehouse SKU '{sku}' was not found.");
+
+        var entries = (await db.WarehouseStockEntries
+            .AsNoTracking()
+            .Where(e => e.WarehouseCode == DefaultWarehouseCode && e.Sku == item.Sku)
+            .ToListAsync(ct))
+            .OrderByDescending(e => e.RecordedAtUtc)
+            .Select(e => new WarehouseStockEntryDto(
+                e.Id,
+                e.Sku,
+                e.Barcode,
+                e.ProductName,
+                e.EntryType,
+                e.AddedQty,
+                e.StockBefore,
+                e.StockAfter,
+                e.UnitPriceLkr,
+                $"LKR {e.UnitPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+                e.TotalPriceLkr,
+                $"LKR {e.TotalPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+                e.ExpiryDate,
+                e.ZoneCode,
+                e.LocationSummary,
+                e.Actor,
+                e.Notes,
+                e.RecordedAtUtc))
+            .ToList();
+
+        if (entries.Count > 0)
+            return entries;
+
+        var totalBaseline = item.StockQty * item.UnitPriceLkr;
+        var expiryStr = item.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";
+        return
+        [
+            new WarehouseStockEntryDto(
+                item.Id,
+                item.Sku,
+                item.Barcode,
+                item.Name,
+                "Initial Stock Record",
+                item.StockQty,
+                0,
+                item.StockQty,
+                item.UnitPriceLkr,
+                $"LKR {item.UnitPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+                totalBaseline,
+                $"LKR {totalBaseline.ToString("N0", CultureInfo.InvariantCulture)}",
+                expiryStr,
+                item.Zone.Code,
+                $"{item.Zone.Code} · {item.Bin}",
+                "Warehouse System",
+                $"Current recorded balance ({item.StockQty} units) under {item.Zone.Name}.",
+                item.UpdatedAtUtc),
+        ];
+    }
+
     public async Task<WarehouseStockItemDto> AddScannedProductAsync(
         CreateScannedStockItemRequest request, string actorUsername, CancellationToken ct)
     {
+        await EnsureStockEntrySchemaAsync(ct);
+
         var sku = request.Sku.Trim().ToUpperInvariant();
         var barcode = request.Barcode.Trim();
         var name = request.Name.Trim();
@@ -460,16 +602,37 @@ public sealed class WarehouseWorkspaceService(
         if (string.IsNullOrWhiteSpace(name))
             throw new WarehouseValidationException(nameof(request.Name), "Product name is required.");
 
-        if (await db.WarehouseStockItems.AnyAsync(
-                i => i.WarehouseCode == DefaultWarehouseCode && i.NormalizedSku == sku, ct))
-        {
-            throw new WarehouseConflictException($"SKU '{sku}' already exists in warehouse inventory.");
-        }
+        var allStock = await db.WarehouseStockItems
+            .Include(i => i.Zone)
+            .Include(i => i.ShelfLocation)
+            .Where(i => i.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
 
-        if (await db.WarehouseStockItems.AnyAsync(
-                i => i.WarehouseCode == DefaultWarehouseCode && i.Barcode == barcode, ct))
+        var existingBySku = allStock.FirstOrDefault(i => i.NormalizedSku == sku);
+        var existingByBarcode = allStock.FirstOrDefault(i => i.Barcode == barcode);
+        var existingByName = allStock.FirstOrDefault(i => string.Equals(i.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
+
+        WarehouseStockItem? mergeTarget = null;
+        if (existingBySku is not null)
         {
-            throw new WarehouseConflictException($"Barcode '{barcode}' is already assigned to an existing inventory item.");
+            if (!string.Equals(existingBySku.Barcode, barcode, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(existingBySku.Name.Trim(), name, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new WarehouseConflictException($"SKU '{sku}' already exists in warehouse inventory.");
+            }
+            mergeTarget = existingBySku;
+        }
+        else if (existingByBarcode is not null)
+        {
+            if (!string.Equals(existingByBarcode.Name.Trim(), name, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new WarehouseConflictException($"Barcode '{barcode}' is already assigned to an existing inventory item.");
+            }
+            mergeTarget = existingByBarcode;
+        }
+        else if (existingByName is not null)
+        {
+            mergeTarget = existingByName;
         }
 
         var normZone = NormalizeZoneLookup(request.ZoneCode);
@@ -511,6 +674,78 @@ public sealed class WarehouseWorkspaceService(
             parsedExpiry = expiry;
         }
 
+        var nowUtc = DateTimeOffset.UtcNow;
+        var expiryLabel = parsedExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";
+
+        if (mergeTarget is not null)
+        {
+            var prevQty = mergeTarget.StockQty;
+            mergeTarget.StockQty += request.StockQty;
+            if (parsedExpiry.HasValue)
+                mergeTarget.ExpiryDate = parsedExpiry;
+            if (request.UnitPriceLkr > 0)
+                mergeTarget.UnitPriceLkr = request.UnitPriceLkr;
+            if (!string.IsNullOrWhiteSpace(request.Supplier) && request.Supplier.Trim() != "Scanned Inbound")
+                mergeTarget.Supplier = request.Supplier.Trim();
+            if (!string.IsNullOrWhiteSpace(request.Category))
+                mergeTarget.Category = request.Category.Trim();
+            if (!string.IsNullOrWhiteSpace(request.BatchNumber))
+                mergeTarget.BatchNumber = request.BatchNumber.Trim();
+            if (shelf is not null)
+            {
+                mergeTarget.ZoneId = zone.Id;
+                mergeTarget.Zone = zone;
+                mergeTarget.ShelfLocationId = shelf.Id;
+                mergeTarget.ShelfLocation = shelf;
+                mergeTarget.Rack = shelf.Rack;
+                mergeTarget.Bin = shelf.Bin;
+                if (mergeTarget.StockQty > 0)
+                    mergeTarget.StaffStorageStatus = "Stored";
+            }
+            mergeTarget.UpdatedAtUtc = nowUtc;
+            mergeTarget.Version++;
+
+            var effectivePrice = request.UnitPriceLkr > 0 ? request.UnitPriceLkr : mergeTarget.UnitPriceLkr;
+            var totalBatchPrice = request.StockQty * effectivePrice;
+            var mergeZone = mergeTarget.Zone ?? zone;
+
+            db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                Sku = mergeTarget.Sku,
+                Barcode = mergeTarget.Barcode,
+                ProductName = mergeTarget.Name,
+                EntryType = "Scan Restock",
+                AddedQty = request.StockQty,
+                StockBefore = prevQty,
+                StockAfter = mergeTarget.StockQty,
+                UnitPriceLkr = effectivePrice,
+                TotalPriceLkr = totalBatchPrice,
+                ExpiryDate = mergeTarget.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? expiryLabel,
+                ZoneCode = mergeZone.Code,
+                LocationSummary = $"{mergeZone.Code} · {mergeTarget.Bin}",
+                Actor = actorUsername,
+                Notes = $"Added +{request.StockQty} units under existing product ({prevQty} -> {mergeTarget.StockQty} units).",
+                RecordedAtUtc = nowUtc,
+            });
+
+            db.WarehouseAuditLogs.Add(new WarehouseAuditLog
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                Type = "Scan Restock",
+                Reference = mergeTarget.Sku,
+                Detail = $"Scanned {mergeTarget.Name} (+{request.StockQty} units, total {mergeTarget.StockQty} units @ LKR {effectivePrice:N0}).",
+                Actor = actorUsername,
+                Location = $"{mergeZone.Code} · {mergeTarget.Bin}",
+                CreatedAtUtc = nowUtc,
+            });
+
+            await db.SaveChangesAsync(ct);
+            return ToStockDto(mergeTarget, mergeZone);
+        }
+
         var batch = string.IsNullOrWhiteSpace(request.BatchNumber)
             ? $"SCN-{DateTime.UtcNow:yyyyMMdd}"
             : request.BatchNumber.Trim();
@@ -541,11 +776,31 @@ public sealed class WarehouseWorkspaceService(
             UnitPriceLkr = request.UnitPriceLkr,
             IsQuarantined = false,
             StaffStorageStatus = staffStatus,
-            UpdatedAtUtc = DateTimeOffset.UtcNow,
+            UpdatedAtUtc = nowUtc,
             Version = 1,
         };
 
         db.WarehouseStockItems.Add(item);
+        db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Sku = item.Sku,
+            Barcode = item.Barcode,
+            ProductName = item.Name,
+            EntryType = "Scan Add",
+            AddedQty = item.StockQty,
+            StockBefore = 0,
+            StockAfter = item.StockQty,
+            UnitPriceLkr = item.UnitPriceLkr,
+            TotalPriceLkr = item.StockQty * item.UnitPriceLkr,
+            ExpiryDate = expiryLabel,
+            ZoneCode = zone.Code,
+            LocationSummary = $"{zone.Code} · {item.Bin}",
+            Actor = actorUsername,
+            Notes = $"Initial scan intake ({item.StockQty} units @ LKR {item.UnitPriceLkr:N0}).",
+            RecordedAtUtc = nowUtc,
+        });
         db.WarehouseAuditLogs.Add(new WarehouseAuditLog
         {
             Id = Guid.NewGuid(),
@@ -555,13 +810,18 @@ public sealed class WarehouseWorkspaceService(
             Detail = $"Scanned barcode {item.Barcode} and added {item.Name} ({item.StockQty} units) to inventory.",
             Actor = actorUsername,
             Location = $"{zone.Code} · {item.Bin}",
-            CreatedAtUtc = DateTimeOffset.UtcNow,
+            CreatedAtUtc = nowUtc,
         });
 
         await db.SaveChangesAsync(ct);
 
         return ToStockDto(item, zone);
     }
+
+    private Task EnsureStockEntrySchemaAsync(CancellationToken ct) =>
+        db.Database.IsNpgsql()
+            ? WarehouseStockEntrySchema.EnsureTableAsync(db, ct)
+            : Task.CompletedTask;
 
     public async Task<WarehouseOverviewDto> InitializeZoneCatalogAsync(
         string actorUsername, CancellationToken ct)
@@ -858,36 +1118,47 @@ public sealed class WarehouseWorkspaceService(
 
     private static List<WarehouseStockItem> CreateBaselineStockItems(
         Dictionary<string, WarehouseZone> zones,
-        Dictionary<string, WarehouseShelfLocation> shelves) =>
-    [
-        Item("SKU-APP", "4790123456902", "Crisp Royal Gala Apples (Box 5kg)", "Fruits & Vegetables", "Lanka Agro Fresh", zones["ZONE-A"], shelves["A-R01-S03"], "Cooler A2", "Bin A01", 45, 25, "AP-102", "2026-11-26", 3200m, "Stored"),
-        Item("SKU-CAR", "4790123456901", "Fresh Organic Carrots 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S01"], "Rack 02", "Bin A02", 120, 40, "FV-1811", "2026-12-05", 380m, "Stored"),
-        Item("SKU-TOM", "4790123456908", "Upcountry Red Tomatoes 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S04"], "Rack 02", "Bin A04", 85, 35, "FV-1912", "2026-12-04", 420m, "Stored"),
-        Item("SKU-CHK", "4790123456903", "Freezer Fresh Whole Chicken 1kg", "Meat & Seafood", "Bairaha Farms", zones["ZONE-B"], shelves["B-R01-S02"], "Chiller B1", "Bin B04", 65, 40, "CH-331", "2026-11-29", 1150m, "Stored"),
-        Item("SKU-PRW", "4790123456909", "Fresh Jumbo Prawns 500g", "Meat & Seafood", "Taprobane Seafood", zones["ZONE-B"], shelves["B-R01-S05"], "Chiller B1", "Bin B06", 40, 20, "PR-205", "2026-12-01", 1950m, "Stored"),
-        Item("SKU-R25", "4790123456796", "Keeri Samba Rice 5kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R04-S02"], "Rack 04", "Bin C02", 280, 100, "R-2810", "2027-02-28", 1450m, "Stored"),
-        Item("SKU-SUG", "4790123456864", "White Sugar 1kg Pack", "Grocery & Dry Products", "Lanka Sugar", zones["ZONE-C"], shelves["C-R01-S05"], "Rack 01", "Bin C05", 180, 50, "SU-119", "2027-08-15", 280m, "Stored"),
-        Item("SKU-FLR", "4790123456857", "Prima Superior Wheat Flour 1kg", "Grocery & Dry Products", "Prima Ceylon", zones["ZONE-C"], shelves["C-R05-S08"], "Rack 05", "Bin C08", 110, 50, "FL-402", "2026-12-10", 230m, "Stored"),
-        Item("SKU-OIL", "4790123456840", "Fortune Cooking Oil 1L Bottle", "Grocery & Dry Products", "Ceylon Foods", zones["ZONE-C"], shelves["C-R02-S03"], "Rack 02", "Bin C03", 145, 50, "OL-512", "2027-05-18", 890m, "Stored"),
-        Item("SKU-DHL", "4790123456910", "Red Split Dhal (Mysore) 1kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R06-S01"], "Rack 06", "Bin C09", 195, 60, "DH-310", "2027-07-22", 390m, "Stored"),
-        Item("SKU-BCT", "4790123456771", "Maliban Chocolate Cream Biscuit", "Grocery & Dry Products", "Maliban Biscuits", zones["ZONE-C"], shelves["C-R07-S11"], "Rack 07", "Bin C11", 0, 40, "MC-771", "2027-04-10", 180m, "Awaiting Putaway"),
-        Item("SKU-M01", "4790123456789", "Rich Life Fresh Milk 1L", "Dairy & Chilled Products", "Lanka Dairy Co.", zones["ZONE-D"], shelves["D-R02-S01"], "Rack 02", "Bin D01", 96, 60, "M-2710", "2026-11-28", 390m, "Needs Relocation"),
-        Item("SKU-BTR", "4790123456911", "Highland Salted Butter 200g", "Dairy & Chilled Products", "Milco Lanka", zones["ZONE-D"], shelves["D-R03-S02"], "Rack 03", "Bin D02", 75, 30, "BT-412", "2027-01-20", 850m, "Stored"),
-        Item("SKU-YGT", "4790123456912", "Kotmale Set Yoghurt 80ml (8-pack)", "Dairy & Chilled Products", "Kotmale Holdings", zones["ZONE-D"], shelves["D-R03-S04"], "Rack 03", "Bin D04", 60, 25, "YG-114", "2026-12-09", 560m, "Stored"),
-        Item("SKU-EGG", "4790123456819", "Fresh Farm Brown Eggs (10-pack)", "Dairy & Chilled Products", "Farm Fresh", zones["ZONE-D"], shelves["D-R04-S03"], "Rack 04", "Bin D03", 0, 30, "EG-081", "2026-11-25", 480m, "Awaiting Putaway"),
-        Item("SKU-FSH", "4790123456904", "Ocean Fresh Sailfish Slices 500g", "Frozen Products", "CoolChain Lanka", zones["ZONE-E"], shelves["E-R01-S02"], "Freezer E1", "Bin E02", 48, 30, "SF-204", "2027-01-14", 1400m, "Stored"),
-        Item("SKU-ICE", "4790123456913", "Elephant House Vanilla Ice Cream 1L", "Frozen Products", "Ceylon Cold Stores", zones["ZONE-E"], shelves["E-R02-S01"], "Freezer E2", "Bin E03", 64, 25, "IC-801", "2027-06-15", 980m, "Stored"),
-        Item("SKU-BRD", "4790123456905", "Whole Wheat Sandwich Bread 450g", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S01"], "Rack 01", "Bin F01", 55, 25, "BK-2811", "2026-12-03", 320m, "Stored"),
-        Item("SKU-CRS", "4790123456914", "Butter Croissant (4-pack)", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S03"], "Rack 01", "Bin F02", 38, 20, "CR-1102", "2026-12-02", 640m, "Stored"),
-        Item("SKU-TEA", "4790123456833", "Zesta Premium BOPF Tea 200g", "Beverages", "Hill Country Tea", zones["ZONE-G"], shelves["G-R03-S01"], "Rack 03", "Bin G01", 94, 40, "T-992", "2027-10-12", 460m, "Stored"),
-        Item("SKU-CSD", "4790123456915", "Elephant House Cream Soda 1.5L", "Beverages", "Ceylon Cold Stores", zones["ZONE-G"], shelves["G-R03-S04"], "Rack 03", "Bin G02", 140, 45, "CS-502", "2027-05-10", 420m, "Stored"),
-        Item("SKU-TPT", "4790123456916", "Signal Herbal Toothpaste 160g", "Personal Care & Health", "Unilever Lanka", zones["ZONE-H"], shelves["H-R01-S04"], "Rack 01", "Bin H04", 150, 50, "TP-712", "2028-02-15", 340m, "Stored"),
-        Item("SKU-SHP", "4790123456906", "Kumarika Herbal Shampoo 200ml", "Personal Care & Health", "Hemas Consumer", zones["ZONE-H"], shelves["H-R02-S02"], "Rack 02", "Bin H05", 88, 35, "SH-308", "2028-01-20", 690m, "Stored"),
-        Item("SKU-DET", "4790123456882", "Sunlight Detergent Powder 1kg", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S02"], "Rack 04", "Bin I02", 210, 80, "DT-882", "2028-01-01", 420m, "Stored"),
-        Item("SKU-VIM", "4790123456917", "Vim Dishwash Liquid 500ml", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S05"], "Rack 04", "Bin I03", 130, 50, "VM-204", "2028-03-10", 510m, "Stored"),
-        Item("SKU-CRT", "4790123456907", "Heavy-Duty Storage Crate 20L", "Other Products", "Industrial Packs PLC", zones["ZONE-J"], shelves["J-R01-S01"], "Rack 01", "Bin J01", 42, 15, "CR-0509", "2030-12-31", 1200m, "Stored"),
-        Item("SKU-FOL", "4790123456918", "Kitchen Aluminum Foil Roll 15m", "Other Products", "Lanka Packaging", zones["ZONE-J"], shelves["J-R01-S04"], "Rack 01", "Bin J02", 90, 30, "AF-418", "2029-12-31", 480m, "Stored"),
-    ];
+        Dictionary<string, WarehouseShelfLocation> shelves)
+    {
+        var items = new List<WarehouseStockItem>
+        {
+            Item("SKU-APP", "4790123456902", "Crisp Royal Gala Apples (Box 5kg)", "Fruits & Vegetables", "Lanka Agro Fresh", zones["ZONE-A"], shelves["A-R01-S03"], "Cooler A2", "Bin A01", 45, 25, "AP-102", "2026-11-26", 3200m, "Stored"),
+            Item("SKU-CAR", "4790123456901", "Fresh Organic Carrots 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S01"], "Rack 02", "Bin A02", 120, 40, "FV-1811", "2026-12-05", 380m, "Stored"),
+            Item("SKU-TOM", "4790123456908", "Upcountry Red Tomatoes 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S04"], "Rack 02", "Bin A04", 85, 35, "FV-1912", "2026-12-04", 420m, "Stored"),
+            Item("SKU-CHK", "4790123456903", "Freezer Fresh Whole Chicken 1kg", "Meat & Seafood", "Bairaha Farms", zones["ZONE-B"], shelves["B-R01-S02"], "Chiller B1", "Bin B04", 65, 40, "CH-331", "2026-11-29", 1150m, "Stored"),
+            Item("SKU-PRW", "4790123456909", "Fresh Jumbo Prawns 500g", "Meat & Seafood", "Taprobane Seafood", zones["ZONE-B"], shelves["B-R01-S05"], "Chiller B1", "Bin B06", 40, 20, "PR-205", "2026-12-01", 1950m, "Stored"),
+            Item("SKU-R25", "4790123456796", "Keeri Samba Rice 5kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R04-S02"], "Rack 04", "Bin C02", 280, 100, "R-2810", "2027-02-28", 1450m, "Stored"),
+            Item("SKU-SUG", "4790123456864", "White Sugar 1kg Pack", "Grocery & Dry Products", "Lanka Sugar", zones["ZONE-C"], shelves["C-R01-S05"], "Rack 01", "Bin C05", 180, 50, "SU-119", "2027-08-15", 280m, "Stored"),
+            Item("SKU-FLR", "4790123456857", "Prima Superior Wheat Flour 1kg", "Grocery & Dry Products", "Prima Ceylon", zones["ZONE-C"], shelves["C-R05-S08"], "Rack 05", "Bin C08", 110, 50, "FL-402", "2026-12-10", 230m, "Stored"),
+            Item("SKU-OIL", "4790123456840", "Fortune Cooking Oil 1L Bottle", "Grocery & Dry Products", "Ceylon Foods", zones["ZONE-C"], shelves["C-R02-S03"], "Rack 02", "Bin C03", 145, 50, "OL-512", "2027-05-18", 890m, "Stored"),
+            Item("SKU-DHL", "4790123456910", "Red Split Dhal (Mysore) 1kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R06-S01"], "Rack 06", "Bin C09", 195, 60, "DH-310", "2027-07-22", 390m, "Stored"),
+            Item("SKU-BCT", "4790123456771", "Maliban Chocolate Cream Biscuit", "Grocery & Dry Products", "Maliban Biscuits", zones["ZONE-C"], shelves["C-R07-S11"], "Rack 07", "Bin C11", 0, 40, "MC-771", "2027-04-10", 180m, "Awaiting Putaway"),
+            Item("SKU-M01", "4790123456789", "Rich Life Fresh Milk 1L", "Dairy & Chilled Products", "Lanka Dairy Co.", zones["ZONE-D"], shelves["D-R02-S01"], "Rack 02", "Bin D01", 96, 60, "M-2710", "2026-11-28", 390m, "Needs Relocation"),
+            Item("SKU-BTR", "4790123456911", "Highland Salted Butter 200g", "Dairy & Chilled Products", "Milco Lanka", zones["ZONE-D"], shelves["D-R03-S02"], "Rack 03", "Bin D02", 75, 30, "BT-412", "2027-01-20", 850m, "Stored"),
+            Item("SKU-YGT", "4790123456912", "Kotmale Set Yoghurt 80ml (8-pack)", "Dairy & Chilled Products", "Kotmale Holdings", zones["ZONE-D"], shelves["D-R03-S04"], "Rack 03", "Bin D04", 60, 25, "YG-114", "2026-12-09", 560m, "Stored"),
+            Item("SKU-EGG", "4790123456819", "Fresh Farm Brown Eggs (10-pack)", "Dairy & Chilled Products", "Farm Fresh", zones["ZONE-D"], shelves["D-R04-S03"], "Rack 04", "Bin D03", 0, 30, "EG-081", "2026-11-25", 480m, "Awaiting Putaway"),
+            Item("SKU-FSH", "4790123456904", "Ocean Fresh Sailfish Slices 500g", "Frozen Products", "CoolChain Lanka", zones["ZONE-E"], shelves["E-R01-S02"], "Freezer E1", "Bin E02", 48, 30, "SF-204", "2027-01-14", 1400m, "Stored"),
+            Item("SKU-ICE", "4790123456913", "Elephant House Vanilla Ice Cream 1L", "Frozen Products", "Ceylon Cold Stores", zones["ZONE-E"], shelves["E-R02-S01"], "Freezer E2", "Bin E03", 64, 25, "IC-801", "2027-06-15", 980m, "Stored"),
+            Item("SKU-BRD", "4790123456905", "Whole Wheat Sandwich Bread 450g", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S01"], "Rack 01", "Bin F01", 55, 25, "BK-2811", "2026-12-03", 320m, "Stored"),
+            Item("SKU-CRS", "4790123456914", "Butter Croissant (4-pack)", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S03"], "Rack 01", "Bin F02", 38, 20, "CR-1102", "2026-12-02", 640m, "Stored"),
+            Item("SKU-TEA", "4790123456833", "Zesta Premium BOPF Tea 200g", "Beverages", "Hill Country Tea", zones["ZONE-G"], shelves["G-R03-S01"], "Rack 03", "Bin G01", 94, 40, "T-992", "2027-10-12", 460m, "Stored"),
+            Item("SKU-CSD", "4790123456915", "Elephant House Cream Soda 1.5L", "Beverages", "Ceylon Cold Stores", zones["ZONE-G"], shelves["G-R03-S04"], "Rack 03", "Bin G02", 140, 45, "CS-502", "2027-05-10", 420m, "Stored"),
+            Item("SKU-TPT", "4790123456916", "Signal Herbal Toothpaste 160g", "Personal Care & Health", "Unilever Lanka", zones["ZONE-H"], shelves["H-R01-S04"], "Rack 01", "Bin H04", 150, 50, "TP-712", "2028-02-15", 340m, "Stored"),
+            Item("SKU-SHP", "4790123456906", "Kumarika Herbal Shampoo 200ml", "Personal Care & Health", "Hemas Consumer", zones["ZONE-H"], shelves["H-R02-S02"], "Rack 02", "Bin H05", 88, 35, "SH-308", "2028-01-20", 690m, "Stored"),
+            Item("SKU-DET", "4790123456882", "Sunlight Detergent Powder 1kg", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S02"], "Rack 04", "Bin I02", 210, 80, "DT-882", "2028-01-01", 420m, "Stored"),
+            Item("SKU-VIM", "4790123456917", "Vim Dishwash Liquid 500ml", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S05"], "Rack 04", "Bin I03", 130, 50, "VM-204", "2028-03-10", 510m, "Stored"),
+            Item("SKU-CRT", "4790123456907", "Heavy-Duty Storage Crate 20L", "Other Products", "Industrial Packs PLC", zones["ZONE-J"], shelves["J-R01-S01"], "Rack 01", "Bin J01", 42, 15, "CR-0509", "2030-12-31", 1200m, "Stored"),
+            Item("SKU-FOL", "4790123456918", "Kitchen Aluminum Foil Roll 15m", "Other Products", "Lanka Packaging", zones["ZONE-J"], shelves["J-R01-S04"], "Rack 01", "Bin J02", 90, 30, "AF-418", "2029-12-31", 480m, "Stored"),
+        };
+
+        var baselineAnchor = new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero);
+        for (var idx = 0; idx < items.Count; idx++)
+        {
+            items[idx].UpdatedAtUtc = baselineAnchor.AddMinutes(-idx);
+        }
+
+        return items;
+    }
 
     private static WarehouseStockItem Item(
         string sku, string barcode, string name, string category, string supplier,

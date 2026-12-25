@@ -417,9 +417,76 @@ public sealed class WarehouseManagerRealModeTests
 
         var afterScanAdd = await Load(manager);
         Assert.Equal(28, afterScanAdd.Overview.Inventory.Count);
+        Assert.Equal("SKU-SCAN-901", afterScanAdd.Overview.Inventory[0].Sku);
         Assert.Contains(afterScanAdd.Overview.Inventory, i => i.Sku == "SKU-SCAN-901" && i.Barcode == "4790999888777" && i.StockQty == 40);
         Assert.Equal(26, afterScanAdd.Overview.Summary.OccupiedShelves);
         Assert.Equal(9, afterScanAdd.Overview.Summary.AvailableShelves);
+
+        // Restocking an existing SKU via staff scan updates UpdatedAtUtc and promotes it above previous entries
+        var existingR25 = afterScanAdd.Overview.Inventory.First(i => i.Sku == "SKU-R25");
+        (await staff.PatchAsJsonAsync($"{Root}inventory/SKU-R25/stock", new UpdateWarehouseStockRequest
+        {
+            StockQty = existingR25.StockQty + 10,
+            Bin = "C-R04-S02",
+            ZoneCode = "ZONE-C",
+            StaffStorageStatus = "Stored",
+            Version = existingR25.Version,
+        })).EnsureSuccessStatusCode();
+
+        var afterRestock = await Load(manager);
+        Assert.Equal("SKU-R25", afterRestock.Overview.Inventory[0].Sku);
+        Assert.Equal("SKU-SCAN-901", afterRestock.Overview.Inventory[1].Sku);
+
+        // Scanning/entering the exact same product again by name merges under one row & records history with price
+        var repeatSameNameScan = await staff.PostAsJsonAsync(Root + "inventory/scan-add", new CreateScannedStockItemRequest
+        {
+            Sku = "SKU-AUTO-999",
+            Barcode = "4790999888999",
+            Name = "Scanned Coconut Milk 400ml",
+            ZoneCode = "ZONE-C",
+            LocationCode = "C-R07-S11",
+            StockQty = 15,
+            ReorderLevel = 15,
+            ExpiryDate = "2027-10-15",
+            UnitPriceLkr = 350m,
+        });
+        Assert.Equal(HttpStatusCode.Created, repeatSameNameScan.StatusCode);
+
+        var afterRepeatMerge = await Load(manager);
+        Assert.Equal(28, afterRepeatMerge.Overview.Inventory.Count);
+        var mergedCoconut = afterRepeatMerge.Overview.Inventory.Single(i => i.Sku == "SKU-SCAN-901");
+        Assert.Equal(55, mergedCoconut.StockQty);
+        Assert.Equal(350m, mergedCoconut.UnitPriceLkr);
+        Assert.Equal("SKU-SCAN-901", afterRepeatMerge.Overview.Inventory[0].Sku);
+
+        var historyResp = await manager.GetAsync($"{Root}inventory/SKU-SCAN-901/history");
+        historyResp.EnsureSuccessStatusCode();
+        var history = await historyResp.Content.ReadFromJsonAsync<List<WarehouseStockEntryDto>>();
+        Assert.NotNull(history);
+        Assert.Equal(2, history.Count);
+        Assert.Equal(15, history[0].AddedQty);
+        Assert.Equal(350m, history[0].UnitPriceLkr);
+        Assert.Equal(5250m, history[0].TotalPriceLkr);
+        Assert.Equal(40, history[1].AddedQty);
+        Assert.Equal(320m, history[1].UnitPriceLkr);
+
+        // Only Warehouse Manager can change reorder level and status switches to Low Stock automatically
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PatchAsJsonAsync($"{Root}inventory/SKU-SCAN-901/reorder-level", new UpdateReorderLevelRequest
+        {
+            ReorderLevel = 60,
+            Version = mergedCoconut.Version,
+        })).StatusCode);
+
+        var reorderResp = await manager.PatchAsJsonAsync($"{Root}inventory/SKU-SCAN-901/reorder-level", new UpdateReorderLevelRequest
+        {
+            ReorderLevel = 60,
+            Version = mergedCoconut.Version,
+        });
+        reorderResp.EnsureSuccessStatusCode();
+        var updatedReorderDto = await reorderResp.Content.ReadFromJsonAsync<WarehouseStockItemDto>();
+        Assert.NotNull(updatedReorderDto);
+        Assert.Equal(60, updatedReorderDto.ReorderLevel);
+        Assert.Equal("Low Stock", updatedReorderDto.ManagerStatus);
 
         // Manager shelf edit (PATCH /locations/{id}) + Staff Assignments (Tasks, Relocations, Instructions) + KPI date filters
         var targetShelf = afterScanAdd.Overview.ShelfLocations.First(s => s.LocationCode == "A-R03-S02");
@@ -462,8 +529,6 @@ public sealed class WarehouseManagerRealModeTests
             Tone = "red",
         })).EnsureSuccessStatusCode();
 
-        var staffUser = await factory.MutateAsync(async (db, _) =>
-            db.Users.First(u => u.UserName != null && db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "WarehouseStaff"))));
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Root + "relocations", new CreateRelocationTaskInput
         {
             Sku = "SKU-SCAN-901",

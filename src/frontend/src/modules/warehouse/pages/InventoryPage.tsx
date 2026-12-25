@@ -6,22 +6,87 @@ import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/Warehou
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
   evaluateProductExpiryMonitoring,
+  formatInventoryAddedDateTime,
   loadNearExpiryRules,
   resolveInventoryProductSpecs,
 } from '../data/expiryRulesAndSpecs'
+import type { WarehouseStockEntryApi } from '../../../services/api/warehouseService'
 
 export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
-  const { products, isRealMode, realSummary, refreshWarehouse, syncLoading, syncError } = useWarehouse()
+  const { products, isRealMode, realSummary, refreshWarehouse, updateReorderLevel, fetchStockHistory, syncLoading, syncError } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedZone, setSelectedZone] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
   const [selectedProduct, setSelectedProduct] = useState<WarehouseProduct | null>(null)
+  const [drawerTab, setDrawerTab] = useState<'details' | 'history'>('details')
+  const [editingReorder, setEditingReorder] = useState(false)
+  const [reorderInput, setReorderInput] = useState('')
+  const [savingReorder, setSavingReorder] = useState(false)
+  const [reorderError, setReorderError] = useState('')
+  const [historyEntries, setHistoryEntries] = useState<WarehouseStockEntryApi[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
   const [adjustModalProduct, setAdjustModalProduct] = useState<WarehouseProduct | null>(null)
   const [exportNotice, setExportNotice] = useState(false)
   const [rowsPerPage, setRowsPerPage] = useState(8)
   const [pageIdx, setPageIdx] = useState(1)
+
+  const activeSelectedProduct = useMemo(
+    () => (selectedProduct ? products.find((p) => p.sku === selectedProduct.sku) ?? selectedProduct : null),
+    [products, selectedProduct]
+  )
+
+  function openProductDrawer(product: WarehouseProduct) {
+    setSelectedProduct(product)
+    setDrawerTab('details')
+    setEditingReorder(false)
+    setReorderInput(String(product.reorder))
+    setReorderError('')
+    setHistoryEntries([])
+    setHistoryError('')
+  }
+
+  async function handleOpenHistoryTab(sku: string) {
+    setDrawerTab('history')
+    setHistoryLoading(true)
+    setHistoryError('')
+    try {
+      const rows = fetchStockHistory ? await fetchStockHistory(sku) : []
+      setHistoryEntries(rows)
+    } catch (err) {
+      setHistoryError(err instanceof Error ? err.message : 'Unable to load product stock history.')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  async function handleSaveReorderLevel() {
+    if (!activeSelectedProduct || !updateReorderLevel) return
+    const nextVal = Number(reorderInput)
+    if (!Number.isInteger(nextVal) || nextVal < 0) {
+      setReorderError('Enter a valid whole number (0 or greater).')
+      return
+    }
+    setSavingReorder(true)
+    setReorderError('')
+    try {
+      await updateReorderLevel(activeSelectedProduct.sku, nextVal, activeSelectedProduct.version)
+      const nextStatus: WarehouseProduct['status'] =
+        activeSelectedProduct.stock <= 0
+          ? 'Out of Stock'
+          : activeSelectedProduct.stock <= nextVal
+          ? 'Low Stock'
+          : 'In Stock'
+      setSelectedProduct({ ...activeSelectedProduct, reorder: nextVal, status: nextStatus })
+      setEditingReorder(false)
+    } catch (err) {
+      setReorderError(err instanceof Error ? err.message : 'Unable to update reorder level.')
+    } finally {
+      setSavingReorder(false)
+    }
+  }
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(products.map((p) => p.category)))],
@@ -166,8 +231,8 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             onClick={() => {
               downloadWarehouseCsv(
                 `central-warehouse-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Status'],
-                filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, p.status])
+                ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Added Date & Time', 'Status'],
+                filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, resolveInventoryProductSpecs(p).addedAtFormatted, p.status])
               )
               setExportNotice(true)
             }}
@@ -308,11 +373,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                     <button
                       type="button"
                       className="wm-eye-btn"
-                      onClick={() => setSelectedProduct(p)}
+                      onClick={() => openProductDrawer(p)}
                       aria-label={`Inspect ${p.name}`}
                       title="View Product Details"
                     >
-                      <WarehouseIcon name="eye" size={16} />
+                      <WarehouseIcon name="details" size={16} />
                     </button>
                   </td>
                 </tr>
@@ -440,9 +505,9 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
       </section>
 
       {/* Product Details Slide-Over Drawer (Figma 685:10760) */}
-      {selectedProduct && (() => {
-        const specs = resolveInventoryProductSpecs(selectedProduct)
-        const expiryEval = evaluateProductExpiryMonitoring(selectedProduct, loadNearExpiryRules())
+      {activeSelectedProduct && (() => {
+        const specs = resolveInventoryProductSpecs(activeSelectedProduct)
+        const expiryEval = evaluateProductExpiryMonitoring(activeSelectedProduct, loadNearExpiryRules())
         return (
         <div
           className="wm-drawer-scrim"
@@ -452,43 +517,121 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <aside className="wm-drawer" role="dialog" aria-label="Product Details">
             <div className="wm-drawer-head">
               <div>
-                <h3>{selectedProduct.name}</h3>
-                <small className="wm-td-muted">{selectedProduct.sku} · {selectedProduct.category}</small>
+                <h3>{activeSelectedProduct.name}</h3>
+                <small className="wm-td-muted">{activeSelectedProduct.sku} · {activeSelectedProduct.category}</small>
               </div>
-              <button
-                type="button"
-                className="wm-modal-close"
-                style={{ position: 'static' }}
-                onClick={() => setSelectedProduct(null)}
-                aria-label="Close details"
-              >
-                ×
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  className={drawerTab === 'history' ? 'wm-btn wm-btn--primary wm-btn--sm' : 'wm-btn wm-btn--outline wm-btn--sm'}
+                  onClick={() => {
+                    if (drawerTab === 'history') {
+                      setDrawerTab('details')
+                    } else {
+                      void handleOpenHistoryTab(activeSelectedProduct.sku)
+                    }
+                  }}
+                >
+                  <WarehouseIcon name="history" size={14} />
+                  <span>{drawerTab === 'history' ? 'Details' : 'History'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="wm-modal-close"
+                  style={{ position: 'static' }}
+                  onClick={() => setSelectedProduct(null)}
+                  aria-label="Close details"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
             <div className="wm-drawer-body">
+              {drawerTab === 'history' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div>
+                      <strong style={{ fontSize: '14px' }}>Stock Entry &amp; Price History</strong>
+                      <small className="wm-d-block wm-td-muted">
+                        Every scan intake &amp; restock recorded for {activeSelectedProduct.sku}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="wm-btn wm-btn--outline wm-btn--sm"
+                      onClick={() => void handleOpenHistoryTab(activeSelectedProduct.sku)}
+                      disabled={historyLoading}
+                    >
+                      {historyLoading ? 'Loading…' : '↻ Refresh'}
+                    </button>
+                  </div>
+
+                  {historyError && (
+                    <p className="wm-text-red" style={{ fontSize: '12px', margin: 0 }} role="alert">
+                      {historyError}
+                    </p>
+                  )}
+
+                  {historyLoading ? (
+                    <p className="wm-td-muted" style={{ fontSize: '12.5px' }}>Loading intake history…</p>
+                  ) : historyEntries.length === 0 ? (
+                    <p className="wm-td-muted" style={{ fontSize: '12.5px' }}>No stock intake entries recorded yet.</p>
+                  ) : (
+                    historyEntries.map((entry) => (
+                      <div key={entry.id} className="wm-callout-box" style={{ gap: '6px' }}>
+                        <div className="wm-callout-row">
+                          <span className="wm-pill wm-pill--blue" style={{ fontSize: '11px' }}>
+                            {entry.entryType}
+                          </span>
+                          <strong>{formatInventoryAddedDateTime(entry.recordedAtUtc)}</strong>
+                        </div>
+                        <div className="wm-callout-row">
+                          <span>Added Quantity</span>
+                          <strong>
+                            {entry.addedQty > 0 ? `+${entry.addedQty}` : entry.addedQty} units (Stock: {entry.stockBefore} → {entry.stockAfter})
+                          </strong>
+                        </div>
+                        <div className="wm-callout-row">
+                          <span>Unit Price · Batch Total</span>
+                          <strong>{entry.unitPriceFormatted} · Total {entry.totalPriceFormatted}</strong>
+                        </div>
+                        <div className="wm-callout-row">
+                          <span>Expiry · Location</span>
+                          <strong>{entry.expiryDate || 'N/A'} · {entry.locationSummary}</strong>
+                        </div>
+                        <div className="wm-callout-row">
+                          <span>Entered By</span>
+                          <span>{entry.actor}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <>
               <div className="wm-callout-box">
                 <div className="wm-callout-row">
                   <span>Stock Status</span>
                   <span
                     className={`wm-status-pill ${
-                      selectedProduct.status === 'In Stock'
+                      activeSelectedProduct.status === 'In Stock'
                         ? 'wm-status-pill--in-stock'
-                        : selectedProduct.status === 'Low Stock'
+                        : activeSelectedProduct.status === 'Low Stock'
                         ? 'wm-status-pill--low-stock'
                         : 'wm-status-pill--out-of-stock'
                     }`}
                   >
-                    {selectedProduct.status}
+                    {activeSelectedProduct.status}
                   </span>
                 </div>
                 <div className="wm-callout-row">
                   <span>Product Name</span>
-                  <strong>{selectedProduct.name}</strong>
+                  <strong>{activeSelectedProduct.name}</strong>
                 </div>
                 <div className="wm-callout-row">
                   <span>SKU / Barcode</span>
-                  <strong>{selectedProduct.sku} · {specs.barcode}</strong>
+                  <strong>{activeSelectedProduct.sku} · {specs.barcode}</strong>
                 </div>
                 <div className="wm-callout-row">
                   <span>Brand Name</span>
@@ -516,25 +659,83 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                 </div>
                 <div className="wm-callout-row">
                   <span>Available Stock</span>
-                  <strong>{selectedProduct.stock} units</strong>
+                  <strong>{activeSelectedProduct.stock} units</strong>
                 </div>
-                <div className="wm-callout-row">
+                <div className="wm-callout-row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
                   <span>Reorder Threshold</span>
-                  <strong>{selectedProduct.reorder} units</strong>
+                  {editingReorder ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <input
+                        type="number"
+                        min={0}
+                        value={reorderInput}
+                        onChange={(e) => setReorderInput(e.target.value)}
+                        aria-label="Reorder threshold units"
+                        style={{
+                          width: '76px',
+                          padding: '4px 8px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--wm-border)',
+                          background: 'var(--wm-surface)',
+                          color: 'var(--wm-text)',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--primary wm-btn--sm"
+                        onClick={() => void handleSaveReorderLevel()}
+                        disabled={savingReorder}
+                      >
+                        {savingReorder ? 'Saving…' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--outline wm-btn--sm"
+                        onClick={() => {
+                          setEditingReorder(false)
+                          setReorderError('')
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <strong>{activeSelectedProduct.reorder} units</strong>
+                      <button
+                        type="button"
+                        className="wm-btn wm-btn--outline wm-btn--sm"
+                        style={{ padding: '2px 8px', fontSize: '11px', height: '24px' }}
+                        onClick={() => {
+                          setReorderInput(String(activeSelectedProduct.reorder))
+                          setReorderError('')
+                          setEditingReorder(true)
+                        }}
+                      >
+                        Change
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {reorderError && (
+                  <p className="wm-text-red" style={{ fontSize: '11.5px', margin: 0 }} role="alert">
+                    {reorderError}
+                  </p>
+                )}
                 <div className="wm-callout-row">
                   <span>Storage Location</span>
                   <strong>
-                    {selectedProduct.zone} · {selectedProduct.rack} · {selectedProduct.bin}
+                    {activeSelectedProduct.zone} · {activeSelectedProduct.rack} · {activeSelectedProduct.bin}
                   </strong>
                 </div>
                 <div className="wm-callout-row">
                   <span>Batch Number</span>
-                  <strong>{selectedProduct.batch}</strong>
+                  <strong>{activeSelectedProduct.batch}</strong>
                 </div>
                 <div className="wm-callout-row">
                   <span>Expiry Date</span>
-                  <strong>{selectedProduct.expiry}</strong>
+                  <strong>{activeSelectedProduct.expiry}</strong>
                 </div>
                 {expiryEval.alertStartDate !== 'N/A' && (
                   <div className="wm-callout-row">
@@ -552,20 +753,37 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   <span>Unit Valuation (Total Stock Value)</span>
                   <strong>{specs.totalValuationFormatted}</strong>
                 </div>
+                <div className="wm-callout-row">
+                  <span>Added Date &amp; Time</span>
+                  <strong>{specs.addedAtFormatted}</strong>
+                </div>
               </div>
 
-              <button
-                type="button"
-                className="wm-btn wm-btn--primary"
-                onClick={() => {
-                  const prod = selectedProduct
-                  setSelectedProduct(null)
-                  setAdjustModalProduct(prod)
-                }}
-              >
-                <WarehouseIcon name="adjustments" size={16} />
-                <span>Log Stock Adjustment for SKU</span>
-              </button>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--primary"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    const prod = activeSelectedProduct
+                    setSelectedProduct(null)
+                    setAdjustModalProduct(prod)
+                  }}
+                >
+                  <WarehouseIcon name="adjustments" size={16} />
+                  <span>Log Stock Adjustment for SKU</span>
+                </button>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => void handleOpenHistoryTab(activeSelectedProduct.sku)}
+                >
+                  <WarehouseIcon name="history" size={16} />
+                  <span>History</span>
+                </button>
+              </div>
+                </>
+              )}
             </div>
           </aside>
         </div>

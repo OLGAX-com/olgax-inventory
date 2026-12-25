@@ -80,6 +80,43 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     public async Task<ActionResult<IReadOnlyList<WarehouseStockItemDto>>> GetInventory(CancellationToken ct) =>
         Ok(await service.GetInventoryAsync(ct));
 
+    [HttpGet("inventory/{sku}/history")]
+    public async Task<ActionResult<IReadOnlyList<WarehouseStockEntryDto>>> GetStockHistory(
+        string sku, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await service.GetStockHistoryAsync(sku, ct));
+        }
+        catch (WarehouseNotFoundException ex)
+        {
+            return NotFound(new ProblemDetails { Status = 404, Title = ex.Message });
+        }
+    }
+
+    [HttpPatch("inventory/{sku}/reorder-level")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<WarehouseStockItemDto>> UpdateReorderLevel(
+        string sku, [FromBody] UpdateReorderLevelRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await service.UpdateReorderLevelAsync(sku, request, CurrentActorName(), ct));
+        }
+        catch (WarehouseNotFoundException ex)
+        {
+            return NotFound(new ProblemDetails { Status = 404, Title = ex.Message });
+        }
+        catch (WarehouseConflictException ex)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = ex.Message });
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Stock record changed in another session. Reload and retry." });
+        }
+    }
+
     [HttpPost("inventory/scan-add")]
     public async Task<ActionResult<WarehouseStockItemDto>> AddScannedProduct(
         [FromBody] CreateScannedStockItemRequest request, CancellationToken ct)

@@ -21,6 +21,8 @@ import {
 import { AdjustmentPanel, PickingPanel, ReceivingPanel } from '../components/StaffOperations'
 import type { WarehouseProduct } from '../data/warehouseStaffStore'
 import {
+  formatInventoryAddedDateTime,
+  pushDemoProductHistoryEntry,
   pushDemoScannedInventorySync,
   saveScannedProductSpecs,
 } from '../../warehouse/data/expiryRulesAndSpecs'
@@ -112,6 +114,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
   const [scanVariant, setScanVariant] = useState('')
   const [scanCountry, setScanCountry] = useState('Sri Lanka')
   const [scanDepartment, setScanDepartment] = useState<WarehouseDepartment>('Dry department')
+  const [scanAddedAtIso, setScanAddedAtIso] = useState<string>(() => new Date().toISOString())
   const [scanPlacementAutoNote, setScanPlacementAutoNote] = useState('')
   const [deptManuallyChosen, setDeptManuallyChosen] = useState(false)
   const [zoneManuallyChosen, setZoneManuallyChosen] = useState(false)
@@ -167,6 +170,14 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!scanAlertOpen) return
+    const timer = window.setInterval(() => {
+      setScanAddedAtIso(new Date().toISOString())
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [scanAlertOpen])
+
   function openScanIntakeAlert(rawTerm: string, matched?: WarehouseProduct) {
     const parsed = parseScannedPayload(rawTerm)
     const meta = resolveScannedProductMetadata(rawTerm, matched)
@@ -194,6 +205,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     setNewReorderLevel('25')
     setNewBatchNumber(matched?.batch || parsed.batchNumber || '')
     setNewExpiryDate(matched?.expiry || parsed.expiryDate || '')
+    setScanAddedAtIso(new Date().toISOString())
     setDeptManuallyChosen(false)
     setZoneManuallyChosen(false)
     setScanPlacementAutoNote(
@@ -280,12 +292,24 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     if (!term) return
     setBarcodeInput(term)
     setErrorMessage('')
-    const match = isRealMode ? identifyProduct(products, term) : products.find(
+    let match = isRealMode ? identifyProduct(products, term) : products.find(
       (p) =>
         p.barcode === term ||
         p.sku.toLowerCase() === term.toLowerCase() ||
         p.name.toLowerCase().includes(term.toLowerCase())
     )
+    if (!match && isRealMode) {
+      const lower = term.toLowerCase()
+      const exactMatches = products.filter(
+        (p) =>
+          p.barcode === term ||
+          p.sku.trim().toLowerCase() === lower ||
+          p.name.trim().toLowerCase() === lower
+      )
+      if (exactMatches.length === 1) {
+        match = exactMatches[0]
+      }
+    }
     if (match) {
       choose(match)
       openScanIntakeAlert(rawValue, match)
@@ -444,10 +468,13 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           shelfTarget,
           scanExistingProduct.version,
           expiryDate,
-          newCategory.trim() || undefined
+          newCategory.trim() || undefined,
+          unitPriceLkr
         )
         if (ok === false) return
 
+        const submittedAtIso = new Date().toISOString()
+        const calcTotalPriceLkr = Math.round(unitPriceLkr * enteredQty * 100) / 100
         const matchedZoneInfo = availableZones.find((z) => z.code === newZoneCode)
         const selectedShelf = effectiveShelves.find((s) => s.locationCode === newLocationCode)
         saveScannedProductSpecs({
@@ -462,7 +489,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           department: scanDepartment,
           category: newCategory.trim() || scanExistingProduct.category,
           unitPriceLkr,
-          updatedAt: new Date().toISOString(),
+          updatedAt: submittedAtIso,
         })
         if (!isRealMode) {
           pushDemoScannedInventorySync({
@@ -485,8 +512,25 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             reorderLevel,
             batchNumber: newBatchNumber.trim() || scanExistingProduct.batch,
             expiryDate,
-            updatedAt: new Date().toISOString(),
+            updatedAt: submittedAtIso,
             mode: 'update',
+          })
+          pushDemoProductHistoryEntry({
+            sku: scanExistingProduct.sku,
+            barcode: scanExistingProduct.barcode || barcode,
+            productName: name,
+            entryType: 'Scan Restock',
+            addedQty: enteredQty,
+            stockBefore: scanExistingProduct.stock,
+            stockAfter: nextTotalStock,
+            unitPriceLkr,
+            totalPriceLkr: calcTotalPriceLkr,
+            expiryDate,
+            zoneCode: newZoneCode,
+            locationSummary: `${newZoneCode} · ${selectedShelf?.bin || newLocationCode || scanExistingProduct.bin}`,
+            actor: 'Warehouse Staff',
+            notes: `Added +${enteredQty} units under existing product (${scanExistingProduct.stock} -> ${nextTotalStock} units).`,
+            recordedAtUtc: submittedAtIso,
           })
         }
 
@@ -512,8 +556,19 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 <strong>{nextTotalStock} units (+{enteredQty})</strong>
               </div>
               <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Unit Price / Total Price</span>
+                <strong>
+                  LKR {unitPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })} · Total LKR{' '}
+                  {calcTotalPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Expiry Date</span>
                 <strong>{expiryDate}</strong>
+              </div>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Added Date &amp; Time</span>
+                <strong>{formatInventoryAddedDateTime(submittedAtIso)}</strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Storage Zone / Bin</span>
@@ -542,6 +597,8 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
         unitPriceLkr,
       })
       if (created) {
+        const submittedAtIso = new Date().toISOString()
+        const calcTotalPriceLkr = Math.round(unitPriceLkr * enteredQty * 100) / 100
         const matchedZoneInfo = availableZones.find((z) => z.code === newZoneCode)
         const selectedShelf = effectiveShelves.find((s) => s.locationCode === newLocationCode)
         saveScannedProductSpecs({
@@ -556,7 +613,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           department: scanDepartment,
           category: created.category,
           unitPriceLkr,
-          updatedAt: new Date().toISOString(),
+          updatedAt: submittedAtIso,
         })
         if (!isRealMode) {
           pushDemoScannedInventorySync({
@@ -579,8 +636,25 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             reorderLevel,
             batchNumber: created.batch,
             expiryDate,
-            updatedAt: new Date().toISOString(),
+            updatedAt: submittedAtIso,
             mode: 'add',
+          })
+          pushDemoProductHistoryEntry({
+            sku: created.sku,
+            barcode: created.barcode,
+            productName: created.name,
+            entryType: 'Scan Add',
+            addedQty: enteredQty,
+            stockBefore: 0,
+            stockAfter: created.stock,
+            unitPriceLkr,
+            totalPriceLkr: calcTotalPriceLkr,
+            expiryDate,
+            zoneCode: newZoneCode,
+            locationSummary: `${newZoneCode} · ${selectedShelf?.bin || created.bin}`,
+            actor: 'Warehouse Staff',
+            notes: `Initial scan intake (${created.stock} units @ LKR ${unitPriceLkr.toLocaleString()}).`,
+            recordedAtUtc: submittedAtIso,
           })
         }
         choose(created)
@@ -589,8 +663,8 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           title: 'Product added to inventory!',
           badgeText: 'SCANNED PRODUCT SAVED',
           description: isRealMode
-            ? `${created.name} is now recorded in PostgreSQL and visible on the Warehouse Inventory page.`
-            : `${created.name} has been added to Warehouse Inventory.`,
+            ? `${created.name} is now recorded in PostgreSQL and visible at the top of the Warehouse Inventory page.`
+            : `${created.name} has been added to the top of Warehouse Inventory.`,
           summaryTitle: 'NEW INVENTORY RECORD',
           details: (
             <>
@@ -609,6 +683,17 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Initial Stock / Expiry</span>
                 <strong>{created.stock} units · Exp {expiryDate}</strong>
+              </div>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Unit Price / Total Price</span>
+                <strong>
+                  LKR {unitPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })} · Total LKR{' '}
+                  {calcTotalPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="ws-modal-item-row">
+                <span style={{ color: 'var(--ws-muted)' }}>Added Date &amp; Time</span>
+                <strong>{formatInventoryAddedDateTime(submittedAtIso)}</strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Storage Location</span>
@@ -1454,12 +1539,34 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 <strong>{scanCountry || '—'}</strong>
               </div>
               <div className="ws-scan-spec-item">
-                <small>PRICE (LKR)</small>
-                <strong>LKR {Number(newUnitPrice || 0).toLocaleString()}</strong>
+                <small>UNIT PRICE (LKR)</small>
+                <strong>
+                  LKR {Math.max(0, Number(newUnitPrice || 0)).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="ws-scan-spec-item">
+                <small>
+                  TOTAL PRICE ({Math.max(0, Number(newStockQty) || 0)} × LKR{' '}
+                  {Math.max(0, Number(newUnitPrice || 0)).toLocaleString(undefined, { maximumFractionDigits: 2 })})
+                </small>
+                <strong style={{ color: 'var(--ws-primary)' }}>
+                  LKR{' '}
+                  {(
+                    Math.round(
+                      Math.max(0, Number(newUnitPrice || 0)) *
+                        Math.max(0, Number(newStockQty) || 0) *
+                        100
+                    ) / 100
+                  ).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                </strong>
               </div>
               <div className="ws-scan-spec-item">
                 <small>BARCODE / SKU</small>
                 <strong>{newBarcode} · {newSku}</strong>
+              </div>
+              <div className="ws-scan-spec-item">
+                <small>ADDED DATE &amp; TIME (AUTO)</small>
+                <strong>{formatInventoryAddedDateTime(scanAddedAtIso)}</strong>
               </div>
             </div>
 
@@ -1518,18 +1625,20 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                       placeholder="e.g. Sri Lanka"
                     />
                   </label>
-                  <label>
-                    PRICE (LKR)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={newUnitPrice}
-                      onChange={(e) => setNewUnitPrice(e.target.value)}
-                    />
-                  </label>
                 </>
               )}
+
+              <label>
+                UNIT PRICE (LKR) *
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={newUnitPrice}
+                  onChange={(e) => setNewUnitPrice(e.target.value)}
+                />
+              </label>
 
               <label>
                 EXPIRY DATE (MANUAL ENTRY) *

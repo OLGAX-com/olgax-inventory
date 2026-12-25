@@ -63,10 +63,11 @@ internal static class WarehouseShortCodeUtility
         var replacements = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var branchRequestCodeMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        var replenishments = await db.WarehouseReplenishmentRequests
+        var replenishments = (await db.WarehouseReplenishmentRequests
             .Where(r => r.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(r => r.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             replenishments.Select(r => r.ReplenishmentCode),
             replenishments,
@@ -80,10 +81,11 @@ internal static class WarehouseShortCodeUtility
         if (db.Database.IsNpgsql())
             await WarehouseRegularPurchaseSchema.EnsureTableAsync(db, ct);
 
-        var regularSchedules = await db.WarehouseRegularPurchaseSchedules
+        var regularSchedules = (await db.WarehouseRegularPurchaseSchedules
             .Where(r => r.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(r => r.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             regularSchedules.Select(r => r.ScheduleCode),
             regularSchedules,
@@ -94,10 +96,11 @@ internal static class WarehouseShortCodeUtility
             (r, next) => r.ScheduleCode = next,
             replacements);
 
-        var branchRequests = await db.WarehouseBranchRequests
+        var branchRequests = (await db.WarehouseBranchRequests
             .Where(r => r.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(r => r.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             branchRequests.Select(r => r.RequestCode),
             branchRequests,
@@ -112,10 +115,11 @@ internal static class WarehouseShortCodeUtility
             },
             replacements);
 
-        var pickingTasks = await db.WarehousePickingTasks
+        var pickingTasks = (await db.WarehousePickingTasks
             .Where(t => t.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(t => t.UpdatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
 
         var pickingByNewReq = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var task in pickingTasks)
@@ -145,10 +149,11 @@ internal static class WarehouseShortCodeUtility
             (t, next) => t.PackingSlipId = next,
             replacements);
 
-        var receipts = await db.WarehouseGoodsReceipts
+        var receipts = (await db.WarehouseGoodsReceipts
             .Where(r => r.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(r => r.ReceivedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             receipts.Select(r => r.ReceiptCode),
             receipts,
@@ -168,10 +173,11 @@ internal static class WarehouseShortCodeUtility
             }
         }
 
-        var adjustments = await db.WarehouseStockAdjustments
+        var adjustments = (await db.WarehouseStockAdjustments
             .Where(a => a.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(a => a.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             adjustments.Select(a => a.AdjustmentCode),
             adjustments,
@@ -182,10 +188,11 @@ internal static class WarehouseShortCodeUtility
             (a, next) => a.AdjustmentCode = next,
             replacements);
 
-        var exceptions = await db.WarehouseExceptionRecords
+        var exceptions = (await db.WarehouseExceptionRecords
             .Where(e => e.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(e => e.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             exceptions.Select(e => e.ExceptionCode),
             exceptions,
@@ -196,10 +203,11 @@ internal static class WarehouseShortCodeUtility
             (e, next) => e.ExceptionCode = next,
             replacements);
 
-        var supplyAdjustments = await db.WarehouseSupplyAdjustmentRequests
+        var supplyAdjustments = (await db.WarehouseSupplyAdjustmentRequests
             .Where(s => s.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(s => s.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             supplyAdjustments.Select(s => s.RequestCode),
             supplyAdjustments,
@@ -210,10 +218,11 @@ internal static class WarehouseShortCodeUtility
             (s, next) => s.RequestCode = next,
             replacements);
 
-        var staffTasks = await db.WarehouseStaffTasks
+        var staffTasks = (await db.WarehouseStaffTasks
             .Where(t => t.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(t => t.UpdatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             staffTasks.Select(t => t.TaskCode),
             staffTasks,
@@ -224,10 +233,11 @@ internal static class WarehouseShortCodeUtility
             (t, next) => t.TaskCode = next,
             replacements);
 
-        var relocations = await db.WarehouseRelocationTasks
+        var relocations = (await db.WarehouseRelocationTasks
             .Where(t => t.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(t => t.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             relocations.Select(t => t.TaskCode),
             relocations,
@@ -238,10 +248,11 @@ internal static class WarehouseShortCodeUtility
             (t, next) => t.TaskCode = next,
             replacements);
 
-        var instructions = await db.WarehouseManagerInstructions
+        var instructions = (await db.WarehouseManagerInstructions
             .Where(i => i.WarehouseCode == warehouseCode)
+            .ToListAsync(ct))
             .OrderBy(i => i.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         RewriteCodes(
             instructions.Select(i => i.InstructionCode),
             instructions,

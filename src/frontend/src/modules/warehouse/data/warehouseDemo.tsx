@@ -12,10 +12,13 @@ import {
   type SupplyAdjustmentRequestApi,
   type UpsertRegularPurchaseInput,
   type WarehouseReportsApi,
+  type WarehouseStockEntryApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
 import {
+  loadDemoProductHistoryEntries,
   loadDemoScannedInventorySync,
+  parseUnitPriceNumber,
   type DemoScannedProductSyncRecord,
 } from './expiryRulesAndSpecs'
 
@@ -56,6 +59,8 @@ export type WarehouseProduct = {
   countryOfRegistration?: string
   department?: string
   unitPriceLkr?: number
+  addedAt?: string
+  version?: number
 }
 
 export type BranchRequest = {
@@ -1668,6 +1673,8 @@ export type WarehouseStore = {
   requestSopFollowUp: () => Promise<void>
   saveProductExpiryRule?: (sku: string, thresholdDays: number) => Promise<void>
   createExceptionDisposition?: (input: CreateExceptionDispositionInput) => Promise<void>
+  updateReorderLevel?: (sku: string, reorderLevel: number, version?: number) => Promise<void>
+  fetchStockHistory?: (sku: string) => Promise<WarehouseStockEntryApi[]>
 }
 
 
@@ -1753,7 +1760,10 @@ function mergeSyncedDemoProducts(
 ): WarehouseProduct[] {
   if (!syncedRecords.length) return baseList
   const next = [...baseList]
-  for (const rec of syncedRecords) {
+  const ordered = [...syncedRecords].sort(
+    (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+  )
+  for (const rec of ordered) {
     const skuUpper = rec.sku.trim().toUpperCase()
     const computedStatus: WarehouseProduct['status'] =
       rec.stockQty <= 0 ? 'Out of Stock' : rec.stockQty <= rec.reorderLevel ? 'Low Stock' : 'In Stock'
@@ -1778,10 +1788,13 @@ function mergeSyncedDemoProducts(
       countryOfRegistration: rec.countryOfRegistration,
       department: rec.department,
       unitPriceLkr: rec.unitPriceLkr,
+      addedAt: rec.updatedAt,
     }
     const existingIdx = next.findIndex((p) => p.sku.toUpperCase() === skuUpper)
     if (existingIdx >= 0) {
-      next[existingIdx] = { ...next[existingIdx], ...mapped }
+      const merged = { ...next[existingIdx], ...mapped }
+      next.splice(existingIdx, 1)
+      next.unshift(merged)
     } else {
       next.unshift(mapped)
     }
@@ -2765,6 +2778,34 @@ export function WarehouseProvider({
 
       async initializeSopAudit() {},
       async requestSopFollowUp() {},
+      async updateReorderLevel(sku, reorderLevel) {
+        setProducts((prev) =>
+          prev.map((p) => {
+            if (p.sku !== sku) return p
+            const nextStatus: WarehouseProduct['status'] =
+              p.stock <= 0 ? 'Out of Stock' : p.stock <= reorderLevel ? 'Low Stock' : 'In Stock'
+            return { ...p, reorder: reorderLevel, status: nextStatus }
+          })
+        )
+      },
+      async fetchStockHistory(sku) {
+        const target = products.find((p) => p.sku === sku)
+        return loadDemoProductHistoryEntries(
+          sku,
+          target
+            ? {
+                barcode: target.barcode,
+                name: target.name,
+                stock: target.stock,
+                unitPriceLkr: target.unitPriceLkr ?? parseUnitPriceNumber(target.unitPrice),
+                expiry: target.expiry,
+                zone: target.zone,
+                bin: target.bin,
+                addedAt: target.addedAt,
+              }
+            : undefined
+        )
+      },
     }),
     [profile, products, requests, adjustments, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, regularPurchases, unreadNotificationsCount, username, notificationsEnabled]
   )

@@ -152,13 +152,14 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
       toggleTask: id => command(() => api.toggleStaffTask(token, id)),
       acknowledgeInstruction: id => command(() => api.acknowledgeInstruction(token, id)),
       confirmRelocation: id => command(() => api.confirmRelocation(token, id)),
-      updateStock: (sku, stockQty, bin, version, expiryDate, category) => command(() => {
+      updateStock: (sku, stockQty, bin, version, expiryDate, category, unitPriceLkr) => command(() => {
         const shelf = overview.shelfLocations.find(item => item.locationCode === bin)
         if (version == null || (bin && !shelf)) throw new Error('Look up the product and destination again.')
         return api.updateStock(token, sku, {
           stockQty, version, bin, zoneCode: shelf?.zoneCode,
           expiryDate: expiryDate || undefined,
           category: category || undefined,
+          unitPriceLkr,
           staffStorageStatus: shelf ? 'Stored' : undefined, reason: 'Staff scan and stock handling',
         })
       }),

@@ -157,9 +157,41 @@ public sealed class UpdateWarehouseStockRequest
     [MaxLength(120)]
     public string? Category { get; set; }
 
+    [Range(0, 1_000_000)]
+    public decimal? UnitPriceLkr { get; set; }
+
     [Range(1, int.MaxValue)]
     public int? Version { get; set; }
 }
+
+public sealed class UpdateReorderLevelRequest
+{
+    [Range(0, 1_000_000)]
+    public int ReorderLevel { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int? Version { get; set; }
+}
+
+public sealed record WarehouseStockEntryDto(
+    Guid Id,
+    string Sku,
+    string Barcode,
+    string ProductName,
+    string EntryType,
+    int AddedQty,
+    int StockBefore,
+    int StockAfter,
+    decimal UnitPriceLkr,
+    string UnitPriceFormatted,
+    decimal TotalPriceLkr,
+    string TotalPriceFormatted,
+    string ExpiryDate,
+    string ZoneCode,
+    string LocationSummary,
+    string Actor,
+    string Notes,
+    DateTimeOffset RecordedAtUtc);
 
 public sealed class CreateScannedStockItemRequest
 {

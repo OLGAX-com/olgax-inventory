@@ -59,6 +59,7 @@ export const NEAR_EXPIRY_PRESETS: NearExpiryPresetOption[] = [
 
 const PRODUCT_SPECS_KEY = 'olgax_warehouse_scanned_specs_v1'
 const DEMO_INVENTORY_SYNC_KEY = 'olgax_warehouse_demo_inventory_sync_v1'
+const DEMO_PRODUCT_HISTORY_KEY = 'olgax_warehouse_demo_product_history_v1'
 const EXPIRY_RULES_KEY = 'olgax_warehouse_expiry_rules_v1'
 
 const DEFAULT_EXPIRY_RULES: NearExpiryRuleConfig = {
@@ -122,6 +123,85 @@ export function loadDemoScannedInventorySync(): DemoScannedProductSyncRecord[] {
   return Object.values(current)
 }
 
+export type DemoProductHistoryEntry = {
+  id: string
+  sku: string
+  barcode: string
+  productName: string
+  entryType: string
+  addedQty: number
+  stockBefore: number
+  stockAfter: number
+  unitPriceLkr: number
+  unitPriceFormatted: string
+  totalPriceLkr: number
+  totalPriceFormatted: string
+  expiryDate: string
+  zoneCode: string
+  locationSummary: string
+  actor: string
+  notes: string
+  recordedAtUtc: string
+}
+
+export function pushDemoProductHistoryEntry(entry: Omit<DemoProductHistoryEntry, 'id' | 'unitPriceFormatted' | 'totalPriceFormatted'>): void {
+  const all = readStorageJson<Record<string, DemoProductHistoryEntry[]>>(DEMO_PRODUCT_HISTORY_KEY, {})
+  const key = entry.sku.trim().toUpperCase()
+  const existing = all[key] ?? []
+  const formatted: DemoProductHistoryEntry = {
+    ...entry,
+    sku: key,
+    id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    unitPriceFormatted: `LKR ${entry.unitPriceLkr.toLocaleString()}`,
+    totalPriceFormatted: `LKR ${entry.totalPriceLkr.toLocaleString()}`,
+  }
+  all[key] = [formatted, ...existing]
+  writeStorageJson(DEMO_PRODUCT_HISTORY_KEY, all)
+}
+
+export function loadDemoProductHistoryEntries(
+  sku: string,
+  fallback?: {
+    barcode?: string
+    name: string
+    stock: number
+    unitPriceLkr: number
+    expiry: string
+    zone: string
+    bin: string
+    addedAt?: string
+  }
+): DemoProductHistoryEntry[] {
+  const all = readStorageJson<Record<string, DemoProductHistoryEntry[]>>(DEMO_PRODUCT_HISTORY_KEY, {})
+  const key = sku.trim().toUpperCase()
+  const rows = all[key] ?? []
+  if (rows.length > 0) return rows
+  if (!fallback) return []
+  const total = Math.max(0, fallback.stock) * Math.max(0, fallback.unitPriceLkr)
+  return [
+    {
+      id: `baseline-${key}`,
+      sku: key,
+      barcode: fallback.barcode || key,
+      productName: fallback.name,
+      entryType: 'Initial Stock Record',
+      addedQty: fallback.stock,
+      stockBefore: 0,
+      stockAfter: fallback.stock,
+      unitPriceLkr: fallback.unitPriceLkr,
+      unitPriceFormatted: `LKR ${fallback.unitPriceLkr.toLocaleString()}`,
+      totalPriceLkr: total,
+      totalPriceFormatted: `LKR ${total.toLocaleString()}`,
+      expiryDate: fallback.expiry || 'N/A',
+      zoneCode: fallback.zone.split('·')[0].trim(),
+      locationSummary: `${fallback.zone.split('·')[0].trim()} · ${fallback.bin}`,
+      actor: 'Warehouse System',
+      notes: `Current recorded balance (${fallback.stock} units).`,
+      recordedAtUtc: fallback.addedAt || new Date().toISOString(),
+    },
+  ]
+}
+
 export function parseUnitPriceNumber(priceFormattedOrRaw?: string | number): number {
   if (typeof priceFormattedOrRaw === 'number' && Number.isFinite(priceFormattedOrRaw)) {
     return priceFormattedOrRaw
@@ -129,6 +209,17 @@ export function parseUnitPriceNumber(priceFormattedOrRaw?: string | number): num
   const cleaned = String(priceFormattedOrRaw || '').replace(/[^0-9.]/g, '')
   const parsed = Number(cleaned)
   return Number.isFinite(parsed) ? parsed : 0
+}
+
+export function formatInventoryAddedDateTime(iso?: string): string {
+  if (!iso || !iso.trim()) return 'Recorded baseline stock'
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return iso
+  const yyyy = dt.getFullYear()
+  const mm = String(dt.getMonth() + 1).padStart(2, '0')
+  const dd = String(dt.getDate()).padStart(2, '0')
+  const time = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return `${yyyy}-${mm}-${dd} · ${time}`
 }
 
 export type ResolvedInventoryProductSpecs = {
@@ -143,6 +234,8 @@ export type ResolvedInventoryProductSpecs = {
   pricePerUnitFormatted: string
   totalValuationLkr: number
   totalValuationFormatted: string
+  addedAtIso: string
+  addedAtFormatted: string
 }
 
 export function resolveInventoryProductSpecs(product: {
@@ -159,6 +252,7 @@ export function resolveInventoryProductSpecs(product: {
   countryOfRegistration?: string
   department?: string
   unitPriceLkr?: number
+  addedAt?: string
 }): ResolvedInventoryProductSpecs {
   const saved = getSavedProductSpecs(product.sku, product.barcode)
   const inferred = resolveScannedProductMetadata(product.barcode || product.sku, {
@@ -207,6 +301,8 @@ export function resolveInventoryProductSpecs(product: {
     pricePerUnitFormatted: `LKR ${pricePerUnitLkr.toLocaleString()}`,
     totalValuationLkr,
     totalValuationFormatted: `LKR ${totalValuationLkr.toLocaleString()}`,
+    addedAtIso: product.addedAt || saved?.updatedAt || '',
+    addedAtFormatted: formatInventoryAddedDateTime(product.addedAt || saved?.updatedAt),
   }
 }
 

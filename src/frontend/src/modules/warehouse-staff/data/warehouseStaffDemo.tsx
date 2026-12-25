@@ -901,7 +901,7 @@ export type WarehouseStaffStore = {
   refreshStaffWarehouse: () => Promise<void>
   markNotificationsAllRead: () => void | Promise<boolean>
   dismissNotification: (id: string) => void | Promise<boolean>
-  updateStock: (sku: string, newQty: number, destBin?: string, version?: number, expiryDate?: string, category?: string) => Promise<boolean | void> | void
+  updateStock: (sku: string, newQty: number, destBin?: string, version?: number, expiryDate?: string, category?: string, unitPriceLkr?: number) => Promise<boolean | void> | void
   addScannedProduct: (input: CreateScannedStockItemInput) => Promise<WarehouseProduct | null>
   toggleTask: (id: string) => void | Promise<boolean>
   acknowledgeInstruction: (id: string) => void | Promise<boolean>
@@ -1244,22 +1244,23 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
         ])
         return created
       },
-      async updateStock(sku: string, newQty: number, destBin?: string, _version?: number, expiryDate?: string, category?: string) {
-        setProducts((prev) =>
-          prev.map((p) => {
-            if (p.sku === sku) {
-              return {
-                ...p,
-                stock: newQty,
-                bin: destBin || p.bin,
-                expiry: expiryDate || p.expiry,
-                category: category || p.category,
-                status: 'Stored',
-              }
-            }
-            return p
-          })
-        )
+      async updateStock(sku: string, newQty: number, destBin?: string, _version?: number, expiryDate?: string, category?: string, unitPriceLkr?: number) {
+        setProducts((prev) => {
+          const idx = prev.findIndex((p) => p.sku === sku)
+          if (idx < 0) return prev
+          const existing = prev[idx]
+          const updated = {
+            ...existing,
+            stock: newQty,
+            bin: destBin || existing.bin,
+            expiry: expiryDate || existing.expiry,
+            category: category || existing.category,
+            price: typeof unitPriceLkr === 'number' && unitPriceLkr >= 0 ? `LKR ${unitPriceLkr.toLocaleString()}` : existing.price,
+            status: 'Stored' as const,
+          }
+          const rest = prev.filter((_, i) => i !== idx)
+          return [updated, ...rest]
+        })
         const target = products.find((p) => p.sku === sku)
         if (target) {
           const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })

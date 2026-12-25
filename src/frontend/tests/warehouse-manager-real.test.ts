@@ -5,6 +5,7 @@ import { WarehouseApiError, warehouseService as api } from '../src/services/api/
 import {
   buildAutoExpiryAlerts,
   computeDiscountedUnitPrice,
+  loadDemoProductHistoryEntries,
   QUICK_DEAL_DISCOUNTS,
   resolveInventoryProductSpecs,
   type NearExpiryRuleConfig,
@@ -93,6 +94,7 @@ test('Warehouse inventory product drawer resolves full specs, unit price, and to
     stock: 20,
     unitPrice: 'LKR 1,450',
     barcode: '4790123456796',
+    addedAt: '2026-12-25T03:45:00.000Z',
   })
   assert.equal(specs.brandName, 'Lanka Foods')
   assert.equal(specs.manufacturer, 'Araliya Rice Mills')
@@ -101,6 +103,7 @@ test('Warehouse inventory product drawer resolves full specs, unit price, and to
   assert.equal(specs.countryOfRegistration, 'Sri Lanka')
   assert.equal(specs.pricePerUnitFormatted, 'LKR 1,450')
   assert.equal(specs.totalValuationFormatted, 'LKR 29,000')
+  assert.match(specs.addedAtFormatted, /^2026-12-25/)
 })
 
 test('Warehouse exceptions auto-flag near-expiry and expired inventory using default and custom product rules', () => {
@@ -246,4 +249,63 @@ test('Warehouse exception Quick Deal calculates discounted branch prices across 
   assert.equal(computeDiscountedUnitPrice(1000, 30), 700)
   assert.equal(computeDiscountedUnitPrice(1000, 70), 300)
   assert.equal(computeDiscountedUnitPrice(1000, 100), 0)
+})
+
+test('Warehouse reorder threshold endpoint, stock history endpoint, and fallback entry resolution work cleanly', async t => {
+  const token = randomUUID()
+  const calls: [string, string][] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    calls.push([init.method || 'GET', url])
+    if (url.endsWith('/history')) {
+      return Response.json([
+        {
+          id: randomUUID(),
+          sku: 'SKU-R25',
+          barcode: '4790123456796',
+          productName: 'Keeri Samba Rice 5kg',
+          entryType: 'Scan Restock',
+          addedQty: 20,
+          stockBefore: 40,
+          stockAfter: 60,
+          unitPriceLkr: 1500,
+          unitPriceFormatted: 'LKR 1,500',
+          totalPriceLkr: 30000,
+          totalPriceFormatted: 'LKR 30,000',
+          expiryDate: '2027-05-01',
+          zoneCode: 'ZONE-C',
+          locationSummary: 'ZONE-C · Bin C02',
+          actor: 'staff.test',
+          notes: 'Added +20',
+          recordedAtUtc: '2026-12-25T04:00:00Z',
+        },
+      ])
+    }
+    return Response.json({ sku: 'SKU-R25', reorderLevel: 80, managerStatus: 'Low Stock', version: 2 })
+  })
+
+  const updated = await api.updateReorderLevel(token, 'SKU-R25', { reorderLevel: 80, version: 1 })
+  assert.equal(updated.reorderLevel, 80)
+  assert.equal(updated.managerStatus, 'Low Stock')
+
+  const history = await api.getStockHistory(token, 'SKU-R25')
+  assert.equal(history.length, 1)
+  assert.equal(history[0].unitPriceLkr, 1500)
+  assert.equal(history[0].totalPriceLkr, 30000)
+
+  assert.deepEqual(calls, [
+    ['PATCH', '/api/warehouse/inventory/SKU-R25/reorder-level'],
+    ['GET', '/api/warehouse/inventory/SKU-R25/history'],
+  ])
+
+  const fallbackHistory = loadDemoProductHistoryEntries('SKU-R25', {
+    barcode: '4790123456796',
+    name: 'Keeri Samba Rice 5kg',
+    stock: 20,
+    unitPriceLkr: 1450,
+    expiry: '2027-02-28',
+    zone: 'Zone C · Grocery & Dry Products',
+    bin: 'Bin C02',
+  })
+  assert.equal(fallbackHistory.length, 1)
+  assert.equal(fallbackHistory[0].totalPriceFormatted, 'LKR 29,000')
 })

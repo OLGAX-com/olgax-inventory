@@ -55,6 +55,8 @@ function mapOverviewToProducts(overview: WarehouseOverviewApi): WarehouseProduct
       variant: saved?.variant,
       countryOfRegistration: saved?.countryOfRegistration,
       department: saved?.department,
+      addedAt: i.updatedAtUtc,
+      version: i.version,
     }
   })
 }
@@ -308,6 +310,8 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       requestSopFollowUp: () => save(() => api.requestSopFollowUp(token)),
       saveProductExpiryRule: (sku, thresholdDays) => save(() => api.upsertProductExpiryRule(token, sku, thresholdDays)),
       createExceptionDisposition: input => save(() => api.createExceptionDisposition(token, input)),
+      updateReorderLevel: (sku, reorderLevel, version) => save(() => api.updateReorderLevel(token, sku, { reorderLevel, version })),
+      fetchStockHistory: sku => api.getStockHistory(token, sku),
     }
   }, [workspace, username, syncError, reload, fetchReports, save, token, onThemeSync, onExpired, onPasswordChanged, command])
 

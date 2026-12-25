@@ -497,6 +497,33 @@ export type UpdateWarehouseStockInput = {
   reason?: string
   expiryDate?: string
   category?: string
+  unitPriceLkr?: number
+  version?: number
+}
+
+export type WarehouseStockEntryApi = {
+  id: string
+  sku: string
+  barcode: string
+  productName: string
+  entryType: string
+  addedQty: number
+  stockBefore: number
+  stockAfter: number
+  unitPriceLkr: number
+  unitPriceFormatted: string
+  totalPriceLkr: number
+  totalPriceFormatted: string
+  expiryDate: string
+  zoneCode: string
+  locationSummary: string
+  actor: string
+  notes: string
+  recordedAtUtc: string
+}
+
+export type UpdateReorderLevelInput = {
+  reorderLevel: number
   version?: number
 }
 
@@ -612,6 +639,17 @@ export const warehouseService = {
       method: 'POST',
       body: JSON.stringify(payload),
     }, 'Failed to add scanned product to inventory.')
+  },
+
+  getStockHistory(accessToken: string, sku: string, signal?: AbortSignal): Promise<WarehouseStockEntryApi[]> {
+    return apiRequest(`/api/warehouse/inventory/${encodeURIComponent(sku)}/history`, accessToken, { signal }, 'Failed to load product stock history.')
+  },
+
+  updateReorderLevel(accessToken: string, sku: string, payload: UpdateReorderLevelInput): Promise<WarehouseStockItemApi> {
+    return apiRequest(`/api/warehouse/inventory/${encodeURIComponent(sku)}/reorder-level`, accessToken, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, 'Failed to update reorder threshold.')
   },
 
   approveBranchRequest(accessToken: string, requestCode: string, assignedStaff?: string): Promise<void> {

@@ -35,10 +35,11 @@ public sealed class WarehouseLiveKpiService(
         var allReceipts = await db.WarehouseGoodsReceipts.AsNoTracking()
             .Include(g => g.Lines)
             .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var approvedRevisions = await db.WarehouseKpiRevisionRequests.AsNoTracking()
+        var approvedRevisions = (await db.WarehouseKpiRevisionRequests.AsNoTracking()
             .Where(k => k.WarehouseCode == DefaultWarehouseCode && k.Status == "Approved")
+            .ToListAsync(ct))
             .OrderBy(k => k.CreatedAtUtc)
-            .ToListAsync(ct);
+            .ToList();
         var targetOverrides = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
         foreach (var rev in approvedRevisions)
             targetOverrides[rev.KpiCode] = rev.RequestedTarget;
