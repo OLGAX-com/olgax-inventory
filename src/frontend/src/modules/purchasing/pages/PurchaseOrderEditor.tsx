@@ -49,17 +49,17 @@ export function PurchaseOrderEditor(props: PageProps) {
     onDirty(true)
   }
   const subtotal = draftSubtotal(input)
+  const subtotalLabel = subtotal === null ? '—' : formatLkr(subtotal)
   const summaryItems: [string, ReactNode][] = [
     ['Items in order', input.lines.length],
     ['Supplier', input.supplierId ? supplierName(data, input.supplierId) : 'Not selected'],
     ['Destination', input.warehouseId ? warehouseName(data, input.warehouseId) : 'Not selected'],
     ...(mode === 'demo'
       ? ([
-          ['Line subtotal', subtotal === null ? '-' : formatLkr(subtotal)],
+          ['Line subtotal', subtotalLabel],
           ['Other charges', 'Not calculated'],
-          ['Final payable total', 'Priced when issued'],
         ] as [string, ReactNode][])
-      : ([['Financial values', 'Priced when issued']] as [string, ReactNode][])),
+      : []),
   ]
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -242,12 +242,13 @@ export function PurchaseOrderEditor(props: PageProps) {
               onChange={(lines) => update({ ...input, lines })}
             />
             <FieldError errors={errors} field="lines" />
-            <p className="p01-muted">
+            <p className="p01-muted p-line-count">
               {input.lines.length} product line(s). This does not reserve inventory or validate
               supplier commitments.
             </p>
           </Panel>
           <Panel
+            className="p-order-summary"
             title="Order summary"
             subtitle={
               mode === 'real'
@@ -257,18 +258,15 @@ export function PurchaseOrderEditor(props: PageProps) {
           >
             <Badge>Draft</Badge>
             <DefinitionList items={summaryItems} />
-            {mode === 'demo' ? (
-              <Information title="Demo subtotal only">
-                <p>
-                  Quantity x entered unit price is shown for review. No tax, freight, discount, or
-                  final money policy is implied (TBD-12).
-                </p>
-              </Information>
-            ) : (
-              <Information title="Pricing on issue">
-                <p>Enter LKR prices when issuing an eligible draft in Order Management.</p>
-              </Information>
-            )}
+            <div className="p-order-total">
+              <h3>Estimated order total</h3>
+              <strong>{mode === 'demo' ? subtotalLabel : 'Priced when issued'}</strong>
+            </div>
+            <p className="p01-muted">
+              {mode === 'demo'
+                ? 'Quantity x entered unit price only. Tax, freight and discounts are not included.'
+                : 'Enter LKR prices when issuing an eligible draft in Order Management.'}
+            </p>
           </Panel>
         </div>
         <div className="p01-columns p-editor-columns">
@@ -281,8 +279,9 @@ export function PurchaseOrderEditor(props: PageProps) {
             }
           >
             <label className="p-form-label">
-              Notes
+              <span className="p01-sr-only">Notes</span>
               <textarea
+                placeholder="Add delivery instructions or purchasing notes…"
                 maxLength={MAX_NOTES_LENGTH}
                 {...invalidProps(errors, 'notes')}
                 value={input.notes}
@@ -292,12 +291,19 @@ export function PurchaseOrderEditor(props: PageProps) {
             <FieldError errors={errors} field="notes" />
           </Panel>
           <Panel title="Before submitting">
-            <p>Complete supplier, destination and product quantities.</p>
-            <p className="p-caution">
-              {mode === 'real'
-                ? 'Save the draft first. Open Order Management to review and issue it to a registered supplier.'
-                : 'Approval and issue remain unavailable. Saving creates or edits a Draft only.'}
-            </p>
+            <ul className="p-checklist">
+              <li>Complete supplier and destination details.</li>
+              <li>
+                {mode === 'real'
+                  ? 'Check every product and quantity.'
+                  : 'Verify prices and required quantities.'}
+              </li>
+              <li>
+                {mode === 'real'
+                  ? 'Save the draft first, then issue it in Order Management.'
+                  : 'Approval is unavailable here. Saving creates or edits a Draft only.'}
+              </li>
+            </ul>
           </Panel>
         </div>
         {Object.keys(errors).length > 0 && (
@@ -316,23 +322,24 @@ export function PurchaseOrderEditor(props: PageProps) {
             <p>{dirty ? 'Unsaved changes' : savedStatus}</p>
           </div>
           <div className="p01-action-buttons">
-            <button
-              type="submit"
-              className="p01-primary"
-              disabled={saving || realReferencesMissing}
-            >
-              {saving ? 'Saving...' : 'Save draft'}
-            </button>
-            {mode === 'real' ? (
+            {mode === 'real' && (
               <button
                 type="button"
                 onClick={() => navigate({ screen: 'P05', orderId: existing?.id })}
               >
                 Order Management
               </button>
-            ) : (
-              <button type="button" disabled>
-                Submit for approval
+            )}
+            <button
+              type="submit"
+              className={mode === 'real' ? 'p01-primary' : undefined}
+              disabled={saving || realReferencesMissing}
+            >
+              {saving ? 'Saving...' : 'Save draft'}
+            </button>
+            {mode === 'demo' && (
+              <button type="button" className="p01-primary" disabled>
+                Submit for approval →
               </button>
             )}
           </div>

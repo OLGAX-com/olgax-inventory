@@ -1,5 +1,5 @@
 import type { PageProps } from './pageTypes'
-import type { OrderLine, PurchaseOrder } from '../types/domain'
+import type { OrderLine } from '../types/domain'
 import {
   Metrics,
   Panel,
@@ -9,17 +9,13 @@ import {
   RestrictedActions,
   ActionBar,
 } from '../components/WorkspaceUI'
-import { orderStatuses, type OrderStatus } from '../types/types'
+import { orderStatuses } from '../types/types'
+import { lifecycleStage } from '../utils/orderLifecycle'
 import { dateLabel, findProduct, supplierName } from '../utils/workspace'
 import { DemoOrderEvidence } from '../orders/DemoOrderEvidence'
 import { DraftRevisionHistory } from '../orders/DraftRevisionHistory'
 import '../delivery/delivery.css'
 import { formatLkr } from '../utils/dashboard'
-
-function lifecycleLabel(order: PurchaseOrder, status: OrderStatus): string {
-  if (order.status === status) return 'Current'
-  return order.history.some((event) => event.title === status) ? 'Recorded' : 'Not recorded'
-}
 
 function remainingLabel(line: OrderLine): string | number {
   return line.receivedQuantity === null ? 'Not confirmed' : line.quantity - line.receivedQuantity
@@ -98,16 +94,21 @@ export function OrderDetailsPage({
       <div className="p01-columns p-two-column">
         <Panel
           title="Purchase order lifecycle"
-          subtitle="Read-only stages. Only recorded events are shown as recorded."
+          subtitle="Read-only stages. A stage is completed only when its event was recorded."
         >
           <ol className="p-lifecycle">
-            {orderStatuses.map((status, index) => (
-              <li key={status}>
-                <span>{index + 1}</span>
-                <strong>{status}</strong>
-                <Badge>{lifecycleLabel(order, status)}</Badge>
-              </li>
-            ))}
+            {orderStatuses.map((status, index) => {
+              const stage = lifecycleStage(order, status)
+              const isDone = stage === 'Completed' || stage === 'Current'
+              return (
+                <li key={status} className={isDone ? 'p-lifecycle-done' : undefined}>
+                  <span>{index + 1}</span>
+                  <strong>{status}</strong>
+                  {/* Real drafts are issued without a separate approval, so no stage is announced. */}
+                  <Badge>{mode === 'real' && !isDone ? 'Not recorded' : stage}</Badge>
+                </li>
+              )
+            })}
           </ol>
         </Panel>
         <Panel title="Order information" subtitle="Supplier, destination, and document context.">

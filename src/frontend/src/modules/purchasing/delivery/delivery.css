@@ -19,7 +19,7 @@
     --p-border: #e1e8f2;
     --p-field: #f6f9fd;
     position: relative;
-    padding: 36px 42px 48px 31px;
+    padding: 24px 42px 48px 31px;
     background: #f7f9fc;
   }
   .p01--dark .p-screen-P11 {
@@ -32,13 +32,13 @@
     font-size: 11px;
     line-height: 19px;
   }
-  .p01 .p-screen-P11 > h1 {
+  .p01 .p-screen-P11 .p-page-heading h1 {
     font-size: 32px;
     line-height: 43px;
     margin-top: 8px;
     font-weight: 700;
   }
-  .p01 .p-screen-P11 > .p01-subtitle {
+  .p01 .p-screen-P11 .p-page-heading .p01-subtitle {
     color: var(--p-muted);
     font-size: 14px;
     line-height: 22px;
@@ -50,7 +50,7 @@
   .p11-page-badge {
     position: absolute;
     right: 42px;
-    top: 70px;
+    top: 58px;
     min-width: 189px;
     padding: 6px 16px;
     border-radius: 8px;
@@ -194,6 +194,9 @@
     margin-top: 8px;
     font-size: 12px;
   }
+  .p01 .p11-desktop .p-panel > .p01-muted {
+    margin: 2px 0 14px !important;
+  }
   .p11-deliveries {
     position: relative;
     margin-top: 27px;
@@ -249,6 +252,13 @@
   .p11-table strong {
     font-weight: 600;
   }
+  .p11-deliveries td:nth-child(2),
+  .p11-invoices td:nth-child(2) {
+    font-weight: 600;
+  }
+  .p11-table td > small {
+    font-weight: 400;
+  }
   .p11-table small {
     display: block;
     margin-top: 12px;
@@ -272,8 +282,9 @@
     width: 12%;
   }
   .p11-table button {
-    padding: 10px 12px;
-    font-size: 10px;
+    padding: 11px 8px;
+    width: 100%;
+    font-size: 11px;
     border: 0;
     background: var(--p-tint);
     color: var(--p-primary);

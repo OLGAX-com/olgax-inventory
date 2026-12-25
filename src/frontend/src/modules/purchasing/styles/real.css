@@ -285,11 +285,14 @@
   flex: 1 1 180px;
   min-width: 0;
 }
+.p01 .p-filter-bar .p-filter-field:first-child {
+  flex-grow: 1.5;
+}
 .p01 .p-filter-field :is(input, select) {
   width: 100%;
   max-width: 100%;
 }
-.p01 .p-panel + .p-panel:not(.p01-columns > *),
+.p01 .p-panel + .p-panel:not(.p01-columns > *, .p11-detail-grid > *),
 .p01 .p01-content > .p-panel,
 .p01 .p01-content > .p11-real-receipts {
   margin-top: 22px;
@@ -312,18 +315,6 @@
 }
 .p01 .p-panel :is(dd, summary, h2) {
   overflow-wrap: anywhere;
-}
-.p01 .p-badge-out-of-stock {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-.p01 .p-badge-low-stock {
-  background: var(--p-amber-bg);
-  color: var(--p-amber);
-}
-.p01 .p-badge-in-stock {
-  background: var(--p-green-bg);
-  color: var(--p-green);
 }
 @media (max-width: 1120px) {
   .p01 .p-metrics:has(> :nth-child(4)) {
@@ -366,8 +357,9 @@
   flex-shrink: 1;
 }
 
-.p01 .p-screen-P02 .p-two-column > .p-panel:last-child > button {
-  width: 100%;
+.p01 .p-screen-P02 .p-caution {
+  color: var(--p-amber);
+  font-size: 11px;
 }
 .p01 .p01-content .p-filter-field select {
   text-overflow: ellipsis;
@@ -383,12 +375,6 @@
 .p01 .p-quotation-form select {
   width: 100%;
   max-width: 100%;
-}
-.p01 .p-screen-P01 .p-two-column:has(.p-record-list) {
-  align-items: stretch;
-}
-.p01 .p-screen-P01 .p-two-column .p-panel > .p01-primary {
-  width: 100%;
 }
 .p01 #p-revisions {
   scroll-margin-top: 96px;

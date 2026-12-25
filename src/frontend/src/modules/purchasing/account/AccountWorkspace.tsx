@@ -102,13 +102,10 @@ export function AccountWorkspace({
           {snapshot.warning}
         </div>
       )}
-      <AccountSections section={section} theme={theme} navigate={navigate} />
-      <span className="p10-desktop p10-account-badge">
-        {settings ? 'Account settings' : 'My account · Purchasing'} · DEMO
-      </span>
       <AccountPages
         key={`${section}-${revision}`}
         page={settings ? 'settings' : 'profile'}
+        tabs={<AccountSections section={section} theme={theme} navigate={navigate} />}
         account={snapshot.account}
         theme={theme}
         onThemeChange={onThemeChange}

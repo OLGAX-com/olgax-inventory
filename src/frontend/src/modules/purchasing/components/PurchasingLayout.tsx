@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { User } from '../../../services/auth'
 import type { PurchasingRoute, ScreenId } from '../types/domain'
 import type { Theme } from '../types/types'
-import { FigmaIcon } from './FigmaIcon'
+import { NavigationIcon } from './NavigationIcon'
 import { SharedSidebar } from '../../shared/navigation/SharedSidebar'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
 import type { PortalIconName } from '../../shared/navigation/PortalIcon'
@@ -95,7 +95,7 @@ export function PurchasingLayout({
           id: item.target,
           label: item.label,
           icon: icons[item.target] ?? 'requests',
-          customIcon: <FigmaIcon name={item.icon} theme={theme} />,
+          customIcon: <NavigationIcon name={item.icon} />,
           shortLabel: desktopLabels[item.target],
           secondary: item.target === 'P05' || item.target === 'P08',
           active: isPurchasingNavigationActive(item, screen),

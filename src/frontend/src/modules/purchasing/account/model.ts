@@ -31,13 +31,13 @@ export const provinces = [
   'Western',
 ]
 export const genders = ['Female', 'Male', 'Non-binary', 'Prefer not to say']
-// Fictional presentation data only. This is independent of the shared login identity.
+// Demo profile from the Figma design. This is independent of the shared login identity.
 export function initialAccount(username: string, theme: Theme): DemoAccount {
   return {
-    firstName: 'Dinuki',
+    firstName: 'Sakith',
     middleName: '',
-    lastName: 'Perera',
-    displayName: 'Dinuki Perera',
+    lastName: 'Wijesinghe',
+    displayName: 'Sakith Wijesinghe',
     dateOfBirth: '',
     nationalId: '',
     gender: '',

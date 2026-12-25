@@ -63,7 +63,7 @@ export function ReportsPage({ data, navigate, notify }: PageProps) {
     <>
       <Metrics
         items={[
-          { label: 'Purchase spend', value: '-', note: 'Financial inclusion policy unresolved' },
+          { label: 'Purchase spend', value: '—', note: 'Financial inclusion policy unresolved' },
           {
             label: 'Outstanding POs',
             value: orders.filter((order) => order.outstanding).length,
@@ -71,7 +71,7 @@ export function ReportsPage({ data, navigate, notify }: PageProps) {
           },
           {
             label: 'Supplier lead time',
-            value: '-',
+            value: '—',
             note: 'Definition and receipt evidence required',
           },
         ]}
@@ -137,37 +137,33 @@ export function ReportsPage({ data, navigate, notify }: PageProps) {
         </Panel>
         <Panel
           title="Report options and export"
-          subtitle="Only supported count reports can be exported."
+          subtitle="CSV export only. PDF and Excel are not supported yet."
         >
           <ul className="p-option-list">
             <li>
+              <strong>Stock replenishment</strong>
+              <p>Open Low Stock to review current alerts.</p>
+            </li>
+            <li>
               <strong>Purchase order summary</strong>
-              <p>Counts by status, supplier, and period.</p>
+              <p>Orders by status, supplier and period.</p>
             </li>
             <li>
               <strong>Supplier comparison</strong>
               <p>
-                <button onClick={() => navigate({ screen: 'P06' })}>
-                  Review fictional quoted offers
+                <button className="p-order-link" onClick={() => navigate({ screen: 'P06' })}>
+                  Review quoted prices and availability
                 </button>
               </p>
             </li>
             <li>
               <strong>Delivery performance</strong>
-              <p>Unavailable until receiving evidence and definitions are approved.</p>
+              <p>Requires receiving evidence and approved definitions.</p>
             </li>
           </ul>
           <button className="p01-primary" disabled={!orders.length} onClick={exportReport}>
             Export report CSV
           </button>
-          <div className="p-inline-actions">
-            <button disabled title="Not implemented">
-              PDF unavailable
-            </button>
-            <button disabled title="Not implemented">
-              Excel unavailable
-            </button>
-          </div>
         </Panel>
       </div>
       <Panel

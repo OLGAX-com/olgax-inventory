@@ -159,7 +159,10 @@ export function LowStockPage({ data, route, navigate, search, onSearch }: PagePr
                 Review existing replenishment before preparing another draft. No stock is changed
                 here.
               </p>
-              <button onClick={() => navigate({ screen: 'P07', ...context })}>
+              <button
+                className="p01-primary"
+                onClick={() => navigate({ screen: 'P07', ...context })}
+              >
                 View purchase suggestions
               </button>
             </>

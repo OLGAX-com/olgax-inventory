@@ -8,6 +8,7 @@ import { routeHash } from '../utils/workspace'
 import { HistoryPage } from './HistoryPage'
 import { LowStockPage } from './LowStockPage'
 import { OrderDetailsPage } from './OrderDetailsPage'
+import { chatDescription, chatSearchHelp } from '../utils/screenRules'
 import type { ScreenProps } from './pageTypes'
 import { ProposalsPage } from './ProposalsPage'
 import { PurchaseOrderEditor } from './PurchaseOrderEditor'
@@ -44,6 +45,8 @@ export function DemoPurchasingScreens({
         session={session}
         search={search}
         onReauthenticate={onLogout}
+        description={chatDescription}
+        searchHelp={chatSearchHelp}
       />
     )
   if (route.screen === 'P10Settings')

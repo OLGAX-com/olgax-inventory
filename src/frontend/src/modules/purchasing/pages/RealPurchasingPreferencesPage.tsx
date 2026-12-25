@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { AccountSummary } from '../account/AccountSummary'
 import { PreferencesForm } from '../account/PreferencesForm'
 import { usePurchasingPreferences } from '../account/usePurchasingPreferences'
 import type { PurchasingPreferences, PurchasingWorkspaceService } from '../types/domain'
@@ -8,9 +10,18 @@ import { createAccountSecurityService } from '../../../services/passwordRecovery
 
 const realAccountSecurity = createAccountSecurityService('real')
 
-export function RealPurchasingProfilePage({ session }: { session: RealSession }) {
+export function RealPurchasingProfilePage({
+  session,
+  tabs,
+}: {
+  session: RealSession
+  tabs: ReactNode
+}) {
   return (
     <ProfilePage
+      title="Settings"
+      tag="My account • Purchasing"
+      tabs={tabs}
       description="Your signed-in Purchasing account. Contact Administration to update your details."
       adapter={{
         state: 'ready',
@@ -48,6 +59,7 @@ export function RealPurchasingPreferencesPage({
   onPreferencesChange,
   onExpired,
   onPasswordChanged,
+  tabs,
 }: {
   onDirty: (dirty: boolean) => void
   theme: Theme
@@ -57,6 +69,7 @@ export function RealPurchasingPreferencesPage({
   onPreferencesChange: (preferences: PurchasingPreferences) => void
   onExpired: () => void
   onPasswordChanged: () => void
+  tabs: ReactNode
 }) {
   const preferences = usePurchasingPreferences(service, onPreferencesChange, onDirty)
   return (
@@ -90,8 +103,10 @@ export function RealPurchasingPreferencesPage({
         },
         extension: <PreferencesForm preferences={preferences} />,
       }}
-      title="Purchasing settings"
-      description="Manage preferences for your authenticated Purchasing account."
+      description="Account security, appearance and preferences for your purchasing role."
+      tag="Account settings"
+      tabs={tabs}
+      accountSummary={<AccountSummary name={session.user.username} detail="Purchasing Manager" />}
     />
   )
 }

@@ -229,7 +229,10 @@ try {
   await waitFor('!!document.querySelector("dialog[open]")')
   await click('Reset demo account')
   await closeDialog()
-  assert.equal(await evaluate('document.querySelector("#p10-displayName").value'), 'Dinuki Perera')
+  assert.equal(
+    await evaluate('document.querySelector("#p10-displayName").value'),
+    'Sakith Wijesinghe',
+  )
   for (const screen of ['profile', 'security']) {
     await section(screen)
     for (const theme of ['light', 'dark']) {
