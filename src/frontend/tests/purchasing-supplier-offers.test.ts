@@ -9,13 +9,23 @@ test('Purchasing Supplier offers request the selected backend page and retain to
     return Response.json({ items: [], page: 3, pageSize: 25, total: 74 })
   })
   const result = await createRealPurchasingService('test-only').getSupplierOffers({
-    productSkuId: 'sku-1', supplierId: 'supplier-2', search: 'tea', availableOnly: true, page: 3, pageSize: 25,
+    productSkuId: 'sku-1',
+    supplierId: 'supplier-2',
+    search: 'tea',
+    availableOnly: true,
+    page: 3,
+    pageSize: 25,
   })
   assert.equal(result.page, 3)
   assert.equal(result.pageSize, 25)
   assert.equal(result.total, 74)
   const query = new URL(requested, 'https://example.test').searchParams
   assert.deepEqual(Object.fromEntries(query), {
-    productSkuId: 'sku-1', supplierId: 'supplier-2', search: 'tea', availableOnly: 'true', page: '3', pageSize: '25',
+    productSkuId: 'sku-1',
+    supplierId: 'supplier-2',
+    search: 'tea',
+    availableOnly: 'true',
+    page: '3',
+    pageSize: '25',
   })
 })

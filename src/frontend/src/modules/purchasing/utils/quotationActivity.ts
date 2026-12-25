@@ -1,30 +1,55 @@
 import type { PurchasingQuotation, PurchaseOrder, PurchasingData } from '../types/domain'
 
-export type QuotationActivityFilters = { month: string; supplierId: string; search: string; periodStart?: string }
+export type QuotationActivityFilters = {
+  month: string
+  supplierId: string
+  search: string
+  periodStart?: string
+}
 
-export function filterQuotationActivity(quotations: PurchasingQuotation[], filters: QuotationActivityFilters): PurchasingQuotation[] {
+export function filterQuotationActivity(
+  quotations: PurchasingQuotation[],
+  filters: QuotationActivityFilters,
+): PurchasingQuotation[] {
   const search = filters.search.trim().toLocaleLowerCase()
-  return quotations.filter(quotation => {
-    const activityDate = quotation.createdAtUtc.slice(0, 10)
-    const searchable = [
-      quotation.reference, quotation.externalQuotationReference ?? '', quotation.supplierExternalId,
-      quotation.supplierNameSnapshot, quotation.currencyCode, quotation.notes ?? '',
-      ...quotation.lines.flatMap(line => [line.productExternalId, line.productCodeSnapshot, line.productNameSnapshot, line.unitSnapshot]),
-    ]
-    return (!filters.month || activityDate.startsWith(filters.month))
-      && (!filters.periodStart || activityDate >= filters.periodStart)
-      && (!filters.supplierId || quotation.supplierExternalId === filters.supplierId)
-      && (!search || searchable.some(value => value.toLocaleLowerCase().includes(search)))
-  }).sort((left, right) => Date.parse(right.createdAtUtc) - Date.parse(left.createdAtUtc))
+  return quotations
+    .filter((quotation) => {
+      const activityDate = quotation.createdAtUtc.slice(0, 10)
+      const searchable = [
+        quotation.reference,
+        quotation.externalQuotationReference ?? '',
+        quotation.supplierExternalId,
+        quotation.supplierNameSnapshot,
+        quotation.currencyCode,
+        quotation.notes ?? '',
+        ...quotation.lines.flatMap((line) => [
+          line.productExternalId,
+          line.productCodeSnapshot,
+          line.productNameSnapshot,
+          line.unitSnapshot,
+        ]),
+      ]
+      return (
+        (!filters.month || activityDate.startsWith(filters.month)) &&
+        (!filters.periodStart || activityDate >= filters.periodStart) &&
+        (!filters.supplierId || quotation.supplierExternalId === filters.supplierId) &&
+        (!search || searchable.some((value) => value.toLocaleLowerCase().includes(search)))
+      )
+    })
+    .sort((left, right) => Date.parse(right.createdAtUtc) - Date.parse(left.createdAtUtc))
 }
 export function getQuotationActivityReport(quotations: PurchasingQuotation[]) {
-  const products = new Set(quotations.flatMap(quotation => quotation.lines.map(line => line.productExternalId)))
+  const products = new Set(
+    quotations.flatMap((quotation) => quotation.lines.map((line) => line.productExternalId)),
+  )
   return {
     quotations,
     quotationCount: quotations.length,
     productCount: products.size,
     lineCount: quotations.reduce((sum, quotation) => sum + quotation.lines.length, 0),
-    quantity: sumDecimalStrings(quotations.flatMap(quotation => quotation.lines.map(line => line.quotedQuantity))),
+    quantity: sumDecimalStrings(
+      quotations.flatMap((quotation) => quotation.lines.map((line) => line.quotedQuantity)),
+    ),
   }
 }
 
@@ -37,63 +62,140 @@ export type ComparableQuotationGroup = {
   offers: { quotation: PurchasingQuotation; line: PurchasingQuotation['lines'][number] }[]
 }
 
-export function getCompatibleQuotationGroups(quotations: PurchasingQuotation[]): ComparableQuotationGroup[] {
+export function getCompatibleQuotationGroups(
+  quotations: PurchasingQuotation[],
+): ComparableQuotationGroup[] {
   const groups = new Map<string, ComparableQuotationGroup>()
-  for (const quotation of quotations) for (const line of quotation.lines) {
-    const unit = line.unitSnapshot.trim().toLocaleLowerCase()
-    const currency = quotation.currencyCode.trim().toLocaleUpperCase()
-    const key = `${line.productExternalId}\u0000${unit}\u0000${currency}`
-    const group = groups.get(key) ?? {
-      productExternalId: line.productExternalId,
-      productNameSnapshot: line.productNameSnapshot,
-      productCodeSnapshot: line.productCodeSnapshot,
-      unitSnapshot: line.unitSnapshot,
-      currencyCode: currency,
-      offers: [],
+  for (const quotation of quotations)
+    for (const line of quotation.lines) {
+      const unit = line.unitSnapshot.trim().toLocaleLowerCase()
+      const currency = quotation.currencyCode.trim().toLocaleUpperCase()
+      const key = `${line.productExternalId}\u0000${unit}\u0000${currency}`
+      const group = groups.get(key) ?? {
+        productExternalId: line.productExternalId,
+        productNameSnapshot: line.productNameSnapshot,
+        productCodeSnapshot: line.productCodeSnapshot,
+        unitSnapshot: line.unitSnapshot,
+        currencyCode: currency,
+        offers: [],
+      }
+      group.offers.push({ quotation, line })
+      groups.set(key, group)
     }
-    group.offers.push({ quotation, line })
-    groups.set(key, group)
-  }
   return [...groups.values()]
-    .filter(group => new Set(group.offers.map(offer => offer.quotation.id)).size > 1)
-    .sort((left, right) => left.productNameSnapshot.localeCompare(right.productNameSnapshot)
-      || left.unitSnapshot.localeCompare(right.unitSnapshot) || left.currencyCode.localeCompare(right.currencyCode))
+    .filter((group) => new Set(group.offers.map((offer) => offer.quotation.id)).size > 1)
+    .sort(
+      (left, right) =>
+        left.productNameSnapshot.localeCompare(right.productNameSnapshot) ||
+        left.unitSnapshot.localeCompare(right.unitSnapshot) ||
+        left.currencyCode.localeCompare(right.currencyCode),
+    )
 }
 
 export function quotationSupplierOptions(quotations: PurchasingQuotation[], data: PurchasingData) {
-  const suppliers = new Map(data.suppliers.map(supplier => [supplier.id, supplier.name]))
-  for (const quotation of quotations) suppliers.set(quotation.supplierExternalId, quotation.supplierNameSnapshot)
+  const suppliers = new Map(data.suppliers.map((supplier) => [supplier.id, supplier.name]))
+  for (const quotation of quotations)
+    suppliers.set(quotation.supplierExternalId, quotation.supplierNameSnapshot)
   return [...suppliers].sort((left, right) => left[1].localeCompare(right[1]))
 }
 
 export function purchasingActivityCsvRows(
-  orders: PurchaseOrder[], data: PurchasingData, quotations: PurchasingQuotation[],
+  orders: PurchaseOrder[],
+  data: PurchasingData,
+  quotations: PurchasingQuotation[],
 ): (string | number | null)[][] {
   const quotationSummary = getQuotationActivityReport(quotations)
   const compatible = new Map<string, string>()
   for (const group of getCompatibleQuotationGroups(quotations)) {
     const key = `${group.productExternalId}\u0000${group.unitSnapshot.trim().toLocaleLowerCase()}\u0000${group.currencyCode}`
-    compatible.set(key, `Compatible group: ${group.productCodeSnapshot} / ${group.unitSnapshot} / ${group.currencyCode}`)
+    compatible.set(
+      key,
+      `Compatible group: ${group.productCodeSnapshot} / ${group.unitSnapshot} / ${group.currencyCode}`,
+    )
   }
   return [
-    ['AUREVIX REAL - authenticated Purchasing activity; quantities and quoted unit prices only; no spend or savings calculated'],
+    [
+      'AUREVIX REAL - authenticated Purchasing activity; quantities and quoted unit prices only; no spend or savings calculated',
+    ],
     ['Draft activity'],
-    ['PO reference', 'Supplier', 'Warehouse', 'Created UTC', 'Lines', 'Requested quantity', 'Status'],
-    ...orders.map(order => [order.reference, data.suppliers.find(supplier => supplier.id === order.supplierId)?.name ?? 'Saved supplier snapshot',
-      order.warehouse, order.createdAtUtc ?? order.createdOn, order.lines.length,
-      order.lines.reduce((sum, line) => sum + line.quantity, 0), order.status]),
+    [
+      'PO reference',
+      'Supplier',
+      'Warehouse',
+      'Created UTC',
+      'Lines',
+      'Requested quantity',
+      'Status',
+    ],
+    ...orders.map((order) => [
+      order.reference,
+      data.suppliers.find((supplier) => supplier.id === order.supplierId)?.name ??
+        'Saved supplier snapshot',
+      order.warehouse,
+      order.createdAtUtc ?? order.createdOn,
+      order.lines.length,
+      order.lines.reduce((sum, line) => sum + line.quantity, 0),
+      order.status,
+    ]),
     ['Quotation report summary'],
-    ['Saved quotation count', 'Distinct product references', 'Quoted line count', 'Quoted quantity total'],
-    [quotationSummary.quotationCount, quotationSummary.productCount, quotationSummary.lineCount, quotationSummary.quantity],
+    [
+      'Saved quotation count',
+      'Distinct product references',
+      'Quoted line count',
+      'Quoted quantity total',
+    ],
+    [
+      quotationSummary.quotationCount,
+      quotationSummary.productCount,
+      quotationSummary.lineCount,
+      quotationSummary.quantity,
+    ],
     ['Quotation activity'],
-    ['Quotation reference', 'External reference', 'Supplier snapshot', 'Supplier ID', 'Saved UTC', 'Quotation date', 'Revision', 'Currency', 'Product', 'Product code', 'Unit', 'Line count', 'Quoted quantity', 'Quoted unit price', 'Available quantity', 'Validity from', 'Validity until', 'Compatibility group'],
-    ...quotations.flatMap(quotation => quotation.lines.map(line => {
-      const key = `${line.productExternalId}\u0000${line.unitSnapshot.trim().toLocaleLowerCase()}\u0000${quotation.currencyCode.trim().toLocaleUpperCase()}`
-      return [quotation.reference, quotation.externalQuotationReference, quotation.supplierNameSnapshot, quotation.supplierExternalId,
-        quotation.createdAtUtc, quotation.quotationDate, quotation.revision, quotation.currencyCode, line.productNameSnapshot,
-        line.productCodeSnapshot, line.unitSnapshot, quotation.lines.length, line.quotedQuantity, line.unitPrice,
-        line.availableQuantity, quotation.validFrom, quotation.validUntil, compatible.get(key) ?? 'Not compared: no compatible quotation pair']
-    })),
+    [
+      'Quotation reference',
+      'External reference',
+      'Supplier snapshot',
+      'Supplier ID',
+      'Saved UTC',
+      'Quotation date',
+      'Revision',
+      'Currency',
+      'Product',
+      'Product code',
+      'Unit',
+      'Line count',
+      'Quoted quantity',
+      'Quoted unit price',
+      'Available quantity',
+      'Validity from',
+      'Validity until',
+      'Compatibility group',
+    ],
+    ...quotations.flatMap((quotation) =>
+      quotation.lines.map((line) => {
+        const key = `${line.productExternalId}\u0000${line.unitSnapshot.trim().toLocaleLowerCase()}\u0000${quotation.currencyCode.trim().toLocaleUpperCase()}`
+        return [
+          quotation.reference,
+          quotation.externalQuotationReference,
+          quotation.supplierNameSnapshot,
+          quotation.supplierExternalId,
+          quotation.createdAtUtc,
+          quotation.quotationDate,
+          quotation.revision,
+          quotation.currencyCode,
+          line.productNameSnapshot,
+          line.productCodeSnapshot,
+          line.unitSnapshot,
+          quotation.lines.length,
+          line.quotedQuantity,
+          line.unitPrice,
+          line.availableQuantity,
+          quotation.validFrom,
+          quotation.validUntil,
+          compatible.get(key) ?? 'Not compared: no compatible quotation pair',
+        ]
+      }),
+    ),
   ]
 }
 

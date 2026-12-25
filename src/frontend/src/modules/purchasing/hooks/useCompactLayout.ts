@@ -7,5 +7,9 @@ function subscribe(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 export function useCompactLayout() {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false)
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  )
 }

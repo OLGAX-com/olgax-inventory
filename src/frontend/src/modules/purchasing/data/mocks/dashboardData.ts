@@ -30,16 +30,30 @@ const notes: Record<OrderStatus, string> = {
   Received: 'Example order - close-out review pending',
   Closed: 'Example order - completed historical record',
 }
-const orders: PurchaseOrderSummary[] = records.map(([reference, status, createdOn, warehouse, totalLkr, awaitingReview], index) => ({
-  id: `demo-po-${reference}`, reference: `PO-${reference}`, supplierId: suppliers[index % suppliers.length].id,
-  warehouse: `${warehouse} Demo Warehouse`, status, createdOn, totalLkr, note: notes[status],
-  outstanding: !['Received', 'Closed'].includes(status), awaitingReview,
-  supplierReplyToReview: status === 'Ordered', receiptToReview: status === 'Partially Received',
-}))
+const orders: PurchaseOrderSummary[] = records.map(
+  ([reference, status, createdOn, warehouse, totalLkr, awaitingReview], index) => ({
+    id: `demo-po-${reference}`,
+    reference: `PO-${reference}`,
+    supplierId: suppliers[index % suppliers.length].id,
+    warehouse: `${warehouse} Demo Warehouse`,
+    status,
+    createdOn,
+    totalLkr,
+    note: notes[status],
+    outstanding: !['Received', 'Closed'].includes(status),
+    awaitingReview,
+    supplierReplyToReview: status === 'Ordered',
+    receiptToReview: status === 'Partially Received',
+  }),
+)
 export const dashboardData: DashboardData = {
-  orders, suppliers,
+  orders,
+  suppliers,
   lowStockCandidates: Array.from({ length: 11 }, (_, index) => ({
-    id: `demo-shortage-${index + 1}`, sku: `DEMO-${String(index + 1).padStart(3, '0')}`,
-    location: ['Kelaniya Demo Warehouse', 'Kandy Demo Warehouse', 'Galle Demo Warehouse'][index % 3],
+    id: `demo-shortage-${index + 1}`,
+    sku: `DEMO-${String(index + 1).padStart(3, '0')}`,
+    location: ['Kelaniya Demo Warehouse', 'Kandy Demo Warehouse', 'Galle Demo Warehouse'][
+      index % 3
+    ],
   })),
 }

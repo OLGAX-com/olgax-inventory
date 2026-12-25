@@ -18,6 +18,25 @@ const service: PurchasingService = {
 }
 export function Fixture() {
   const [theme, setTheme] = useState<Theme>('light')
-  return <PurchasingDashboard session={scenario === 'real' ? { mode: 'real', accessToken: 'test-only-token', user: { id: 'test', username: 'fixture', roles: ['PurchasingManager'] } } : { mode: 'demo', user: { id: 'test', username: 'demo.dinuki', roles: ['PurchasingManager'] } }} theme={theme} onThemeChange={setTheme} onLogout={() => {}} service={scenario === 'real' ? undefined : service} />
+  return (
+    <PurchasingDashboard
+      session={
+        scenario === 'real'
+          ? {
+              mode: 'real',
+              accessToken: 'test-only-token',
+              user: { id: 'test', username: 'fixture', roles: ['PurchasingManager'] },
+            }
+          : {
+              mode: 'demo',
+              user: { id: 'test', username: 'demo.dinuki', roles: ['PurchasingManager'] },
+            }
+      }
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={() => {}}
+      service={scenario === 'real' ? undefined : service}
+    />
+  )
 }
 createRoot(document.getElementById('root')!).render(<Fixture />)

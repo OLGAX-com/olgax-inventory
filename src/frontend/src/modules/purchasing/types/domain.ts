@@ -1,27 +1,99 @@
 import type { DashboardData, PurchaseOrderSummary } from './types.ts'
 
 export type QueueFilter = 'review' | 'replies' | 'receipts'
-export type ScreenId = 'P01' | 'P02' | 'P03' | 'P04' | 'P05' | 'P06' | 'P07' | 'P08' | 'P09' | 'P10Settings' | 'P11'
-export type PurchasingRoute = { screen: ScreenId; section?: 'profile' | 'security'; orderId?: string; quotationId?: string; deliveryId?: string; productId?: string; warehouseId?: string; supplierId?: string; offerId?: string; proposalId?: string; alertId?: string; queue?: QueueFilter }
+export type ScreenId =
+  | 'P01'
+  | 'P02'
+  | 'P03'
+  | 'P04'
+  | 'P05'
+  | 'P06'
+  | 'P07'
+  | 'P08'
+  | 'P09'
+  | 'P10Settings'
+  | 'P11'
+export type PurchasingRoute = {
+  screen: ScreenId
+  section?: 'profile' | 'security'
+  orderId?: string
+  quotationId?: string
+  deliveryId?: string
+  productId?: string
+  warehouseId?: string
+  supplierId?: string
+  offerId?: string
+  proposalId?: string
+  alertId?: string
+  queue?: QueueFilter
+}
 export type Product = { id: string; sku: string; name: string; unit: string; category: string }
 export type Warehouse = { id: string; name: string }
-export type Offer = { id: string; supplierId: string; productId: string; unitPriceLkr: string | null; availableQuantity: number | null; validUntil: string; leadTimeNote: string }
-export type OrderLine = { productId: string; quantity: number; unitPriceLkr: string; receivedQuantity: number | null }
+export type Offer = {
+  id: string
+  supplierId: string
+  productId: string
+  unitPriceLkr: string | null
+  availableQuantity: number | null
+  validUntil: string
+  leadTimeNote: string
+}
+export type OrderLine = {
+  productId: string
+  quantity: number
+  unitPriceLkr: string
+  receivedQuantity: number | null
+}
 export type OrderEvent = { id: string; at: string; title: string; actor: string; note: string }
-export type SupplierResponse = { status: 'Accepted' | 'Changes requested' | 'Rejected'; at: string; note: string }
-export type DeliveryEvent = { id: string; at: string; status: 'Out for Delivery' | 'Delayed' | 'Arrived at Warehouse' | 'Delivery Attempted'; note: string }
+export type SupplierResponse = {
+  status: 'Accepted' | 'Changes requested' | 'Rejected'
+  at: string
+  note: string
+}
+export type DeliveryEvent = {
+  id: string
+  at: string
+  status: 'Out for Delivery' | 'Delayed' | 'Arrived at Warehouse' | 'Delivery Attempted'
+  note: string
+}
 export type PurchaseOrder = PurchaseOrderSummary & {
-  warehouseId: string; expectedOn: string; lines: OrderLine[]; notes: string; history: OrderEvent[]
-  supplierResponse: SupplierResponse | null; deliveries: DeliveryEvent[]
-  origin: 'fixture' | 'local'; sourceReference?: string
-  createdAtUtc?: string; updatedAtUtc?: string; revision?: number
+  warehouseId: string
+  expectedOn: string
+  lines: OrderLine[]
+  notes: string
+  history: OrderEvent[]
+  supplierResponse: SupplierResponse | null
+  deliveries: DeliveryEvent[]
+  origin: 'fixture' | 'local'
+  sourceReference?: string
+  createdAtUtc?: string
+  updatedAtUtc?: string
+  revision?: number
 }
 export type PurchaseOrderRevision = {
-  id: string; purchaseOrderId: string; reference: string; revision: number; status: 'Draft'
-  supplierId: string; supplierName: string; warehouseId: string; warehouseName: string
-  orderCreatedAtUtc: string; expectedDeliveryDate: string | null; notes: string | null
-  changedByUsername: string; changedAtUtc: string; changes: string[]
-  lines: { lineNumber: number; productId: string; productCode: string; productName: string; unit: string; quantity: number }[]
+  id: string
+  purchaseOrderId: string
+  reference: string
+  revision: number
+  status: 'Draft'
+  supplierId: string
+  supplierName: string
+  warehouseId: string
+  warehouseName: string
+  orderCreatedAtUtc: string
+  expectedDeliveryDate: string | null
+  notes: string | null
+  changedByUsername: string
+  changedAtUtc: string
+  changes: string[]
+  lines: {
+    lineNumber: number
+    productId: string
+    productCode: string
+    productName: string
+    unit: string
+    quantity: number
+  }[]
 }
 export type PurchasingQuotationLine = {
   lineNumber: number
@@ -49,22 +121,55 @@ export type PurchasingQuotation = {
   revision: number
   lines: PurchasingQuotationLine[]
 }
-export type PurchasingQuotationHistory = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc'> & {
+export type PurchasingQuotationHistory = Omit<
+  PurchasingQuotation,
+  'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc'
+> & {
   changedByUsername: string
   changedAtUtc: string
 }
 export type SupplierPublishedOffer = {
-  id: string; supplierId: string; supplierName: string; productSkuId: string; sku: string; productName: string
-  unitId: string; unitCode: string; unitName: string; currencyCode: 'LKR'; unitPrice: number
-  availableQuantity: number | null; validUntilUtc: string | null; status: 'Active' | 'Withdrawn'; isExpired: boolean
-  version: number; revision: number; createdAtUtc: string; updatedAtUtc: string
+  id: string
+  supplierId: string
+  supplierName: string
+  productSkuId: string
+  sku: string
+  productName: string
+  unitId: string
+  unitCode: string
+  unitName: string
+  currencyCode: 'LKR'
+  unitPrice: number
+  availableQuantity: number | null
+  validUntilUtc: string | null
+  status: 'Active' | 'Withdrawn'
+  isExpired: boolean
+  version: number
+  revision: number
+  createdAtUtc: string
+  updatedAtUtc: string
 }
 export type SupplierPublishedOfferRevision = {
-  revision: number; productSkuId: string; sku: string; productName: string; unitName: string
-  currencyCode: 'LKR'; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null
-  status: 'Active' | 'Withdrawn'; actorId: string; actorName: string; changedAtUtc: string
+  revision: number
+  productSkuId: string
+  sku: string
+  productName: string
+  unitName: string
+  currencyCode: 'LKR'
+  unitPrice: number
+  availableQuantity: number | null
+  validUntilUtc: string | null
+  status: 'Active' | 'Withdrawn'
+  actorId: string
+  actorName: string
+  changedAtUtc: string
 }
-export type SupplierPublishedOfferPage = { items: SupplierPublishedOffer[]; page: number; pageSize: number; total: number }
+export type SupplierPublishedOfferPage = {
+  items: SupplierPublishedOffer[]
+  page: number
+  pageSize: number
+  total: number
+}
 export type PurchasingPreferences = {
   defaultScreen: 'P01' | 'P03' | 'P06' | 'P08'
   displayDensity: 'comfortable' | 'compact'
@@ -77,30 +182,64 @@ export type PurchasingPreferences = {
   revision: number
 }
 export type PurchasingPreferencesDraft = Omit<PurchasingPreferences, 'updatedAtUtc'>
-export type PurchasingQuotationDraft = Omit<PurchasingQuotation, 'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc' | 'revision' | 'lines'> & {
+export type PurchasingQuotationDraft = Omit<
+  PurchasingQuotation,
+  'id' | 'reference' | 'createdAtUtc' | 'updatedAtUtc' | 'revision' | 'lines'
+> & {
   id?: string
   revision?: number
   lines: Omit<PurchasingQuotationLine, 'lineNumber'>[]
 }
 export type StockAlert = {
-  id: string; productId: string; warehouseId: string; severity: 'Critical' | 'Low' | 'Review'
-  state: 'Active' | 'Reviewed'; onHand: number; reorderThreshold: number; reserved: number | null
+  id: string
+  productId: string
+  warehouseId: string
+  severity: 'Critical' | 'Low' | 'Review'
+  state: 'Active' | 'Reviewed'
+  onHand: number
+  reorderThreshold: number
+  reserved: number | null
 }
 export type Proposal = {
-  id: string; source: 'Suggestion' | 'Supplier proposal'; productId: string; supplierId: string | null
-  warehouseId: string; quantity: number | null; urgency: 'High' | 'Normal'; state: 'Suggested' | 'Pending' | 'Under review'; note: string
+  id: string
+  source: 'Suggestion' | 'Supplier proposal'
+  productId: string
+  supplierId: string | null
+  warehouseId: string
+  quantity: number | null
+  urgency: 'High' | 'Normal'
+  state: 'Suggested' | 'Pending' | 'Under review'
+  note: string
 }
-export type BuyerNotification = { id: string; orderId: string; kind: 'Supplier response' | 'Delivery' | 'Invoice'; title: string; body: string; at: string; documentReference?: string }
+export type BuyerNotification = {
+  id: string
+  orderId: string
+  kind: 'Supplier response' | 'Delivery' | 'Invoice'
+  title: string
+  body: string
+  at: string
+  documentReference?: string
+}
 export type PurchasingData = Omit<DashboardData, 'orders'> & {
-  orders: PurchaseOrder[]; products: Product[]; warehouses: Warehouse[]; offers: Offer[]
-  alerts: StockAlert[]; proposals: Proposal[]; notifications: BuyerNotification[]
+  orders: PurchaseOrder[]
+  products: Product[]
+  warehouses: Warehouse[]
+  offers: Offer[]
+  alerts: StockAlert[]
+  proposals: Proposal[]
+  notifications: BuyerNotification[]
   reviewNotes: Record<string, string>
   referenceChoicesAvailable?: boolean
   referenceChoicesAreDevelopmentSample?: boolean
 }
 export type DraftInput = {
-  id?: string; supplierId: string; warehouseId: string; expectedOn: string; notes: string
-  lines: { productId: string; quantity: string; unitPriceLkr: string }[]; sourceReference?: string
+  id?: string
+  supplierId: string
+  warehouseId: string
+  expectedOn: string
+  notes: string
+  lines: { productId: string; quantity: string; unitPriceLkr: string }[]
+  sourceReference?: string
 }
 export type WorkspaceSnapshot = { data: PurchasingData; storageWarning: string | null }
 export interface PurchasingWorkspaceService {
@@ -109,11 +248,25 @@ export interface PurchasingWorkspaceService {
   saveReviewNote(proposalId: string, note: string): Promise<void>
   resetDemoData(): Promise<WorkspaceSnapshot>
   getRevisionHistory?(orderId: string): Promise<PurchaseOrderRevision[]>
-  getQuotations?(filters?: { search?: string; supplierId?: string; productId?: string; currency?: string }): Promise<PurchasingQuotation[]>
+  getQuotations?(filters?: {
+    search?: string
+    supplierId?: string
+    productId?: string
+    currency?: string
+  }): Promise<PurchasingQuotation[]>
   getQuotation?(id: string): Promise<PurchasingQuotation>
   getQuotationHistory?(id: string): Promise<PurchasingQuotationHistory[]>
   saveQuotation?(input: PurchasingQuotationDraft): Promise<PurchasingQuotation>
-  getSupplierOffers?(filters?: { productSkuId?: string; supplierId?: string; search?: string; availableOnly?: boolean; minPrice?: number; maxPrice?: number; page?: number; pageSize?: number }): Promise<SupplierPublishedOfferPage>
+  getSupplierOffers?(filters?: {
+    productSkuId?: string
+    supplierId?: string
+    search?: string
+    availableOnly?: boolean
+    minPrice?: number
+    maxPrice?: number
+    page?: number
+    pageSize?: number
+  }): Promise<SupplierPublishedOfferPage>
   getSupplierOfferHistory?(id: string): Promise<SupplierPublishedOfferRevision[]>
   getPurchasingPreferences?(): Promise<PurchasingPreferences>
   savePurchasingPreferences?(input: PurchasingPreferencesDraft): Promise<PurchasingPreferences>
@@ -155,8 +308,23 @@ export type PurchasingStockPosition = {
 }
 export type LowStockSupplierChoice = { supplierId: string; supplierName: string }
 export type LowStockOpportunity = {
-  id: string; reference: string; productSkuId: string; variantId: string | null; sku: string
-  productName: string; unitName: string; purchasingManagerId: string; supplierId: string
-  supplierName: string; requiredQuantity: number; createdAtUtc: string; status: 'Active' | 'Withdrawn'; version: number
+  id: string
+  reference: string
+  productSkuId: string
+  variantId: string | null
+  sku: string
+  productName: string
+  unitName: string
+  purchasingManagerId: string
+  supplierId: string
+  supplierName: string
+  requiredQuantity: number
+  createdAtUtc: string
+  status: 'Active' | 'Withdrawn'
+  version: number
 }
-export interface DemoStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
+export interface DemoStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}

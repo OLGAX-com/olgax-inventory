@@ -11,8 +11,9 @@ export function classifyReceiptLoadFailure(error: unknown): ReceiptLoadFailure {
   return {
     status: 'unauthorized',
     code: error.status,
-    message: error.status === 401
-      ? 'Your session may have expired. Sign in again to view Warehouse receipts.'
-      : 'Your account is not authorized to view these Warehouse receipts.',
+    message:
+      error.status === 401
+        ? 'Your session may have expired. Sign in again to view Warehouse receipts.'
+        : 'Your account is not authorized to view these Warehouse receipts.',
   }
 }

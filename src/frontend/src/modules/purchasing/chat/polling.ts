@@ -13,7 +13,7 @@ export function startChatPolling(
   options: ChatPollingOptions,
 ): () => void {
   const schedule = options.schedule ?? ((callback, delay) => setTimeout(callback, delay))
-  const cancel = options.cancel ?? (timer => clearTimeout(timer))
+  const cancel = options.cancel ?? ((timer) => clearTimeout(timer))
   const initialDelay = options.initialDelay ?? 5000
   const maximumDelay = options.maximumDelay ?? 30000
   let delay = initialDelay
@@ -23,11 +23,17 @@ export function startChatPolling(
   let stopped = false
 
   const queue = () => {
-    if (!stopped) timer = schedule(() => { void run() }, delay)
+    if (!stopped)
+      timer = schedule(() => {
+        void run()
+      }, delay)
   }
   const run = async () => {
     if (stopped || inFlight) return
-    if (!options.isVisible()) { queue(); return }
+    if (!options.isVisible()) {
+      queue()
+      return
+    }
     inFlight = true
     activeRequest = new AbortController()
     try {

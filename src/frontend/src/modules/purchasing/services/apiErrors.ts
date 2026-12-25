@@ -12,7 +12,12 @@ const statusMessages: Record<number, string> = {
 
 // ASP.NET Core adds these titles itself. They do not tell the user what to do.
 const frameworkTitles = [
-  'Bad Request', 'Unauthorized', 'Forbidden', 'Not Found', 'Conflict', 'Service Unavailable',
+  'Bad Request',
+  'Unauthorized',
+  'Forbidden',
+  'Not Found',
+  'Conflict',
+  'Service Unavailable',
   'One or more validation errors occurred.',
 ]
 
@@ -26,8 +31,10 @@ function readText(value: unknown): string {
 
 function readFieldErrors(value: unknown): FieldErrors {
   if (!isRecord(value)) return {}
-  const fields = Object.entries(value).filter((entry): entry is [string, string[]] =>
-    Array.isArray(entry[1]) && entry[1].every(message => typeof message === 'string'))
+  const fields = Object.entries(value).filter(
+    (entry): entry is [string, string[]] =>
+      Array.isArray(entry[1]) && entry[1].every((message) => typeof message === 'string'),
+  )
   // A "$." key means the JSON could not be read. Its text contains internal C# type names.
   return fields.some(([field]) => field.startsWith('$')) ? {} : Object.fromEntries(fields)
 }
@@ -43,16 +50,21 @@ function fallbackMessage(status: number): string {
  * Turns any API error body into one user message plus field errors.
  * Some controllers send { message } and others send ProblemDetails, so both are supported.
  */
-export function readApiError(status: number, body: unknown): { message: string; errors: FieldErrors } {
+export function readApiError(
+  status: number,
+  body: unknown,
+): { message: string; errors: FieldErrors } {
   // Except for a planned 503 answer, server error text can contain internal details.
-  if (!isRecord(body) || (status >= 500 && status !== 503)) return { message: fallbackMessage(status), errors: {} }
+  if (!isRecord(body) || (status >= 500 && status !== 503))
+    return { message: fallbackMessage(status), errors: {} }
 
   const errors = readFieldErrors(body.errors)
   const title = readText(body.title)
-  const message = readText(body.message)
-    || Object.values(errors).flat().join(' ')
-    || readText(body.detail)
-    || (frameworkTitles.includes(title) ? '' : title)
-    || fallbackMessage(status)
+  const message =
+    readText(body.message) ||
+    Object.values(errors).flat().join(' ') ||
+    readText(body.detail) ||
+    (frameworkTitles.includes(title) ? '' : title) ||
+    fallbackMessage(status)
   return { message, errors }
 }

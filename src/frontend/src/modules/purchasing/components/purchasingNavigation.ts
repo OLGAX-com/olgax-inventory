@@ -22,7 +22,7 @@ export const purchasingNavigation: readonly PurchasingNavigationItem[] = [
 
 export function visiblePurchasingNavigation(allowedScreens?: readonly ScreenId[]) {
   return allowedScreens
-    ? purchasingNavigation.filter(item => allowedScreens.includes(item.target))
+    ? purchasingNavigation.filter((item) => allowedScreens.includes(item.target))
     : purchasingNavigation
 }
 

@@ -9,16 +9,31 @@ import '../../../App.css'
 import '../../../index.css'
 
 const scenario = new URLSearchParams(location.search).get('scenario')
-const source = createDemoWorkspaceService(() => ({ getItem: () => null, setItem: () => {}, removeItem: () => {} }))
+const source = createDemoWorkspaceService(() => ({
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+}))
 let attempt = 0
 const service: PurchasingWorkspaceService = {
   ...source,
   async getWorkspace() {
-    if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 600))
+    if (scenario === 'loading') await new Promise((resolve) => setTimeout(resolve, 600))
     if (scenario === 'error' && attempt++ === 0) throw new Error('Fixture error')
     const snapshot = await source.getWorkspace()
     if (scenario === 'empty') {
-      snapshot.data = { orders: [], suppliers: [], products: [], warehouses: [], offers: [], alerts: [], proposals: [], notifications: [], lowStockCandidates: [], reviewNotes: {} }
+      snapshot.data = {
+        orders: [],
+        suppliers: [],
+        products: [],
+        warehouses: [],
+        offers: [],
+        alerts: [],
+        proposals: [],
+        notifications: [],
+        lowStockCandidates: [],
+        reviewNotes: {},
+      }
     }
     return snapshot
   },
@@ -26,6 +41,18 @@ const service: PurchasingWorkspaceService = {
 export function Fixture() {
   const [theme, setTheme] = useState<Theme>('light')
   const user = { id: 'fixture', username: 'fixture', roles: ['PurchasingManager'] }
-  return <PurchasingModule session={scenario === 'real' ? { mode: 'real', user, accessToken: 'synthetic-test-only' } : { mode: 'demo', user }} theme={theme} onThemeChange={setTheme} onLogout={() => {}} service={scenario === 'real' ? undefined : service} />
+  return (
+    <PurchasingModule
+      session={
+        scenario === 'real'
+          ? { mode: 'real', user, accessToken: 'synthetic-test-only' }
+          : { mode: 'demo', user }
+      }
+      theme={theme}
+      onThemeChange={setTheme}
+      onLogout={() => {}}
+      service={scenario === 'real' ? undefined : service}
+    />
+  )
 }
 createRoot(document.getElementById('root')!).render(<Fixture />)

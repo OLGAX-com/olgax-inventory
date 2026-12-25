@@ -2,7 +2,9 @@ import { dashboardData } from '../data/mocks/dashboardData.ts'
 import type { PurchasingMode, PurchasingService } from '../types/types.ts'
 
 export const mockPurchasingService: PurchasingService = {
-  async getDashboard() { return structuredClone(dashboardData) },
+  async getDashboard() {
+    return structuredClone(dashboardData)
+  },
 }
 const unavailableRealService: PurchasingService = {
   async getDashboard() {

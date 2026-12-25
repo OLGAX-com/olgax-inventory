@@ -1,7 +1,14 @@
 import type { AppMode } from '../../../app/config.ts'
 
-export const orderStatuses = ['Draft', 'Approved', 'Ordered', 'Partially Received', 'Received', 'Closed'] as const
-export type OrderStatus = typeof orderStatuses[number]
+export const orderStatuses = [
+  'Draft',
+  'Approved',
+  'Ordered',
+  'Partially Received',
+  'Received',
+  'Closed',
+] as const
+export type OrderStatus = (typeof orderStatuses)[number]
 export type Theme = 'light' | 'dark'
 export type PurchaseOrderSummary = {
   id: string
