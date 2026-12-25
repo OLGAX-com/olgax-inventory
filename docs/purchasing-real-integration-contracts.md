@@ -2,6 +2,8 @@
 
 **Status: proposed integration requirements, not approved endpoint definitions.** No route names, database ownership, or cross-module permissions are established by this document. Match the owning module's existing API conventions when its owner approves the integration. Purchasing must not copy another module's master data into a second source of truth.
 
+> **Update:** some rows below describe the state before integration. P02 now reads Warehouse stock through `GET /api/purchasing/purchase-orders/stock-positions`, P07 reads Branch requests through `GET /api/purchasing/purchase-orders/branch-requests`, and P04 uses registered suppliers, warehouses and catalog SKUs. The [Purchasing module README](../src/frontend/src/modules/purchasing/README.md) describes the current behavior.
+
 ## Shared API expectations
 
 Purchasing calls use the existing authenticated session. Each API must enforce role and record-level access on the server; client-supplied user IDs or role names are not authorization. Responses should use the repository's shared error format and stable IDs. List operations need agreed paging and filtering. Mutations need server validation, transaction boundaries, concurrency behavior, and audit semantics appropriate to the owning data.

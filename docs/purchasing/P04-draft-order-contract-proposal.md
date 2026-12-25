@@ -1,6 +1,6 @@
 # P04 REAL Purchasing Pilot: Draft Order Contract Proposal
 
-**Status:** The initial contract proposal is retained as design history. The current branch implements REAL draft create/read/update plus a draft dashboard and read-only draft details. The local setup task applied the Purchasing migration to the developer's `aurevix_db`; this does not establish the state of any other database.
+**Status:** Original proposal, retained as design history. Some file names below were planned but never created, and the addendum describes 4 December 2026. See the [Purchasing module README](../../src/frontend/src/modules/purchasing/README.md) for the current state. The current branch implements REAL draft create/read/update plus a draft dashboard and read-only draft details. The local setup task applied the Purchasing migration to the developer's `aurevix_db`; this does not establish the state of any other database.
 
 ## Implementation addendum — 2026-12-04
 

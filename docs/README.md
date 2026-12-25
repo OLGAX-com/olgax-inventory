@@ -30,7 +30,7 @@ Page citations below use **PDF page numbers starting at 1**, since printed page 
 | ROLES | *System Roles and Responsibilities*: two-page actor responsibility outline. No explicit version found. | `Roles/System Roles and Responsibilities.pdf` |
 | WORK | *Team Work Distribution Chart* and *Frontend Work Distribution Chart*: five member/module assignments. No explicit versions found. | `Work distribution/Work_Distribution.pdf`; `Work distribution/Frontend_Work_Distribution_Chart.pdf` |
 | FIGMA | Live AUREVIX design file, with overview, flows, foundations, components, wireframes, desktop/mobile screens, prototypes and handoff pages. It can change independently of the PDFs; no file version was established. | [Figma design](https://www.figma.com/design/tMWWOQTDuH2XsolSOPMaKH) |
-| CODE | Repository at review time (`main`, `dcab646`): React/Vite login scaffold; ASP.NET Core Identity/JWT API and Identity migration. A later chat must recheck Git and source files. | `Code/olgax-inventory/` |
+| CODE | Repository at review time (`main`, `dcab646`): React/Vite login page with an ASP.NET Core Identity/JWT API and one Identity migration. All five business modules were added after that commit, so check the current source instead. | `Code/olgax-inventory/` |
 
 The PDFs and DOCX files are **outside this Git repository** and are not copied here. Future teammates need access to those project materials to verify a citation. The OLGAX Git/GitHub/Docker handbook is available at project-root `Git_GitHub_Docker_Session_Handbook.pdf` for workflow advice; it is not a business-requirements source.
 
@@ -40,6 +40,8 @@ The PDFs and DOCX files are **outside this Git repository** and are not copied h
 - The SRS embeds low-resolution overviews of the class/ER/use-case diagrams (PDF pp. 37, 40, 45, 51–52). Original standalone diagrams remain the place to inspect fine detail visually before database design.
 - The UI DOCX contains desktop Light illustrations only; its own introduction says mobile screenshots are absent from that export. The live Figma file exposes mobile frames, but its exact revision and stakeholder sign-off were not verified.
 - No final permission matrix, physical schema, API contract, measured test results, or formal SRS approval was supplied in the inspected sources.
+
+For dated reports kept for reference, see `reports/historical/` (study notes from December 2026), `reports/supplier/` (Supplier completion reports) and [the team comparison of 17 December](reports/TEAM_DEVELOPMENT_COMPARISON.md). They describe the code on their own date.
 
 For the separate frontend presentation mode, see [Demo mode](demo-mode.md). Real API and database requirements remain applicable to real mode.
 

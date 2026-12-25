@@ -6,6 +6,8 @@
 **Comparison basis:** current source and tests at the checkout, local Git refs/worktrees, and validations run during this audit.
 **Scope:** read-only technical audit; this report is the only intentional repository file addition.
 
+> **Historical report.** Purchasing has changed since this audit: P02 now reads Warehouse stock, P07 lists Branch requests, and P03, P08 and P11 show issued orders. See the [Purchasing module README](../../src/frontend/src/modules/purchasing/README.md) for the current state.
+
 ## A. Executive summary
 
 All five requested business modules are present in the current repository. This is a shared React SPA and a single ASP.NET Core API organized into modules, backed by a shared EF Core model and migrations. Several features are connected to persisted API data; a screen or demo workflow alone is not treated as production completion.

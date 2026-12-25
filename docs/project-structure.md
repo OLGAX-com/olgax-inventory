@@ -12,7 +12,7 @@ This repository is a **single React SPA and a single ASP.NET Core modular API**.
 | PurchasingManager | `src/frontend/src/modules/purchasing/` | `src/backend/Aurevix.Api/Modules/Purchasing/` |
 | WarehouseManager | `src/frontend/src/modules/warehouse/` | `src/backend/Aurevix.Api/Modules/Warehouse/` |
 | WarehouseStaff | `src/frontend/src/modules/warehouse-staff/` | `Modules/Warehouse/` (shared warehouse domain; endpoint permissions still distinguish roles) |
-| Supplier | `src/frontend/src/modules/supplier/` | `Modules/Supplier/` is reserved for the future Supplier API; no Supplier-specific API is implemented in this baseline. |
+| Supplier | `src/frontend/src/modules/supplier/` | `src/backend/Aurevix.Api/Modules/Supplier/` |
 
 `src/frontend/src/modules/shared/` contains role-neutral presentation components and hooks. Role modules supply the data, authorized service adapters, and callbacks. Shared UI must not invent records, call a role's API directly, or grant access.
 
@@ -101,8 +101,8 @@ Aurevix.Api/
 - `Data/` owns EF Core persistence, migrations, seeders and development-only utilities.
 - `Modules/<Domain>/` owns domain endpoints and behavior.
 - Branch Manager and Branch Staff share `Modules/Branch/`; Warehouse Manager and Warehouse Staff share `Modules/Warehouse/`. Their authorization attributes/policies remain server-enforced.
-- Purchasing capabilities are separated into Orders, Preferences and Quotations.
-- Supplier's backend directory is explicitly marked as not yet implemented. Do not add fake endpoints or reuse another role's permissions to make the folder look complete.
+- Purchasing capabilities are separated into Orders, Quotations, Preferences, Opportunities (shared low-stock requirements) and Notifications (email events).
+- `Modules/Supplier/` owns the Supplier portal: offers, proposals, order responses, deliveries and invoices. Do not reuse another role's permissions there.
 - EF migrations remain under `Data/Migrations/`; do not reorganize or rename migration IDs without a coordinated migration plan.
 
 Controller and service file moves in this cleanup are organizational. Existing C# namespaces, route templates, DTOs, entity mappings and migration IDs are intentionally retained to avoid changing API or database behavior.

@@ -1,6 +1,6 @@
 # Purchasing Manager requirements and workflow
 
-This is the current **requirements review baseline**, not a claim that purchasing code exists. The Purchasing Manager module is Member 3's scope in the work charts. [WORK PDFs p. 1; PRES p. 18]
+This is the **requirements review baseline**. For what the code does today, see the [Purchasing module README](../src/frontend/src/modules/purchasing/README.md). The Purchasing Manager module is Member 3's scope in the work charts. [WORK PDFs p. 1; PRES p. 18]
 
 ## Responsibilities and screens
 
