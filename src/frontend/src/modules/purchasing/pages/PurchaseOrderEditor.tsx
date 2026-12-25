@@ -9,6 +9,8 @@ import {
   validateDraft,
   validateRealDraft,
 } from '../utils/drafts'
+import { createDraftInput, draftSaveFailure } from '../utils/draftForm'
+import { saveThenRefresh } from '../utils/saveThenRefresh'
 import { formatLkr } from '../utils/dashboard'
 import {
   MAX_NOTES_LENGTH,
@@ -19,48 +21,9 @@ import {
 import { businessToday } from '../utils/businessDate'
 import { supplierName, warehouseName } from '../utils/workspace'
 
-function initialDraft({ data, route }: PageProps): DraftInput {
-  const order = data.orders.find((item) => item.id === route.orderId)
-  if (order)
-    return {
-      id: order.id,
-      supplierId: order.supplierId,
-      warehouseId: order.warehouseId,
-      expectedOn: order.expectedOn,
-      notes: order.notes,
-      sourceReference: order.sourceReference,
-      lines: order.lines.map((line) => ({
-        productId: line.productId,
-        quantity: String(line.quantity),
-        unitPriceLkr: line.unitPriceLkr,
-      })),
-    }
-  const offer = data.offers.find((item) => item.id === route.offerId)
-  const proposal = data.proposals.find((item) => item.id === route.proposalId)
-  const product = data.products.find(
-    (item) => item.id === (offer?.productId ?? route.productId ?? proposal?.productId),
-  )
-  const source = proposal?.id ?? route.alertId
-  return {
-    supplierId: offer?.supplierId ?? route.supplierId ?? proposal?.supplierId ?? '',
-    warehouseId: route.warehouseId ?? proposal?.warehouseId ?? '',
-    expectedOn: '',
-    notes: source
-      ? `Prepared for review from ${source}. No proposal accepted and no order approved.`
-      : '',
-    sourceReference: source,
-    lines: [
-      {
-        productId: product?.id ?? '',
-        quantity: proposal?.quantity ? String(proposal.quantity) : '1',
-        unitPriceLkr: offer?.unitPriceLkr ?? '',
-      },
-    ],
-  }
-}
 export function PurchaseOrderEditor(props: PageProps) {
   const { data, route, navigate, service, onChanged, onDirty, notify, mode = 'demo' } = props
-  const [input, setInput] = useState<DraftInput>(() => initialDraft(props))
+  const [input, setInput] = useState<DraftInput>(() => createDraftInput(data, route))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -110,15 +73,13 @@ export function PurchaseOrderEditor(props: PageProps) {
     }
     setSaving(true)
     try {
-      const result = await service.saveDraft(input)
-      onDirty(false)
-      setDirty(false)
-      let refreshFailed = false
-      try {
-        await onChanged()
-      } catch {
-        refreshFailed = true
+      const saveDraft = async () => {
+        const saved = await service.saveDraft(input)
+        onDirty(false)
+        setDirty(false)
+        return saved
       }
+      const { result, refreshFailed } = await saveThenRefresh(saveDraft, onChanged)
       navigate(
         mode === 'real'
           ? { screen: 'P04', orderId: result.order.id }
@@ -151,12 +112,7 @@ export function PurchaseOrderEditor(props: PageProps) {
       })
     } catch (error) {
       if (error instanceof DraftValidationError) setErrors(error.errors)
-      notify({
-        kind: 'error',
-        label: 'VALIDATION REQUIRED',
-        title: 'Check the order details',
-        message: error instanceof Error ? error.message : 'Could not save this draft.',
-      })
+      notify({ kind: 'error', ...draftSaveFailure(error) })
     } finally {
       setSaving(false)
     }

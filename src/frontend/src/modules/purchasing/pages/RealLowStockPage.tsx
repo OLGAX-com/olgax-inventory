@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { saveThenRefresh } from '../utils/saveThenRefresh'
 import type {
   LowStockOpportunity,
   LowStockSupplierChoice,
@@ -35,6 +36,8 @@ function displayTimestamp(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
+
+const listNotRefreshed = ' The list could not refresh. Reload the page to see the change.'
 
 export function RealLowStockPage({
   service,
@@ -186,12 +189,13 @@ export function RealLowStockPage({
   }
   const shareOpportunity = async () => {
     const quantity = Number(requiredQuantity)
+    const shareWithSupplier = service.shareLowStockOpportunity
     if (
       !selected?.productId ||
       !supplierId ||
       !Number.isSafeInteger(quantity) ||
       quantity <= 0 ||
-      !service.shareLowStockOpportunity
+      !shareWithSupplier
     ) {
       setOpportunityNotice(
         'Choose an eligible Supplier and enter the quantity you intend to share.',
@@ -200,14 +204,16 @@ export function RealLowStockPage({
     }
     setOpportunityBusy(true)
     try {
-      await service.shareLowStockOpportunity({
-        productSkuId: selected.productId,
-        supplierId,
-        requiredQuantity: quantity,
-      })
+      const request = { productSkuId: selected.productId, supplierId, requiredQuantity: quantity }
+      const { refreshFailed } = await saveThenRefresh(
+        () => shareWithSupplier(request),
+        refreshOpportunities,
+      )
       setRequiredQuantity('')
-      await refreshOpportunities()
-      setOpportunityNotice('The selected requirement is now visible to the chosen Supplier only.')
+      setOpportunityNotice(
+        'The selected requirement is now visible to the chosen Supplier only.' +
+          (refreshFailed ? listNotRefreshed : ''),
+      )
     } catch (error) {
       showFailure(
         error,
@@ -215,19 +221,24 @@ export function RealLowStockPage({
           ? error.message
           : 'The requirement could not be shared. Refresh the page and try again.',
       )
+      // The first error is already on the screen, so a second one from the refresh is not shown.
       await refreshOpportunities().catch(() => undefined)
     } finally {
       setOpportunityBusy(false)
     }
   }
   const withdrawOpportunity = async (opportunity: LowStockOpportunity) => {
-    if (!service.withdrawLowStockOpportunity) return
+    const withdraw = service.withdrawLowStockOpportunity
+    if (!withdraw) return
     setOpportunityBusy(true)
     try {
-      await service.withdrawLowStockOpportunity(opportunity.id)
-      await refreshOpportunities()
+      const { refreshFailed } = await saveThenRefresh(
+        () => withdraw(opportunity.id),
+        refreshOpportunities,
+      )
       setOpportunityNotice(
-        'The requirement was withdrawn and is no longer available in the Supplier workspace.',
+        'The requirement was withdrawn and is no longer available in the Supplier workspace.' +
+          (refreshFailed ? listNotRefreshed : ''),
       )
     } catch (error) {
       showFailure(
