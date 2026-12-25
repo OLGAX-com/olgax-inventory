@@ -12,3 +12,5 @@ export type PageProps = {
   onDirty: (dirty: boolean) => void
   mode?: 'demo' | 'real'
 }
+/** Everything a screen needs before its records are loaded. */
+export type ScreenProps = Omit<PageProps, 'data' | 'mode'>
