@@ -120,6 +120,7 @@ function App() {
           setSession(restored)
           return
         }
+        // Another website cannot send this header, so it cannot use the saved cookie.
         const response = await fetch(target.url, {
           method: 'POST',
           headers: { 'X-Aurevix-Restore': '1' },
@@ -134,6 +135,7 @@ function App() {
           return
         }
         const reply = await response.json()
+        // Another tab may have changed the cookie to a different account. That account is not opened here.
         if (!active || controller.signal.aborted || loginStarted.current || sessionRef.current || reply.user?.username !== target.expected || !reply.accessToken) return
         const restored: Session = { mode: 'real', accessToken: reply.accessToken, expiresAtUtc: reply.expiresAtUtc, user: reply.user }
         sessionRef.current = restored

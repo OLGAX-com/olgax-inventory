@@ -170,6 +170,8 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
   withdrawLowStockOpportunity(id: string): Promise<void>
 } {
   let choices: ReferenceChoices | null = null
+  // The revision that this browser last loaded for each draft. It is sent with every save, so the server
+  // can answer 409 when another tab saved the draft in the meantime.
   const revisions = new Map<string, number>()
   const getReferences = async () => {
     choices = await api<ReferenceChoices>(token, '/references')

@@ -8,7 +8,7 @@ import type {
   PrivateChatService,
 } from './types.ts'
 import type { SharedChatRole } from '../../shared/chat/types.ts'
-import { MAX_CHAT_MESSAGE_LENGTH } from './limits.ts'
+import { MAX_CHAT_MESSAGE_LENGTH, messageLengthError } from './limits.ts'
 
 type ContactDto = {
   id: string
@@ -87,10 +87,12 @@ export function createRealPrivateChatService({
   const messageCache = new Map<string, ChatMessage[]>()
   const lastSequences = new Map<string, number>()
   const clearedSequences = new Map<string, number>()
+  // A message keeps its ID until the server confirms it. A repeated send is then saved only once.
   const pendingMessageIds = new Map<string, { body: string; id: string }>()
   const olderMessagesAvailable = new Map<string, boolean>()
   let conversations: ConversationDto[] = []
   let expiredNotified = false
+  // Raised for every list request, so a slow old answer cannot replace a newer list.
   let listVersion = 0
 
   const contactFromDto = (dto: ContactDto): ChatContact => {
@@ -336,7 +338,7 @@ export function createRealPrivateChatService({
     async send(contactId, body) {
       const text = body.trim()
       if (!text || body.length > MAX_CHAT_MESSAGE_LENGTH)
-        throw new ChatApiError('Enter a message of 1–2,000 characters.', 400)
+        throw new ChatApiError(messageLengthError, 400)
       const conversationId = conversationIds.get(contactId)
       if (!conversationId)
         throw new ChatApiError('Open the conversation before sending a message.', 404)

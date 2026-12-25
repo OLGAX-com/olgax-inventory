@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { MAX_SEARCH_TEXT_LENGTH } from '../utils/workspace'
 import type { Theme } from '../types/types'
 import type { FormEvent } from 'react'
 import type {
@@ -264,7 +265,7 @@ export function RealPurchasingPreferencesPage({
                 Default Purchasing search text
                 <input
                   id="purchasing-default-search"
-                  maxLength={128}
+                  maxLength={MAX_SEARCH_TEXT_LENGTH}
                   value={draft.defaultSearchText}
                   onChange={(event) => update('defaultSearchText', event.target.value)}
                   aria-invalid={Boolean(fieldErrors.defaultSearchText)}

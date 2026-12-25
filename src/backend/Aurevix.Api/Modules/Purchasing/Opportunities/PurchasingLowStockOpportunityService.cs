@@ -42,7 +42,7 @@ public sealed class PurchasingLowStockOpportunityService(
         ShareLowStockOpportunityInput input, CancellationToken ct)
     {
         if (input.ProductSkuId == Guid.Empty || string.IsNullOrWhiteSpace(input.SupplierId) ||
-            input.RequiredQuantity <= 0 || input.SupplierId.Length > 128)
+            input.RequiredQuantity <= 0 || input.SupplierId.Length > PurchaseOrderLimits.MaximumReferenceIdLength)
             return null;
 
         var stock = await demand.StockAsync(ct);

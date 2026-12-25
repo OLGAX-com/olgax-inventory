@@ -54,7 +54,8 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
 
     [HttpGet("conversations/{conversationId:guid}/messages")]
     public async Task<IActionResult> GetMessages(Guid conversationId, [FromQuery] long? afterSequence,
-        [FromQuery] long? beforeSequence, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default)
+        [FromQuery] long? beforeSequence, [FromQuery] int pageSize = ChatLimits.DefaultMessagePageSize,
+        CancellationToken cancellationToken = default)
     {
         if (pageSize is < 1 or > ChatLimits.MaximumMessagePageSize || (afterSequence.HasValue && beforeSequence.HasValue) ||
             afterSequence < 0 || beforeSequence < 1)

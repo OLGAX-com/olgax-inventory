@@ -20,6 +20,8 @@ export const screenNames: Record<ScreenId, string> = {
   P10Settings: 'Settings',
   P11: 'Order Delivery Tracking',
 }
+/** The server checks the same length in PurchasingPreferenceOptions.cs. */
+export const MAX_SEARCH_TEXT_LENGTH = 128
 /** Waits until the user stops typing, so one search does not send a request for every letter. */
 export const SEARCH_DELAY_MS = 250
 const routeKeys = [

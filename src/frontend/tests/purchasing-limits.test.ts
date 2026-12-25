@@ -21,6 +21,7 @@ import {
   DEFAULT_REPORT_PERIOD_DAYS,
   REPORT_PERIOD_DAYS,
 } from '../src/modules/purchasing/utils/reportPeriods.ts'
+import { MAX_SEARCH_TEXT_LENGTH } from '../src/modules/purchasing/utils/workspace.ts'
 import { validateRealDraft } from '../src/modules/purchasing/utils/drafts.ts'
 import type { DraftInput, PurchasingData } from '../src/modules/purchasing/types/domain.ts'
 
@@ -58,6 +59,7 @@ test('browser and server use the same chat message length', () => {
 test('browser offers the same report periods that the server accepts', () => {
   const options = readBackendFile('Modules/Purchasing/Preferences/PurchasingPreferenceOptions.cs')
   assert.equal(DEFAULT_REPORT_PERIOD_DAYS, backendNumber(options, 'DefaultReportPeriodDays'))
+  assert.equal(MAX_SEARCH_TEXT_LENGTH, backendNumber(options, 'MaximumSearchTextLength'))
   const list = options.match(/ReportPeriodDays = \[(.*)\];/)?.[1] ?? ''
   const serverPeriods = list
     .split(',')

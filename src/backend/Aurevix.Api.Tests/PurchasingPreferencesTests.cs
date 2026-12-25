@@ -116,6 +116,24 @@ public sealed class PurchasingPreferencesTests
         Assert.Equal("Choose 30, 90, 180, or 365 days.", Assert.Single(error.Errors["defaultReportPeriodDays"]));
     }
 
+    // The offered options are listed in one place. The endpoint must not check a second, different range.
+    [Theory]
+    [InlineData(7)]
+    [InlineData(31)]
+    [InlineData(730)]
+    public async Task Endpoint_names_the_offered_periods_for_every_other_value(int days)
+    {
+        using var factory = new AuthenticationFactory();
+        using var client = factory.NewClient();
+        await AuthenticateAsync(factory, client, await factory.CreateUserAsync("PurchasingManager"));
+
+        var response = await client.PutAsJsonAsync("/api/purchasing/preferences",
+            new PurchasingPreferenceRequest { DefaultReportPeriodDays = days });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Choose 30, 90, 180, or 365 days.", await response.Content.ReadAsStringAsync());
+    }
+
     private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,
         Aurevix.Api.Auth.ApplicationUser user)
     {

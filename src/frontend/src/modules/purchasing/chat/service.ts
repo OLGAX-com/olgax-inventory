@@ -6,7 +6,7 @@ import type {
   ChatSnapshot,
   PrivateChatService,
 } from './types.ts'
-import { MAX_CHAT_MESSAGE_LENGTH } from './limits.ts'
+import { MAX_CHAT_MESSAGE_LENGTH, messageLengthError } from './limits.ts'
 import { createRealPrivateChatService } from './realService.ts'
 
 export const CHAT_STORAGE_PREFIX = 'aurevix.purchasing.private-chat.v1:'
@@ -192,8 +192,7 @@ export function createPrivateChatService(options: ChatServiceOptions): PrivateCh
       initialize()
       authorized(contactId)
       const text = body.trim()
-      if (!text || body.length > MAX_CHAT_MESSAGE_LENGTH)
-        throw new Error('Enter a message of 1–2,000 characters.')
+      if (!text || body.length > MAX_CHAT_MESSAGE_LENGTH) throw new Error(messageLengthError)
       const conversation = conversations.find((item) => item.contactId === contactId)
       if (!conversation) throw new Error('Open this conversation before saving a message.')
       if (conversation.messages.length >= 200)

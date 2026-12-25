@@ -13,7 +13,7 @@ public sealed class PurchasingPreferenceRequest
     [StringLength(PurchasingPreferenceOptions.MaximumSearchTextLength)]
     public string? DefaultSearchText { get; init; }
 
-    [Range(30, 365)]
+    // PurchasingPreferenceService checks this value against the offered options.
     public int DefaultReportPeriodDays { get; init; } = PurchasingPreferenceOptions.DefaultReportPeriodDays;
 
     public bool NotifyOnSupplierResponses { get; init; }
