@@ -10,7 +10,7 @@ import { authService } from './app/services'
 import { DemoBanner } from './components/DemoBanner'
 import { demoPassword, demoUsers } from './services/mock/data/demoUsers'
 import { AuthServiceError, type Session } from './services/auth'
-import { PurchasingModule, RealPurchasingPilot } from './modules/purchasing'
+import { PurchasingModule, RealPurchasingModule } from './modules/purchasing'
 import { AdminDashboard } from './modules/admin'
 import { BranchManagerModule } from './modules/branch'
 import { BranchStaffModule } from './modules/branch-staff'
@@ -325,7 +325,7 @@ function App() {
   }
 
   if (session?.mode === 'real' && session.user.roles.includes('PurchasingManager')) {
-    return withSettings(<RealPurchasingPilot session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }}
+    return withSettings(<RealPurchasingModule session={session} theme={theme} onThemeChange={setTheme} onLogout={() => { void signOut() }}
       onExpired={() => { endSessionLocally(session); setNotice('Your session expired. Please sign in again.') }}
       onPasswordChanged={() => { endSessionLocally(session); setNotice('Password changed. Sign in with your new password.') }} />)
   }

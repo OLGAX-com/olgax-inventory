@@ -40,6 +40,7 @@ The [open decisions](../../../../../docs/open-decisions.md) cover PO approval, c
 
 | Folder or file | Purpose |
 | --- | --- |
+| `RealPurchasingModule.tsx` | Starts `PurchasingModule.tsx` with the real API service |
 | `PurchasingModule.tsx` | Reads the URL hash, loads the workspace and chooses the page |
 | `pages/`, `delivery/`, `account/` | One component for each screen |
 | `components/` | Layout, dialogs, lists and other reusable parts |

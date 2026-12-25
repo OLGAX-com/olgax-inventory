@@ -54,7 +54,6 @@ export function PurchasingModule({
   onExpired,
   onPasswordChanged,
   service,
-  pilotOnly = false,
 }: {
   session: Session
   theme: Theme
@@ -63,7 +62,6 @@ export function PurchasingModule({
   onExpired?: () => void
   onPasswordChanged?: () => void
   service?: PurchasingWorkspaceService
-  pilotOnly?: boolean
 }) {
   const adapter = useMemo(
     () => service ?? createWorkspaceService(session.mode),
@@ -368,12 +366,7 @@ export function PurchasingModule({
         session.mode === 'real' ? () => setNotificationAttempt((value) => value + 1) : undefined
       }
       onReset={session.mode === 'demo' ? () => guard(reset) : undefined}
-      allowedScreens={
-        pilotOnly
-          ? ['P01', 'P02', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10Settings', 'P11']
-          : undefined
-      }
-      realPilot={pilotOnly}
+      isRealMode={session.mode === 'real'}
       search={search}
       onSearch={(value) => {
         setSearch(value)
@@ -425,9 +418,7 @@ export function PurchasingModule({
             <strong>{session.mode === 'demo' ? 'DEMO MODE' : 'REAL MODE'}</strong> -{' '}
             {session.mode === 'demo'
               ? 'Fictional records and simulated browser drafts. No real approvals, purchases, or stock updates. Browser data is not shared.'
-              : pilotOnly
-                ? 'This screen shows saved AUREVIX records only. Demo data is never used here.'
-                : 'Purchasing API integration is unavailable. No mock fallback.'}
+              : 'This screen shows saved AUREVIX records only. Demo data is never used here.'}
           </div>
         )}
         {route.screen !== 'P09' &&

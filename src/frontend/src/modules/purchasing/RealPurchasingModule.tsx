@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import type { RealSession } from '../../../services/auth'
-import { createRealPurchasingService } from '../services/realPurchasingService'
-import { PurchasingModule } from '../PurchasingModule'
-import type { Theme } from '../types/types'
+import type { RealSession } from '../../services/auth'
+import { createRealPurchasingService } from './services/realPurchasingService'
+import { PurchasingModule } from './PurchasingModule'
+import type { Theme } from './types/types'
 
-export function RealPurchasingPilot({
+/** Starts the Purchasing screens with the real API service, using the token of the signed-in user. */
+export function RealPurchasingModule({
   session,
   theme,
   onThemeChange,
@@ -32,7 +33,6 @@ export function RealPurchasingPilot({
       onExpired={onExpired}
       onPasswordChanged={onPasswordChanged}
       service={service}
-      pilotOnly
     />
   )
 }

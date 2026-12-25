@@ -1,2 +1,2 @@
 export { PurchasingModule } from './PurchasingModule'
-export { RealPurchasingPilot } from './pages/RealPurchasingPilot'
+export { RealPurchasingModule } from './RealPurchasingModule'

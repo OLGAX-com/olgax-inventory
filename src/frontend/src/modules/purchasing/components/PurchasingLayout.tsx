@@ -52,7 +52,7 @@ export function PurchasingLayout({
   onNotificationsOpen,
   onReset,
   allowedScreens,
-  realPilot = false,
+  isRealMode = false,
 }: {
   user: User
   theme: Theme
@@ -69,7 +69,7 @@ export function PurchasingLayout({
   onNotificationsOpen?: () => void
   onReset?: () => void
   allowedScreens?: ScreenId[]
-  realPilot?: boolean
+  isRealMode?: boolean
 }) {
   const dashboard = screen === 'P01' && !!onNavigate
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -154,7 +154,9 @@ export function PurchasingLayout({
               items={notificationItems}
               buttonClassName="p01-notifications"
               subtitle={
-                realPilot ? 'Supplier updates and private chat' : 'Demo · Read-only fictional inbox'
+                isRealMode
+                  ? 'Supplier updates and private chat'
+                  : 'Demo · Read-only fictional inbox'
               }
               notice={notificationNotice}
               onOpen={() => {

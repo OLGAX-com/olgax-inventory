@@ -190,7 +190,7 @@ test('the six existing role adapters retain the same common controls and their o
   // A restricted purchasing shell must not expose an unavailable Chat route.
   const restricted = renderToStaticMarkup(createElement(PurchasingLayout, {
     ...props, user: session('PurchasingManager').user, search: '', onSearch: noop, onNavigate: noop,
-    children: null, allowedScreens: ['P01'], realPilot: true,
+    children: null, allowedScreens: ['P01'], isRealMode: true,
   }))
   assert.doesNotMatch(restricted, /Private Chat<\/button>|Open Chat<\/button>|View Profile<\/button>/)
 })
