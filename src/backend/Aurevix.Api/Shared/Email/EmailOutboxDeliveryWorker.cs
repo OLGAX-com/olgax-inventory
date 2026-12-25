@@ -2,6 +2,7 @@ using Aurevix.Api.Modules.Purchasing.Notifications;
 
 namespace Aurevix.Api.Shared.Email;
 
+/// <summary>Runs inside the API and checks the email outbox at a fixed interval.</summary>
 public sealed class EmailOutboxDeliveryWorker(
     IServiceScopeFactory scopeFactory,
     ILogger<EmailOutboxDeliveryWorker> logger,
