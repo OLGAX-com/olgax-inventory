@@ -1,4 +1,5 @@
 import type { BranchDemand, LowStockOpportunity, LowStockSupplierChoice, PurchasingStockPosition, DraftInput, PurchaseOrder, PurchaseOrderRevision, PurchasingData, PurchasingPreferences, PurchasingPreferencesDraft, PurchasingQuotation, PurchasingQuotationDraft, PurchasingQuotationHistory, PurchasingWarehouseReceipt, PurchasingWorkspaceService, SupplierPublishedOfferPage, SupplierPublishedOfferRevision } from '../types/domain.ts'
+import { readApiError, type FieldErrors } from './apiErrors.ts'
 
 type ReferenceChoices = {
   suppliers: { id: string; name: string; isActive: boolean }[]
@@ -19,8 +20,8 @@ type DraftRequest = {
 
 export class PurchasingApiError extends Error {
   readonly status: number
-  readonly errors: Record<string, string[]>
-  constructor(message: string, status: number, errors: Record<string, string[]> = {}) {
+  readonly errors: FieldErrors
+  constructor(message: string, status: number, errors: FieldErrors = {}) {
     super(message); this.name = 'PurchasingApiError'; this.status = status; this.errors = errors
   }
 }
@@ -34,8 +35,10 @@ async function apiAt<T>(token: string, base: string, path: string, init: Request
     })
   } catch { throw new PurchasingApiError('The Purchasing API could not be reached. No demo data was loaded.', 0) }
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { title?: string; detail?: string; errors?: Record<string, string[]> }
-    throw new PurchasingApiError(body.title ?? body.detail ?? `Purchasing request failed (${response.status}).`, response.status, body.errors ?? {})
+    // The body can be empty or HTML, for example when a proxy answers instead of the API.
+    const body: unknown = await response.json().catch(() => null)
+    const { message, errors } = readApiError(response.status, body)
+    throw new PurchasingApiError(message, response.status, errors)
   }
   if (response.status === 204) return undefined as T
   return await response.json() as T
