@@ -39,10 +39,10 @@ Known reference names (not guaranteed present in this repository):
 - **Database:** PostgreSQL with Entity Framework Core; one coordinated relational model and migration history.
 - **Auth:** ASP.NET Core Identity, JWT, and backend-enforced role-based access control.
 - **Planned integrations:** SignalR for supplier messaging/notifications; barcode scanning; dashboard charts; PDF/Excel/CSV reporting; Docker for repeatable environments.
-- **Framework:** the API and its tests target `net10.0` with EF Core 10. See `docs/dotnet10-upgrade.md`.
+- **Framework decision:** `.NET 10`/`net10.0` and EF Core 10 are the foundation maintainer's **preferred targets**, **not yet confirmed as a team-wide decision**. Check with the user/team before generating shared framework-specific projects or packages. The API and its tests currently target `net10.0`; see `docs/dotnet10-upgrade.md`.
 - Do not add infrastructure or large dependencies without explaining their purpose and obtaining approval.
 
-The current folder layout is described in [`docs/project-structure.md`](docs/project-structure.md). Preserve it; propose moves or renames before executing them.
+The current folder layout is described in [`docs/project-structure.md`](docs/project-structure.md). Preserve the existing repository structure; propose migrations/renames before executing them.
 
 ## 4. Roles, domain ownership, and collaboration
 

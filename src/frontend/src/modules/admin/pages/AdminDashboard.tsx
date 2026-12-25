@@ -1,3 +1,5 @@
+// The style order matters: shared styles first, then admin.css, then the page imports with their own styles.
+import '../../shared/styles/shared.css'
 import type { SessionEndReason } from '../../../app/useSession'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DashboardLayout, type DashboardTheme } from '../../../layouts/DashboardLayout'
@@ -16,6 +18,8 @@ import type { AdminDashboardService } from '../types/types'
 import { adminPageHash, parseAdminPage } from '../utils/access'
 import { emptyAuditFilters } from '../utils/audit'
 import { emptyReportFilters } from '../utils/reports'
+import '../../../components/dashboard/dashboard-ui.css'
+import '../styles/admin.css'
 import { AdminAccessWorkspace } from './AdminAccessWorkspace'
 import { AdminAccountSettings } from './AdminAccountSettings'
 import { AdminAuditLogs } from './AdminAuditLogs'
@@ -24,7 +28,6 @@ import { AdminOverviewPage } from './AdminOverviewPage'
 import { AdminProductCatalog } from './AdminProductCatalog'
 import { AdminReferences } from './AdminReferences'
 import { AdminReports } from './AdminReports'
-import '../styles/admin.css'
 
 const contentId = 'admin-dashboard-content'
 
