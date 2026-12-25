@@ -206,8 +206,8 @@ public sealed class EmailOutboxDeliveryService(
 
         var roleName = message.RecipientRole switch
         {
-            EmailRecipientRole.PurchasingManager => PurchasingRoles.PurchasingManager,
-            EmailRecipientRole.Supplier => PurchasingRoles.Supplier,
+            EmailRecipientRole.PurchasingManager => SystemRoles.PurchasingManager,
+            EmailRecipientRole.Supplier => SystemRoles.Supplier,
             _ => string.Empty,
         };
         var hasRole =

@@ -257,6 +257,26 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                 .Entity<WarehouseKpiRevisionRequest>()
                 .Property(x => x.CreatedAtUtc)
                 .HasConversion(value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            AddTextLengthChecks(modelBuilder);
+        }
+
+        // PostgreSQL rejects text that is longer than its column, but SQLite saves it. These checks
+        // make SQLite reject it too, so a missing length rule fails here and not in production.
+        private static void AddTextLengthChecks(ModelBuilder modelBuilder)
+        {
+            foreach (var entity in modelBuilder.Model.GetEntityTypes().ToArray())
+            {
+                foreach (var property in entity.GetDeclaredProperties().ToArray())
+                {
+                    if (property.ClrType != typeof(string) || property.GetMaxLength() is not { } length)
+                        continue;
+                    var column = property.GetColumnName();
+                    entity.AddCheckConstraint(
+                        $"CK_Length_{entity.GetTableName()}_{column}",
+                        $"length(\"{column}\") <= {length}"
+                    );
+                }
+            }
         }
     }
 

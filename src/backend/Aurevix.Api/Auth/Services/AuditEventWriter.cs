@@ -14,17 +14,6 @@ public sealed class AuditEventWriter(
     ILogger<AuditEventWriter> logger
 )
 {
-    private static readonly string[] KnownRoles =
-    [
-        "Admin",
-        "BranchManager",
-        "BranchStaff",
-        "PurchasingManager",
-        "WarehouseManager",
-        "WarehouseStaff",
-        "Supplier",
-    ];
-
     internal AuditEvent Create(
         AuditCode code,
         AuthenticatedUser? actor = null,
@@ -68,7 +57,7 @@ public sealed class AuditEventWriter(
             },
             ActorUserId = actorId,
             ActorDisplay = display,
-            ActorRoles = actor is null ? "" : string.Join(", ", KnownRoles.Where(actor.Roles.Contains)),
+            ActorRoles = actor is null ? "" : string.Join(", ", SystemRoles.All.Where(actor.Roles.Contains)),
             TargetType =
                 code == AuditCode.AdminRolePermissionsChanged ? "IdentityRole"
                 : accountTarget ? "UserAccount"
@@ -135,7 +124,7 @@ public sealed class AuditEventWriter(
             Outcome = "succeeded",
             ActorUserId = SafeAccountId(actor?.Id),
             ActorDisplay = actorName,
-            ActorRoles = actor is null ? "" : string.Join(", ", KnownRoles.Where(actor.Roles.Contains)),
+            ActorRoles = actor is null ? "" : string.Join(", ", SystemRoles.All.Where(actor.Roles.Contains)),
             TargetType = targetType.Length <= 32 ? targetType : "MasterData",
             TargetId = targetId.Length <= 128 && targetId.All(SafeIdCharacter) ? targetId : null,
             CorrelationId = Guid.NewGuid().ToString("N"),

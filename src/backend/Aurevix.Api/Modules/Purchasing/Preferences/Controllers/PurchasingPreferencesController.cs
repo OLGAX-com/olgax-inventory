@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Modules.Purchasing.Preferences.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace Aurevix.Api.Modules.Purchasing.Preferences;
 
 [ApiController]
 [Route("api/purchasing/preferences")]
-[Authorize(Roles = PurchasingRoles.PurchasingManager)]
+[Authorize(Roles = SystemRoles.PurchasingManager)]
 public sealed class PurchasingPreferencesController(PurchasingPreferenceService service) : ControllerBase
 {
     [HttpGet]

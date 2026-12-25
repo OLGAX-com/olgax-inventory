@@ -147,7 +147,7 @@ public sealed class KpiUpsertRequest
     public int Weight { get; set; } = 5;
 
     [Required]
-    public string WarehouseId { get; set; } = "WH_001";
+    public string WarehouseId { get; set; } = WarehouseCodes.Central;
     public bool Active { get; set; } = true;
     public bool StaffRelevant { get; set; } = true;
 }

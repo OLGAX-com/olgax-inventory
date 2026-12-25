@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Purchasing;
 using Aurevix.Api.Modules.Purchasing.Notifications;
@@ -61,8 +62,8 @@ public sealed class PurchasingLimitsTests
     [Fact]
     public void Purchasing_role_names_exist_in_the_seeded_roles()
     {
-        Assert.Contains(PurchasingRoles.PurchasingManager, RoleSeeder.RoleNames);
-        Assert.Contains(PurchasingRoles.Supplier, RoleSeeder.RoleNames);
+        Assert.Contains(SystemRoles.PurchasingManager, SystemRoles.All);
+        Assert.Contains(SystemRoles.Supplier, SystemRoles.All);
     }
 
     [Theory]

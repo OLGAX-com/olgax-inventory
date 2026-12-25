@@ -5,16 +5,6 @@ namespace Aurevix.Api.Data;
 
 public static class DevExistingUserPasswordReset
 {
-    private static readonly HashSet<string> SupportedRoles = new(StringComparer.Ordinal)
-    {
-        "BranchManager",
-        "BranchStaff",
-        "PurchasingManager",
-        "Supplier",
-        "WarehouseManager",
-        "WarehouseStaff",
-    };
-
     public static async Task ResetAsync(IServiceProvider services)
     {
         if (Environment.GetEnvironmentVariable("AUREVIX_RESET_EXISTING_USER") != "1")
@@ -39,7 +29,7 @@ public static class DevExistingUserPasswordReset
             throw new InvalidOperationException("Existing username, role and new password are required.");
         }
 
-        if (!SupportedRoles.Contains(requestedRole))
+        if (!SystemRoles.Assignable.Contains(requestedRole))
         {
             throw new InvalidOperationException(
                 "Unsupported role. Existing-user password reset supports only BranchManager, BranchStaff, PurchasingManager, Supplier, WarehouseManager, or WarehouseStaff."
@@ -52,7 +42,7 @@ public static class DevExistingUserPasswordReset
             throw new InvalidOperationException("Existing account not found.");
         }
 
-        if (await userManager.IsInRoleAsync(user, "Admin") || requestedRole == "Admin")
+        if (await userManager.IsInRoleAsync(user, SystemRoles.Admin) || requestedRole == SystemRoles.Admin)
         {
             throw new InvalidOperationException("Admin accounts must use the Admin password reset mechanism.");
         }

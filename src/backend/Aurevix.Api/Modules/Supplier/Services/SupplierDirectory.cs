@@ -15,7 +15,7 @@ public sealed class SupplierDirectory(ApplicationDbContext db)
         select u;
 
     public IQueryable<SupplierChoice> Suppliers =>
-        Users("Supplier").Select(u => new SupplierChoice(u.Id, u.UserName!, true));
+        Users(SystemRoles.Supplier).Select(u => new SupplierChoice(u.Id, u.UserName!, true));
 
     public IQueryable<WarehouseChoice> Warehouses =>
         db

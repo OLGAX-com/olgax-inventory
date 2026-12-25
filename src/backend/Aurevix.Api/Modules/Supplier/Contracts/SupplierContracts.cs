@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Aurevix.Api.Common.Validation;
 
 namespace Aurevix.Api.Modules.Supplier;
 
@@ -38,7 +39,7 @@ public sealed record ProposalInput(
     string? BuyerId,
     bool Submit,
     Offer? Details,
-    [MaxLength(50)] SupplierProposalLineInput[]? Lines = null
+    [MaxLength(50), NoEmptyItems] SupplierProposalLineInput[]? Lines = null
 );
 
 public sealed record SupplierProposalLineInput(
@@ -76,7 +77,7 @@ public sealed record InvoiceInput(int Version);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DeliveryNoteInput(
     int Version,
-    [Required, MinLength(1), MaxLength(50)] DeliveryNoteLineInput[] Lines
+    [Required, MinLength(1), MaxLength(50), NoEmptyItems] DeliveryNoteLineInput[] Lines
 );
 
 public sealed record DeliveryNoteLineInput([Required, MaxLength(80)] string Sku, [Range(1, int.MaxValue)] int Quantity);

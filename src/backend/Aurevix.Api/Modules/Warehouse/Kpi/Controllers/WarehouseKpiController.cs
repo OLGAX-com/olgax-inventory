@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,7 +7,7 @@ namespace Aurevix.Api.Modules.Warehouse.Kpi;
 
 [ApiController]
 [Route("api/warehouse/kpi")]
-[Authorize(Roles = "Admin,WarehouseManager,WarehouseStaff")]
+[Authorize(Roles = SystemRoles.Admin + "," + SystemRoles.WarehouseUsers)]
 public sealed class WarehouseKpiController(
     WarehouseKpiCalculationService kpiService,
     WarehouseLiveKpiService liveKpiService
@@ -17,14 +18,14 @@ public sealed class WarehouseKpiController(
     /// </summary>
     [HttpGet("dashboard")]
     public async Task<ActionResult<KpiDashboardResponseDto>> GetDashboard(
-        [FromQuery] string warehouseId = "WH_001",
+        [FromQuery] string warehouseId = WarehouseCodes.Central,
         [FromQuery] string? preset = null,
         [FromQuery] string? from = null,
         [FromQuery] string? to = null,
         CancellationToken ct = default
     )
     {
-        if (warehouseId != "WH_001")
+        if (warehouseId != WarehouseCodes.Central)
             return BadRequest(new { message = "Unknown warehouse." });
 
         DateOnly? fromDate = null;
@@ -55,7 +56,7 @@ public sealed class WarehouseKpiController(
     }
 
     [HttpPost("targets")]
-    [Authorize(Roles = "Admin,WarehouseManager")]
+    [Authorize(Roles = SystemRoles.Admin + "," + SystemRoles.WarehouseManager)]
     public ActionResult<KpiDefinitionDto> UpsertTarget([FromBody] KpiUpsertRequest request)
     {
         if (!ModelState.IsValid)
@@ -68,7 +69,7 @@ public sealed class WarehouseKpiController(
     }
 
     [HttpPatch("targets/{id}/status")]
-    [Authorize(Roles = "Admin,WarehouseManager")]
+    [Authorize(Roles = SystemRoles.Admin + "," + SystemRoles.WarehouseManager)]
     public ActionResult<KpiDefinitionDto> ToggleStatus(string id, [FromBody] KpiToggleRequest request)
     {
         var updated = kpiService.SetDefinitionActive(id, request.Active);

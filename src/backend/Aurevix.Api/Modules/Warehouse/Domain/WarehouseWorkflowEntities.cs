@@ -3,7 +3,7 @@ namespace Aurevix.Api.Modules.Warehouse.Domain;
 public sealed class WarehouseBranchRequest
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string RequestCode { get; set; } = string.Empty;
     public string BranchName { get; set; } = string.Empty;
     public string BranchCode { get; set; } = string.Empty;
@@ -35,7 +35,7 @@ public sealed class WarehouseBranchRequestItem
 public sealed class WarehousePickingTask
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string TaskCode { get; set; } = string.Empty;
     public string RequestCode { get; set; } = string.Empty;
     public string BranchName { get; set; } = string.Empty;
@@ -64,7 +64,7 @@ public sealed class WarehousePickingTask
 public sealed class WarehouseRelocationTask
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string TaskCode { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
@@ -83,7 +83,7 @@ public sealed class WarehouseRelocationTask
 public sealed class WarehouseStaffTask
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string TaskCode { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;
@@ -97,7 +97,7 @@ public sealed class WarehouseStaffTask
 public sealed class WarehouseStockAdjustment
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string AdjustmentCode { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
@@ -116,7 +116,7 @@ public sealed class WarehouseStockAdjustment
 public sealed class WarehouseExceptionRecord
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string ExceptionCode { get; set; } = string.Empty;
     public string Sku { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
@@ -141,7 +141,7 @@ public sealed class WarehouseExceptionRecord
 public sealed class WarehouseManagerInstruction
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string InstructionCode { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
@@ -157,7 +157,7 @@ public sealed class WarehouseManagerInstruction
 public sealed class WarehouseSopScorecard
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string Department { get; set; } = string.Empty;
     public string Symbol { get; set; } = "📋";
     public string Score { get; set; } = "20";
@@ -174,7 +174,7 @@ public sealed class WarehouseSopScorecard
 public sealed class WarehouseSopFinding
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string FindingCode { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Criterion { get; set; } = string.Empty;
@@ -195,7 +195,7 @@ public sealed class WarehouseSopFinding
 public sealed class WarehouseStaffMemberRecord
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string EmployeeCode { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Username { get; set; } = string.Empty;
@@ -212,7 +212,7 @@ public sealed class WarehouseStaffMemberRecord
 public sealed class WarehouseNotificationRecord
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string TargetRole { get; set; } = "All";
     public string Title { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;
@@ -229,7 +229,7 @@ public sealed class WarehouseNotificationRecord
 public sealed class WarehouseChatConversation
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string Slug { get; set; } = string.Empty;
     public string ParticipantAUsername { get; set; } = string.Empty;
     public string ParticipantBUsername { get; set; } = string.Empty;
@@ -264,7 +264,7 @@ public sealed class WarehouseUserProfile
     public string DisplayName { get; set; } = string.Empty;
     public string EmployeeId { get; set; } = string.Empty;
     public string Facility { get; set; } = "Central Warehouse";
-    public string FacilityCode { get; set; } = "WH_001";
+    public string FacilityCode { get; set; } = WarehouseCodes.Central;
     public string Email { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
@@ -287,7 +287,7 @@ public sealed class WarehouseUserProfile
 public sealed class WarehouseReplenishmentRequest
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string ReplenishmentCode { get; set; } = string.Empty;
     public string ItemsSummary { get; set; } = string.Empty;
     public string QuantitiesSummary { get; set; } = string.Empty;
@@ -301,7 +301,7 @@ public sealed class WarehouseReplenishmentRequest
 public sealed class WarehouseGoodsReceipt
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string ReceiptCode { get; set; } = string.Empty;
     public Guid? PurchaseOrderId { get; set; }
     public string LinkedReference { get; set; } = string.Empty;
@@ -332,7 +332,7 @@ public sealed class WarehouseGoodsReceiptLine
 public sealed class WarehouseKpiRevisionRequest
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string KpiCode { get; set; } = string.Empty;
     public string KpiName { get; set; } = string.Empty;
     public decimal CurrentTarget { get; set; }
@@ -346,7 +346,7 @@ public sealed class WarehouseKpiRevisionRequest
 public sealed class WarehouseSupplyAdjustmentRequest
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string RequestCode { get; set; } = string.Empty;
     public string ProductSummary { get; set; } = string.Empty;
     public string CurrentQtyLabel { get; set; } = string.Empty;
@@ -362,7 +362,7 @@ public sealed class WarehouseSupplyAdjustmentRequest
 public sealed class WarehouseSopChecklistItem
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string Code { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;

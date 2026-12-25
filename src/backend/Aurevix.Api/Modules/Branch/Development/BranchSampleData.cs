@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Microsoft.EntityFrameworkCore;
@@ -82,8 +83,8 @@ public static class BranchSampleData
             x => x.Code == code && x.Type == "Branch" && x.Status == "Active",
             ct
         ) ?? throw new InvalidOperationException($"{code} must already exist as an active Branch location.");
-        var managerId = await RoleMember(db, branch.Id, "BranchManager", ct);
-        var staffId = await RoleMember(db, branch.Id, "BranchStaff", ct);
+        var managerId = await RoleMember(db, branch.Id, SystemRoles.BranchManager, ct);
+        var staffId = await RoleMember(db, branch.Id, SystemRoles.BranchStaff, ct);
         if (code == ManagerBranchCode && (managerId == null || staffId == null))
             throw new InvalidOperationException(
                 "BR-TEST-01 must already have active BranchManager and BranchStaff memberships."
@@ -740,7 +741,9 @@ public static class BranchSampleData
                 && x.User.IsActive
                 && db.UserRoles.Any(r =>
                     r.UserId == x.UserId
-                    && db.Roles.Any(y => y.Id == r.RoleId && (y.Name == "BranchManager" || y.Name == "BranchStaff"))
+                    && db.Roles.Any(y =>
+                        y.Id == r.RoleId && (y.Name == SystemRoles.BranchManager || y.Name == SystemRoles.BranchStaff)
+                    )
                 )
             )
             .Select(x => x.UserId)

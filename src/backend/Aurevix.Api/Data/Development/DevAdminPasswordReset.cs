@@ -26,7 +26,7 @@ public static class DevAdminPasswordReset
             throw new InvalidOperationException("Existing Admin account not found.");
         }
 
-        if (!await userManager.IsInRoleAsync(user, "Admin"))
+        if (!await userManager.IsInRoleAsync(user, SystemRoles.Admin))
         {
             throw new InvalidOperationException("The existing account is not an Admin account.");
         }

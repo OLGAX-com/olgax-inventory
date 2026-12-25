@@ -59,8 +59,14 @@ public static class BranchDevAccounts
         foreach (
             var (username, role, name, password, branch) in new[]
             {
-                ("branchmanager_test", "BranchManager", "Branch Manager Test", managerPassword, managerBranch),
-                ("branchstaff_test", "BranchStaff", "Branch Staff Test", staffPassword, staffBranch),
+                (
+                    "branchmanager_test",
+                    SystemRoles.BranchManager,
+                    "Branch Manager Test",
+                    managerPassword,
+                    managerBranch
+                ),
+                ("branchstaff_test", SystemRoles.BranchStaff, "Branch Staff Test", staffPassword, staffBranch),
             }
         )
         {

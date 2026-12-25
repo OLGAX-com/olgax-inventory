@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace Aurevix.Api.Modules.Purchasing.Opportunities;
 
 [
     ApiController,
-    Authorize(Roles = PurchasingRoles.PurchasingManager),
+    Authorize(Roles = SystemRoles.PurchasingManager),
     ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
 ]
 [Route("api/purchasing/low-stock-opportunities")]

@@ -24,7 +24,7 @@ public static class AdminSeeder
         }
 
         // Check Admin role
-        if (!await roleManager.RoleExistsAsync("Admin"))
+        if (!await roleManager.RoleExistsAsync(SystemRoles.Admin))
         {
             throw new InvalidOperationException("Admin role does not exist.");
         }
@@ -48,7 +48,7 @@ public static class AdminSeeder
         }
 
         // Assign Admin role
-        var roleResult = await userManager.AddToRoleAsync(admin, "Admin");
+        var roleResult = await userManager.AddToRoleAsync(admin, SystemRoles.Admin);
 
         if (!roleResult.Succeeded)
         {

@@ -463,16 +463,11 @@ public sealed class BranchWorkspaceTests
             await staff.PatchAsJsonAsync(root + "entries/" + task, new ReviewInput("Completed"))
         ).EnsureSuccessStatusCode();
         (
-            await manager.PostAsJsonAsync(root + "report-exports", new BranchController.ExportInput("Inventory", "CSV"))
+            await manager.PostAsJsonAsync(root + "report-exports", new ExportInput("Inventory", "CSV"))
         ).EnsureSuccessStatusCode();
         Assert.Equal(
             HttpStatusCode.Forbidden,
-            (
-                await staff.PostAsJsonAsync(
-                    root + "report-exports",
-                    new BranchController.ExportInput("Inventory", "CSV")
-                )
-            ).StatusCode
+            (await staff.PostAsJsonAsync(root + "report-exports", new ExportInput("Inventory", "CSV"))).StatusCode
         );
         (
             await staff.PostAsJsonAsync(root + "entries", new EntryInput("Damage", sku, 1, "Damaged box", null))
@@ -542,7 +537,7 @@ public sealed class BranchWorkspaceTests
                 await db.SaveChangesAsync();
             }
         );
-        var order = new BranchController.WarehouseRequest(warehouse.Id, [new(sku, 4)]);
+        var order = new WarehouseRequest(warehouse.Id, [new(sku, 4)]);
         Assert.Equal(
             HttpStatusCode.Forbidden,
             (await staff.PostAsJsonAsync(root + "warehouse-requests", order)).StatusCode

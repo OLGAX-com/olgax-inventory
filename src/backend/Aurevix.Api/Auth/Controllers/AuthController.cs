@@ -1,6 +1,4 @@
-using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Text.Json.Serialization;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -72,122 +70,39 @@ public class AuthController(
     {
         if (login is null)
             return new ObjectResult(new { message = "Please sign in again." }) { StatusCode = 503 };
-        if (login.SetupStep is null && login.User.Roles is ["Supplier"])
-            response.Cookies.Append(SupplierCookie, login.AccessToken, SupplierCookieOptions());
-        else
-            response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
-
-        if (login.SetupStep is null && login.User.Roles is ["PurchasingManager"])
-            response.Cookies.Append(PurchasingCookie, login.AccessToken, PurchasingCookieOptions());
-        else
-            response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
-
-        if (login.SetupStep is null && login.User.Roles.Contains("Admin", StringComparer.Ordinal))
-            response.Cookies.Append(AdminCookie, login.AccessToken, AdminCookieOptions());
-        else
-            response.Cookies.Delete(AdminCookie, AdminCookieOptions());
-
-        if (login.SetupStep is null && login.User.Roles is ["BranchManager" or "BranchStaff"])
-        {
-            response.Cookies.Append(BranchCookie, login.AccessToken, BranchCookieOptions());
-            response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
-        }
-        else if (login.SetupStep is null && login.User.Roles is ["WarehouseManager" or "WarehouseStaff"])
-        {
-            response.Cookies.Delete(BranchCookie, BranchCookieOptions());
-            response.Cookies.Append(WarehouseCookie, login.AccessToken, WarehouseCookieOptions());
-        }
-        else
-        {
-            response.Cookies.Delete(BranchCookie, BranchCookieOptions());
-            response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
-        }
+        SessionCookies.Write(response, login);
         return new OkObjectResult(login);
     }
 
-    internal const string BranchCookie = "aurevix-branch-session";
-    internal const string SupplierCookie = "aurevix-supplier-session";
-    internal const string PurchasingCookie = "aurevix-purchasing-session";
-    internal const string WarehouseCookie = "aurevix-warehouse-session";
-    internal const string AdminCookie = "aurevix-admin-session";
+    [HttpPost("branch-session"), Authorize(Roles = SystemRoles.BranchUsers)]
+    public IActionResult RestoreBranchSession() => RestoreSession();
 
-    private static CookieOptions BranchCookieOptions() =>
-        new()
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api/auth/branch-session",
-        };
+    [HttpPost("warehouse-session"), Authorize(Roles = SystemRoles.WarehouseUsers)]
+    public IActionResult RestoreWarehouseSession() => RestoreSession();
 
-    private static CookieOptions SupplierCookieOptions() =>
-        new()
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api/auth/supplier-session",
-        };
+    [HttpPost("supplier-session"), Authorize(Roles = SystemRoles.Supplier)]
+    public IActionResult RestoreSupplierSession() => RestoreSession();
 
-    private static CookieOptions PurchasingCookieOptions() =>
-        new()
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api/auth/purchasing-session",
-        };
-
-    private static CookieOptions WarehouseCookieOptions() =>
-        new()
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api/auth/warehouse-session",
-        };
-
-    private static CookieOptions AdminCookieOptions() =>
-        new()
-        {
-            HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api/auth/admin-session",
-        };
-
-    [HttpPost("branch-session"), Authorize(Roles = "BranchManager,BranchStaff")]
-    public IActionResult RestoreBranchSession() => RestoreSession(BranchCookie);
-
-    [HttpPost("warehouse-session"), Authorize(Roles = "WarehouseManager,WarehouseStaff")]
-    public IActionResult RestoreWarehouseSession() => RestoreSession(WarehouseCookie);
-
-    [HttpPost("supplier-session"), Authorize(Roles = "Supplier")]
-    public IActionResult RestoreSupplierSession() => RestoreSession(SupplierCookie);
-
-    [HttpPost("purchasing-session"), Authorize(Roles = "PurchasingManager")]
-    public IActionResult RestorePurchasingSession() => RestoreSession(PurchasingCookie);
+    [HttpPost("purchasing-session"), Authorize(Roles = SystemRoles.PurchasingManager)]
+    public IActionResult RestorePurchasingSession() => RestoreSession();
 
     [HttpPost("admin-session"), Authorize(Policy = AuthenticationPolicies.AdminAccess)]
-    public IActionResult RestoreAdminSession() => RestoreSession(AdminCookie);
+    public IActionResult RestoreAdminSession() => RestoreSession();
 
-    private IActionResult RestoreSession(string cookie)
+    private IActionResult RestoreSession()
     {
+        // The token was already validated from the same cookie. Here it only goes back to the page.
         if (
-            Request.Headers["X-Aurevix-Restore"] != "1"
-            || !Request.Cookies.TryGetValue(cookie, out var token)
-            || Request.Headers.ContainsKey("Authorization")
+            SessionCookies.ReadRestoreToken(Request) is not { } token
             || sessions.CurrentUser is not { } user
+            || !long.TryParse(User.FindFirstValue("exp"), out var expiresAt)
         )
-            return Unauthorized();
-        var expires = User.FindFirstValue("exp");
-        if (!long.TryParse(expires, out var timestamp))
             return Unauthorized();
         return Ok(
             new LoginResponse(
                 "Session restored.",
                 token,
-                DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime,
+                DateTimeOffset.FromUnixTimeSeconds(expiresAt).UtcDateTime,
                 user
             )
         );
@@ -201,11 +116,7 @@ public class AuthController(
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
-        Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
-        Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
-        Response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
-        Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
+        SessionCookies.DeleteAll(Response);
         await sessions.RevokeCurrentAsync(User, cancellationToken);
         return NoContent();
     }
@@ -219,7 +130,7 @@ public class AuthController(
     ) => await ChangePasswordAsync(request, cancellationToken, requireActiveBranch: false);
 
     [HttpPost("~/api/branch/me/change-password")]
-    [Authorize(Roles = "BranchManager")]
+    [Authorize(Roles = SystemRoles.BranchManager)]
     [EnableRateLimiting(AuthenticationPolicies.PasswordChangeRateLimit)]
     public async Task<IActionResult> ChangeBranchManagerPassword(
         [FromBody] ChangePasswordRequest request,
@@ -259,14 +170,8 @@ public class AuthController(
         if (result.Succeeded)
         {
             if (requireActiveBranch)
-            {
                 await sessions.RevokeAllAsync(userId, cancellationToken);
-                Response.Cookies.Delete(BranchCookie, BranchCookieOptions());
-            }
-            Response.Cookies.Delete(WarehouseCookie, WarehouseCookieOptions());
-            Response.Cookies.Delete(SupplierCookie, SupplierCookieOptions());
-            Response.Cookies.Delete(PurchasingCookie, PurchasingCookieOptions());
-            Response.Cookies.Delete(AdminCookie, AdminCookieOptions());
+            SessionCookies.DeleteAll(Response);
             return await audit.CommitAsync(
                 transaction,
                 audit.Create(AuditCode.PasswordChanged, sessions.CurrentUser),
@@ -286,23 +191,4 @@ public class AuthController(
             }
         );
     }
-}
-
-public class LoginRequest
-{
-    [Required, StringLength(256)]
-    public string Username { get; set; } = string.Empty;
-
-    [Required, StringLength(1024)]
-    public string Password { get; set; } = string.Empty;
-}
-
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class ChangePasswordRequest
-{
-    [Required, StringLength(1024)]
-    public string CurrentPassword { get; set; } = string.Empty;
-
-    [Required, StringLength(1024)]
-    public string NewPassword { get; set; } = string.Empty;
 }

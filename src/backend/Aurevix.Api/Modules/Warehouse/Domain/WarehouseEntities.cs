@@ -3,7 +3,7 @@ namespace Aurevix.Api.Modules.Warehouse.Domain;
 public sealed class WarehouseZone
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string Code { get; set; } = string.Empty;
     public string NormalizedCode { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -26,7 +26,7 @@ public sealed class WarehouseZone
 public sealed class WarehouseShelfLocation
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string LocationCode { get; set; } = string.Empty;
     public string NormalizedLocationCode { get; set; } = string.Empty;
     public Guid ZoneId { get; set; }
@@ -44,7 +44,7 @@ public sealed class WarehouseShelfLocation
 public sealed class WarehouseStockItem
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string Sku { get; set; } = string.Empty;
     public string NormalizedSku { get; set; } = string.Empty;
     public string Barcode { get; set; } = string.Empty;
@@ -74,7 +74,7 @@ public sealed class WarehouseStockItem
 public sealed class WarehouseAuditLog
 {
     public Guid Id { get; set; }
-    public string WarehouseCode { get; set; } = "WH_001";
+    public string WarehouseCode { get; set; } = WarehouseCodes.Central;
     public string Type { get; set; } = string.Empty;
     public string Reference { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;

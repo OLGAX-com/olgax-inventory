@@ -57,7 +57,7 @@ public sealed class AuthenticationSessionService(
     {
         var step = Step(user);
         var now = clock.GetUtcNow();
-        var expires = now.AddMinutes(30); // Preserve the existing lifetime.
+        var expires = now + AccountLimits.SessionLifetime;
         var sid = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
         var actor = new AuthenticatedUser(user.Id, user.UserName!, step is null ? roles.ToArray() : []);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);

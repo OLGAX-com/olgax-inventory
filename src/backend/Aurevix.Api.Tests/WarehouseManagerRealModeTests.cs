@@ -251,7 +251,7 @@ public sealed class WarehouseManagerRealModeTests
                 .ServiceProvider.GetRequiredService<WarehouseWorkspaceService>()
                 .EnsureBaselineSeededAsync(default);
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await WarehouseWorkflowSeeder.EnsureSeededAsync(db, default);
+            await WarehouseWorkflowTestData.EnsureSeededAsync(db, default);
             foreach (var item in db.WarehouseStockItems)
                 item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
             // BREQ-1048 needs 30 units. Keep the initial shortage independent of demo stock levels.

@@ -23,7 +23,7 @@ public sealed class WarehouseWorkflowsTests
             var workspace = scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await workspace.EnsureBaselineSeededAsync(CancellationToken.None);
-            await WarehouseWorkflowSeeder.EnsureSeededAsync(db, CancellationToken.None);
+            await WarehouseWorkflowTestData.EnsureSeededAsync(db, CancellationToken.None);
             // The fictional baseline has insufficient milk and fixed expiry dates.
             foreach (var item in db.WarehouseStockItems)
             {
@@ -207,7 +207,7 @@ public sealed class WarehouseWorkflowsTests
             var workspace = scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await workspace.EnsureBaselineSeededAsync(CancellationToken.None);
-            await WarehouseWorkflowSeeder.EnsureSeededAsync(db, CancellationToken.None);
+            await WarehouseWorkflowTestData.EnsureSeededAsync(db, CancellationToken.None);
             // The fictional baseline has insufficient milk and fixed expiry dates.
             foreach (var item in db.WarehouseStockItems)
             {

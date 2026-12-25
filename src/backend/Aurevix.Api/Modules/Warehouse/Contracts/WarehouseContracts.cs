@@ -137,7 +137,7 @@ public sealed class UpdateShelfLocationRequest
 
 public sealed class UpdateWarehouseStockRequest
 {
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int StockQty { get; set; }
 
     [MaxLength(32)]
@@ -188,10 +188,10 @@ public sealed class CreateScannedStockItemRequest
     [MaxLength(40)]
     public string? LocationCode { get; set; }
 
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int StockQty { get; set; }
 
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int ReorderLevel { get; set; } = 25;
 
     [MaxLength(64)]

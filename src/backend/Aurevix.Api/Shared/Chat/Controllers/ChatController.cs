@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Aurevix.Api.Shared.Chat.Services;
@@ -39,7 +40,7 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
         var roleFilter = role?.Trim();
         var canonicalRole = string.IsNullOrEmpty(roleFilter)
             ? null
-            : RoleSeeder.RoleNames.FirstOrDefault(item =>
+            : SystemRoles.All.FirstOrDefault(item =>
                 string.Equals(item, roleFilter, StringComparison.OrdinalIgnoreCase)
             );
         if (!string.IsNullOrEmpty(roleFilter) && canonicalRole is null)

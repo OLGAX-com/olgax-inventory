@@ -92,14 +92,13 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
         return await PageAsync(query, page, pageSize, ct);
     }
 
+    /// <summary>Returns null when the product or its unit is not active.</summary>
     public async Task<SupplierOfferResponse?> CreateAsync(
         string supplierId,
         SupplierOfferInput input,
         CancellationToken ct
     )
     {
-        if (!Valid(input.UnitPrice, input.AvailableQuantity, input.ValidUntilUtc))
-            return null;
         if (
             await db.SupplierOffers.AnyAsync(
                 x => x.SupplierId == supplierId && x.ProductSkuId == input.ProductSkuId,
@@ -133,6 +132,7 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
             ?? throw new InvalidOperationException("Created supplier offer could not be reloaded.");
     }
 
+    /// <summary>Saves the new values and keeps the old ones as a revision. Returns null when the product is not active.</summary>
     public async Task<SupplierOfferResponse?> UpdateAsync(
         string supplierId,
         Guid id,
@@ -140,8 +140,6 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
         CancellationToken ct
     )
     {
-        if (!Valid(input.UnitPrice, input.AvailableQuantity, input.ValidUntilUtc))
-            return null;
         var offer = await Query(tracking: true).SingleOrDefaultAsync(x => x.Id == id && x.SupplierId == supplierId, ct);
         if (offer is null)
             throw new SupplierOfferNotFoundException();
@@ -286,6 +284,8 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
             .ThenBy(x => x.Supplier.FullName)
             .ThenBy(x => x.Supplier.UserName)
             .ThenBy(x => x.UnitPrice)
+            // Equal rows need a fixed order. Otherwise a page can repeat one offer and miss another.
+            .ThenBy(x => x.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -312,18 +312,6 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
             where sku.Id == skuId && product.Status == "Active" && unit.Status == "Active"
             select new ProductSnapshot(sku.Id, sku.Sku, product.Name, unit.Id, unit.Code, unit.Name)
         ).SingleOrDefaultAsync(ct);
-
-    private static bool Valid(decimal price, decimal? available, DateTimeOffset? validUntil) =>
-        price > 0
-        && price < 1000000000000m
-        && decimal.Round(price, 2) == price
-        && (
-            !available.HasValue
-            || available.Value >= 0
-                && available.Value < 10000000000000m
-                && decimal.Round(available.Value, 3) == available.Value
-        )
-        && (!validUntil.HasValue || validUntil.Value.Offset == TimeSpan.Zero);
 
     private static SupplierOfferRevision Revision(
         SupplierOffer offer,
@@ -380,9 +368,3 @@ public sealed class SupplierOfferService(ApplicationDbContext db, TimeProvider c
         string UnitName
     );
 }
-
-public sealed class SupplierOfferNotFoundException : Exception;
-
-public sealed class SupplierOfferStaleException : Exception;
-
-public sealed class SupplierOfferDuplicateException : Exception;

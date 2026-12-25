@@ -1,3 +1,4 @@
+using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Supplier;
@@ -17,7 +18,7 @@ public sealed class PurchasingLowStockOpportunityService(
         var now = clock.GetUtcNow();
         return await (
             from offer in db.SupplierOffers.AsNoTracking()
-            join supplier in supplierDirectory.Users(PurchasingRoles.Supplier) on offer.SupplierId equals supplier.Id
+            join supplier in supplierDirectory.Users(SystemRoles.Supplier) on offer.SupplierId equals supplier.Id
             where
                 offer.ProductSkuId == productSkuId
                 && offer.Status == "Active"

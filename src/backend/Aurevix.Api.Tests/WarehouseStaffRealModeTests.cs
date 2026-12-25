@@ -56,7 +56,7 @@ public sealed class WarehouseStaffRealModeTests
                 .ServiceProvider.GetRequiredService<WarehouseWorkspaceService>()
                 .EnsureBaselineSeededAsync(default);
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await WarehouseWorkflowSeeder.EnsureSeededAsync(db, default);
+            await WarehouseWorkflowTestData.EnsureSeededAsync(db, default);
             foreach (var item in db.WarehouseStockItems)
             {
                 item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
@@ -178,7 +178,7 @@ public sealed class WarehouseStaffRealModeTests
         await factory.MutateAsync(
             async (db, _) =>
             {
-                await WarehouseWorkflowSeeder.EnsureSeededAsync(db, default);
+                await WarehouseWorkflowTestData.EnsureSeededAsync(db, default);
                 db.Users.Single(u => u.Id == inactive.Id).IsActive = false;
                 db.Users.Single(u => u.Id == pending.Id).AccountSetup = AccountSetupState.PasswordRequired;
                 db.WarehouseStaffMembers.Single(m => m.EmployeeCode == "EMP-WH-011").Username = owner.UserName!;

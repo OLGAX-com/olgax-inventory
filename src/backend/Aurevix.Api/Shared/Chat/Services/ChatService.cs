@@ -15,7 +15,7 @@ namespace Aurevix.Api.Shared.Chat.Services;
 public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvider)
 {
     private const int MaximumSaveAttempts = 3;
-    private const string SupplierRole = "Supplier";
+    private const string SupplierRole = SystemRoles.Supplier;
 
     public async Task<SharedChatContactPageDto> SearchContactsAsync(
         string userId,

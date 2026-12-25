@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Modules.Purchasing.Orders.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ namespace Aurevix.Api.Modules.Purchasing.Orders;
 /// </summary>
 [ApiController]
 [Route("api/purchasing/purchase-orders")]
-[Authorize(Roles = PurchasingRoles.PurchasingManager)]
+[Authorize(Roles = SystemRoles.PurchasingManager)]
 public sealed class PurchaseOrdersController(
     PurchaseOrderService service,
     PurchasingDemandService demand,

@@ -35,7 +35,7 @@ public static class SupplierBootstrap
                 !existing.IsActive
                 || existing.AccountSetup != AccountSetupState.Complete
                 || await users.IsLockedOutAsync(existing)
-                || await users.GetRolesAsync(existing) is not ["Supplier"]
+                || await users.GetRolesAsync(existing) is not [SystemRoles.Supplier]
             )
                 throw new InvalidOperationException("Existing account is not an available Supplier. Nothing changed.");
             Console.WriteLine("Active Supplier already exists. Credentials and account data unchanged.");
@@ -53,7 +53,7 @@ public static class SupplierBootstrap
             IsActive = true,
         };
         var created = await users.CreateAsync(account, password);
-        if (!created.Succeeded || !(await users.AddToRoleAsync(account, "Supplier")).Succeeded)
+        if (!created.Succeeded || !(await users.AddToRoleAsync(account, SystemRoles.Supplier)).Succeeded)
             throw new InvalidOperationException(
                 "Creation failed. Check username availability and Identity password requirements."
             );

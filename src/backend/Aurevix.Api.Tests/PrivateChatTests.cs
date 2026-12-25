@@ -165,14 +165,14 @@ public sealed class PrivateChatTests
         using var factory = new AuthenticationFactory();
         var current = await CreateUserAsync(factory, "role-filter-current", "Admin");
         var targets = new Dictionary<string, ApplicationUser>();
-        foreach (var role in RoleSeeder.RoleNames)
+        foreach (var role in SystemRoles.All)
             targets.Add(role, await CreateUserAsync(factory, $"role-filter-{role.ToLowerInvariant()}", role));
         using var client = await LoginClientAsync(factory, current);
 
         var all = await client.GetFromJsonAsync<SharedChatContactPageDto>(
             "/api/chat/contacts?username=role-filter&page=1&pageSize=50"
         );
-        Assert.Equal(RoleSeeder.RoleNames.Count, all!.TotalCount);
+        Assert.Equal(SystemRoles.All.Count, all!.TotalCount);
         Assert.DoesNotContain(all.Items, contact => contact.Username == current.UserName);
         Assert.DoesNotContain(all.Items, contact => contact.Id == current.Id);
 

@@ -1,12 +1,16 @@
 using System.Security.Claims;
+using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Aurevix.Api.Modules.Supplier.Controllers;
 
-[ApiController, Authorize(Roles = "Supplier"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[
+    ApiController,
+    SupplierOfferErrors,
+    Authorize(Roles = SystemRoles.Supplier),
+    ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
+]
 [Route("api/supplier/offers")]
 public sealed class SupplierOffersController(SupplierOfferService offers) : ControllerBase
 {
@@ -28,140 +32,49 @@ public sealed class SupplierOffersController(SupplierOfferService offers) : Cont
     [HttpPost]
     public async Task<IActionResult> Create(SupplierOfferInput input, CancellationToken ct)
     {
-        if (!ValidInput(input.UnitPrice, input.AvailableQuantity, input.ValidUntilUtc, out var message))
+        if (FindProblem(input.UnitPrice, input.AvailableQuantity, input.ValidUntilUtc) is string message)
             return BadRequest(new { message });
-        try
-        {
-            var created = await offers.CreateAsync(Actor, input, ct);
-            return created is null
-                ? BadRequest(
-                    new
-                    {
-                        message = "Select an active product and unit, then check the price, availability and expiry.",
-                    }
-                )
-                : Created("/api/supplier/offers", created);
-        }
-        catch (SupplierOfferDuplicateException)
-        {
-            return Conflict(
-                new { message = "You already have an offer for this product SKU. Edit the existing offer." }
-            );
-        }
-        catch (DbUpdateException error) when (UniqueViolation(error))
-        {
-            return Conflict(
-                new { message = "You already have an offer for this product SKU. Edit the existing offer." }
-            );
-        }
+        var created = await offers.CreateAsync(Actor, input, ct);
+        return created is null
+            ? BadRequest(
+                new { message = "Select an active product and unit, then check the price, availability and expiry." }
+            )
+            : Created("/api/supplier/offers", created);
     }
 
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, SupplierOfferUpdateInput input, CancellationToken ct)
     {
-        if (!ValidInput(input.UnitPrice, input.AvailableQuantity, input.ValidUntilUtc, out var message))
+        if (FindProblem(input.UnitPrice, input.AvailableQuantity, input.ValidUntilUtc) is string message)
             return BadRequest(new { message });
-        try
-        {
-            var updated = await offers.UpdateAsync(Actor, id, input, ct);
-            return updated is null
-                ? BadRequest(
-                    new
-                    {
-                        message = "Select an active product and unit, then check the price, availability and expiry.",
-                    }
-                )
-                : Ok(updated);
-        }
-        catch (SupplierOfferNotFoundException)
-        {
-            return NotFound();
-        }
-        catch (SupplierOfferStaleException)
-        {
-            return Conflict(new { message = "This offer changed or is no longer active. Reload and try again." });
-        }
-        catch (SupplierOfferDuplicateException)
-        {
-            return Conflict(new { message = "You already have an offer for this product SKU." });
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { message = "This offer changed in another request. Reload and try again." });
-        }
-        catch (DbUpdateException error) when (UniqueViolation(error))
-        {
-            return Conflict(new { message = "You already have an offer for this product SKU." });
-        }
+        var updated = await offers.UpdateAsync(Actor, id, input, ct);
+        return updated is null
+            ? BadRequest(
+                new { message = "Select an active product and unit, then check the price, availability and expiry." }
+            )
+            : Ok(updated);
     }
 
     [HttpPost("{id:guid}/withdraw")]
     public async Task<IActionResult> Withdraw(Guid id, SupplierOfferWithdrawInput input, CancellationToken ct)
     {
-        try
-        {
-            return Ok(await offers.WithdrawAsync(Actor, id, input.Version, ct));
-        }
-        catch (SupplierOfferNotFoundException)
-        {
-            return NotFound();
-        }
-        catch (SupplierOfferStaleException)
-        {
-            return Conflict(new { message = "This offer changed or is no longer active. Reload and try again." });
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return Conflict(new { message = "This offer changed in another request. Reload and try again." });
-        }
+        return Ok(await offers.WithdrawAsync(Actor, id, input.Version, ct));
     }
 
     [HttpGet("{id:guid}/history")]
     public async Task<IActionResult> History(Guid id, CancellationToken ct)
     {
-        try
-        {
-            return Ok(await offers.HistoryAsync(id, Actor, ct));
-        }
-        catch (SupplierOfferNotFoundException)
-        {
-            return NotFound();
-        }
+        return Ok(await offers.HistoryAsync(id, Actor, ct));
     }
 
-    private bool ValidInput(decimal price, decimal? available, DateTimeOffset? validUntil, out string message)
-    {
-        if (price <= 0 || price >= 1000000000000m || decimal.Round(price, 2) != price)
-            message = "Unit price must be positive LKR with no more than two decimal places.";
-        else if (
-            available.HasValue
-            && (
-                available.Value < 0
-                || available.Value >= 10000000000000m
-                || decimal.Round(available.Value, 3) != available.Value
-            )
-        )
-            message = "Availability must be nonnegative and use no more than three decimal places.";
-        else if (
-            validUntil.HasValue
-            && (validUntil.Value.Offset != TimeSpan.Zero || validUntil.Value <= DateTimeOffset.UtcNow)
-        )
-            message = "Expiry must be a future UTC timestamp.";
-        else
-        {
-            message = "";
-            return true;
-        }
-        return false;
-    }
-
-    private static bool UniqueViolation(DbUpdateException error) =>
-        error.InnerException is PostgresException { SqlState: "23505" };
+    private string? FindProblem(decimal price, decimal? available, DateTimeOffset? validUntil) =>
+        SupplierOfferRules.FindProblem(price, available, validUntil, offers.Now);
 }
 
 [
     ApiController,
-    Authorize(Roles = "PurchasingManager"),
+    SupplierOfferErrors,
+    Authorize(Roles = SystemRoles.PurchasingManager),
     ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
 ]
 [Route("api/purchasing/supplier-offers")]
@@ -200,13 +113,6 @@ public sealed class PurchasingSupplierOffersController(SupplierOfferService offe
     [HttpGet("{id:guid}/history")]
     public async Task<IActionResult> History(Guid id, CancellationToken ct)
     {
-        try
-        {
-            return Ok(await offers.HistoryAsync(id, null, ct));
-        }
-        catch (SupplierOfferNotFoundException)
-        {
-            return NotFound();
-        }
+        return Ok(await offers.HistoryAsync(id, null, ct));
     }
 }

@@ -22,7 +22,7 @@ public static class DevPasswordReset
 
         var user = await userManager.FindByNameAsync(username);
 
-        if (user == null || !await userManager.IsInRoleAsync(user, "WarehouseManager"))
+        if (user == null || !await userManager.IsInRoleAsync(user, SystemRoles.WarehouseManager))
         {
             throw new InvalidOperationException("Warehouse Manager account not found.");
         }

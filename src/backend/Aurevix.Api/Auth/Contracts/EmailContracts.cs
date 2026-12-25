@@ -51,13 +51,13 @@ public sealed class RecoverySettings
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class SetupPasswordRequest
 {
-    [Required, StringLength(1024)]
+    [Required, StringLength(AccountLimits.MaximumPasswordLength)]
     public string CurrentPassword { get; set; } = "";
 
-    [Required, StringLength(1024)]
+    [Required, StringLength(AccountLimits.MaximumPasswordLength)]
     public string NewPassword { get; set; } = "";
 
-    [Required, StringLength(1024), Compare(nameof(NewPassword))]
+    [Required, StringLength(AccountLimits.MaximumPasswordLength), Compare(nameof(NewPassword))]
     public string ConfirmPassword { get; set; } = "";
 }
 
@@ -78,10 +78,10 @@ public class VerifyCodeRequest : RegisteredEmailRequest
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class ResetPasswordRequest : VerifyCodeRequest
 {
-    [Required, StringLength(1024)]
+    [Required, StringLength(AccountLimits.MaximumPasswordLength)]
     public string NewPassword { get; set; } = "";
 
-    [Required, StringLength(1024), Compare(nameof(NewPassword))]
+    [Required, StringLength(AccountLimits.MaximumPasswordLength), Compare(nameof(NewPassword))]
     public string ConfirmPassword { get; set; } = "";
 }
 

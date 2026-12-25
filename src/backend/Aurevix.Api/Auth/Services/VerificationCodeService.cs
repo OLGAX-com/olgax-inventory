@@ -133,7 +133,7 @@ public sealed class VerificationCodeService(
                 Purpose = purpose,
                 NormalizedEmail = normalizedEmail,
                 CreatedAtUtc = now,
-                ExpiresAtUtc = now.AddMinutes(10),
+                ExpiresAtUtc = now.AddMinutes(AccountLimits.CodeLifetimeMinutes),
             };
             challenge.CodeDigest = Digest(challenge, user, code);
             database.VerificationChallenges.Add(challenge);
@@ -148,7 +148,7 @@ public sealed class VerificationCodeService(
         {
             var content = AuthenticationEmailTemplateBuilder.GenerateVerificationEmailContent(
                 code,
-                10,
+                AccountLimits.CodeLifetimeMinutes,
                 user.FullName ?? user.UserName,
                 label
             );
@@ -216,7 +216,7 @@ public sealed class VerificationCodeService(
             && last.ConsumedAtUtc == null
             && last.InvalidatedAtUtc == null
             && last.ExpiresAtUtc > now
-            && last.AttemptCount < 5;
+            && last.AttemptCount < AccountLimits.CodeAttempts;
         return (last.NormalizedEmail, pending, Math.Clamp(remaining, 0, CooldownSeconds));
     }
 
@@ -256,7 +256,7 @@ public sealed class VerificationCodeService(
             return CodeCheck.Invalid;
         if (challenge.ExpiresAtUtc <= now)
             return CodeCheck.Expired;
-        if (challenge.AttemptCount >= 5)
+        if (challenge.AttemptCount >= AccountLimits.CodeAttempts)
             return CodeCheck.Exhausted;
         if (
             !CryptographicOperations.FixedTimeEquals(
@@ -265,7 +265,7 @@ public sealed class VerificationCodeService(
             )
         )
         {
-            if (++challenge.AttemptCount >= 5)
+            if (++challenge.AttemptCount >= AccountLimits.CodeAttempts)
                 challenge.InvalidatedAtUtc = now;
             return challenge.InvalidatedAtUtc.HasValue ? CodeCheck.Exhausted : CodeCheck.Invalid;
         }

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Modules.Purchasing.Quotations.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace Aurevix.Api.Modules.Purchasing.Quotations;
 
 [ApiController]
 [Route("api/purchasing/quotations")]
-[Authorize(Roles = PurchasingRoles.PurchasingManager)]
+[Authorize(Roles = SystemRoles.PurchasingManager)]
 public sealed class PurchasingQuotationsController(PurchasingQuotationService service) : ControllerBase
 {
     [HttpGet]

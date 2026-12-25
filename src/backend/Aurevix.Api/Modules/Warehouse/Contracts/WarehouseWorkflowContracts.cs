@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Aurevix.Api.Common.Validation;
 
 namespace Aurevix.Api.Modules.Warehouse.Contracts;
 
@@ -351,7 +352,7 @@ public sealed class AssignPickingStaffInput
 
 public sealed class ConfirmPickedQtyInput
 {
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int PickedQty { get; set; }
 
     [MaxLength(128)]
@@ -375,10 +376,10 @@ public sealed class CreateStockAdjustmentInput
     [Required, MaxLength(160)]
     public string Location { get; set; } = string.Empty;
 
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int RecordedQty { get; set; }
 
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int CountedQty { get; set; }
 
     [Required, MaxLength(80)]
@@ -405,7 +406,7 @@ public sealed class CreateWarehouseExceptionInput
     [MaxLength(24)]
     public string Severity { get; set; } = "Medium";
 
-    [Range(1, 1_000_000)]
+    [Range(1, WarehouseLimits.MaximumQuantity)]
     public int Qty { get; set; }
 
     [MaxLength(64)]
@@ -441,7 +442,7 @@ public sealed class CreateStaffTaskInput
     [Required, MaxLength(160)]
     public string Title { get; set; } = string.Empty;
 
-    [Required, MaxLength(500)]
+    [Required, MaxLength(WarehouseLimits.TaskDetailLength)]
     public string Detail { get; set; } = string.Empty;
 
     [MaxLength(24)]
@@ -459,7 +460,7 @@ public sealed class CreateRelocationTaskInput
     [Required, MaxLength(80)]
     public string DestLocationCode { get; set; } = string.Empty;
 
-    [Range(1, 1_000_000)]
+    [Range(1, WarehouseLimits.MaximumQuantity)]
     public int Qty { get; set; }
 
     [Required, MaxLength(120)]
@@ -480,13 +481,13 @@ public sealed class CreateManagerInstructionInput
     [Required, MaxLength(200)]
     public string Product { get; set; } = string.Empty;
 
-    [Required, MaxLength(500)]
+    [Required, MaxLength(WarehouseLimits.InstructionDetailLength)]
     public string Detail { get; set; } = string.Empty;
 
     [MaxLength(64)]
     public string Tag { get; set; } = "Manager Directive";
 
-    [MaxLength(80)]
+    [MaxLength(WarehouseLimits.InstructionActionLength)]
     public string ActionLabel { get; set; } = "Acknowledge";
 
     [MaxLength(24)]
@@ -596,10 +597,10 @@ public sealed class ReceiveInboundLineInput
     [Required, MaxLength(200)]
     public string ProductName { get; set; } = string.Empty;
 
-    [Range(0, 1_000_000)]
+    [Range(0, WarehouseLimits.MaximumQuantity)]
     public int OrderedQty { get; set; }
 
-    [Range(1, 1_000_000)]
+    [Range(1, WarehouseLimits.MaximumQuantity)]
     public int ReceivedQty { get; set; }
 
     [MaxLength(64)]
@@ -617,7 +618,7 @@ public sealed class ReceiveInboundGoodsInput
     [MaxLength(500)]
     public string? Notes { get; set; }
 
-    [Required, MinLength(1)]
+    [Required, MinLength(1), NoEmptyItems]
     public List<ReceiveInboundLineInput> Lines { get; set; } = new();
 }
 

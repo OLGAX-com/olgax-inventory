@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using System.Text.Json.Serialization;
+using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,19 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Modules.Branch;
 
-public sealed record ManagerEmploymentResponse(
-    string JobRole,
-    string? Warehouse,
-    DateOnly? JoinedDate,
-    int? ExperienceMonths,
-    string? EmploymentType,
-    string? EmployeeId,
-    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] decimal? MonthlySalary,
-    string? SalaryCurrency,
-    string AccountStatus
-);
-
-[ApiController, Authorize(Roles = "BranchManager"), Route("api/branch/me/employment")]
+[ApiController, Authorize(Roles = SystemRoles.BranchManager), Route("api/branch/me/employment")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class BranchManagerEmploymentController(ApplicationDbContext db) : ControllerBase
 {

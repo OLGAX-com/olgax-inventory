@@ -24,7 +24,20 @@ public sealed class LocationCodeCounter
     public int Version { get; set; }
 }
 
-public sealed class Category
+/// <summary>The fields that a category, a brand and a unit share, so one endpoint can manage all three.</summary>
+public interface ICatalogReference
+{
+    Guid Id { get; set; }
+    string Name { get; set; }
+    string NormalizedName { get; set; }
+    string Code { get; set; }
+    string NormalizedCode { get; set; }
+    string Description { get; set; }
+    string Status { get; set; }
+    int Version { get; set; }
+}
+
+public sealed class Category : ICatalogReference
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = "";
@@ -36,7 +49,7 @@ public sealed class Category
     public int Version { get; set; } = 1;
 }
 
-public sealed class Brand
+public sealed class Brand : ICatalogReference
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = "";
@@ -48,7 +61,7 @@ public sealed class Brand
     public int Version { get; set; } = 1;
 }
 
-public sealed class Unit
+public sealed class Unit : ICatalogReference
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = "";

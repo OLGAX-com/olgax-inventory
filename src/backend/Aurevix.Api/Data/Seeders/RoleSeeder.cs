@@ -1,30 +1,17 @@
+using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Identity;
 
 namespace Aurevix.Api.Data;
 
 public static class RoleSeeder
 {
-    public static IReadOnlyList<string> RoleNames { get; } =
-        Array.AsReadOnly(
-            new[]
-            {
-                "Admin",
-                "BranchManager",
-                "BranchStaff",
-                "WarehouseManager",
-                "WarehouseStaff",
-                "PurchasingManager",
-                "Supplier",
-            }
-        );
-
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
 
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-        foreach (var roleName in RoleNames)
+        foreach (var roleName in SystemRoles.All)
         {
             if (!await roleManager.RoleExistsAsync(roleName))
             {

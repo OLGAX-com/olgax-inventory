@@ -35,7 +35,7 @@ public sealed class PurchasingEmailOutboxService(ApplicationDbContext database, 
                 && database.UserRoles.Any(userRole =>
                     userRole.UserId == user.Id
                     && database.Roles.Any(role =>
-                        role.Id == userRole.RoleId && role.Name == PurchasingRoles.PurchasingManager
+                        role.Id == userRole.RoleId && role.Name == SystemRoles.PurchasingManager
                     )
                 )
             select new
@@ -86,7 +86,7 @@ public sealed class PurchasingEmailOutboxService(ApplicationDbContext database, 
             from profile in profiles.DefaultIfEmpty()
             where
                 user.Id == supplierEvent.SupplierId
-                && role.Name == PurchasingRoles.Supplier
+                && role.Name == SystemRoles.Supplier
                 && user.IsActive
                 && user.EmailConfirmed
                 && user.AccountSetup == AccountSetupState.Complete

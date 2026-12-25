@@ -5,16 +5,6 @@ namespace Aurevix.Api.Data;
 
 public static class DevUserSeeder
 {
-    private static readonly string[] AllowedRoles =
-    {
-        "BranchManager",
-        "BranchStaff",
-        "WarehouseManager",
-        "WarehouseStaff",
-        "PurchasingManager",
-        "Supplier",
-    };
-
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -40,7 +30,7 @@ public static class DevUserSeeder
         }
 
         // Only predefined non-admin roles are allowed
-        if (!AllowedRoles.Contains(role))
+        if (!SystemRoles.Assignable.Contains(role))
         {
             throw new InvalidOperationException("Invalid role for development user creation.");
         }
