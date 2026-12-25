@@ -11,34 +11,49 @@ public static class PurchasingEmailTemplateBuilder
     {
         var (title, description, nextAction) = message.EventType switch
         {
-            PurchasingEmailEventType.PurchaseOrderIssued =>
-                ("Purchase order issued", "A purchase order has been issued to your Supplier account.",
-                    "Sign in to the Supplier portal to review the order."),
-            PurchasingEmailEventType.SupplierResponseUpdated =>
-                ("Supplier response updated", "A Supplier has updated the response to a purchase order.",
-                    "Review the latest response in the Purchasing workspace."),
-            PurchasingEmailEventType.SupplierShipmentUpdated =>
-                ("Shipment update recorded", "A Supplier has recorded a shipment status update.",
-                    "Review the delivery update and coordinate with the receiving Warehouse."),
-            PurchasingEmailEventType.SupplierInvoiceIssued =>
-                ("Invoice issued", "A Supplier has issued an invoice for a purchase order.",
-                    "Review the invoice in the Supplier portal."),
-            PurchasingEmailEventType.SupplierProposalSubmitted =>
-                ("Supplier proposal submitted", "A Supplier has submitted a proposal for your review.",
-                    "Review the proposal in the Purchasing workspace."),
-            PurchasingEmailEventType.SupplierProposalReviewed =>
-                ("Supplier proposal reviewed", "A Purchasing Manager has recorded a decision on your proposal.",
-                    "Sign in to the Supplier portal to review the decision."),
-            PurchasingEmailEventType.GoodsReceiptRecorded =>
-                ("Warehouse goods receipt recorded", "The Warehouse has recorded goods received against a purchase order.",
-                    "Review the receipt and outstanding quantities in the Purchasing workspace."),
-            _ => throw new ArgumentOutOfRangeException(nameof(message), "Unsupported purchasing email event.")
+            PurchasingEmailEventType.PurchaseOrderIssued => (
+                "Purchase order issued",
+                "A purchase order has been issued to your Supplier account.",
+                "Sign in to the Supplier portal to review the order."
+            ),
+            PurchasingEmailEventType.SupplierResponseUpdated => (
+                "Supplier response updated",
+                "A Supplier has updated the response to a purchase order.",
+                "Review the latest response in the Purchasing workspace."
+            ),
+            PurchasingEmailEventType.SupplierShipmentUpdated => (
+                "Shipment update recorded",
+                "A Supplier has recorded a shipment status update.",
+                "Review the delivery update and coordinate with the receiving Warehouse."
+            ),
+            PurchasingEmailEventType.SupplierInvoiceIssued => (
+                "Invoice issued",
+                "A Supplier has issued an invoice for a purchase order.",
+                "Review the invoice in the Supplier portal."
+            ),
+            PurchasingEmailEventType.SupplierProposalSubmitted => (
+                "Supplier proposal submitted",
+                "A Supplier has submitted a proposal for your review.",
+                "Review the proposal in the Purchasing workspace."
+            ),
+            PurchasingEmailEventType.SupplierProposalReviewed => (
+                "Supplier proposal reviewed",
+                "A Purchasing Manager has recorded a decision on your proposal.",
+                "Sign in to the Supplier portal to review the decision."
+            ),
+            PurchasingEmailEventType.GoodsReceiptRecorded => (
+                "Warehouse goods receipt recorded",
+                "The Warehouse has recorded goods received against a purchase order.",
+                "Review the receipt and outstanding quantities in the Purchasing workspace."
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(message), "Unsupported purchasing email event."),
         };
 
         var reference = message.Reference.Trim();
         var status = message.Status.Trim();
-        var date = message.OccurredAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'",
-            System.Globalization.CultureInfo.InvariantCulture);
+        var date = message
+            .OccurredAtUtc.ToUniversalTime()
+            .ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
         var subject = $"AUREVIX: {title} ({reference})";
         var text = $"""
             AUREVIX IMS

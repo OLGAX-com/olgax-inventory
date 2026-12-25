@@ -54,7 +54,7 @@ try {
         const employmentUrl = base + '/api/branch/me/employment'
         if (managerProfile) {
           // Exercise recovery without changing the account or its employment data.
-          await page.route(employmentUrl, route => route.fulfill({ status: 503 }))
+          await page.route(employmentUrl, (route) => route.fulfill({ status: 503 }))
         }
         await page
           .locator(shell + ' nav')
@@ -70,20 +70,34 @@ try {
           })
           await panel.getByRole('alert').waitFor()
           await page.unroute(employmentUrl)
-          const loaded = page.waitForResponse(r => r.url() === employmentUrl)
+          const loaded = page.waitForResponse((r) => r.url() === employmentUrl)
           await panel.getByRole('button', { name: 'Retry' }).click()
           const response = await loaded
           assert.equal(response.status(), 200)
           const record = await response.json()
-          const labels = ['Job role', 'Warehouse', 'Joined date', 'Experience', 'Employment type', 'Employee ID', 'Monthly salary', 'Account status']
+          const labels = [
+            'Job role',
+            'Warehouse',
+            'Joined date',
+            'Experience',
+            'Employment type',
+            'Employee ID',
+            'Monthly salary',
+            'Account status',
+          ]
           await panel.getByLabel('Account status', { exact: true }).waitFor()
           assert.deepEqual(await panel.locator('label').allTextContents(), labels)
           assert.equal(await panel.locator('input[readonly]').count(), 8)
           for (const [label, expected] of [
-            ['Job role', 'Branch Manager'], ['Warehouse', record.warehouse || 'Not assigned'],
-            ['Account status', record.accountStatus], ['Employee ID', record.employeeId || 'Not provided'],
+            ['Job role', 'Branch Manager'],
+            ['Warehouse', record.warehouse || 'Not assigned'],
+            ['Account status', record.accountStatus],
+            ['Employee ID', record.employeeId || 'Not provided'],
           ]) {
-            assert.ok(await panel.getByLabel(label, { exact: true }).inputValue() === expected, label + ' must match the response')
+            assert.ok(
+              (await panel.getByLabel(label, { exact: true }).inputValue()) === expected,
+              label + ' must match the response',
+            )
           }
           await page.getByRole('button', { name: 'Save Changes', exact: true }).waitFor()
         }

@@ -14,24 +14,44 @@ export function warehouseRequests(data: Workspace, entries = data.entries) {
     return {
       id,
       date: new Date(first.createdUtc).toLocaleString(),
-      actor: data.members.find(m => m.id === first.actorId)?.name ?? 'Branch member',
-      destination: data.warehouses.find(w => w.id === first.destinationId)?.name ?? 'Warehouse unavailable',
+      actor: data.members.find((m) => m.id === first.actorId)?.name ?? 'Branch member',
+      destination:
+        data.warehouses.find((w) => w.id === first.destinationId)?.name ?? 'Warehouse unavailable',
       status: first.status,
-      items: lines.map(line => {
-        const product = data.catalog.find(item => item.id === line.productSkuId)
-        return { sku: product?.sku ?? line.id, name: product?.name ?? 'Unavailable item', quantity: line.quantity }
+      items: lines.map((line) => {
+        const product = data.catalog.find((item) => item.id === line.productSkuId)
+        return {
+          sku: product?.sku ?? line.id,
+          name: product?.name ?? 'Unavailable item',
+          quantity: line.quantity,
+        }
       }),
     }
   })
 }
 
 export function pendingRequests(data: Workspace) {
-  return warehouseRequests(data).filter(request => request.status === 'Pending').length +
-    data.entries.filter(entry => entry.kind === 'Request' && entry.status === 'Pending').length
+  return (
+    warehouseRequests(data).filter((request) => request.status === 'Pending').length +
+    data.entries.filter((entry) => entry.kind === 'Request' && entry.status === 'Pending').length
+  )
 }
 
 export function activityMatches(entry: Entry, data: Workspace, query: string) {
-  const product = data.catalog.find(item => item.id === entry.productSkuId)
-  return entry.kind !== 'Message' && [entry.id, entry.kind, entry.status, entry.note, product?.name, product?.sku,
-    data.members.find(m => m.id === entry.actorId)?.name].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const product = data.catalog.find((item) => item.id === entry.productSkuId)
+  return (
+    entry.kind !== 'Message' &&
+    [
+      entry.id,
+      entry.kind,
+      entry.status,
+      entry.note,
+      product?.name,
+      product?.sku,
+      data.members.find((m) => m.id === entry.actorId)?.name,
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase())
+  )
 }

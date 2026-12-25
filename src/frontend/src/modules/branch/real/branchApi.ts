@@ -46,7 +46,7 @@ export async function branchApi(
   session: RealSession,
   path: string,
   method = 'GET',
-  body?: unknown
+  body?: unknown,
 ) {
   const response = await fetch('/api/branch/' + path, {
     method,
@@ -62,7 +62,7 @@ export async function branchApi(
     throw new Error(
       message.startsWith('{')
         ? 'The operation failed (' + response.status + '). Check the fields and refresh.'
-        : message || 'The branch service is unavailable.'
+        : message || 'The branch service is unavailable.',
     )
   }
   return response.status === 204 ? undefined : ((await response.json()) as Workspace)

@@ -19,7 +19,8 @@ public sealed record WarehouseZoneDto(
     int TotalShelves,
     int OccupiedShelves,
     int AvailableShelves,
-    int Version);
+    int Version
+);
 
 public sealed record WarehouseShelfLocationDto(
     Guid Id,
@@ -35,7 +36,8 @@ public sealed record WarehouseShelfLocationDto(
     string AssignedStaff,
     string AssignedProductSummary,
     string AssignedSkuSummary,
-    int Version);
+    int Version
+);
 
 public sealed record WarehouseStockItemDto(
     Guid Id,
@@ -60,7 +62,8 @@ public sealed record WarehouseStockItemDto(
     string ManagerStatus,
     string StaffStorageStatus,
     DateTimeOffset UpdatedAtUtc,
-    int Version);
+    int Version
+);
 
 public sealed record WarehouseAuditLogDto(
     Guid Id,
@@ -69,7 +72,8 @@ public sealed record WarehouseAuditLogDto(
     string Detail,
     string Actor,
     string Location,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc
+);
 
 public sealed record WarehouseSummaryDto(
     int TotalSkus,
@@ -80,14 +84,16 @@ public sealed record WarehouseSummaryDto(
     int TotalShelves,
     int OccupiedShelves,
     int AvailableShelves,
-    int ActiveZones);
+    int ActiveZones
+);
 
 public sealed record WarehouseOverviewDto(
     WarehouseSummaryDto Summary,
     IReadOnlyList<WarehouseZoneDto> Zones,
     IReadOnlyList<WarehouseShelfLocationDto> ShelfLocations,
     IReadOnlyList<WarehouseStockItemDto> Inventory,
-    IReadOnlyList<WarehouseAuditLogDto> RecentLogs);
+    IReadOnlyList<WarehouseAuditLogDto> RecentLogs
+);
 
 public sealed class CreateShelfLocationRequest
 {

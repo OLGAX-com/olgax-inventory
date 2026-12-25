@@ -9,4 +9,18 @@ export function useWarehouseStaff(): WarehouseStaffStore {
   return context
 }
 
-export type { WarehouseStaffPage, WarehouseStaffStore, WarehouseProduct, WarehouseTask, WarehouseActivity, WarehouseException, ManagerInstruction, RelocationTask, WarehouseChat, WarehouseStaffProfile, WarehouseNotification, WarehouseSopFinding, WarehouseSopDepartmentScore } from './warehouseStaffDemo'
+export type {
+  WarehouseStaffPage,
+  WarehouseStaffStore,
+  WarehouseProduct,
+  WarehouseTask,
+  WarehouseActivity,
+  WarehouseException,
+  ManagerInstruction,
+  RelocationTask,
+  WarehouseChat,
+  WarehouseStaffProfile,
+  WarehouseNotification,
+  WarehouseSopFinding,
+  WarehouseSopDepartmentScore,
+} from './warehouseStaffDemo'

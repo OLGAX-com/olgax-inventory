@@ -90,9 +90,17 @@ export function PersonalProfile({
     username: session.user.username,
   }
   if (session.user.roles.includes('BranchManager'))
-    return <ProfileView workspace={data} profile={profile} account={account} onSave={saveProfile}
-      employmentSection={<ManagerEmploymentSection key={session.user.id} session={session} onExpired={onExpired}/>}
-    />
+    return (
+      <ProfileView
+        workspace={data}
+        profile={profile}
+        account={account}
+        onSave={saveProfile}
+        employmentSection={
+          <ManagerEmploymentSection key={session.user.id} session={session} onExpired={onExpired} />
+        }
+      />
+    )
   const { dob, hometown, phone, ...fields } = profile
   return (
     <StaffProfileView

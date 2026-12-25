@@ -4,6 +4,8 @@ namespace Aurevix.Api.Tests;
 public sealed class FixedClock(DateTimeOffset now) : TimeProvider
 {
     private DateTimeOffset current = now;
+
     public override DateTimeOffset GetUtcNow() => current;
+
     public void Advance(TimeSpan amount) => current = current.Add(amount);
 }

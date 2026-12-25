@@ -7,9 +7,14 @@ public sealed record AuthenticationEmailContent(string HtmlBody, string TextBody
 public static class AuthenticationEmailTemplateBuilder
 {
     public static AuthenticationEmailContent GenerateVerificationEmailContent(
-        string code, int expiryMinutes, string? recipientName, string purpose)
+        string code,
+        int expiryMinutes,
+        string? recipientName,
+        string purpose
+    )
     {
-        var isPasswordRecovery = purpose.Contains("recovery", StringComparison.OrdinalIgnoreCase)
+        var isPasswordRecovery =
+            purpose.Contains("recovery", StringComparison.OrdinalIgnoreCase)
             || purpose.Contains("password", StringComparison.OrdinalIgnoreCase);
         var title = isPasswordRecovery ? "Reset your password" : "Verify your email address";
         var intro = isPasswordRecovery

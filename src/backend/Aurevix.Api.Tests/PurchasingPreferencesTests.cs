@@ -25,17 +25,20 @@ public sealed class PurchasingPreferencesTests
         Assert.Equal(0, defaults.Revision);
         Assert.Null(defaults.UpdatedAtUtc);
 
-        var saved = await client.PutAsJsonAsync("/api/purchasing/preferences", new PurchasingPreferenceRequest
-        {
-            DefaultScreen = "P06",
-            DisplayDensity = "compact",
-            DefaultSearchText = "Supplier from buyer's records",
-            DefaultReportPeriodDays = 180,
-            NotifyOnSupplierResponses = true,
-            NotifyOnDeliveryUpdates = true,
-            NotifyOnInvoiceUpdates = false,
-            Revision = defaults.Revision,
-        });
+        var saved = await client.PutAsJsonAsync(
+            "/api/purchasing/preferences",
+            new PurchasingPreferenceRequest
+            {
+                DefaultScreen = "P06",
+                DisplayDensity = "compact",
+                DefaultSearchText = "Supplier from buyer's records",
+                DefaultReportPeriodDays = 180,
+                NotifyOnSupplierResponses = true,
+                NotifyOnDeliveryUpdates = true,
+                NotifyOnInvoiceUpdates = false,
+                Revision = defaults.Revision,
+            }
+        );
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var savedPreferences = (await saved.Content.ReadFromJsonAsync<PurchasingPreferenceResponse>())!;
         Assert.Equal(1, savedPreferences.Revision);
@@ -50,19 +53,24 @@ public sealed class PurchasingPreferencesTests
         Assert.True(restored.NotifyOnDeliveryUpdates);
         Assert.False(restored.NotifyOnInvoiceUpdates);
 
-        var stale = await client.PutAsJsonAsync("/api/purchasing/preferences", new PurchasingPreferenceRequest
-        {
-            DefaultScreen = "P01",
-            DisplayDensity = "comfortable",
-            DefaultReportPeriodDays = 90,
-            Revision = 0,
-        });
+        var stale = await client.PutAsJsonAsync(
+            "/api/purchasing/preferences",
+            new PurchasingPreferenceRequest
+            {
+                DefaultScreen = "P01",
+                DisplayDensity = "comfortable",
+                DefaultReportPeriodDays = 90,
+                Revision = 0,
+            }
+        );
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
         using var otherClient = factory.NewClient();
         var otherUser = await factory.CreateUserAsync("PurchasingManager");
         await AuthenticateAsync(factory, otherClient, otherUser);
-        var otherDefaults = (await otherClient.GetFromJsonAsync<PurchasingPreferenceResponse>("/api/purchasing/preferences"))!;
+        var otherDefaults = (
+            await otherClient.GetFromJsonAsync<PurchasingPreferenceResponse>("/api/purchasing/preferences")
+        )!;
         Assert.Equal("P01", otherDefaults.DefaultScreen);
         Assert.Equal(0, otherDefaults.Revision);
     }
@@ -75,19 +83,21 @@ public sealed class PurchasingPreferencesTests
         var user = await factory.CreateUserAsync("PurchasingManager");
         await AuthenticateAsync(factory, client, user);
 
-        var invalid = await client.PutAsJsonAsync("/api/purchasing/preferences", new PurchasingPreferenceRequest
-        {
-            DefaultScreen = "P11",
-            DisplayDensity = "ultra-compact",
-            DefaultReportPeriodDays = 42,
-        });
+        var invalid = await client.PutAsJsonAsync(
+            "/api/purchasing/preferences",
+            new PurchasingPreferenceRequest
+            {
+                DefaultScreen = "P11",
+                DisplayDensity = "ultra-compact",
+                DefaultReportPeriodDays = 42,
+            }
+        );
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
 
         using var unauthorized = factory.NewClient();
         var warehouseUser = await factory.CreateUserAsync("WarehouseManager");
         await AuthenticateAsync(factory, unauthorized, warehouseUser);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await unauthorized.GetAsync("/api/purchasing/preferences")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await unauthorized.GetAsync("/api/purchasing/preferences")).StatusCode);
     }
 
     [Theory]
@@ -111,8 +121,9 @@ public sealed class PurchasingPreferencesTests
             return;
         }
 
-        var error = await Assert.ThrowsAsync<PurchasingPreferenceValidationException>(
-            () => service.SaveAsync(user.Id, request, CancellationToken.None));
+        var error = await Assert.ThrowsAsync<PurchasingPreferenceValidationException>(() =>
+            service.SaveAsync(user.Id, request, CancellationToken.None)
+        );
         Assert.Equal("Choose 30, 90, 180, or 365 days.", Assert.Single(error.Errors["defaultReportPeriodDays"]));
     }
 
@@ -127,15 +138,20 @@ public sealed class PurchasingPreferencesTests
         using var client = factory.NewClient();
         await AuthenticateAsync(factory, client, await factory.CreateUserAsync("PurchasingManager"));
 
-        var response = await client.PutAsJsonAsync("/api/purchasing/preferences",
-            new PurchasingPreferenceRequest { DefaultReportPeriodDays = days });
+        var response = await client.PutAsJsonAsync(
+            "/api/purchasing/preferences",
+            new PurchasingPreferenceRequest { DefaultReportPeriodDays = days }
+        );
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("Choose 30, 90, 180, or 365 days.", await response.Content.ReadAsStringAsync());
     }
 
-    private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,
-        Aurevix.Api.Auth.ApplicationUser user)
+    private static async Task AuthenticateAsync(
+        AuthenticationFactory factory,
+        HttpClient client,
+        Aurevix.Api.Auth.ApplicationUser user
+    )
     {
         var login = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);

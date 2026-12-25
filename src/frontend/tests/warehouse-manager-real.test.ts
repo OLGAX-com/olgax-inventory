@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { WarehouseApiError, warehouseService as api } from '../src/services/api/warehouseService.ts'
 
-test('Warehouse uses the current credential, preserves cancellation and encodes identifiers', async t => {
+test('Warehouse uses the current credential, preserves cancellation and encodes identifiers', async (t) => {
   const token = randomUUID()
   const signal = new AbortController().signal
   const calls: string[] = []
@@ -18,10 +18,24 @@ test('Warehouse uses the current credential, preserves cancellation and encodes 
   await api.getFullWorkspace(token, signal)
   await api.initializeZones(token)
   await api.initializeLocationCatalog(token)
-  await api.updateShelfLocation(token, 'loc-1', { status: 'Available', assignedStaff: '@op', version: 1 })
+  await api.updateShelfLocation(token, 'loc-1', {
+    status: 'Available',
+    assignedStaff: '@op',
+    version: 1,
+  })
   await api.createStaffTask(token, { title: 'Cycle count', detail: 'Verify Zone A', tone: 'blue' })
-  await api.createRelocationTask(token, { sku: 'SKU-1', destLocationCode: 'A-R01-S01', qty: 4, assignedStaff: '@op' })
-  await api.createManagerInstruction(token, { title: 'Isolate batch', product: 'Milk', detail: 'Move to holding', tone: 'amber' })
+  await api.createRelocationTask(token, {
+    sku: 'SKU-1',
+    destLocationCode: 'A-R01-S01',
+    qty: 4,
+    assignedStaff: '@op',
+  })
+  await api.createManagerInstruction(token, {
+    title: 'Isolate batch',
+    product: 'Milk',
+    detail: 'Move to holding',
+    tone: 'amber',
+  })
   await api.addExceptionNote(token, 'EXC-1', 'Reviewing', 'Investigating', 'Inspect batch')
   await api.initializeSopAudit(token)
   await api.approveBranchRequest(token, 'REQ/42')
@@ -43,21 +57,31 @@ test('Warehouse uses the current credential, preserves cancellation and encodes 
   ])
 })
 
-test('Warehouse surfaces validation and conflicts, separates 401 and 403, and suppresses server details', async t => {
+test('Warehouse surfaces validation and conflicts, separates 401 and 403, and suppresses server details', async (t) => {
   let status = 400
-  t.mock.method(globalThis, 'fetch', async () => Response.json(
-    status === 400 ? { errors: { quantity: ['Invalid count'] } } : { message: 'Conflict detail' }, { status }))
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json(
+      status === 400 ? { errors: { quantity: ['Invalid count'] } } : { message: 'Conflict detail' },
+      { status },
+    ),
+  )
   for (const [code, expected] of [
-    [400, /Invalid count/], [401, /Session expired/], [403, /cannot perform/],
-    [409, /Conflict detail/], [500, /Warehouse request failed/],
+    [400, /Invalid count/],
+    [401, /Session expired/],
+    [403, /cannot perform/],
+    [409, /Conflict detail/],
+    [500, /Warehouse request failed/],
   ] as const) {
     status = code
-    await assert.rejects(api.completeFulfillmentTask(randomUUID(), 'TASK'), error =>
-      error instanceof WarehouseApiError && error.status === code && expected.test(error.message))
+    await assert.rejects(
+      api.completeFulfillmentTask(randomUUID(), 'TASK'),
+      (error) =>
+        error instanceof WarehouseApiError && error.status === code && expected.test(error.message),
+    )
   }
 })
 
-test('Password changes use shared authentication and require a confirmed response', async t => {
+test('Password changes use shared authentication and require a confirmed response', async (t) => {
   const token = randomUUID()
   const currentPassword = randomUUID()
   const newPassword = randomUUID()

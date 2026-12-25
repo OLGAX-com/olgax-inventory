@@ -26,7 +26,7 @@ internal enum AuditCode
     ReferenceUpdated,
     ReferenceStatusChanged,
     ProductCreated,
-    ProductUpdated
+    ProductUpdated,
 }
 
 public sealed class AuditEvent

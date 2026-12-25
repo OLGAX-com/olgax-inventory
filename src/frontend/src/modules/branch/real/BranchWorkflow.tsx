@@ -14,7 +14,14 @@ import { RealManagerStaffDetails } from './RealManagerStaffDetails'
 import { RealBranchSettings } from './RealBranchSettings'
 
 type Save = (path: string, method: string, body: unknown) => Promise<boolean>
-type Props = { data: Workspace; page: string; manager: boolean; actor: string; save: Save; passwordPanel?: ReactNode }
+type Props = {
+  data: Workspace
+  page: string
+  manager: boolean
+  actor: string
+  save: Save
+  passwordPanel?: ReactNode
+}
 
 export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel }: Props) {
   const [skuId, setSkuId] = useState('')
@@ -27,7 +34,7 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
   const selected = data.catalog.find((x) => x.id === skuId)
   const stock = data.stocks.find((x) => x.skuId === skuId)
   const members = data.members.filter(
-    (x) => x.id !== actor && (page !== 'staff' || x.roles.includes('BranchStaff'))
+    (x) => x.id !== actor && (page !== 'staff' || x.roles.includes('BranchStaff')),
   )
   const Section = manager ? Panel : StaffPanel
   const isStock = page === 'scan' || page === 'inventory'
@@ -71,12 +78,22 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
   if (manager && page === 'requests') return <RealManagerRequests data={data} save={save} />
   if (manager && page === 'history') return <RealManagerHistory data={data} save={save} />
   if (manager && page === 'exceptions') return <RealManagerExceptions data={data} save={save} />
-  if (manager && page === 'staff') return <RealManagerStaffDetails data={data} save={save} actor={actor} />
-  if (page === 'settings') return <RealBranchSettings data={data} manager={manager} actorId={actor} save={save} passwordPanel={passwordPanel} />
+  if (manager && page === 'staff')
+    return <RealManagerStaffDetails data={data} save={save} actor={actor} />
+  if (page === 'settings')
+    return (
+      <RealBranchSettings
+        data={data}
+        manager={manager}
+        actorId={actor}
+        save={save}
+        passwordPanel={passwordPanel}
+      />
+    )
   const available = data.catalog.filter(
     (x) =>
       x.status === 'Active' &&
-      (page === 'requests' || (manager && isStock) || data.stocks.some((s) => s.skuId === x.id))
+      (page === 'requests' || (manager && isStock) || data.stocks.some((s) => s.skuId === x.id)),
   )
   const productSelect = (
     <label>
@@ -139,8 +156,8 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
                 {e.productSkuId
                   ? productName(e.productSkuId)
                   : e.recipientId
-                  ? person(e.recipientId)
-                  : '—'}
+                    ? person(e.recipientId)
+                    : '—'}
               </td>
               <td>{e.productSkuId ? e.quantity : '—'}</td>
               <td>{person(e.actorId)}</td>
@@ -153,12 +170,12 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
                   (e.kind === 'Task' && e.recipientId === actor
                     ? ['Completed']
                     : manager && e.kind === 'Request'
-                    ? ['Approved', 'Rejected']
-                    : manager && exceptionKinds.includes(e.kind)
-                    ? e.kind === 'Near expiry'
-                      ? ['Resolved']
-                      : ['Resolved', 'Removed']
-                    : []
+                      ? ['Approved', 'Rejected']
+                      : manager && exceptionKinds.includes(e.kind)
+                        ? e.kind === 'Near expiry'
+                          ? ['Resolved']
+                          : ['Resolved', 'Removed']
+                        : []
                   ).map((next) => (
                     <button
                       key={next}
@@ -275,8 +292,8 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
                   s.quantity === 0
                     ? 'Out of stock'
                     : s.quantity <= s.threshold
-                    ? 'Low stock'
-                    : 'Available',
+                      ? 'Low stock'
+                      : 'Available',
                 notes: s.quantity <= s.threshold ? 'Replenishment needed' : '—',
               }
             })}
@@ -286,75 +303,124 @@ export function BranchWorkflow({ data, page, manager, actor, save, passwordPanel
             branch={data.member.name}
             products={data.stocks.flatMap((stockRow) => {
               const product = data.catalog.find((item) => item.id === stockRow.skuId)
-              return product ? [{
-                sku: product.sku, name: product.name, category: product.category,
-                barcode: product.barcode ?? '', supplier: '', stock: stockRow.quantity,
-                batch: '', expiry: '', price: '',
-              }] : []
+              return product
+                ? [
+                    {
+                      sku: product.sku,
+                      name: product.name,
+                      category: product.category,
+                      barcode: product.barcode ?? '',
+                      supplier: '',
+                      stock: stockRow.quantity,
+                      batch: '',
+                      expiry: '',
+                      price: '',
+                    },
+                  ]
+                : []
             })}
-            activities={data.entries.filter((entry) => ['Scan', 'Count'].includes(entry.kind)).map((entry) => ({
-              id: entry.id, product: productName(entry.productSkuId),
-              sku: data.catalog.find((item) => item.id === entry.productSkuId)?.sku ?? '',
-              action: entry.kind, qty: entry.quantity, time: new Date(entry.createdUtc).toLocaleString(), status: entry.status,
-            }))}
-            exceptions={data.entries.filter((entry) => exceptionKinds.includes(entry.kind)).map((entry) => ({
-              id: entry.id, sku: data.catalog.find((item) => item.id === entry.productSkuId)?.sku ?? '',
-              product: productName(entry.productSkuId), type: entry.kind, qty: entry.quantity,
-              date: new Date(entry.createdUtc).toLocaleString(), status: entry.status, batch: '', note: entry.note,
-            }))}
+            activities={data.entries
+              .filter((entry) => ['Scan', 'Count'].includes(entry.kind))
+              .map((entry) => ({
+                id: entry.id,
+                product: productName(entry.productSkuId),
+                sku: data.catalog.find((item) => item.id === entry.productSkuId)?.sku ?? '',
+                action: entry.kind,
+                qty: entry.quantity,
+                time: new Date(entry.createdUtc).toLocaleString(),
+                status: entry.status,
+              }))}
+            exceptions={data.entries
+              .filter((entry) => exceptionKinds.includes(entry.kind))
+              .map((entry) => ({
+                id: entry.id,
+                sku: data.catalog.find((item) => item.id === entry.productSkuId)?.sku ?? '',
+                product: productName(entry.productSkuId),
+                type: entry.kind,
+                qty: entry.quantity,
+                date: new Date(entry.createdUtc).toLocaleString(),
+                status: entry.status,
+                batch: '',
+                note: entry.note,
+              }))}
             onCount={async (sku, counted, reason) => {
               const item = data.catalog.find((product) => product.sku === sku)
               const current = item && data.stocks.find((row) => row.skuId === item.id)
               if (!item || !current) return false
-              return save('stock', 'PUT', { skuId: item.id, quantity: counted, expectedVersion: current.version, reason, threshold: null })
+              return save('stock', 'PUT', {
+                skuId: item.id,
+                quantity: counted,
+                expectedVersion: current.version,
+                reason,
+                threshold: null,
+              })
             }}
-            onException={({ kind, skuId: productSku, quantity: reported, note }) => save('entries', 'POST', {
-              kind, skuId: data.catalog.find((product) => product.sku === productSku)?.id,
-              quantity: reported, note, recipientId: null,
-            })}
-            onScan={(sku) => save('entries', 'POST', { kind: 'Scan', skuId: data.catalog.find((item) => item.sku === sku)?.id, quantity: 1, note: 'Barcode / SKU lookup' })}
+            onException={({ kind, skuId: productSku, quantity: reported, note }) =>
+              save('entries', 'POST', {
+                kind,
+                skuId: data.catalog.find((product) => product.sku === productSku)?.id,
+                quantity: reported,
+                note,
+                recipientId: null,
+              })
+            }
+            onScan={(sku) =>
+              save('entries', 'POST', {
+                kind: 'Scan',
+                skuId: data.catalog.find((item) => item.sku === sku)?.id,
+                quantity: 1,
+                note: 'Barcode / SKU lookup',
+              })
+            }
           />
         )}
-        {manager && <div className="bm-pages"><Panel title="Physical stock count" subtitle="Record a verified count and the reason for the adjustment.">
-          <form className="bm-operation-form" onSubmit={count}>
-            {productSelect}
-            {selected && (
-              <p>
-                {selected.category} · {selected.barcode || selected.sku} · {stock?.quantity ?? 0}{' '}
-                units on hand
-              </p>
-            )}
-            <label>
-              Counted quantity
-              <input
-                type="number"
-                min="0"
-                step="1"
-                required
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-            </label>
-            {manager && (
-              <label>
-                Low-stock threshold
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-                  value={threshold}
-                  onChange={(e) => setThreshold(e.target.value)}
-                />
-              </label>
-            )}
-            <label>
-              Reason
-              <input name="reason" required maxLength={500} />
-            </label>
-            <button className="bp-primary">Save count</button>
-          </form>
-        </Panel></div>}
+        {manager && (
+          <div className="bm-pages">
+            <Panel
+              title="Physical stock count"
+              subtitle="Record a verified count and the reason for the adjustment."
+            >
+              <form className="bm-operation-form" onSubmit={count}>
+                {productSelect}
+                {selected && (
+                  <p>
+                    {selected.category} · {selected.barcode || selected.sku} ·{' '}
+                    {stock?.quantity ?? 0} units on hand
+                  </p>
+                )}
+                <label>
+                  Counted quantity
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                  />
+                </label>
+                {manager && (
+                  <label>
+                    Low-stock threshold
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      required
+                      value={threshold}
+                      onChange={(e) => setThreshold(e.target.value)}
+                    />
+                  </label>
+                )}
+                <label>
+                  Reason
+                  <input name="reason" required maxLength={500} />
+                </label>
+                <button className="bp-primary">Save count</button>
+              </form>
+            </Panel>
+          </div>
+        )}
       </>
     )
   if (page === 'reports')

@@ -4,7 +4,11 @@ import { usePersistedTheme, SharedPrivateChatPage } from '../shared'
 import { WarehouseStaffProvider } from './data/warehouseStaffDemo'
 import { useWarehouseStaff, type WarehouseStaffPage } from './data/warehouseStaffStore'
 import { WarehouseStaffRealProvider } from './data/WarehouseStaffRealProvider'
-import { WarehouseStaffSidebar, WarehouseStaffHeader, WarehouseStaffFacilityBanner } from './components/WarehouseStaffChrome'
+import {
+  WarehouseStaffSidebar,
+  WarehouseStaffHeader,
+  WarehouseStaffFacilityBanner,
+} from './components/WarehouseStaffChrome'
 import { Home } from './pages/Home'
 import { Scan } from './pages/Scan'
 import { Sop } from './pages/Sop'
@@ -34,39 +38,64 @@ export function WarehouseStaffModule(props: Props) {
   const [currentPage, setCurrentPage] = useState<WarehouseStaffPage>('home')
   const shell = { ...props, currentPage, setCurrentPage }
   const { session, onThemeChange, onExpired, onLogout, onPasswordChanged } = props
-  if (!session.user.roles.includes('WarehouseStaff') ||
-    (session.mode === 'real' && (!session.accessToken.trim() || session.setupStep))) {
+  if (
+    !session.user.roles.includes('WarehouseStaff') ||
+    (session.mode === 'real' && (!session.accessToken.trim() || session.setupStep))
+  ) {
     return <p role="alert">Sign in with a fully set up warehouse staff account.</p>
   }
-  return session.mode === 'real'
-    ? <WarehouseStaffRealProvider key={session.expiresAtUtc} session={session} onThemeSync={onThemeChange}
-        onExpired={onExpired} onLogout={onLogout} onPasswordChanged={onPasswordChanged}>
-        <WarehouseStaffShell {...shell} />
-      </WarehouseStaffRealProvider>
-    : <DemoShell {...shell} />
+  return session.mode === 'real' ? (
+    <WarehouseStaffRealProvider
+      key={session.expiresAtUtc}
+      session={session}
+      onThemeSync={onThemeChange}
+      onExpired={onExpired}
+      onLogout={onLogout}
+      onPasswordChanged={onPasswordChanged}
+    >
+      <WarehouseStaffShell {...shell} />
+    </WarehouseStaffRealProvider>
+  ) : (
+    <DemoShell {...shell} />
+  )
 }
 
 function DemoShell(props: ShellProps) {
   const username = props.session.user.username
-  const { theme, changeTheme } = usePersistedTheme('aurevix-warehouse-staff-v1-' + username + '-theme', props.theme, props.onThemeChange)
-  return <WarehouseStaffProvider username={username}>
-    <WarehouseStaffShell {...props} theme={theme} onThemeChange={changeTheme} />
-  </WarehouseStaffProvider>
+  const { theme, changeTheme } = usePersistedTheme(
+    'aurevix-warehouse-staff-v1-' + username + '-theme',
+    props.theme,
+    props.onThemeChange,
+  )
+  return (
+    <WarehouseStaffProvider username={username}>
+      <WarehouseStaffShell {...props} theme={theme} onThemeChange={changeTheme} />
+    </WarehouseStaffProvider>
+  )
 }
 
 const FACILITY_BANNER_EXCLUSIONS = new Set<WarehouseStaffPage>(['profile', 'settings', 'chat'])
 
 export function WarehouseStaffShell({
-  session, theme: staffTheme, onThemeChange: changeTheme, onLogout, onExpired, currentPage, setCurrentPage,
+  session,
+  theme: staffTheme,
+  onThemeChange: changeTheme,
+  onLogout,
+  onExpired,
+  currentPage,
+  setCurrentPage,
 }: ShellProps) {
   const { isRealMode, updatePreferences } = useWarehouseStaff()
   function changeThemeFromHeader(themePreference: 'light' | 'dark') {
-    if (isRealMode) void updatePreferences({ themePreference }).catch(() => {}) // Provider displays the failure.
+    if (isRealMode)
+      void updatePreferences({ themePreference }).catch(() => {}) // Provider displays the failure.
     else changeTheme(themePreference)
   }
   const [lookup, setLookup] = useState({ sku: '', sequence: 0 })
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
-  const demoLabel = !isRealMode && <div className="ws-demo-label">Demo mode · Simulated warehouse activity</div>
+  const demoLabel = !isRealMode && (
+    <div className="ws-demo-label">Demo mode · Simulated warehouse activity</div>
+  )
 
   function navigate(page: WarehouseStaffPage) {
     setLookup({ sku: '', sequence: 0 })
@@ -90,8 +119,8 @@ export function WarehouseStaffShell({
           theme={staffTheme}
           onThemeChange={changeThemeFromHeader}
           onLogout={onLogout}
-          onProduct={sku => {
-            setLookup(prev => ({ sku, sequence: prev.sequence + 1 }))
+          onProduct={(sku) => {
+            setLookup((prev) => ({ sku, sequence: prev.sequence + 1 }))
             setCurrentPage('scan')
           }}
           onNavigate={navigate}
@@ -105,17 +134,32 @@ export function WarehouseStaffShell({
           {currentPage === 'home' && <Home navigate={navigate} />}
           {currentPage === 'scan' && <Scan key={lookup.sequence} initialSku={lookup.sku} />}
           {currentPage === 'sop' && <Sop onNavigate={navigate} />}
-          {currentPage === 'kpi' && <Kpi navigate={navigate} authToken={session.mode === 'real' ? session.accessToken : undefined} onExpired={onExpired} />}
+          {currentPage === 'kpi' && (
+            <Kpi
+              navigate={navigate}
+              authToken={session.mode === 'real' ? session.accessToken : undefined}
+              onExpired={onExpired}
+            />
+          )}
           {currentPage === 'exceptions' && <Exceptions />}
           {currentPage === 'locations' && <Locations />}
           {currentPage === 'profile' && <Profile />}
-          {currentPage === 'settings' && <Settings theme={staffTheme} onThemeChange={changeTheme} />}
-          {currentPage === 'chat' && (session.mode === 'real'
-            ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onExpired ?? onLogout} />
-            : <div className="sp-chat-workspace">
+          {currentPage === 'settings' && (
+            <Settings theme={staffTheme} onThemeChange={changeTheme} />
+          )}
+          {currentPage === 'chat' &&
+            (session.mode === 'real' ? (
+              <SharedPrivateChatPage
+                session={session}
+                search=""
+                onReauthenticate={onExpired ?? onLogout}
+              />
+            ) : (
+              <div className="sp-chat-workspace">
                 {demoLabel}
                 <Chat />
-              </div>)}
+              </div>
+            ))}
         </main>
       </div>
     </div>

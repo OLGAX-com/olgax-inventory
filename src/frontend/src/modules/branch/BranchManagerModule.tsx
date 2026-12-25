@@ -21,7 +21,12 @@ import './styles/portal-pages.css'
 
 type Theme = 'light' | 'dark'
 
-function DemoBranchManagerModule({ session, theme, onThemeChange, onLogout }: {
+function DemoBranchManagerModule({
+  session,
+  theme,
+  onThemeChange,
+  onLogout,
+}: {
   session: Session
   theme: Theme
   onThemeChange: (theme: Theme) => void
@@ -29,30 +34,67 @@ function DemoBranchManagerModule({ session, theme, onThemeChange, onLogout }: {
 }) {
   const [page, setPage] = useState<BranchPage>('home')
   const [mobileOpen, setMobileOpen] = useState(false)
-  const pageName = branchNavigation.find(item => item.id === page)?.label ?? 'Home'
-  return <BranchDemoProvider><div className={`portal-chrome portal-chrome--${theme} bm-shell bm-shell--${theme}`}>
-    <BranchSidebar activePage={page} onNavigate={setPage} onLogout={onLogout} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)}/>
-    <div className="bm-workspace">
-      <BranchHeader username={session.user.username} theme={theme} onThemeChange={onThemeChange} onLogout={onLogout} onNavigate={setPage} mobileOpen={mobileOpen} onMenuClick={()=>setMobileOpen(true)}/>
-      <main className="bm-main">
-        {page === 'home' ? <HomePage onNavigate={setPage}/>
-        : page === 'inventory' ? <InventoryPage/>
-        : page === 'requests' ? <RequestsPage/>
-        : page === 'history' ? <HistoryPage/>
-        : page === 'exceptions' ? <ExceptionsPage/>
-        : page === 'reports' ? <ReportsPage/>
-        : page === 'staff' ? <StaffDetailsPage/>
-        : page === 'profile' ? <ProfilePage/>
-        : page === 'settings' ? <SettingsPage theme={theme} onThemeChange={onThemeChange}/>
-        : page === 'chat' ? <ChatPage/>
-        : <section className="bm-placeholder"><h1>{pageName}</h1></section>}
-      </main>
-      <BranchPopupHost/>
-    </div>
-  </div></BranchDemoProvider>
+  const pageName = branchNavigation.find((item) => item.id === page)?.label ?? 'Home'
+  return (
+    <BranchDemoProvider>
+      <div className={`portal-chrome portal-chrome--${theme} bm-shell bm-shell--${theme}`}>
+        <BranchSidebar
+          activePage={page}
+          onNavigate={setPage}
+          onLogout={onLogout}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+        />
+        <div className="bm-workspace">
+          <BranchHeader
+            username={session.user.username}
+            theme={theme}
+            onThemeChange={onThemeChange}
+            onLogout={onLogout}
+            onNavigate={setPage}
+            mobileOpen={mobileOpen}
+            onMenuClick={() => setMobileOpen(true)}
+          />
+          <main className="bm-main">
+            {page === 'home' ? (
+              <HomePage onNavigate={setPage} />
+            ) : page === 'inventory' ? (
+              <InventoryPage />
+            ) : page === 'requests' ? (
+              <RequestsPage />
+            ) : page === 'history' ? (
+              <HistoryPage />
+            ) : page === 'exceptions' ? (
+              <ExceptionsPage />
+            ) : page === 'reports' ? (
+              <ReportsPage />
+            ) : page === 'staff' ? (
+              <StaffDetailsPage />
+            ) : page === 'profile' ? (
+              <ProfilePage />
+            ) : page === 'settings' ? (
+              <SettingsPage theme={theme} onThemeChange={onThemeChange} />
+            ) : page === 'chat' ? (
+              <ChatPage />
+            ) : (
+              <section className="bm-placeholder">
+                <h1>{pageName}</h1>
+              </section>
+            )}
+          </main>
+          <BranchPopupHost />
+        </div>
+      </div>
+    </BranchDemoProvider>
+  )
 }
 
-export function BranchManagerModule(props: Parameters<typeof DemoBranchManagerModule>[0] & {onExpired:()=>void;onPasswordChanged?:()=>void}) {
-  if (props.session.mode === 'real') return <BranchWorkspace {...props} session={props.session}/>
-  return <DemoBranchManagerModule {...props}/>
+export function BranchManagerModule(
+  props: Parameters<typeof DemoBranchManagerModule>[0] & {
+    onExpired: () => void
+    onPasswordChanged?: () => void
+  },
+) {
+  if (props.session.mode === 'real') return <BranchWorkspace {...props} session={props.session} />
+  return <DemoBranchManagerModule {...props} />
 }

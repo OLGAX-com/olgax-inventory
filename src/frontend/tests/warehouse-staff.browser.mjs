@@ -17,23 +17,80 @@ const code = String(randomInt(100000, 1000000))
 let emailConfirmed = false
 const user = { id: randomUUID(), username: 'test-staff', roles: ['WarehouseStaff'] }
 const profile = {
-  username: user.username, displayName: 'Test Staff', role: 'WarehouseStaff',
-  isActive: true, phone: '', email: 'staff@example.test', address: '', photo: '', employeeId: '',
-  facility: '', facilityCode: '', assignedZones: '', shiftHours: '', joinedDate: '',
-  firstName: '', lastName: '', middleName: '', birth: '', nic: '', city: '', province: '', gender: '', age: '', homeTown: '',
-  themePreference: 'light', notificationsEnabled: true,
+  username: user.username,
+  displayName: 'Test Staff',
+  role: 'WarehouseStaff',
+  isActive: true,
+  phone: '',
+  email: 'staff@example.test',
+  address: '',
+  photo: '',
+  employeeId: '',
+  facility: '',
+  facilityCode: '',
+  assignedZones: '',
+  shiftHours: '',
+  joinedDate: '',
+  firstName: '',
+  lastName: '',
+  middleName: '',
+  birth: '',
+  nic: '',
+  city: '',
+  province: '',
+  gender: '',
+  age: '',
+  homeTown: '',
+  themePreference: 'light',
+  notificationsEnabled: true,
 }
 const task = {
-  id: 'TASK-TEST', requestId: 'REQ-100', sku: 'ITEM-TEST', productName: 'Delivery test item', barcode: '02345',
-  status: 'Pending', approvedQty: 4, pickedQty: 0, remainingQty: 4, branchName: 'Test branch',
+  id: 'TASK-TEST',
+  requestId: 'REQ-100',
+  sku: 'ITEM-TEST',
+  productName: 'Delivery test item',
+  barcode: '02345',
+  status: 'Pending',
+  approvedQty: 4,
+  pickedQty: 0,
+  remainingQty: 4,
+  branchName: 'Test branch',
 }
-const item = { sku: task.sku, barcode: task.barcode, name: task.productName, category: 'Test', zoneName: 'Test zone',
-  rack: 'Test rack', bin: 'Test bin', stockQty: 12, version: 5, staffStorageStatus: 'Stored', batchNumber: 'B1', expiryDate: '' }
+const item = {
+  sku: task.sku,
+  barcode: task.barcode,
+  name: task.productName,
+  category: 'Test',
+  zoneName: 'Test zone',
+  rack: 'Test rack',
+  bin: 'Test bin',
+  stockQty: 12,
+  version: 5,
+  staffStorageStatus: 'Stored',
+  batchNumber: 'B1',
+  expiryDate: '',
+}
 const workspace = {
-  profile, overview: { summary: { totalSkus: 0, inStockCount: 0, lowStockCount: 0, outOfStockCount: 0 },
-    inventory: [item], shelfLocations: [], zones: [], recentLogs: [] },
-  requests: [], pickingTasks: [task], adjustments: [], exceptions: [], staff: [], notifications: [],
-  conversations: [], instructions: [], sopScorecards: [], sopFindings: [], staffTasks: [], relocationTasks: [],
+  profile,
+  overview: {
+    summary: { totalSkus: 0, inStockCount: 0, lowStockCount: 0, outOfStockCount: 0 },
+    inventory: [item],
+    shelfLocations: [],
+    zones: [],
+    recentLogs: [],
+  },
+  requests: [],
+  pickingTasks: [task],
+  adjustments: [],
+  exceptions: [],
+  staff: [],
+  notifications: [],
+  conversations: [],
+  instructions: [],
+  sopScorecards: [],
+  sopFindings: [],
+  staffTasks: [],
+  relocationTasks: [],
 }
 const calls = []
 const errors = []
@@ -45,26 +102,43 @@ let confirmations = 0
 try {
   const page = await browser.newPage({ viewport: { width: 1420, height: 960 } })
   page.setDefaultTimeout(12000)
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/*', async route => {
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/*', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (path === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path)) {
       const file = path === '/' ? '/index.html' : path
-      return route.fulfill({ body: await readFile('dist' + file),
-        contentType: path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html' })
+      return route.fulfill({
+        body: await readFile('dist' + file),
+        contentType: path.endsWith('.js')
+          ? 'text/javascript'
+          : path.endsWith('.css')
+            ? 'text/css'
+            : 'text/html',
+      })
     }
     if (!path.startsWith('/api/')) return route.abort()
     calls.push(path)
     if (!real) return route.abort()
-    if (path === '/api/auth/login') return route.fulfill({ json: {
-      accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString(),
-    } })
+    if (path === '/api/auth/login')
+      return route.fulfill({
+        json: {
+          accessToken: token,
+          expiresAtUtc: new Date(Date.now() + 3600000).toISOString(),
+        },
+      })
     if (path === '/api/auth/warehouse-session' && req.method() === 'POST') {
       assert.equal(req.headers()['x-aurevix-restore'], '1')
-      return route.fulfill({ json: { user, accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() } })
+      return route.fulfill({
+        json: {
+          user,
+          accessToken: token,
+          expiresAtUtc: new Date(Date.now() + 3600000).toISOString(),
+        },
+      })
     }
-    if (req.headers().authorization !== 'Bearer ' + token) errors.push('Missing authorization on ' + path)
+    if (req.headers().authorization !== 'Bearer ' + token)
+      errors.push('Missing authorization on ' + path)
     if (path === '/api/auth/me') return route.fulfill({ json: user })
     if (path === '/api/warehouse/workspace') {
       if (rejectWorkspace) return route.fulfill({ status: 503, json: {} })
@@ -73,7 +147,8 @@ try {
     if (path === '/api/warehouse/preferences' && req.method() === 'PUT') {
       preferences++
       if (expired) return route.fulfill({ status: 401, json: {} })
-      if (preferences === 1) return route.fulfill({ status: 409, json: { message: 'Preference conflict' } })
+      if (preferences === 1)
+        return route.fulfill({ status: 409, json: { message: 'Preference conflict' } })
       Object.assign(profile, req.postDataJSON())
       return route.fulfill({ json: profile })
     }
@@ -83,7 +158,8 @@ try {
       else if (action === 'confirm-qty') {
         confirmations++
         const input = req.postDataJSON()
-        if (input.barcode !== task.barcode || input.pickedQty !== 4) errors.push('Invalid confirmation')
+        if (input.barcode !== task.barcode || input.pickedQty !== 4)
+          errors.push('Invalid confirmation')
         if (!failedPick) {
           failedPick = true
           return route.fulfill({ status: 409, json: { message: 'Review the count' } })
@@ -97,28 +173,52 @@ try {
     }
     if (path === '/api/warehouse/inventory/ITEM-TEST/stock') {
       const input = req.postDataJSON()
-      if (input.version !== item.version || input.stockQty !== 10) errors.push('Wrong stock version or count')
+      if (input.version !== item.version || input.stockQty !== 10)
+        errors.push('Wrong stock version or count')
       item.stockQty = input.stockQty
       item.version++
       return route.fulfill({ json: item })
     }
-    if (path === '/api/warehouse/kpi/dashboard') return route.fulfill({ json: {
-      mode: 'real', dataSourceAvailable: false, missingSources: [], metrics: [], alerts: [], trends: [],
-      overallScore: null, warehouseName: 'Central Warehouse', warehouseId: 'WH_001', generatedAt: '',
-    } })
+    if (path === '/api/warehouse/kpi/dashboard')
+      return route.fulfill({
+        json: {
+          mode: 'real',
+          dataSourceAvailable: false,
+          missingSources: [],
+          metrics: [],
+          alerts: [],
+          trends: [],
+          overallScore: null,
+          warehouseName: 'Central Warehouse',
+          warehouseId: 'WH_001',
+          generatedAt: '',
+        },
+      })
     if (path === '/api/chat/conversations') return route.fulfill({ json: [] })
-    if (path === '/api/auth/email-verification/me') return route.fulfill({ json: {
-      maskedEmail: 'm***@example.test', emailRegistered: true, emailConfirmed,
-      codePending: false, resendCooldownSeconds: 0,
-    } })
-    if (path === '/api/auth/email-verification/me/send') return route.fulfill({ json: {
-      maskedEmail: 'm***@example.test', resendCooldownSeconds: 60,
-    } })
+    if (path === '/api/auth/email-verification/me')
+      return route.fulfill({
+        json: {
+          maskedEmail: 'm***@example.test',
+          emailRegistered: true,
+          emailConfirmed,
+          codePending: false,
+          resendCooldownSeconds: 0,
+        },
+      })
+    if (path === '/api/auth/email-verification/me/send')
+      return route.fulfill({
+        json: {
+          maskedEmail: 'm***@example.test',
+          resendCooldownSeconds: 60,
+        },
+      })
     if (path === '/api/auth/email-verification/me/verify') {
       if (req.postDataJSON().code !== code) return route.fulfill({ status: 400, json: {} })
       emailConfirmed = true
       token = randomUUID()
-      return route.fulfill({ json: { accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() } })
+      return route.fulfill({
+        json: { accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() },
+      })
     }
     errors.push('Unexpected request to ' + path)
     return route.fulfill({ status: 404, json: {} })
@@ -128,7 +228,17 @@ try {
   const demoInfo = page.locator('.aurevix-login-demo-info')
   assert.equal(await demoInfo.count(), real ? 0 : 1)
   const password = real ? randomUUID() : await demoInfo.locator('p code').textContent()
-  await page.locator('#username').fill(real ? user.username : await demoInfo.locator('li').filter({ hasText: 'Warehouse Staff' }).locator('code').textContent())
+  await page
+    .locator('#username')
+    .fill(
+      real
+        ? user.username
+        : await demoInfo
+            .locator('li')
+            .filter({ hasText: 'Warehouse Staff' })
+            .locator('code')
+            .textContent(),
+    )
   await page.locator('#password').fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   if (real) {
@@ -144,7 +254,7 @@ try {
   assert.equal(await page.locator('.portal-topbar').count(), 1)
   assert.equal(await page.locator('.portal-sidebar').count(), 1)
   assert.equal(await nav.count(), 9)
-  const button = name => page.getByRole('button', { name, exact: true })
+  const button = (name) => page.getByRole('button', { name, exact: true })
   if (real) {
     await button('Start picking').click()
     await page.getByLabel('Scan item barcode').fill('wrong')
@@ -169,8 +279,14 @@ try {
     assert.equal(await search.inputValue(), '')
   }
   for (const label of await nav.locator('.portal-nav-label').allTextContents()) {
-    const endpoint = real && { KPI: 'kpi/dashboard', Settings: 'email-verification/me', Chat: 'conversations' }[label.trim()]
-    const ready = endpoint && page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/' + endpoint))
+    const endpoint =
+      real &&
+      { KPI: 'kpi/dashboard', Settings: 'email-verification/me', Chat: 'conversations' }[
+        label.trim()
+      ]
+    const ready =
+      endpoint &&
+      page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/' + endpoint))
     await sidebar.getByRole('button', { name: label.trim(), exact: true }).click()
     await sidebar.locator('[aria-current="page"]').filter({ hasText: label.trim() }).waitFor()
     if (ready) assert.ok((await ready).ok(), label + ' did not request live data')
@@ -194,13 +310,24 @@ try {
       await page.getByText('No checklist items recorded.').waitFor()
       await button('Done').click()
     }
-    assert.equal(await page.locator('.ws-facility-banner').count(), ['Profile', 'Settings', 'Chat'].includes(label.trim()) ? 0 : 1)
+    assert.equal(
+      await page.locator('.ws-facility-banner').count(),
+      ['Profile', 'Settings', 'Chat'].includes(label.trim()) ? 0 : 1,
+    )
     if (label === 'Chat') {
       await page.locator('.ws-content > .sp-chat-workspace .sp-chat-page').waitFor()
-      assert.equal(await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(), 1)
+      assert.equal(
+        await page.getByRole('heading', { name: 'Private Chat', exact: true }).count(),
+        1,
+      )
     }
     const view = await page.locator('.ws-content').innerText()
-    if (real) assert.doesNotMatch(view, /SOP-WH-019|SKU-CL04|SKU-R25|Kapila Gamage|Araliya Agro Mills|Sahiru Sheyan|18 Nov, 16:40|42,860|NaN|undefined|Invalid Date/i, label)
+    if (real)
+      assert.doesNotMatch(
+        view,
+        /SOP-WH-019|SKU-CL04|SKU-R25|Kapila Gamage|Araliya Agro Mills|Sahiru Sheyan|18 Nov, 16:40|42,860|NaN|undefined|Invalid Date/i,
+        label,
+      )
     else assert.match(view, /Demo mode/)
     assert.deepEqual(errors, [], label)
   }
@@ -211,9 +338,12 @@ try {
     await page.getByRole('button', { name: 'Send Verification Code' }).click()
     await page.getByRole('button', { name: /Resend Code in/ }).waitFor()
     await page.getByLabel('Six-digit verification code').fill(code)
-    const refreshed = page.waitForResponse(response =>
-      response.url().endsWith('/api/warehouse/workspace') && response.request().headers().authorization === 'Bearer ' + token &&
-      token !== originalToken)
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/warehouse/workspace') &&
+        response.request().headers().authorization === 'Bearer ' + token &&
+        token !== originalToken,
+    )
     await page.getByRole('button', { name: 'Verify Email' }).click()
     assert.ok((await refreshed).ok())
     await page.locator('.sp-email-badge.is-verified').waitFor()
@@ -243,8 +373,9 @@ try {
     await toggle.click()
     await page.locator('#username').waitFor()
     const storage = await page.evaluate(() => JSON.stringify(localStorage))
-    for (const secret of [originalToken, token, code, password]) assert.ok(!storage.includes(secret))
-    assert.ok(!calls.some(path => path.startsWith('/api/warehouse/chat')))
+    for (const secret of [originalToken, token, code, password])
+      assert.ok(!storage.includes(secret))
+    assert.ok(!calls.some((path) => path.startsWith('/api/warehouse/chat')))
   } else assert.deepEqual(calls, [])
   assert.deepEqual(errors, [])
   console.log('Warehouse', mode, 'passed all 9 staff pages and mode isolation checks.')

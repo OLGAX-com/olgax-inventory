@@ -11,7 +11,14 @@ export function StaffPage({
   onNavigateToChat?: (chatId: string) => void
   onNavigate?: (p: WarehousePage) => void
 }) {
-  const { staff, startNewChat, createStaffTask, isRealMode, zones: warehouseZones, profile } = useWarehouse()
+  const {
+    staff,
+    startNewChat,
+    createStaffTask,
+    isRealMode,
+    zones: warehouseZones,
+    profile,
+  } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('All')
@@ -51,7 +58,11 @@ export function StaffPage({
       onNavigateToChat?.(member.username || member.name)
       return
     }
-    const id = startNewChat(member.name, `@${member.name.toLowerCase().replace(/\s+/g, '.')}`, member.role)
+    const id = startNewChat(
+      member.name,
+      `@${member.name.toLowerCase().replace(/\s+/g, '.')}`,
+      member.role,
+    )
     if (onNavigateToChat) onNavigateToChat(id)
   }
 
@@ -64,13 +75,17 @@ export function StaffPage({
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
+        <span className="wm-breadcrumb-right">
+          {isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}
+        </span>
       </div>
 
       <div className="wm-page-header">
         <div>
           <h2>Warehouse Staff Details</h2>
-          <p>Monitor warehouse personnel, job roles, storage assignments and operational activities.</p>
+          <p>
+            Monitor warehouse personnel, job roles, storage assignments and operational activities.
+          </p>
         </div>
         <div className="wm-page-header-actions">
           <button
@@ -98,56 +113,78 @@ export function StaffPage({
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Total Staff</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="staff" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="staff" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? staff.length : 30}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{isRealMode ? staff.length : 30}</span>
+          </div>
           <span className="wm-metric-foot">Total warehouse personnel</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--purple">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Assistant Manager</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--purple"><WarehouseIcon name="user" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--purple">
+              <WarehouseIcon name="user" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? staff.filter(s => /assistant manager/i.test(s.role)).length : '01'}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {isRealMode ? staff.filter((s) => /assistant manager/i.test(s.role)).length : '01'}
+            </span>
+          </div>
           <span className="wm-metric-foot">Warehouse operations support</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Zone Supervisors</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="staff" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="staff" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? staff.filter(s => /supervisor/i.test(s.role)).length : '05'}</span></div>
-          <span className="wm-metric-foot">Supervising {isRealMode ? warehouseZones.length : 10} storage zones</span>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {isRealMode ? staff.filter((s) => /supervisor/i.test(s.role)).length : '05'}
+            </span>
+          </div>
+          <span className="wm-metric-foot">
+            Supervising {isRealMode ? warehouseZones.length : 10} storage zones
+          </span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--amber">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Operational Staff</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber"><WarehouseIcon name="box" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber">
+              <WarehouseIcon name="box" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(staff.filter((s) => s.status === 'On Duty').length).padStart(2, '0') : '23'}</span></div>
-          <span className="wm-metric-foot">{isRealMode ? 'On-duty warehouse staff' : 'Warehouse operational employees'}</span>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {isRealMode
+                ? String(staff.filter((s) => s.status === 'On Duty').length).padStart(2, '0')
+                : '23'}
+            </span>
+          </div>
+          <span className="wm-metric-foot">
+            {isRealMode ? 'On-duty warehouse staff' : 'Warehouse operational employees'}
+          </span>
         </div>
       </div>
 
       {/* Sub-navigation bar */}
       <div className="wm-status-strip" style={{ fontSize: '12px' }}>
         <div style={{ display: 'flex', gap: '18px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span className="wm-text-primary" style={{ fontWeight: 700 }}>Directory & Profile</span>
-          <button
-            type="button"
-            className="wm-link-btn"
-            onClick={() => onNavigate?.('history')}
-          >
+          <span className="wm-text-primary" style={{ fontWeight: 700 }}>
+            Directory & Profile
+          </span>
+          <button type="button" className="wm-link-btn" onClick={() => onNavigate?.('history')}>
             Activity History ↗
           </button>
-          <button
-            type="button"
-            className="wm-link-btn"
-            onClick={() => onNavigate?.('reports')}
-          >
+          <button type="button" className="wm-link-btn" onClick={() => onNavigate?.('reports')}>
             Staff Reports ↗
           </button>
         </div>
@@ -175,23 +212,39 @@ export function StaffPage({
           <div className="wm-filter-grid">
             <div className="wm-filter-field">
               <label>Job Role</label>
-              <select className="wm-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+              <select
+                className="wm-select"
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+              >
                 {roles.map((r) => (
-                  <option key={r} value={r}>{r === 'All' ? 'All job roles' : r}</option>
+                  <option key={r} value={r}>
+                    {r === 'All' ? 'All job roles' : r}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="wm-filter-field">
               <label>Assigned Storage Zone</label>
-              <select className="wm-select" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
+              <select
+                className="wm-select"
+                value={zoneFilter}
+                onChange={(e) => setZoneFilter(e.target.value)}
+              >
                 {zones.map((z) => (
-                  <option key={z} value={z}>{z === 'All' ? 'All zones' : z}</option>
+                  <option key={z} value={z}>
+                    {z === 'All' ? 'All zones' : z}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="wm-filter-field">
               <label>Account Status</label>
-              <select className="wm-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <select
+                className="wm-select"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
                 <option value="All">All statuses</option>
                 <option value="On Duty">On Duty</option>
                 <option value="Break">Break</option>
@@ -211,9 +264,19 @@ export function StaffPage({
                 </tr>
               </thead>
               <tbody>
-                {isRealMode && filtered.length === 0 && <tr><td className="wm-empty-cell" colSpan={4}>No staff members match this view.</td></tr>}
+                {isRealMode && filtered.length === 0 && (
+                  <tr>
+                    <td className="wm-empty-cell" colSpan={4}>
+                      No staff members match this view.
+                    </td>
+                  </tr>
+                )}
                 {filtered.map((member) => {
-                  const initials = member.name.split(' ').map((w) => w[0]).slice(0, 2).join('')
+                  const initials = member.name
+                    .split(' ')
+                    .map((w) => w[0])
+                    .slice(0, 2)
+                    .join('')
                   const isSel = activeMember?.id === member.id
                   return (
                     <tr
@@ -224,11 +287,16 @@ export function StaffPage({
                     >
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div className="wm-avatar-circle" style={{ width: '32px', height: '32px', fontSize: '11px' }}>
+                          <div
+                            className="wm-avatar-circle"
+                            style={{ width: '32px', height: '32px', fontSize: '11px' }}
+                          >
                             {initials}
                           </div>
                           <div>
-                            <strong className={isSel ? 'wm-text-primary' : ''}>{member.name}</strong>
+                            <strong className={isSel ? 'wm-text-primary' : ''}>
+                              {member.name}
+                            </strong>
                             <small className="wm-d-block wm-td-muted">{member.id}</small>
                           </div>
                         </div>
@@ -241,8 +309,8 @@ export function StaffPage({
                             member.status === 'On Duty'
                               ? 'wm-status-pill--approved'
                               : member.status === 'Break'
-                              ? 'wm-status-pill--pending'
-                              : 'wm-status-pill--error'
+                                ? 'wm-status-pill--pending'
+                                : 'wm-status-pill--error'
                           }`}
                         >
                           <span className="wm-status-dot" />
@@ -265,14 +333,30 @@ export function StaffPage({
               <span className="wm-td-muted">Read-only details</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div className="wm-avatar-circle" style={{ width: '48px', height: '48px', fontSize: '15px' }}>
-                  {activeMember.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
+                <div
+                  className="wm-avatar-circle"
+                  style={{ width: '48px', height: '48px', fontSize: '15px' }}
+                >
+                  {activeMember.name
+                    .split(' ')
+                    .map((w) => w[0])
+                    .slice(0, 2)
+                    .join('')}
                 </div>
                 <div>
                   <strong style={{ fontSize: '16px' }}>{activeMember.name}</strong>
-                  <small className="wm-d-block wm-td-muted">{activeMember.id} · {activeMember.role}</small>
+                  <small className="wm-d-block wm-td-muted">
+                    {activeMember.id} · {activeMember.role}
+                  </small>
                 </div>
               </div>
               <span className="wm-status-pill wm-status-pill--approved">
@@ -282,26 +366,57 @@ export function StaffPage({
             </div>
 
             <div style={{ borderTop: '1px solid var(--wm-border)', paddingTop: '12px' }}>
-              <strong className="wm-d-block" style={{ fontSize: '12.5px', marginBottom: '10px' }}>Personal Information</strong>
+              <strong className="wm-d-block" style={{ fontSize: '12.5px', marginBottom: '10px' }}>
+                Personal Information
+              </strong>
               <div className="wm-form-grid-2">
-                <div><small className="wm-td-muted">Full Name</small><strong className="wm-d-block">{activeMember.name}</strong></div>
-                <div><small className="wm-td-muted">Staff ID</small><strong className="wm-d-block">{activeMember.id}</strong></div>
-                <div><small className="wm-td-muted">Email</small><strong className="wm-d-block">{activeMember.email}</strong></div>
-                <div><small className="wm-td-muted">Phone</small><strong className="wm-d-block">{activeMember.phone}</strong></div>
+                <div>
+                  <small className="wm-td-muted">Full Name</small>
+                  <strong className="wm-d-block">{activeMember.name}</strong>
+                </div>
+                <div>
+                  <small className="wm-td-muted">Staff ID</small>
+                  <strong className="wm-d-block">{activeMember.id}</strong>
+                </div>
+                <div>
+                  <small className="wm-td-muted">Email</small>
+                  <strong className="wm-d-block">{activeMember.email}</strong>
+                </div>
+                <div>
+                  <small className="wm-td-muted">Phone</small>
+                  <strong className="wm-d-block">{activeMember.phone}</strong>
+                </div>
               </div>
             </div>
 
             <div style={{ borderTop: '1px solid var(--wm-border)', paddingTop: '12px' }}>
-              <strong className="wm-d-block" style={{ fontSize: '12.5px', marginBottom: '10px' }}>Employment Details</strong>
+              <strong className="wm-d-block" style={{ fontSize: '12.5px', marginBottom: '10px' }}>
+                Employment Details
+              </strong>
               <div className="wm-form-grid-2">
-                <div><small className="wm-td-muted">Operational Role</small><strong className="wm-d-block">{activeMember.role}</strong></div>
-                <div><small className="wm-td-muted">Shift Schedule</small><strong className="wm-d-block">{activeMember.shift}</strong></div>
-                <div><small className="wm-td-muted">Assigned Zone</small><strong className="wm-d-block">{activeMember.zone}</strong></div>
-                <div><small className="wm-td-muted">Tasks Completed</small><strong className="wm-d-block">{activeMember.completedTasks} today</strong></div>
+                <div>
+                  <small className="wm-td-muted">Operational Role</small>
+                  <strong className="wm-d-block">{activeMember.role}</strong>
+                </div>
+                <div>
+                  <small className="wm-td-muted">Shift Schedule</small>
+                  <strong className="wm-d-block">{activeMember.shift}</strong>
+                </div>
+                <div>
+                  <small className="wm-td-muted">Assigned Zone</small>
+                  <strong className="wm-d-block">{activeMember.zone}</strong>
+                </div>
+                <div>
+                  <small className="wm-td-muted">Tasks Completed</small>
+                  <strong className="wm-d-block">{activeMember.completedTasks} today</strong>
+                </div>
               </div>
             </div>
 
-            <div className="wm-notice-strip wm-notice-strip--blue" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+            <div
+              className="wm-notice-strip wm-notice-strip--blue"
+              style={{ flexDirection: 'column', alignItems: 'flex-start' }}
+            >
               <strong>📍 Storage Assignment</strong>
               <span>{activeMember.zone} · Central Warehouse WH_001</span>
             </div>
@@ -338,7 +453,13 @@ export function StaffPage({
           onMouseDown={(e) => e.target === e.currentTarget && setTaskModalOpen(false)}
         >
           <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setTaskModalOpen(false)}>×</button>
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setTaskModalOpen(false)}
+            >
+              ×
+            </button>
             <h2>Assign Shift Task</h2>
             <form
               className="wm-form-vertical"
@@ -350,7 +471,11 @@ export function StaffPage({
                 }
                 setTaskError('')
                 setSavingTask(true)
-                void createStaffTask({ title: taskTitle.trim(), detail: taskDetail.trim(), tone: taskTone })
+                void createStaffTask({
+                  title: taskTitle.trim(),
+                  detail: taskDetail.trim(),
+                  tone: taskTone,
+                })
                   .then(() => {
                     const createdTitle = taskTitle.trim()
                     setTaskModalOpen(false)
@@ -359,18 +484,31 @@ export function StaffPage({
                     setTaskNotice(`Shift task "${createdTitle}" assigned to Warehouse Staff.`)
                   })
                   .catch((err: unknown) => {
-                    setTaskError(err instanceof Error ? err.message : 'Unable to assign shift task.')
+                    setTaskError(
+                      err instanceof Error ? err.message : 'Unable to assign shift task.',
+                    )
                   })
                   .finally(() => setSavingTask(false))
               }}
             >
               <div className="wm-field">
                 <label>Task Title</label>
-                <input className="wm-input" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} required />
+                <input
+                  className="wm-input"
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  required
+                />
               </div>
               <div className="wm-field">
                 <label>Priority</label>
-                <select className="wm-select" value={taskTone} onChange={(e) => setTaskTone(e.target.value as 'blue' | 'amber' | 'green' | 'red')}>
+                <select
+                  className="wm-select"
+                  value={taskTone}
+                  onChange={(e) =>
+                    setTaskTone(e.target.value as 'blue' | 'amber' | 'green' | 'red')
+                  }
+                >
                   <option value="blue">Standard</option>
                   <option value="amber">Priority</option>
                   <option value="red">Urgent</option>
@@ -379,11 +517,27 @@ export function StaffPage({
               </div>
               <div className="wm-field">
                 <label>Task Details</label>
-                <textarea rows={3} className="wm-textarea" value={taskDetail} onChange={(e) => setTaskDetail(e.target.value)} required />
+                <textarea
+                  rows={3}
+                  className="wm-textarea"
+                  value={taskDetail}
+                  onChange={(e) => setTaskDetail(e.target.value)}
+                  required
+                />
               </div>
-              {taskError && <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">{taskError}</p>}
+              {taskError && (
+                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                  {taskError}
+                </p>
+              )}
               <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setTaskModalOpen(false)}>Cancel</button>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setTaskModalOpen(false)}
+                >
+                  Cancel
+                </button>
                 <button type="submit" className="wm-btn wm-btn--primary" disabled={savingTask}>
                   {savingTask ? 'Assigning...' : 'Assign Task'}
                 </button>

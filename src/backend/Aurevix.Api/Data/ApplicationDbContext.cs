@@ -1,23 +1,22 @@
-using Aurevix.Api.Modules.Supplier;
-using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Auth;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore;
-using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Admin.Access;
-using Aurevix.Api.Modules.Purchasing.Orders;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Modules.Purchasing.Opportunities;
+using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
+using Aurevix.Api.Modules.Supplier;
 using Aurevix.Api.Modules.Warehouse.Domain;
 using Aurevix.Api.Shared.Chat.Models;
 using Aurevix.Api.Shared.Email;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Data;
 
-public class ApplicationDbContext
-    : IdentityDbContext<ApplicationUser>
+public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 {
     public DbSet<SupplierProfile> SupplierProfiles => Set<SupplierProfile>();
     public DbSet<SupplierOrder> SupplierOrders => Set<SupplierOrder>();
@@ -54,7 +53,8 @@ public class ApplicationDbContext
     public DbSet<PurchasingQuotation> PurchasingQuotations => Set<PurchasingQuotation>();
     public DbSet<PurchasingQuotationLine> PurchasingQuotationLines => Set<PurchasingQuotationLine>();
     public DbSet<PurchasingQuotationHistory> PurchasingQuotationHistory => Set<PurchasingQuotationHistory>();
-    public DbSet<PurchasingQuotationHistoryLine> PurchasingQuotationHistoryLines => Set<PurchasingQuotationHistoryLine>();
+    public DbSet<PurchasingQuotationHistoryLine> PurchasingQuotationHistoryLines =>
+        Set<PurchasingQuotationHistoryLine>();
     public DbSet<LowStockOpportunity> LowStockOpportunities => Set<LowStockOpportunity>();
     public DbSet<PurchasingUserPreference> PurchasingUserPreferences => Set<PurchasingUserPreference>();
     public DbSet<EmailOutboxMessage> EmailOutboxMessages => Set<EmailOutboxMessage>();
@@ -81,17 +81,15 @@ public class ApplicationDbContext
     public DbSet<WarehouseGoodsReceipt> WarehouseGoodsReceipts => Set<WarehouseGoodsReceipt>();
     public DbSet<WarehouseGoodsReceiptLine> WarehouseGoodsReceiptLines => Set<WarehouseGoodsReceiptLine>();
     public DbSet<WarehouseKpiRevisionRequest> WarehouseKpiRevisionRequests => Set<WarehouseKpiRevisionRequest>();
-    public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests => Set<WarehouseSupplyAdjustmentRequest>();
+    public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests =>
+        Set<WarehouseSupplyAdjustmentRequest>();
     public DbSet<WarehouseSopChecklistItem> WarehouseSopChecklistItems => Set<WarehouseSopChecklistItem>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
-    public ApplicationDbContext(
-        DbContextOptions<ApplicationDbContext> options)
-        : base(options)
-    {
-    }
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options) { }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -102,9 +100,15 @@ public class ApplicationDbContext
             entity.HasKey(item => item.UserId);
             entity.Property(item => item.UserId).HasMaxLength(450);
             entity.HasIndex(item => item.LocationId);
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<Location>().WithMany().HasForeignKey(item => item.LocationId)
+            entity
+                .HasOne<Location>()
+                .WithMany()
+                .HasForeignKey(item => item.LocationId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<RolePermissionSetting>(entity =>
@@ -114,13 +118,22 @@ public class ApplicationDbContext
             entity.Property(item => item.PermissionKey).HasMaxLength(40);
             entity.Property(item => item.Level).HasMaxLength(24);
             entity.Property(item => item.Revision).IsConcurrencyToken();
-            entity.HasOne<IdentityRole>().WithMany().HasForeignKey(item => item.RoleId)
+            entity
+                .HasOne<IdentityRole>()
+                .WithMany()
+                .HasForeignKey(item => item.RoleId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<ApplicationUser>().Property(user => user.AccountSetup).HasDefaultValue(AccountSetupState.Complete);
+        builder
+            .Entity<ApplicationUser>()
+            .Property(user => user.AccountSetup)
+            .HasDefaultValue(AccountSetupState.Complete);
         builder.Entity<ApplicationUser>().Property(user => user.IsActive).HasDefaultValue(true);
-        builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail)
-            .HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique").IsUnique()
+        builder
+            .Entity<ApplicationUser>()
+            .HasIndex(user => user.NormalizedEmail)
+            .HasDatabaseName("IX_AspNetUsers_NormalizedEmail_Unique")
+            .IsUnique()
             .HasFilter("\"NormalizedEmail\" IS NOT NULL AND \"NormalizedEmail\" <> ''");
         builder.Entity<AuditEvent>(entity =>
         {
@@ -135,7 +148,12 @@ public class ApplicationDbContext
             entity.Property(item => item.CorrelationId).HasMaxLength(32);
             entity.Property(item => item.ChangedFields).HasMaxLength(256);
             entity.HasIndex(item => new { item.OccurredAtUtc, item.Id });
-            entity.HasIndex(item => new { item.Category, item.OccurredAtUtc, item.Id });
+            entity.HasIndex(item => new
+            {
+                item.Category,
+                item.OccurredAtUtc,
+                item.Id,
+            });
         });
         builder.Entity<AuthenticationSession>(entity =>
         {
@@ -145,7 +163,10 @@ public class ApplicationDbContext
             entity.Property(session => session.RolesHash).HasMaxLength(64).IsRequired();
             entity.HasIndex(session => new { session.UserId, session.RevokedAtUtc });
             entity.HasIndex(session => session.ExpiresAtUtc);
-            entity.HasOne(session => session.User).WithMany().HasForeignKey(session => session.UserId)
+            entity
+                .HasOne(session => session.User)
+                .WithMany()
+                .HasForeignKey(session => session.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<VerificationChallenge>(entity =>
@@ -154,9 +175,17 @@ public class ApplicationDbContext
             entity.Property(challenge => challenge.CodeDigest).HasMaxLength(64).IsRequired();
             entity.Property(challenge => challenge.NormalizedEmail).HasMaxLength(256).IsRequired();
             entity.Property(challenge => challenge.DeliveryStatus).HasMaxLength(16).IsRequired();
-            entity.HasIndex(challenge => new { challenge.UserId, challenge.Purpose, challenge.CreatedAtUtc });
+            entity.HasIndex(challenge => new
+            {
+                challenge.UserId,
+                challenge.Purpose,
+                challenge.CreatedAtUtc,
+            });
             entity.HasIndex(challenge => challenge.ExpiresAtUtc);
-            entity.HasOne(challenge => challenge.User).WithMany().HasForeignKey(challenge => challenge.UserId)
+            entity
+                .HasOne(challenge => challenge.User)
+                .WithMany()
+                .HasForeignKey(challenge => challenge.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<PasswordResetTicket>(entity =>
@@ -166,7 +195,10 @@ public class ApplicationDbContext
             entity.Property(ticket => ticket.NormalizedEmail).HasMaxLength(256).IsRequired();
             entity.HasIndex(ticket => ticket.TicketDigest).IsUnique();
             entity.HasIndex(ticket => ticket.ExpiresAtUtc);
-            entity.HasOne(ticket => ticket.User).WithMany().HasForeignKey(ticket => ticket.UserId)
+            entity
+                .HasOne(ticket => ticket.User)
+                .WithMany()
+                .HasForeignKey(ticket => ticket.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
         ConfigurePurchasing(builder);
@@ -196,9 +228,15 @@ public class ApplicationDbContext
             entity.HasKey(item => new { item.ConversationId, item.UserId });
             entity.Property(item => item.UserId).HasMaxLength(450).IsRequired();
             entity.HasIndex(item => new { item.UserId, item.ConversationId });
-            entity.HasOne(item => item.Conversation).WithMany(conversation => conversation.Participants)
-                .HasForeignKey(item => item.ConversationId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
+            entity
+                .HasOne(item => item.Conversation)
+                .WithMany(conversation => conversation.Participants)
+                .HasForeignKey(item => item.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(item => item.User)
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<ChatMessage>(entity =>
@@ -207,10 +245,23 @@ public class ApplicationDbContext
             entity.Property(item => item.SenderUserId).HasMaxLength(450).IsRequired();
             entity.Property(item => item.Body).HasMaxLength(2000).IsRequired();
             entity.HasIndex(item => new { item.ConversationId, item.Sequence }).IsUnique();
-            entity.HasIndex(item => new { item.ConversationId, item.SenderUserId, item.ClientMessageId }).IsUnique();
-            entity.HasOne(item => item.Conversation).WithMany(conversation => conversation.Messages)
-                .HasForeignKey(item => item.ConversationId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(item => item.Sender).WithMany().HasForeignKey(item => item.SenderUserId)
+            entity
+                .HasIndex(item => new
+                {
+                    item.ConversationId,
+                    item.SenderUserId,
+                    item.ClientMessageId,
+                })
+                .IsUnique();
+            entity
+                .HasOne(item => item.Conversation)
+                .WithMany(conversation => conversation.Messages)
+                .HasForeignKey(item => item.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(item => item.Sender)
+                .WithMany()
+                .HasForeignKey(item => item.SenderUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }
@@ -226,7 +277,10 @@ public class ApplicationDbContext
             entity.Property(item => item.DefaultSearchText).HasMaxLength(128).IsRequired();
             entity.Property(item => item.Revision).IsConcurrencyToken();
             entity.HasIndex(item => item.UserId).IsUnique();
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId)
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(item => item.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
@@ -268,7 +322,10 @@ public class ApplicationDbContext
             entity.Property(item => item.Revision).IsConcurrencyToken();
             entity.HasIndex(item => new { item.CreatedByUserId, item.UpdatedAtUtc });
             entity.HasIndex(item => item.SupplierExternalId);
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.CreatedByUserId)
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(item => item.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -284,14 +341,23 @@ public class ApplicationDbContext
             entity.Property(line => line.AvailableQuantity).HasPrecision(18, 3);
             entity.ToTable(table =>
             {
-                table.HasCheckConstraint("CK_PurchasingQuotationLines_QuotedQuantity_Positive", "\"QuotedQuantity\" > 0");
+                table.HasCheckConstraint(
+                    "CK_PurchasingQuotationLines_QuotedQuantity_Positive",
+                    "\"QuotedQuantity\" > 0"
+                );
                 table.HasCheckConstraint("CK_PurchasingQuotationLines_UnitPrice_NonNegative", "\"UnitPrice\" >= 0");
-                table.HasCheckConstraint("CK_PurchasingQuotationLines_AvailableQuantity_NonNegative", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_PurchasingQuotationLines_AvailableQuantity_NonNegative",
+                    "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0"
+                );
             });
             entity.HasIndex(line => new { line.PurchasingQuotationId, line.LineNumber }).IsUnique();
             entity.HasIndex(line => new { line.ProductExternalId, line.UnitSnapshot });
-            entity.HasOne(line => line.Quotation).WithMany(item => item.Lines)
-                .HasForeignKey(line => line.PurchasingQuotationId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(line => line.Quotation)
+                .WithMany(item => item.Lines)
+                .HasForeignKey(line => line.PurchasingQuotationId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<PurchasingQuotationHistory>(entity =>
@@ -305,9 +371,15 @@ public class ApplicationDbContext
             entity.Property(item => item.ChangedByUserId).HasMaxLength(450).IsRequired();
             entity.Property(item => item.ChangedByUsernameSnapshot).HasMaxLength(256).IsRequired();
             entity.HasIndex(item => new { item.PurchasingQuotationId, item.Revision }).IsUnique();
-            entity.HasOne(item => item.Quotation).WithMany().HasForeignKey(item => item.PurchasingQuotationId)
+            entity
+                .HasOne(item => item.Quotation)
+                .WithMany()
+                .HasForeignKey(item => item.PurchasingQuotationId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ChangedByUserId)
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(item => item.ChangedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -323,13 +395,25 @@ public class ApplicationDbContext
             entity.Property(line => line.AvailableQuantity).HasPrecision(18, 3);
             entity.ToTable(table =>
             {
-                table.HasCheckConstraint("CK_PurchasingQuotationHistoryLines_QuotedQuantity_Positive", "\"QuotedQuantity\" > 0");
-                table.HasCheckConstraint("CK_PurchasingQuotationHistoryLines_UnitPrice_NonNegative", "\"UnitPrice\" >= 0");
-                table.HasCheckConstraint("CK_PurchasingQuotationHistoryLines_AvailableQuantity_NonNegative", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+                table.HasCheckConstraint(
+                    "CK_PurchasingQuotationHistoryLines_QuotedQuantity_Positive",
+                    "\"QuotedQuantity\" > 0"
+                );
+                table.HasCheckConstraint(
+                    "CK_PurchasingQuotationHistoryLines_UnitPrice_NonNegative",
+                    "\"UnitPrice\" >= 0"
+                );
+                table.HasCheckConstraint(
+                    "CK_PurchasingQuotationHistoryLines_AvailableQuantity_NonNegative",
+                    "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0"
+                );
             });
             entity.HasIndex(line => new { line.PurchasingQuotationHistoryId, line.LineNumber }).IsUnique();
-            entity.HasOne(line => line.History).WithMany(item => item.Lines)
-                .HasForeignKey(line => line.PurchasingQuotationHistoryId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(line => line.History)
+                .WithMany(item => item.Lines)
+                .HasForeignKey(line => line.PurchasingQuotationHistoryId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -351,10 +435,18 @@ public class ApplicationDbContext
             entity.Property(order => order.Revision).IsConcurrencyToken();
             entity.ToTable(table => table.HasCheckConstraint("CK_PurchaseOrders_DraftOnly", "\"Status\" = 'Draft'"));
             entity.HasIndex(order => order.Reference).IsUnique();
-            entity.HasIndex(order => new { order.CreatedByUserId, order.Status, order.UpdatedAtUtc });
+            entity.HasIndex(order => new
+            {
+                order.CreatedByUserId,
+                order.Status,
+                order.UpdatedAtUtc,
+            });
             entity.HasIndex(order => order.SupplierId);
             entity.HasIndex(order => order.WarehouseId);
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(order => order.CreatedByUserId)
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(order => order.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             // Supplier/Warehouse IDs remain external references until their owners approve shared FKs.
         });
@@ -367,11 +459,16 @@ public class ApplicationDbContext
             entity.Property(line => line.ProductNameSnapshot).HasMaxLength(160).IsRequired();
             entity.Property(line => line.UnitSnapshot).HasMaxLength(64).IsRequired();
             entity.Property(line => line.Quantity).IsRequired();
-            entity.ToTable(table => table.HasCheckConstraint("CK_PurchaseOrderLines_Quantity_Positive", "\"Quantity\" > 0"));
+            entity.ToTable(table =>
+                table.HasCheckConstraint("CK_PurchaseOrderLines_Quantity_Positive", "\"Quantity\" > 0")
+            );
             entity.HasIndex(line => line.PurchaseOrderId);
             entity.HasIndex(line => line.ProductId);
-            entity.HasOne(line => line.PurchaseOrder).WithMany(order => order.Lines)
-                .HasForeignKey(line => line.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(line => line.PurchaseOrder)
+                .WithMany(order => order.Lines)
+                .HasForeignKey(line => line.PurchaseOrderId)
+                .OnDelete(DeleteBehavior.Cascade);
             // Product ID is intentionally not a local FK; product master data has another owner.
         });
 
@@ -388,14 +485,25 @@ public class ApplicationDbContext
             entity.Property(revision => revision.CreatedByUserId).HasMaxLength(450).IsRequired();
             entity.Property(revision => revision.ChangedByUserId).HasMaxLength(450).IsRequired();
             entity.Property(revision => revision.ChangedByUsernameSnapshot).HasMaxLength(256).IsRequired();
-            entity.ToTable(table => table.HasCheckConstraint("CK_PurchaseOrderRevisions_DraftOnly", "\"Status\" = 'Draft'"));
+            entity.ToTable(table =>
+                table.HasCheckConstraint("CK_PurchaseOrderRevisions_DraftOnly", "\"Status\" = 'Draft'")
+            );
             entity.HasIndex(revision => new { revision.PurchaseOrderId, revision.Revision }).IsUnique();
             entity.HasIndex(revision => new { revision.PurchaseOrderId, revision.ChangedAtUtc });
-            entity.HasOne(revision => revision.PurchaseOrder).WithMany(order => order.Revisions)
-                .HasForeignKey(revision => revision.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(revision => revision.ChangedByUserId)
+            entity
+                .HasOne(revision => revision.PurchaseOrder)
+                .WithMany(order => order.Revisions)
+                .HasForeignKey(revision => revision.PurchaseOrderId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(revision => revision.CreatedByUserId)
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(revision => revision.ChangedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(revision => revision.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -412,8 +520,11 @@ public class ApplicationDbContext
                 table.HasCheckConstraint("CK_PurchaseOrderRevisionLines_Quantity_Positive", "\"Quantity\" > 0");
             });
             entity.HasIndex(line => new { line.PurchaseOrderRevisionId, line.LineNumber }).IsUnique();
-            entity.HasOne(line => line.RevisionSnapshot).WithMany(revision => revision.Lines)
-                .HasForeignKey(line => line.PurchaseOrderRevisionId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(line => line.RevisionSnapshot)
+                .WithMany(revision => revision.Lines)
+                .HasForeignKey(line => line.PurchaseOrderRevisionId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -433,7 +544,11 @@ public class ApplicationDbContext
             entity.Property(item => item.Version).IsConcurrencyToken();
             entity.HasIndex(item => item.NormalizedCode).IsUnique();
             entity.HasIndex(item => item.NormalizedName).IsUnique();
-            entity.HasOne(item => item.Parent).WithMany(item => item.Children).HasForeignKey(item => item.ParentLocationId).OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne(item => item.Parent)
+                .WithMany(item => item.Children)
+                .HasForeignKey(item => item.ParentLocationId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<LocationCodeCounter>(entity =>
         {
@@ -441,9 +556,25 @@ public class ApplicationDbContext
             entity.Property(item => item.Type).HasMaxLength(16);
             entity.Property(item => item.Version).IsConcurrencyToken();
             entity.HasData(
-                new LocationCodeCounter { Type = "Branch", NextValue = 1, Version = 1 },
-                new LocationCodeCounter { Type = "Warehouse", NextValue = 1, Version = 1 },
-                new LocationCodeCounter { Type = "Storage", NextValue = 1, Version = 1 });
+                new LocationCodeCounter
+                {
+                    Type = "Branch",
+                    NextValue = 1,
+                    Version = 1,
+                },
+                new LocationCodeCounter
+                {
+                    Type = "Warehouse",
+                    NextValue = 1,
+                    Version = 1,
+                },
+                new LocationCodeCounter
+                {
+                    Type = "Storage",
+                    NextValue = 1,
+                    Version = 1,
+                }
+            );
         });
         ConfigureReference<Category>(builder, "Categories");
         ConfigureReference<Brand>(builder, "Brands");
@@ -460,9 +591,21 @@ public class ApplicationDbContext
             entity.Property(item => item.Packaging).HasMaxLength(120).IsRequired();
             entity.Property(item => item.Status).HasMaxLength(16).IsRequired();
             entity.Property(item => item.Version).IsConcurrencyToken();
-            entity.HasOne(item => item.Category).WithMany().HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(item => item.Brand).WithMany().HasForeignKey(item => item.BrandId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(item => item.BaseUnit).WithMany().HasForeignKey(item => item.BaseUnitId).OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne(item => item.Category)
+                .WithMany()
+                .HasForeignKey(item => item.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne(item => item.Brand)
+                .WithMany()
+                .HasForeignKey(item => item.BrandId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne(item => item.BaseUnit)
+                .WithMany()
+                .HasForeignKey(item => item.BaseUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<ProductVariant>(entity =>
         {
@@ -472,7 +615,11 @@ public class ApplicationDbContext
             entity.Property(item => item.Barcode).HasMaxLength(80).IsRequired();
             entity.HasIndex(item => new { item.ProductId, item.NormalizedSize }).IsUnique();
             entity.HasAlternateKey(item => new { item.Id, item.ProductId });
-            entity.HasOne<Product>().WithMany(item => item.Variants).HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne<Product>()
+                .WithMany(item => item.Variants)
+                .HasForeignKey(item => item.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<ProductSku>(entity =>
         {
@@ -482,9 +629,17 @@ public class ApplicationDbContext
             entity.HasIndex(item => item.NormalizedSku).IsUnique();
             entity.HasIndex(item => item.ProductId).IsUnique().HasFilter("\"VariantId\" IS NULL");
             entity.HasIndex(item => item.VariantId).IsUnique().HasFilter("\"VariantId\" IS NOT NULL");
-            entity.HasOne(item => item.Product).WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<ProductVariant>().WithMany().HasForeignKey(item => new { item.VariantId, item.ProductId })
-                .HasPrincipalKey(item => new { item.Id, item.ProductId }).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(item => item.Product)
+                .WithMany()
+                .HasForeignKey(item => item.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne<ProductVariant>()
+                .WithMany()
+                .HasForeignKey(item => new { item.VariantId, item.ProductId })
+                .HasPrincipalKey(item => new { item.Id, item.ProductId })
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -522,8 +677,11 @@ public class ApplicationDbContext
             entity.Property(item => item.AssignedStaff).HasMaxLength(120).IsRequired();
             entity.Property(item => item.Version).IsConcurrencyToken();
             entity.HasIndex(item => new { item.WarehouseCode, item.NormalizedLocationCode }).IsUnique();
-            entity.HasOne(item => item.Zone).WithMany(zone => zone.ShelfLocations)
-                .HasForeignKey(item => item.ZoneId).OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne(item => item.Zone)
+                .WithMany(zone => zone.ShelfLocations)
+                .HasForeignKey(item => item.ZoneId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<WarehouseStockItem>(entity =>
@@ -549,10 +707,16 @@ public class ApplicationDbContext
             });
             entity.HasIndex(item => new { item.WarehouseCode, item.NormalizedSku }).IsUnique();
             entity.HasIndex(item => new { item.WarehouseCode, item.Barcode });
-            entity.HasOne(item => item.Zone).WithMany(zone => zone.StockItems)
-                .HasForeignKey(item => item.ZoneId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(item => item.ShelfLocation).WithMany(shelf => shelf.StockItems)
-                .HasForeignKey(item => item.ShelfLocationId).OnDelete(DeleteBehavior.SetNull);
+            entity
+                .HasOne(item => item.Zone)
+                .WithMany(zone => zone.StockItems)
+                .HasForeignKey(item => item.ZoneId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity
+                .HasOne(item => item.ShelfLocation)
+                .WithMany(shelf => shelf.StockItems)
+                .HasForeignKey(item => item.ShelfLocationId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<WarehouseAuditLog>(entity =>
@@ -592,8 +756,11 @@ public class ApplicationDbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
             entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
-            entity.HasOne(x => x.BranchRequest).WithMany(r => r.Items)
-                .HasForeignKey(x => x.BranchRequestId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(x => x.BranchRequest)
+                .WithMany(r => r.Items)
+                .HasForeignKey(x => x.BranchRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<WarehousePickingTask>(entity =>
@@ -792,8 +959,11 @@ public class ApplicationDbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.SenderUsername).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Body).HasMaxLength(2000).IsRequired();
-            entity.HasOne(x => x.Conversation).WithMany(c => c.Messages)
-                .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(x => x.Conversation)
+                .WithMany(c => c.Messages)
+                .HasForeignKey(x => x.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<WarehouseUserProfile>(entity =>
@@ -859,8 +1029,11 @@ public class ApplicationDbContext
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
             entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
-            entity.HasOne(x => x.GoodsReceipt).WithMany(r => r.Lines)
-                .HasForeignKey(x => x.GoodsReceiptId).OnDelete(DeleteBehavior.Cascade);
+            entity
+                .HasOne(x => x.GoodsReceipt)
+                .WithMany(r => r.Lines)
+                .HasForeignKey(x => x.GoodsReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<WarehouseKpiRevisionRequest>(entity =>
@@ -911,7 +1084,9 @@ public class ApplicationDbContext
         ConfigureReferenceProperties(entity);
     }
 
-    private static void ConfigureReferenceProperties<TEntity>(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entity)
+    private static void ConfigureReferenceProperties<TEntity>(
+        Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entity
+    )
         where TEntity : class
     {
         entity.HasKey("Id");
@@ -931,66 +1106,118 @@ public class ApplicationDbContext
     private HashSet<string> ChangedUsers()
     {
         ChangeTracker.DetectChanges();
-        var ids = ChangeTracker.Entries<ApplicationUser>()
-            .Where(entry => entry.State == EntityState.Modified && new[]
-            {
-                nameof(ApplicationUser.IsActive), nameof(ApplicationUser.SecurityStamp),
-                nameof(ApplicationUser.PasswordHash), nameof(ApplicationUser.TwoFactorEnabled),
-                nameof(ApplicationUser.UserName), nameof(ApplicationUser.LockoutEnd),
-                nameof(ApplicationUser.Email), nameof(ApplicationUser.NormalizedEmail),
-                nameof(ApplicationUser.EmailConfirmed), nameof(ApplicationUser.AccountSetup)
-            }.Any(property => entry.Property(property).IsModified &&
-                !Equals(entry.Property(property).OriginalValue, entry.Property(property).CurrentValue)))
-            .Select(entry => entry.Entity.Id).ToHashSet();
-        ids.UnionWith(ChangeTracker.Entries<IdentityUserRole<string>>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Deleted)
-            .Select(entry => entry.Entity.UserId));
-        ids.UnionWith(ChangeTracker.Entries<UserLocationAssignment>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(entry => entry.Entity.UserId));
-        ids.UnionWith(ChangeTracker.Entries<BranchMember>()
-            .Where(entry => entry.State is EntityState.Added or EntityState.Deleted ||
-                entry.State == EntityState.Modified && entry.Property(member => member.LocationId).IsModified &&
-                entry.Property(member => member.LocationId).OriginalValue != entry.Entity.LocationId)
-            .Select(entry => entry.Entity.UserId));
+        var ids = ChangeTracker
+            .Entries<ApplicationUser>()
+            .Where(entry =>
+                entry.State == EntityState.Modified
+                && new[]
+                {
+                    nameof(ApplicationUser.IsActive),
+                    nameof(ApplicationUser.SecurityStamp),
+                    nameof(ApplicationUser.PasswordHash),
+                    nameof(ApplicationUser.TwoFactorEnabled),
+                    nameof(ApplicationUser.UserName),
+                    nameof(ApplicationUser.LockoutEnd),
+                    nameof(ApplicationUser.Email),
+                    nameof(ApplicationUser.NormalizedEmail),
+                    nameof(ApplicationUser.EmailConfirmed),
+                    nameof(ApplicationUser.AccountSetup),
+                }.Any(property =>
+                    entry.Property(property).IsModified
+                    && !Equals(entry.Property(property).OriginalValue, entry.Property(property).CurrentValue)
+                )
+            )
+            .Select(entry => entry.Entity.Id)
+            .ToHashSet();
+        ids.UnionWith(
+            ChangeTracker
+                .Entries<IdentityUserRole<string>>()
+                .Where(entry => entry.State is EntityState.Added or EntityState.Deleted)
+                .Select(entry => entry.Entity.UserId)
+        );
+        ids.UnionWith(
+            ChangeTracker
+                .Entries<UserLocationAssignment>()
+                .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                .Select(entry => entry.Entity.UserId)
+        );
+        ids.UnionWith(
+            ChangeTracker
+                .Entries<BranchMember>()
+                .Where(entry =>
+                    entry.State is EntityState.Added or EntityState.Deleted
+                    || entry.State == EntityState.Modified
+                        && entry.Property(member => member.LocationId).IsModified
+                        && entry.Property(member => member.LocationId).OriginalValue != entry.Entity.LocationId
+                )
+                .Select(entry => entry.Entity.UserId)
+        );
         return ids;
     }
 
-    private string[] ChangedRoles() => ChangeTracker.Entries<IdentityRole>()
-        .Where(entry => entry.State == EntityState.Deleted ||
-            entry.State == EntityState.Modified && entry.Property(role => role.Name).IsModified &&
-                entry.Property(role => role.Name).OriginalValue != entry.Entity.Name)
-        .Select(entry => entry.Entity.Id).ToArray();
+    private string[] ChangedRoles() =>
+        ChangeTracker
+            .Entries<IdentityRole>()
+            .Where(entry =>
+                entry.State == EntityState.Deleted
+                || entry.State == EntityState.Modified
+                    && entry.Property(role => role.Name).IsModified
+                    && entry.Property(role => role.Name).OriginalValue != entry.Entity.Name
+            )
+            .Select(entry => entry.Entity.Id)
+            .ToArray();
 
     // History must stay as it was saved, so any code that tries to change or delete a revision fails here.
     private void EnsurePurchasingRevisionsAreAppendOnly()
     {
         ChangeTracker.DetectChanges();
-        if (ChangeTracker.Entries<PurchaseOrderRevision>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted) ||
-            ChangeTracker.Entries<PurchaseOrderRevisionLine>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        if (
+            ChangeTracker
+                .Entries<PurchaseOrderRevision>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted)
+            || ChangeTracker
+                .Entries<PurchaseOrderRevisionLine>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted)
+        )
             throw new InvalidOperationException("Purchasing Draft revision snapshots are append-only.");
     }
 
     private void EnsurePurchasingQuotationHistoryIsAppendOnly()
     {
         ChangeTracker.DetectChanges();
-        if (ChangeTracker.Entries<PurchasingQuotationHistory>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted) ||
-            ChangeTracker.Entries<PurchasingQuotationHistoryLine>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        if (
+            ChangeTracker
+                .Entries<PurchasingQuotationHistory>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted)
+            || ChangeTracker
+                .Entries<PurchasingQuotationHistoryLine>()
+                .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted)
+        )
             throw new InvalidOperationException("Purchasing quotation history snapshots are append-only.");
     }
 
-    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
     {
         EnsurePurchasingRevisionsAreAppendOnly();
         EnsurePurchasingQuotationHistoryIsAppendOnly();
         var users = ChangedUsers();
         var roles = ChangedRoles();
         if (roles.Length > 0)
-            users.UnionWith(await UserRoles.Where(link => roles.Contains(link.RoleId))
-                .Select(link => link.UserId).ToListAsync(cancellationToken));
+            users.UnionWith(
+                await UserRoles
+                    .Where(link => roles.Contains(link.RoleId))
+                    .Select(link => link.UserId)
+                    .ToListAsync(cancellationToken)
+            );
         if (users.Count > 0)
-            foreach (var session in await AuthenticationSessions.Where(session => users.Contains(session.UserId) &&
-                session.RevokedAtUtc == null).ToListAsync(cancellationToken))
+            foreach (
+                var session in await AuthenticationSessions
+                    .Where(session => users.Contains(session.UserId) && session.RevokedAtUtc == null)
+                    .ToListAsync(cancellationToken)
+            )
                 session.RevokedAtUtc = DateTimeOffset.UtcNow;
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -1004,8 +1231,11 @@ public class ApplicationDbContext
         if (roles.Length > 0)
             users.UnionWith(UserRoles.Where(link => roles.Contains(link.RoleId)).Select(link => link.UserId).ToList());
         if (users.Count > 0)
-            foreach (var session in AuthenticationSessions.Where(session => users.Contains(session.UserId) &&
-                session.RevokedAtUtc == null).ToList())
+            foreach (
+                var session in AuthenticationSessions
+                    .Where(session => users.Contains(session.UserId) && session.RevokedAtUtc == null)
+                    .ToList()
+            )
                 session.RevokedAtUtc = DateTimeOffset.UtcNow;
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }

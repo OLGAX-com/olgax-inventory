@@ -16,29 +16,13 @@ export type KpiCode =
   | 'order_processing_time'
   | 'expiry_rate'
 
-export type KpiCategory =
-  | 'Accuracy'
-  | 'Availability'
-  | 'Fulfillment'
-  | 'Cost & Loss'
-  | 'Operations'
+export type KpiCategory = 'Accuracy' | 'Availability' | 'Fulfillment' | 'Cost & Loss' | 'Operations'
 
 export type KpiDirection = 'higher_is_better' | 'lower_is_better'
 
-export type KpiStatus =
-  | 'target_achieved'
-  | 'good'
-  | 'needs_improvement'
-  | 'critical'
-  | 'no_data'
+export type KpiStatus = 'target_achieved' | 'good' | 'needs_improvement' | 'critical' | 'no_data'
 
-export type KpiPeriodPreset =
-  | 'daily'
-  | 'weekly'
-  | 'monthly'
-  | 'quarterly'
-  | 'yearly'
-  | 'custom'
+export type KpiPeriodPreset = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'custom'
 
 export interface KpiDateFilter {
   preset: KpiPeriodPreset

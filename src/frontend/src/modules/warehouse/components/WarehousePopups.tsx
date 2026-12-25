@@ -22,7 +22,7 @@ export function AllZonesModal({
     (z) =>
       z.name.toLowerCase().includes(filter.toLowerCase()) ||
       z.category.toLowerCase().includes(filter.toLowerCase()) ||
-      z.code.toLowerCase().includes(filter.toLowerCase())
+      z.code.toLowerCase().includes(filter.toLowerCase()),
   )
 
   return (
@@ -58,85 +58,96 @@ export function AllZonesModal({
 
         <div className="wm-zones-popup-grid">
           {filtered.map((zone) => {
-            const zoneShelves = shelfLocations.filter((s) => s.zoneCode === zone.code || s.zoneName === zone.name)
+            const zoneShelves = shelfLocations.filter(
+              (s) => s.zoneCode === zone.code || s.zoneName === zone.name,
+            )
             const totalShelves = zone.totalShelves ?? zoneShelves.length
-            const occupiedShelves = zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
-            const availableShelves = zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
+            const occupiedShelves =
+              zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
+            const availableShelves =
+              zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
             return (
-            <div key={zone.id} className="wm-zone-card">
-              <div className="wm-zone-card-head">
-                <div>
-                  <strong>{zone.emoji ? `${zone.emoji} ` : ''}{zone.name}</strong>
-                  <small>{zone.category}</small>
-                </div>
-                <span
-                  className={`wm-status-pill ${
-                    zone.status === 'Critical'
-                      ? 'wm-status-pill--error'
-                      : zone.status === 'Near Capacity'
-                      ? 'wm-status-pill--warning'
-                      : 'wm-status-pill--active'
-                  }`}
-                >
-                  {zone.status}
-                </span>
-              </div>
-
-              <div className="wm-zone-progress-wrap">
-                <div className="wm-zone-progress-labels">
-                  <span>Capacity Utilization</span>
-                  <strong>
-                    {zone.occupiedPallets} / {zone.totalCapacity} pallets ({zone.capacityPercent}%)
-                  </strong>
-                </div>
-                <div className="wm-progress-bar">
-                  <div
-                    className={`wm-progress-fill ${
-                      zone.capacityPercent >= 90
-                        ? 'wm-progress-fill--red'
-                        : zone.capacityPercent >= 80
-                        ? 'wm-progress-fill--amber'
-                        : 'wm-progress-fill--blue'
+              <div key={zone.id} className="wm-zone-card">
+                <div className="wm-zone-card-head">
+                  <div>
+                    <strong>
+                      {zone.emoji ? `${zone.emoji} ` : ''}
+                      {zone.name}
+                    </strong>
+                    <small>{zone.category}</small>
+                  </div>
+                  <span
+                    className={`wm-status-pill ${
+                      zone.status === 'Critical'
+                        ? 'wm-status-pill--error'
+                        : zone.status === 'Near Capacity'
+                          ? 'wm-status-pill--warning'
+                          : 'wm-status-pill--active'
                     }`}
-                    style={{ width: `${zone.capacityPercent}%` }}
-                  />
+                  >
+                    {zone.status}
+                  </span>
                 </div>
+
+                <div className="wm-zone-progress-wrap">
+                  <div className="wm-zone-progress-labels">
+                    <span>Capacity Utilization</span>
+                    <strong>
+                      {zone.occupiedPallets} / {zone.totalCapacity} pallets ({zone.capacityPercent}
+                      %)
+                    </strong>
+                  </div>
+                  <div className="wm-progress-bar">
+                    <div
+                      className={`wm-progress-fill ${
+                        zone.capacityPercent >= 90
+                          ? 'wm-progress-fill--red'
+                          : zone.capacityPercent >= 80
+                            ? 'wm-progress-fill--amber'
+                            : 'wm-progress-fill--blue'
+                      }`}
+                      style={{ width: `${zone.capacityPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="wm-zone-meta-grid">
+                  <div>
+                    <span>Aisles:</span>
+                    <strong>{zone.aisles}</strong>
+                  </div>
+                  <div>
+                    <span>Temperature:</span>
+                    <strong>{zone.temperature}</strong>
+                  </div>
+                  <div>
+                    <span>Shelves (Total / Occ / Avail):</span>
+                    <strong>
+                      {totalShelves} total · {occupiedShelves} occupied · {availableShelves}{' '}
+                      available
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Staff Assigned:</span>
+                    <strong>{zone.assignedStaff}</strong>
+                  </div>
+                </div>
+
+                <p className="wm-zone-desc">{zone.description}</p>
+
+                {onSelectZone && (
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--outline wm-btn--sm"
+                    onClick={() => {
+                      onSelectZone(zone)
+                      onClose()
+                    }}
+                  >
+                    Filter Inventory by {zone.code} →
+                  </button>
+                )}
               </div>
-
-              <div className="wm-zone-meta-grid">
-                <div>
-                  <span>Aisles:</span>
-                  <strong>{zone.aisles}</strong>
-                </div>
-                <div>
-                  <span>Temperature:</span>
-                  <strong>{zone.temperature}</strong>
-                </div>
-                <div>
-                  <span>Shelves (Total / Occ / Avail):</span>
-                  <strong>{totalShelves} total · {occupiedShelves} occupied · {availableShelves} available</strong>
-                </div>
-                <div>
-                  <span>Staff Assigned:</span>
-                  <strong>{zone.assignedStaff}</strong>
-                </div>
-              </div>
-
-              <p className="wm-zone-desc">{zone.description}</p>
-
-              {onSelectZone && (
-                <button
-                  type="button"
-                  className="wm-btn wm-btn--outline wm-btn--sm"
-                  onClick={() => {
-                    onSelectZone(zone)
-                    onClose()
-                  }}
-                >
-                  Filter Inventory by {zone.code} →
-                </button>
-              )}
-            </div>
             )
           })}
         </div>
@@ -174,17 +185,21 @@ export function NewAdjustmentModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!product) return
-    if (!countedQty.trim() || !Number.isSafeInteger(Number(countedQty)) || Number(countedQty) < 0) return
-    if (await createStockAdjustment({
-      sku: product.sku,
-      product: product.name,
-      location: `${product.zone} · ${product.bin}`,
-      recordedQty: product.stock,
-      countedQty: parsedCount,
-      variance,
-      reason,
-      reportedBy: reporter,
-    }) === false) return
+    if (!countedQty.trim() || !Number.isSafeInteger(Number(countedQty)) || Number(countedQty) < 0)
+      return
+    if (
+      (await createStockAdjustment({
+        sku: product.sku,
+        product: product.name,
+        location: `${product.zone} · ${product.bin}`,
+        recordedQty: product.stock,
+        countedQty: parsedCount,
+        variance,
+        reason,
+        reportedBy: reporter,
+      })) === false
+    )
+      return
     onClose()
   }
 
@@ -294,7 +309,8 @@ export function NewAdjustmentModal({
             REPORTED BY
             <input
               type="text"
-              value={reporter} readOnly={isRealMode}
+              value={reporter}
+              readOnly={isRealMode}
               onChange={(e) => setReporter(e.target.value)}
               className="wm-input"
             />
@@ -325,11 +341,11 @@ export function ResolveExceptionModal({
   const { resolveException, isRealMode } = useWarehouse()
   const [resolutionType, setResolutionType] = useState('Credit memo from supplier')
   const [notes, setNotes] = useState(
-    isRealMode ? '' : 'Inspected by Warehouse Manager. Items moved to quarantine disposal bin.'
+    isRealMode ? '' : 'Inspected by Warehouse Manager. Items moved to quarantine disposal bin.',
   )
 
   const handleResolve = async () => {
-    if (await resolveException(exception.id, `${resolutionType} — ${notes}`) === false) return
+    if ((await resolveException(exception.id, `${resolutionType} — ${notes}`)) === false) return
     onClose()
   }
 
@@ -384,8 +400,12 @@ export function ResolveExceptionModal({
               className="wm-select"
             >
               <option value="Credit memo from supplier">Credit memo from supplier</option>
-              <option value="Transferred to markdown clearance">Transferred to markdown clearance</option>
-              <option value="Discarded / Bio-waste quarantine">Discarded / Bio-waste quarantine</option>
+              <option value="Transferred to markdown clearance">
+                Transferred to markdown clearance
+              </option>
+              <option value="Discarded / Bio-waste quarantine">
+                Discarded / Bio-waste quarantine
+              </option>
               <option value="Re-packed and verified OK">Re-packed and verified OK</option>
             </select>
           </label>

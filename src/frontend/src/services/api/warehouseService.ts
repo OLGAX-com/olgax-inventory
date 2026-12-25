@@ -121,7 +121,15 @@ export type PickingTaskApi = {
   approvedQty: number
   pickedQty: number
   remainingQty: number
-  status: 'Pending' | 'In Progress' | 'Picked' | 'Packing' | 'Packed' | 'Discrepancy' | 'Ready for Dispatch' | 'Completed'
+  status:
+    | 'Pending'
+    | 'In Progress'
+    | 'Picked'
+    | 'Packing'
+    | 'Packed'
+    | 'Discrepancy'
+    | 'Ready for Dispatch'
+    | 'Completed'
   progress: number
   fefoCompliant: boolean
   packingSlipId?: string
@@ -159,7 +167,12 @@ export type StockAdjustmentApi = {
   recordedQty: number
   countedQty: number
   variance: number
-  reason: 'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
+  reason:
+    | 'Cycle count discrepancy'
+    | 'Damaged goods'
+    | 'Packaging tear'
+    | 'Spillage'
+    | 'Missing items'
   date: string
   reportedBy: string
   status: 'Pending Review' | 'Approved' | 'Recount Requested' | 'Rejected'
@@ -230,7 +243,12 @@ export type StaffMemberApi = {
   id: string
   name: string
   username: string
-  role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker'
+  role:
+    | 'Forklift Operator'
+    | 'Inbound Receiver'
+    | 'Inventory Auditor'
+    | 'Dispatch Coordinator'
+    | 'Quality Checker'
   zone: string
   shift: 'Day Shift' | 'Night Shift'
   status: 'On Duty' | 'Break' | 'Off Duty'
@@ -446,9 +464,11 @@ export type CreateScannedStockItemInput = {
 }
 
 async function readErrorMessage(response: Response, fallback: string): Promise<string> {
-  const body = await response.json().catch(() => null) as
-    | { title?: string; message?: string; errors?: Record<string, string[]> }
-    | null
+  const body = (await response.json().catch(() => null)) as {
+    title?: string
+    message?: string
+    errors?: Record<string, string[]>
+  } | null
   if (body?.errors) {
     const first = Object.values(body.errors).flat()[0]
     if (first) return first
@@ -469,7 +489,7 @@ async function apiRequest<T>(
   url: string,
   accessToken: string,
   init: RequestInit = {},
-  fallbackError = 'Warehouse request failed.'
+  fallbackError = 'Warehouse request failed.',
 ): Promise<T> {
   if (!accessToken.trim()) throw new WarehouseApiError(401, 'Sign in to use the warehouse.')
   const response = await fetch(url, {
@@ -482,9 +502,14 @@ async function apiRequest<T>(
     },
   })
   if (!response.ok) {
-    const message = response.status === 401 ? 'Session expired. Sign in again.'
-      : response.status === 403 ? 'Your account cannot perform this warehouse operation.'
-      : response.status >= 500 ? fallbackError : await readErrorMessage(response, fallbackError)
+    const message =
+      response.status === 401
+        ? 'Session expired. Sign in again.'
+        : response.status === 403
+          ? 'Your account cannot perform this warehouse operation.'
+          : response.status >= 500
+            ? fallbackError
+            : await readErrorMessage(response, fallbackError)
     throw new WarehouseApiError(response.status, message)
   }
   if (response.status === 204) return undefined as T
@@ -493,151 +518,300 @@ async function apiRequest<T>(
 
 export const warehouseService = {
   getOverview(accessToken: string): Promise<WarehouseOverviewApi> {
-    return apiRequest('/api/warehouse/overview', accessToken, {}, 'Failed to load warehouse overview.')
+    return apiRequest(
+      '/api/warehouse/overview',
+      accessToken,
+      {},
+      'Failed to load warehouse overview.',
+    )
   },
 
   getFullWorkspace(accessToken: string, signal?: AbortSignal): Promise<WarehouseFullWorkspaceApi> {
-    return apiRequest('/api/warehouse/workspace', accessToken, { signal }, 'Failed to load warehouse workspace.')
+    return apiRequest(
+      '/api/warehouse/workspace',
+      accessToken,
+      { signal },
+      'Failed to load warehouse workspace.',
+    )
   },
 
-  createShelfLocation(accessToken: string, payload: CreateShelfLocationInput): Promise<WarehouseShelfLocationApi> {
-    return apiRequest('/api/warehouse/locations', accessToken, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }, 'Failed to create storage location.')
+  createShelfLocation(
+    accessToken: string,
+    payload: CreateShelfLocationInput,
+  ): Promise<WarehouseShelfLocationApi> {
+    return apiRequest(
+      '/api/warehouse/locations',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'Failed to create storage location.',
+    )
   },
 
   updateShelfLocation(
     accessToken: string,
     id: string,
-    payload: { status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'; assignedStaff: string; version: number }
+    payload: {
+      status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'
+      assignedStaff: string
+      version: number
+    },
   ): Promise<WarehouseShelfLocationApi> {
-    return apiRequest(`/api/warehouse/locations/${encodeURIComponent(id)}`, accessToken, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }, 'Failed to update storage location.')
+    return apiRequest(
+      `/api/warehouse/locations/${encodeURIComponent(id)}`,
+      accessToken,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+      'Failed to update storage location.',
+    )
   },
 
   initializeZones(accessToken: string): Promise<WarehouseZoneApi[]> {
-    return apiRequest('/api/warehouse/zones/initialize', accessToken, {
-      method: 'POST',
-    }, 'Failed to initialize storage zones.')
+    return apiRequest(
+      '/api/warehouse/zones/initialize',
+      accessToken,
+      {
+        method: 'POST',
+      },
+      'Failed to initialize storage zones.',
+    )
   },
 
   initializeLocationCatalog(accessToken: string): Promise<WarehouseOverviewApi> {
-    return apiRequest('/api/warehouse/locations/initialize-catalog', accessToken, {
-      method: 'POST',
-    }, 'Failed to initialize zone products and shelf locations.')
+    return apiRequest(
+      '/api/warehouse/locations/initialize-catalog',
+      accessToken,
+      {
+        method: 'POST',
+      },
+      'Failed to initialize zone products and shelf locations.',
+    )
   },
 
-  updateStock(accessToken: string, sku: string, payload: UpdateWarehouseStockInput): Promise<WarehouseStockItemApi> {
-    return apiRequest(`/api/warehouse/inventory/${encodeURIComponent(sku)}/stock`, accessToken, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }, 'Failed to update warehouse stock.')
+  updateStock(
+    accessToken: string,
+    sku: string,
+    payload: UpdateWarehouseStockInput,
+  ): Promise<WarehouseStockItemApi> {
+    return apiRequest(
+      `/api/warehouse/inventory/${encodeURIComponent(sku)}/stock`,
+      accessToken,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+      'Failed to update warehouse stock.',
+    )
   },
 
-  addScannedProduct(accessToken: string, payload: CreateScannedStockItemInput): Promise<WarehouseStockItemApi> {
-    return apiRequest('/api/warehouse/inventory/scan-add', accessToken, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }, 'Failed to add scanned product to inventory.')
+  addScannedProduct(
+    accessToken: string,
+    payload: CreateScannedStockItemInput,
+  ): Promise<WarehouseStockItemApi> {
+    return apiRequest(
+      '/api/warehouse/inventory/scan-add',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'Failed to add scanned product to inventory.',
+    )
   },
 
   approveBranchRequest(accessToken: string, requestCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/approve`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/requests/${encodeURIComponent(requestCode)}/approve`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   rejectBranchRequest(accessToken: string, requestCode: string, reason: string): Promise<void> {
-    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/reject`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    })
+    return apiRequest(
+      `/api/warehouse/requests/${encodeURIComponent(requestCode)}/reject`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      },
+    )
   },
 
-  createPickingList(accessToken: string, requestCode: string, assignedStaff?: string): Promise<void> {
-    return apiRequest(`/api/warehouse/requests/${encodeURIComponent(requestCode)}/picking-list`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ assignedStaff }),
-    })
+  createPickingList(
+    accessToken: string,
+    requestCode: string,
+    assignedStaff?: string,
+  ): Promise<void> {
+    return apiRequest(
+      `/api/warehouse/requests/${encodeURIComponent(requestCode)}/picking-list`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ assignedStaff }),
+      },
+    )
   },
 
   assignPickingStaff(accessToken: string, taskCode: string, staffName: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/assign`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ staffName }),
-    })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/assign`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ staffName }),
+      },
+    )
   },
 
   startPickingTask(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
-  confirmPickedQty(accessToken: string, taskCode: string, pickedQty: number, barcode?: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/confirm-qty`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ pickedQty, barcode }),
-    })
+  confirmPickedQty(
+    accessToken: string,
+    taskCode: string,
+    pickedQty: number,
+    barcode?: string,
+  ): Promise<void> {
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/confirm-qty`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ pickedQty, barcode }),
+      },
+    )
   },
 
   reportPickingDiscrepancy(accessToken: string, taskCode: string, note: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/discrepancy`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ note }),
-    })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/discrepancy`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note }),
+      },
+    )
   },
 
   verifyPickingTask(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/verify`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/verify`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   startPackingTask(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start-packing`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/start-packing`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   completePackingTask(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete-packing`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete-packing`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   markReadyForDispatch(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/ready-dispatch`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/ready-dispatch`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   completeFulfillmentTask(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/picking-tasks/${encodeURIComponent(taskCode)}/complete`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   confirmRelocation(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/relocations/${encodeURIComponent(taskCode)}/confirm`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/relocations/${encodeURIComponent(taskCode)}/confirm`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   createRelocationTask(
     accessToken: string,
-    payload: { sku: string; destLocationCode: string; qty: number; assignedStaff: string; title?: string; priorityTone?: 'blue' | 'amber' }
+    payload: {
+      sku: string
+      destLocationCode: string
+      qty: number
+      assignedStaff: string
+      title?: string
+      priorityTone?: 'blue' | 'amber'
+    },
   ): Promise<RelocationTaskApi> {
-    return apiRequest('/api/warehouse/relocations', accessToken, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }, 'Failed to assign relocation task.')
+    return apiRequest(
+      '/api/warehouse/relocations',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'Failed to assign relocation task.',
+    )
   },
 
   createStaffTask(
     accessToken: string,
-    payload: { title: string; detail: string; tone?: 'blue' | 'amber' | 'green' | 'red'; referenceCode?: string }
+    payload: {
+      title: string
+      detail: string
+      tone?: 'blue' | 'amber' | 'green' | 'red'
+      referenceCode?: string
+    },
   ): Promise<StaffTaskApi> {
-    return apiRequest('/api/warehouse/staff-tasks', accessToken, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }, 'Failed to assign shift task.')
+    return apiRequest(
+      '/api/warehouse/staff-tasks',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'Failed to assign shift task.',
+    )
   },
 
   toggleStaffTask(accessToken: string, taskCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/staff-tasks/${encodeURIComponent(taskCode)}/toggle`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/staff-tasks/${encodeURIComponent(taskCode)}/toggle`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   createAdjustment(
     accessToken: string,
-    payload: { sku: string; product: string; location: string; recordedQty: number; countedQty: number; reason: string; reportedBy?: string }
+    payload: {
+      sku: string
+      product: string
+      location: string
+      recordedQty: number
+      countedQty: number
+      reason: string
+      reportedBy?: string
+    },
   ): Promise<StockAdjustmentApi> {
     return apiRequest('/api/warehouse/adjustments', accessToken, {
       method: 'POST',
@@ -646,16 +820,36 @@ export const warehouseService = {
   },
 
   approveAdjustment(accessToken: string, code: string): Promise<void> {
-    return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}/approve`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/adjustments/${encodeURIComponent(code)}/approve`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   rejectAdjustment(accessToken: string, code: string): Promise<void> {
-    return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}/reject`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/adjustments/${encodeURIComponent(code)}/reject`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   createException(
     accessToken: string,
-    payload: { sku: string; product: string; type: string; source?: string; severity?: string; qty: number; batch?: string; note: string; supplier?: string; expiryDate?: string; location?: string }
+    payload: {
+      sku: string
+      product: string
+      type: string
+      source?: string
+      severity?: string
+      qty: number
+      batch?: string
+      note: string
+      supplier?: string
+      expiryDate?: string
+      location?: string
+    },
   ): Promise<ExceptionRecordApi> {
     return apiRequest('/api/warehouse/exceptions', accessToken, {
       method: 'POST',
@@ -668,7 +862,7 @@ export const warehouseService = {
     code: string,
     text: string,
     status?: string,
-    actionRequired?: string
+    actionRequired?: string,
   ): Promise<void> {
     return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/notes`, accessToken, {
       method: 'POST',
@@ -681,44 +875,77 @@ export const warehouseService = {
   },
 
   resolveException(accessToken: string, code: string, text: string): Promise<void> {
-    return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/resolve`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ text }),
-    })
+    return apiRequest(
+      `/api/warehouse/exceptions/${encodeURIComponent(code)}/resolve`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      },
+    )
   },
 
   createManagerInstruction(
     accessToken: string,
-    payload: { title: string; product: string; detail: string; tag?: string; actionLabel?: string; tone?: 'blue' | 'amber' | 'red'; note?: string }
+    payload: {
+      title: string
+      product: string
+      detail: string
+      tag?: string
+      actionLabel?: string
+      tone?: 'blue' | 'amber' | 'red'
+      note?: string
+    },
   ): Promise<ManagerInstructionApi> {
-    return apiRequest('/api/warehouse/instructions', accessToken, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }, 'Failed to issue staff instruction.')
+    return apiRequest(
+      '/api/warehouse/instructions',
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'Failed to issue staff instruction.',
+    )
   },
 
   acknowledgeInstruction(accessToken: string, code: string): Promise<void> {
-    return apiRequest(`/api/warehouse/instructions/${encodeURIComponent(code)}/acknowledge`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/instructions/${encodeURIComponent(code)}/acknowledge`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   submitSopEvidence(accessToken: string, findingCode: string, evidenceNote: string): Promise<void> {
-    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/evidence`, accessToken, {
-      method: 'POST',
-      body: JSON.stringify({ evidenceNote }),
-    })
+    return apiRequest(
+      `/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/evidence`,
+      accessToken,
+      {
+        method: 'POST',
+        body: JSON.stringify({ evidenceNote }),
+      },
+    )
   },
 
   signOffSop(accessToken: string, findingCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/sign-off`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/sign-off`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   acknowledgeSopFinding(accessToken: string, findingCode: string): Promise<void> {
-    return apiRequest(`/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/acknowledge`, accessToken, { method: 'POST' })
+    return apiRequest(
+      `/api/warehouse/sop/findings/${encodeURIComponent(findingCode)}/acknowledge`,
+      accessToken,
+      { method: 'POST' },
+    )
   },
 
   getReports(
     accessToken: string,
-    params: { period?: string; reportType?: string; category?: string }
+    params: { period?: string; reportType?: string; category?: string },
   ): Promise<WarehouseReportsApi> {
     const query = new URLSearchParams()
     if (params.period) query.set('period', params.period)
@@ -729,7 +956,7 @@ export const warehouseService = {
 
   createReplenishmentRequest(
     accessToken: string,
-    payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }
+    payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string },
   ): Promise<ReplenishmentRequestApi> {
     return apiRequest('/api/warehouse/replenishment-requests', accessToken, {
       method: 'POST',
@@ -743,8 +970,14 @@ export const warehouseService = {
       linkedReference: string
       supplierName: string
       notes?: string
-      lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[]
-    }
+      lines: {
+        sku: string
+        productName: string
+        orderedQty: number
+        receivedQty: number
+        batchNumber?: string
+      }[]
+    },
   ): Promise<GoodsReceiptApi> {
     return apiRequest('/api/warehouse/inbound-orders/receive', accessToken, {
       method: 'POST',
@@ -754,7 +987,13 @@ export const warehouseService = {
 
   createKpiRevisionRequest(
     accessToken: string,
-    payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }
+    payload: {
+      kpiCode: string
+      kpiName: string
+      currentTarget: number
+      requestedTarget: number
+      reason: string
+    },
   ): Promise<KpiRevisionRequestApi> {
     return apiRequest('/api/warehouse/kpi/revision-requests', accessToken, {
       method: 'POST',
@@ -764,7 +1003,14 @@ export const warehouseService = {
 
   createSupplyAdjustment(
     accessToken: string,
-    payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }
+    payload: {
+      product: string
+      currentQty?: string
+      requestedQty: string
+      deliveryFrequency?: string
+      effectiveDate?: string
+      reason: string
+    },
   ): Promise<SupplyAdjustmentRequestApi> {
     return apiRequest('/api/warehouse/supply-adjustments', accessToken, {
       method: 'POST',
@@ -773,7 +1019,12 @@ export const warehouseService = {
   },
 
   initializeSopAudit(accessToken: string): Promise<void> {
-    return apiRequest('/api/warehouse/sop/initialize', accessToken, { method: 'POST' }, 'Failed to initialize SOP audit data.')
+    return apiRequest(
+      '/api/warehouse/sop/initialize',
+      accessToken,
+      { method: 'POST' },
+      'Failed to initialize SOP audit data.',
+    )
   },
 
   requestSopFollowUp(accessToken: string): Promise<void> {
@@ -781,9 +1032,13 @@ export const warehouseService = {
   },
 
   toggleSopChecklist(accessToken: string, code: string): Promise<SopChecklistItemApi> {
-    return apiRequest(`/api/warehouse/sop/checklist/${encodeURIComponent(code)}/toggle`, accessToken, {
-      method: 'POST',
-    })
+    return apiRequest(
+      `/api/warehouse/sop/checklist/${encodeURIComponent(code)}/toggle`,
+      accessToken,
+      {
+        method: 'POST',
+      },
+    )
   },
 
   readAllNotifications(accessToken: string): Promise<void> {
@@ -791,10 +1046,15 @@ export const warehouseService = {
   },
 
   dismissNotification(accessToken: string, id: string): Promise<void> {
-    return apiRequest(`/api/warehouse/notifications/${encodeURIComponent(id)}`, accessToken, { method: 'DELETE' })
+    return apiRequest(`/api/warehouse/notifications/${encodeURIComponent(id)}`, accessToken, {
+      method: 'DELETE',
+    })
   },
 
-  startChat(accessToken: string, payload: { name: string; username: string; role: string }): Promise<{ id: string }> {
+  startChat(
+    accessToken: string,
+    payload: { name: string; username: string; role: string },
+  ): Promise<{ id: string }> {
     return apiRequest('/api/warehouse/chat/start', accessToken, {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -817,7 +1077,7 @@ export const warehouseService = {
 
   updatePreferences(
     accessToken: string,
-    payload: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }
+    payload: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean },
   ): Promise<UserProfileApi> {
     return apiRequest('/api/warehouse/preferences', accessToken, {
       method: 'PUT',
@@ -828,7 +1088,7 @@ export const warehouseService = {
   async changePassword(
     accessToken: string,
     currentPassword: string,
-    newPassword: string
+    newPassword: string,
   ): Promise<'ok' | 'unauthorized'> {
     let response: Response
     try {
@@ -848,8 +1108,10 @@ export const warehouseService = {
       return 'unauthorized'
     }
     if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { message?: string }
-      throw new Error(body.message || 'Password change failed. Check your current password and try again.')
+      const body = (await response.json().catch(() => ({}))) as { message?: string }
+      throw new Error(
+        body.message || 'Password change failed. Check your current password and try again.',
+      )
     }
     return 'ok'
   },

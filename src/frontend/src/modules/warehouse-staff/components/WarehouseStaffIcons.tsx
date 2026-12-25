@@ -102,7 +102,14 @@ const paths: Record<WarehouseIconName, ReactNode> = {
   logout: (
     <>
       <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5" />
-      <path className="ws-logout-arrow" d="M14 7l5 5-5 5M19 12H9" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        className="ws-logout-arrow"
+        d="M14 7l5 5-5 5M19 12H9"
+        stroke="#ef4444"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </>
   ),
   search: (

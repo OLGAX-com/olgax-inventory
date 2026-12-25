@@ -14,7 +14,8 @@ public sealed record BranchRequestDto(
     string Priority,
     string Status,
     string DestinationBay,
-    string? Remarks);
+    string? Remarks
+);
 
 public sealed record PickingTaskDto(
     string Id,
@@ -37,7 +38,8 @@ public sealed record PickingTaskDto(
     int Progress,
     bool FefoCompliant,
     string? PackingSlipId,
-    string? DiscrepancyNote);
+    string? DiscrepancyNote
+);
 
 public sealed record RelocationTaskDto(
     string Id,
@@ -50,7 +52,8 @@ public sealed record RelocationTaskDto(
     string Batch,
     string Status,
     string PriorityTone,
-    string AssignedStaff);
+    string AssignedStaff
+);
 
 public sealed record StaffTaskDto(
     string Id,
@@ -58,7 +61,8 @@ public sealed record StaffTaskDto(
     string Detail,
     string Status,
     string Tone,
-    string? Reference);
+    string? Reference
+);
 
 public sealed record StockAdjustmentDto(
     string Id,
@@ -71,7 +75,8 @@ public sealed record StockAdjustmentDto(
     string Reason,
     string Date,
     string ReportedBy,
-    string Status);
+    string Status
+);
 
 public sealed record ExceptionRecordDto(
     string Id,
@@ -90,7 +95,8 @@ public sealed record ExceptionRecordDto(
     string ManagerStatus,
     string StaffStatus,
     string Notes,
-    string ActionRequired);
+    string ActionRequired
+);
 
 public sealed record ManagerInstructionDto(
     string Id,
@@ -101,7 +107,8 @@ public sealed record ManagerInstructionDto(
     string ActionLabel,
     string Tone,
     string Note,
-    bool Acknowledged);
+    bool Acknowledged
+);
 
 public sealed record SopScorecardDto(
     string Department,
@@ -113,7 +120,8 @@ public sealed record SopScorecardDto(
     int Restored,
     string Movement,
     string Zones,
-    string KeyFocus);
+    string KeyFocus
+);
 
 public sealed record SopFindingDto(
     string Id,
@@ -128,7 +136,8 @@ public sealed record SopFindingDto(
     string ActionLabel,
     string? ContainmentAction,
     string? EvidenceNote,
-    string? EvidenceSubmittedAt);
+    string? EvidenceSubmittedAt
+);
 
 public sealed record StaffMemberDto(
     string Id,
@@ -140,7 +149,8 @@ public sealed record StaffMemberDto(
     string Status,
     string Phone,
     string Email,
-    int CompletedTasks);
+    int CompletedTasks
+);
 
 public sealed record NotificationDto(
     string Id,
@@ -151,14 +161,10 @@ public sealed record NotificationDto(
     string Symbol,
     string CategoryAccent,
     bool Read,
-    string? Page);
+    string? Page
+);
 
-public sealed record ChatMessageDto(
-    long Id,
-    string From,
-    string SenderUsername,
-    string Body,
-    string Time);
+public sealed record ChatMessageDto(long Id, string From, string SenderUsername, string Body, string Time);
 
 public sealed record ChatConversationDto(
     string Id,
@@ -168,7 +174,8 @@ public sealed record ChatConversationDto(
     string Initials,
     string Snippet,
     bool Online,
-    IReadOnlyList<ChatMessageDto> Messages);
+    IReadOnlyList<ChatMessageDto> Messages
+);
 
 public sealed record UserProfileDto(
     string Username,
@@ -195,7 +202,8 @@ public sealed record UserProfileDto(
     string JoinedDate,
     string Photo,
     string ThemePreference,
-    bool NotificationsEnabled)
+    bool NotificationsEnabled
+)
 {
     public bool IsActive { get; init; }
 }
@@ -221,7 +229,8 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null,
     IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
     IReadOnlyList<SopChecklistItemDto>? SopChecklist = null,
-    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null);
+    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null
+);
 
 public sealed record WarehouseAssigneeDto(string Username, string DisplayName);
 
@@ -234,7 +243,8 @@ public sealed record SupplyAdjustmentRequestDto(
     string EffectiveDate,
     string Reason,
     string RequestedBy,
-    string Status);
+    string Status
+);
 
 public sealed record SopChecklistItemDto(
     string Code,
@@ -242,7 +252,8 @@ public sealed record SopChecklistItemDto(
     string Description,
     bool IsChecked,
     string UpdatedBy,
-    string UpdatedAt);
+    string UpdatedAt
+);
 
 public sealed record ReplenishmentRequestDto(
     string Id,
@@ -251,7 +262,8 @@ public sealed record ReplenishmentRequestDto(
     string Date,
     string To,
     string Status,
-    string Notes);
+    string Notes
+);
 
 public sealed record GoodsReceiptDto(
     string Ref,
@@ -261,14 +273,16 @@ public sealed record GoodsReceiptDto(
     string Qty,
     string Date,
     string ReceivedBy,
-    string Status);
+    string Status
+);
 
 public sealed record InboundPurchaseOrderLineDto(
     string ProductCode,
     string ProductName,
     string Unit,
     int OrderedQty,
-    int ReceivedQty);
+    int ReceivedQty
+);
 
 public sealed record InboundPurchaseOrderDto(
     Guid Id,
@@ -278,7 +292,8 @@ public sealed record InboundPurchaseOrderDto(
     string WarehouseName,
     string? ExpectedDeliveryDate,
     string? Notes,
-    IReadOnlyList<InboundPurchaseOrderLineDto> Lines);
+    IReadOnlyList<InboundPurchaseOrderLineDto> Lines
+);
 
 public sealed record KpiRevisionRequestDto(
     Guid Id,
@@ -289,7 +304,8 @@ public sealed record KpiRevisionRequestDto(
     string Reason,
     string RequestedBy,
     string Status,
-    string CreatedAt);
+    string CreatedAt
+);
 
 public sealed record WarehouseReportDayDto(string Day, int Received, int Dispatched);
 
@@ -312,7 +328,8 @@ public sealed record WarehouseReportsDto(
     decimal ExceptionExposureLkr,
     IReadOnlyList<WarehouseReportDayDto> MovementSeries,
     IReadOnlyList<WarehouseReportCategoryDto> CategoryBreakdown,
-    IReadOnlyList<WarehouseReportSnapshotDto> Snapshots);
+    IReadOnlyList<WarehouseReportSnapshotDto> Snapshots
+);
 
 public sealed class RejectBranchRequestInput
 {
@@ -505,26 +522,54 @@ public sealed class StartChatInput
 
 public sealed class UpdateUserProfileInput
 {
-    [MaxLength(80)] public string FirstName { get; set; } = string.Empty;
-    [MaxLength(80)] public string MiddleName { get; set; } = string.Empty;
-    [MaxLength(80)] public string LastName { get; set; } = string.Empty;
-    [MaxLength(120)] public string DisplayName { get; set; } = string.Empty;
-    [MaxLength(160)] public string Email { get; set; } = string.Empty;
-    [MaxLength(40)] public string Phone { get; set; } = string.Empty;
-    [MaxLength(300)] public string Address { get; set; } = string.Empty;
-    [MaxLength(80)] public string City { get; set; } = string.Empty;
-    [MaxLength(80)] public string Province { get; set; } = string.Empty;
-    [MaxLength(32)] public string Birth { get; set; } = string.Empty;
-    [MaxLength(32)] public string Nic { get; set; } = string.Empty;
-    [MaxLength(24)] public string Gender { get; set; } = string.Empty;
-    [MaxLength(80)] public string HomeTown { get; set; } = string.Empty;
-    [MaxLength(16)] public string Age { get; set; } = string.Empty;
+    [MaxLength(80)]
+    public string FirstName { get; set; } = string.Empty;
+
+    [MaxLength(80)]
+    public string MiddleName { get; set; } = string.Empty;
+
+    [MaxLength(80)]
+    public string LastName { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string DisplayName { get; set; } = string.Empty;
+
+    [MaxLength(160)]
+    public string Email { get; set; } = string.Empty;
+
+    [MaxLength(40)]
+    public string Phone { get; set; } = string.Empty;
+
+    [MaxLength(300)]
+    public string Address { get; set; } = string.Empty;
+
+    [MaxLength(80)]
+    public string City { get; set; } = string.Empty;
+
+    [MaxLength(80)]
+    public string Province { get; set; } = string.Empty;
+
+    [MaxLength(32)]
+    public string Birth { get; set; } = string.Empty;
+
+    [MaxLength(32)]
+    public string Nic { get; set; } = string.Empty;
+
+    [MaxLength(24)]
+    public string Gender { get; set; } = string.Empty;
+
+    [MaxLength(80)]
+    public string HomeTown { get; set; } = string.Empty;
+
+    [MaxLength(16)]
+    public string Age { get; set; } = string.Empty;
     public string Photo { get; set; } = string.Empty;
 }
 
 public sealed class UpdateWarehousePreferencesInput
 {
-    [MaxLength(16)] public string? ThemePreference { get; set; }
+    [MaxLength(16)]
+    public string? ThemePreference { get; set; }
     public bool? NotificationsEnabled { get; set; }
 }
 

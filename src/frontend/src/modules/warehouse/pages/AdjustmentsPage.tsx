@@ -6,7 +6,15 @@ import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/Warehou
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function AdjustmentsPage() {
-  const { products, adjustments, approveStockAdjustment, rejectStockAdjustment, supplyAdjustments, createSupplyAdjustment, isRealMode } = useWarehouse()
+  const {
+    products,
+    adjustments,
+    approveStockAdjustment,
+    rejectStockAdjustment,
+    supplyAdjustments,
+    createSupplyAdjustment,
+    isRealMode,
+  } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('All')
@@ -20,11 +28,31 @@ export function AdjustmentsPage() {
   const [proposedQty, setProposedQty] = useState(isRealMode ? '' : '250')
   const [deliveryFreq, setDeliveryFreq] = useState('Weekly')
   const [effectiveDate, setEffectiveDate] = useState(isRealMode ? '' : '01 Jul 2026')
-  const [supplyReason, setSupplyReason] = useState(isRealMode ? '' : 'Higher demand in summer replenishment cycle')
+  const [supplyReason, setSupplyReason] = useState(
+    isRealMode ? '' : 'Higher demand in summer replenishment cycle',
+  )
   const [demoSupplyRequests, setDemoSupplyRequests] = useState([
-    { id: 'SUP-2026-014', product: 'White Sugar 1kg · SKU-SUG', current: '200 units', requested: '250 units', status: 'Pending Review' },
-    { id: 'SUP-2026-012', product: 'Zesta Tea 200g · SKU-TEA', current: '150 units', requested: '120 units', status: 'Approved / Scheduled' },
-    { id: 'SUP-2026-009', product: 'Wheat Flour 1kg · SKU-FLR', current: '120 units', requested: '150 units', status: 'Rejected' },
+    {
+      id: 'SUP-2026-014',
+      product: 'White Sugar 1kg · SKU-SUG',
+      current: '200 units',
+      requested: '250 units',
+      status: 'Pending Review',
+    },
+    {
+      id: 'SUP-2026-012',
+      product: 'Zesta Tea 200g · SKU-TEA',
+      current: '150 units',
+      requested: '120 units',
+      status: 'Approved / Scheduled',
+    },
+    {
+      id: 'SUP-2026-009',
+      product: 'Wheat Flour 1kg · SKU-FLR',
+      current: '120 units',
+      requested: '150 units',
+      status: 'Rejected',
+    },
   ])
   const visibleSupplyRequests = isRealMode ? supplyAdjustments : demoSupplyRequests
 
@@ -48,7 +76,7 @@ export function AdjustmentsPage() {
   const rejectedCount = adjustments.filter((a) => a.status === 'Rejected').length
 
   const handleApprove = async (adj: StockAdjustment) => {
-    if (await approveStockAdjustment(adj.id) === false) return
+    if ((await approveStockAdjustment(adj.id)) === false) return
     setConfirmNotice({
       title: 'Stock Adjustment Approved',
       desc: `Inventory ledger updated for ${adj.product} (${adj.recordedQty} → ${adj.countedQty} units).`,
@@ -56,7 +84,7 @@ export function AdjustmentsPage() {
   }
 
   const handleReject = async (adj: StockAdjustment) => {
-    if (await rejectStockAdjustment(adj.id) === false) return
+    if ((await rejectStockAdjustment(adj.id)) === false) return
     setRejectReason('')
     setConfirmNotice({
       title: 'Adjustment Rejected',
@@ -69,7 +97,13 @@ export function AdjustmentsPage() {
     const prod = products.find((p) => p.sku === supplySku) || (isRealMode ? undefined : products[0])
     const productSummary = `${prod?.name || supplySku} · ${prod?.sku || supplySku}`
     if (isRealMode) {
-      if (!prod || !supplyReason.trim() || !Number.isInteger(Number(proposedQty)) || Number(proposedQty) < 1) return
+      if (
+        !prod ||
+        !supplyReason.trim() ||
+        !Number.isInteger(Number(proposedQty)) ||
+        Number(proposedQty) < 1
+      )
+        return
       void createSupplyAdjustment({
         product: productSummary,
         currentQty: `${prod.stock} units`,
@@ -77,12 +111,16 @@ export function AdjustmentsPage() {
         deliveryFrequency: deliveryFreq,
         effectiveDate,
         reason: supplyReason,
-      }).then(() => {
-        setConfirmNotice({
-          title: 'Supply Adjustment Recorded',
-          desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request for ${productSummary} for review.`,
+      })
+        .then(() => {
+          setConfirmNotice({
+            title: 'Supply Adjustment Recorded',
+            desc: `Submitted recurring ${deliveryFreq.toLowerCase()} supply request for ${productSummary} for review.`,
+          })
         })
-      }).catch(() => { /* Provider shows the rejected submission. */ })
+        .catch(() => {
+          /* Provider shows the rejected submission. */
+        })
       return
     }
     const nextId = `SUP-2026-0${15 + demoSupplyRequests.length}`
@@ -111,14 +149,17 @@ export function AdjustmentsPage() {
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
+        <span className="wm-breadcrumb-right">
+          {isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}
+        </span>
       </div>
 
       <div className="wm-page-header">
         <div>
           <h2>Warehouse Stock Adjustments</h2>
           <p>
-            Review physical stock discrepancies, approve corrections to recorded stock, and route supply quantity changes to Purchasing Manager.
+            Review physical stock discrepancies, approve corrections to recorded stock, and route
+            supply quantity changes to Purchasing Manager.
           </p>
         </div>
         <div className="wm-page-header-actions">
@@ -138,10 +179,16 @@ export function AdjustmentsPage() {
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Pending Stock Corrections</span>
-            <img src="/figma-assets/warehouse/kpi-pending-req.svg" alt="" className="wm-metric-figma-icon" />
+            <img
+              src="/figma-assets/warehouse/kpi-pending-req.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String((isRealMode ? pendingCount : pendingCount + 6)).padStart(2, '0')}</span>
+            <span className="wm-metric-val">
+              {String(isRealMode ? pendingCount : pendingCount + 6).padStart(2, '0')}
+            </span>
           </div>
           <span className="wm-metric-foot">Awaiting manager approval</span>
         </div>
@@ -149,10 +196,14 @@ export function AdjustmentsPage() {
         <div className="wm-metric-card wm-metric-card--green">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Approved Corrections</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="box" size={22} />
+            </span>
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String((isRealMode ? approvedCount : approvedCount + 10)).padStart(2, '0')}</span>
+            <span className="wm-metric-val">
+              {String(isRealMode ? approvedCount : approvedCount + 10).padStart(2, '0')}
+            </span>
           </div>
           <span className="wm-metric-foot">Recorded stock updated</span>
         </div>
@@ -160,10 +211,14 @@ export function AdjustmentsPage() {
         <div className="wm-metric-card wm-metric-card--amber">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Rejected Corrections</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber"><WarehouseIcon name="exceptions" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--amber">
+              <WarehouseIcon name="exceptions" size={22} />
+            </span>
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String((isRealMode ? rejectedCount : rejectedCount + 2)).padStart(2, '0')}</span>
+            <span className="wm-metric-val">
+              {String(isRealMode ? rejectedCount : rejectedCount + 2).padStart(2, '0')}
+            </span>
           </div>
           <span className="wm-metric-foot">Recorded stock unchanged</span>
         </div>
@@ -171,10 +226,18 @@ export function AdjustmentsPage() {
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Supply Adjustment Requests</span>
-            <img src="/figma-assets/warehouse/kpi-out-stock.svg" alt="" className="wm-metric-figma-icon" />
+            <img
+              src="/figma-assets/warehouse/kpi-out-stock.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{isRealMode ? supplyAdjustments.filter(row => row.status === 'Pending Review').length : '05'}</span>
+            <span className="wm-metric-val">
+              {isRealMode
+                ? supplyAdjustments.filter((row) => row.status === 'Pending Review').length
+                : '05'}
+            </span>
           </div>
           <span className="wm-metric-foot">Pending Purchasing Manager review</span>
         </div>
@@ -185,7 +248,10 @@ export function AdjustmentsPage() {
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Correction Requests</h3>
-            <p>Review physical stock discrepancies and approve changes to recorded warehouse quantities.</p>
+            <p>
+              Review physical stock discrepancies and approve changes to recorded warehouse
+              quantities.
+            </p>
           </div>
           <button
             type="button"
@@ -193,10 +259,37 @@ export function AdjustmentsPage() {
             onClick={() => {
               downloadWarehouseCsv(
                 `warehouse-adjustments-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['ID', 'SKU', 'Product', 'Location', 'Recorded Qty', 'Counted Qty', 'Variance', 'Reason', 'Reported By', 'Date', 'Status'],
-                filtered.map((a) => [a.id, a.sku, a.product, a.location, a.recordedQty, a.countedQty, a.variance, a.reason, a.reportedBy, a.date, a.status])
+                [
+                  'ID',
+                  'SKU',
+                  'Product',
+                  'Location',
+                  'Recorded Qty',
+                  'Counted Qty',
+                  'Variance',
+                  'Reason',
+                  'Reported By',
+                  'Date',
+                  'Status',
+                ],
+                filtered.map((a) => [
+                  a.id,
+                  a.sku,
+                  a.product,
+                  a.location,
+                  a.recordedQty,
+                  a.countedQty,
+                  a.variance,
+                  a.reason,
+                  a.reportedBy,
+                  a.date,
+                  a.status,
+                ]),
               )
-              setConfirmNotice({ title: 'Corrections Exported', desc: 'Stock correction ledger exported to CSV.' })
+              setConfirmNotice({
+                title: 'Corrections Exported',
+                desc: 'Stock correction ledger exported to CSV.',
+              })
             }}
           >
             <WarehouseIcon name="download" size={14} />
@@ -228,7 +321,11 @@ export function AdjustmentsPage() {
 
           <div className="wm-filter-field">
             <label>Status</label>
-            <select className="wm-select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+            <select
+              className="wm-select"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+            >
               <option value="All">All statuses</option>
               <option value="Pending Review">Pending Approval</option>
               <option value="Approved">Approved</option>
@@ -251,7 +348,13 @@ export function AdjustmentsPage() {
               </tr>
             </thead>
             <tbody>
-              {isRealMode && filtered.length === 0 && <tr><td className="wm-empty-cell" colSpan={7}>No stock adjustments match this view.</td></tr>}
+              {isRealMode && filtered.length === 0 && (
+                <tr>
+                  <td className="wm-empty-cell" colSpan={7}>
+                    No stock adjustments match this view.
+                  </td>
+                </tr>
+              )}
               {filtered.map((adj) => (
                 <tr
                   key={adj.id}
@@ -259,12 +362,24 @@ export function AdjustmentsPage() {
                   style={{ cursor: 'pointer' }}
                   onClick={() => setSelectedAdjId(adj.id)}
                 >
-                  <td><strong>{adj.id}</strong></td>
-                  <td><strong>{adj.product} · {adj.sku}</strong></td>
-                  <td className="wm-td-muted">{adj.recordedQty} units</td>
-                  <td><strong>{adj.countedQty} units</strong></td>
                   <td>
-                    <strong className={adj.variance < 0 ? 'wm-text-red' : adj.variance > 0 ? 'wm-text-green' : ''}>
+                    <strong>{adj.id}</strong>
+                  </td>
+                  <td>
+                    <strong>
+                      {adj.product} · {adj.sku}
+                    </strong>
+                  </td>
+                  <td className="wm-td-muted">{adj.recordedQty} units</td>
+                  <td>
+                    <strong>{adj.countedQty} units</strong>
+                  </td>
+                  <td>
+                    <strong
+                      className={
+                        adj.variance < 0 ? 'wm-text-red' : adj.variance > 0 ? 'wm-text-green' : ''
+                      }
+                    >
                       {adj.variance > 0 ? `+${adj.variance}` : adj.variance} units
                     </strong>
                   </td>
@@ -274,8 +389,8 @@ export function AdjustmentsPage() {
                         adj.status === 'Approved'
                           ? 'wm-status-pill--approved'
                           : adj.status === 'Pending Review'
-                          ? 'wm-status-pill--pending'
-                          : 'wm-status-pill--rejected'
+                            ? 'wm-status-pill--pending'
+                            : 'wm-status-pill--rejected'
                       }`}
                     >
                       <span className="wm-status-dot" />
@@ -305,15 +420,17 @@ export function AdjustmentsPage() {
             <div className="wm-card-head">
               <div>
                 <h4 style={{ fontSize: '15px', fontWeight: 700 }}>Review Adjustment Request</h4>
-                <small className="wm-td-muted">{selectedAdj.id} · {selectedAdj.status}</small>
+                <small className="wm-td-muted">
+                  {selectedAdj.id} · {selectedAdj.status}
+                </small>
               </div>
               <span
                 className={`wm-status-pill ${
                   selectedAdj.status === 'Approved'
                     ? 'wm-status-pill--approved'
                     : selectedAdj.status === 'Pending Review'
-                    ? 'wm-status-pill--pending'
-                    : 'wm-status-pill--rejected'
+                      ? 'wm-status-pill--pending'
+                      : 'wm-status-pill--rejected'
                 }`}
               >
                 <span className="wm-status-dot" />
@@ -322,31 +439,58 @@ export function AdjustmentsPage() {
             </div>
 
             <div className="wm-kv-table">
-              <div className="wm-kv-row"><span>Request Type</span><strong>Warehouse Stock Adjustment</strong></div>
-              <div className="wm-kv-row"><span>Product / SKU</span><strong>{selectedAdj.product} · {selectedAdj.sku}</strong></div>
-              <div className="wm-kv-row"><span>System Recorded Stock</span><strong>{selectedAdj.recordedQty} units</strong></div>
-              <div className="wm-kv-row"><span>Physical Stock (Staff Scanning Result)</span><strong>{selectedAdj.countedQty} units</strong></div>
+              <div className="wm-kv-row">
+                <span>Request Type</span>
+                <strong>Warehouse Stock Adjustment</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Product / SKU</span>
+                <strong>
+                  {selectedAdj.product} · {selectedAdj.sku}
+                </strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>System Recorded Stock</span>
+                <strong>{selectedAdj.recordedQty} units</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Physical Stock (Staff Scanning Result)</span>
+                <strong>{selectedAdj.countedQty} units</strong>
+              </div>
               <div className="wm-kv-row">
                 <span>Stock Difference</span>
                 <strong className={selectedAdj.variance < 0 ? 'wm-text-red' : 'wm-text-green'}>
-                  {selectedAdj.variance > 0 ? `+${selectedAdj.variance}` : selectedAdj.variance} units
+                  {selectedAdj.variance > 0 ? `+${selectedAdj.variance}` : selectedAdj.variance}{' '}
+                  units
                 </strong>
               </div>
-              <div className="wm-kv-row"><span>Reason</span><strong>{selectedAdj.reason}</strong></div>
-              <div className="wm-kv-row"><span>Reported By</span><strong>{selectedAdj.reportedBy} ({selectedAdj.location})</strong></div>
+              <div className="wm-kv-row">
+                <span>Reason</span>
+                <strong>{selectedAdj.reason}</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Reported By</span>
+                <strong>
+                  {selectedAdj.reportedBy} ({selectedAdj.location})
+                </strong>
+              </div>
             </div>
 
             <div className="wm-notice-strip">
               <WarehouseIcon name="alert" size={15} />
               <span>
-                Approval changes recorded quantity {selectedAdj.recordedQty} → {selectedAdj.countedQty} and records the audit entry. Rejection keeps {selectedAdj.recordedQty} units.
+                Approval changes recorded quantity {selectedAdj.recordedQty} →{' '}
+                {selectedAdj.countedQty} and records the audit entry. Rejection keeps{' '}
+                {selectedAdj.recordedQty} units.
               </span>
             </div>
 
             {selectedAdj.status === 'Pending Review' && (
               <div className="wm-two-col" style={{ alignItems: 'end' }}>
                 <div>
-                  <span className="wm-td-muted wm-d-block" style={{ marginBottom: '6px' }}>Approve Adjustment</span>
+                  <span className="wm-td-muted wm-d-block" style={{ marginBottom: '6px' }}>
+                    Approve Adjustment
+                  </span>
                   <button
                     type="button"
                     className="wm-btn wm-btn--primary"
@@ -358,7 +502,13 @@ export function AdjustmentsPage() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
                     <span className="wm-td-muted">Reject Adjustment:</span>
                     <button
                       type="button"
@@ -388,7 +538,10 @@ export function AdjustmentsPage() {
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Regular Supply Adjustments</h3>
-            <p>Request changes to future recurring supply quantities and route them to Purchasing Manager.</p>
+            <p>
+              Request changes to future recurring supply quantities and route them to Purchasing
+              Manager.
+            </p>
           </div>
           <button
             type="button"
@@ -397,9 +550,18 @@ export function AdjustmentsPage() {
               downloadWarehouseCsv(
                 `warehouse-supply-adjustments-${new Date().toISOString().slice(0, 10)}.csv`,
                 ['ID', 'Product', 'Current Qty', 'Requested Qty', 'Status'],
-                visibleSupplyRequests.map((s) => [s.id, s.product, s.current, s.requested, s.status])
+                visibleSupplyRequests.map((s) => [
+                  s.id,
+                  s.product,
+                  s.current,
+                  s.requested,
+                  s.status,
+                ]),
               )
-              setConfirmNotice({ title: 'Supply Requests Exported', desc: 'Recurring supply adjustments exported.' })
+              setConfirmNotice({
+                title: 'Supply Requests Exported',
+                desc: 'Recurring supply adjustments exported.',
+              })
             }}
           >
             <WarehouseIcon name="download" size={14} />
@@ -411,15 +573,29 @@ export function AdjustmentsPage() {
           <div className="wm-form-grid-3">
             <div className="wm-field">
               <label>Product / SKU</label>
-              <select className="wm-select" value={supplySku} onChange={(e) => setSupplySku(e.target.value)}>
+              <select
+                className="wm-select"
+                value={supplySku}
+                onChange={(e) => setSupplySku(e.target.value)}
+              >
                 {products.map((p) => (
-                  <option key={p.sku} value={p.sku}>{p.name} · {p.sku}</option>
+                  <option key={p.sku} value={p.sku}>
+                    {p.name} · {p.sku}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="wm-field">
               <label>{isRealMode ? 'Current stock' : 'Existing Regular Quantity'}</label>
-              <input className="wm-input wm-input--disabled" value={isRealMode ? String(products.find(p => p.sku === supplySku)?.stock ?? '—') : '200 units'} readOnly />
+              <input
+                className="wm-input wm-input--disabled"
+                value={
+                  isRealMode
+                    ? String(products.find((p) => p.sku === supplySku)?.stock ?? '—')
+                    : '200 units'
+                }
+                readOnly
+              />
             </div>
             <div className="wm-field">
               <label>Proposed Regular Quantity</label>
@@ -434,7 +610,11 @@ export function AdjustmentsPage() {
             </div>
             <div className="wm-field">
               <label>Delivery Frequency</label>
-              <select className="wm-select" value={deliveryFreq} onChange={(e) => setDeliveryFreq(e.target.value)}>
+              <select
+                className="wm-select"
+                value={deliveryFreq}
+                onChange={(e) => setDeliveryFreq(e.target.value)}
+              >
                 <option value="Weekly">Weekly</option>
                 <option value="Bi-weekly">Bi-weekly</option>
                 <option value="Monthly">Monthly</option>
@@ -461,12 +641,26 @@ export function AdjustmentsPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
             <span className="wm-td-muted">
-              Changes affect future replenishment schedules only; current warehouse stock is unchanged.
+              Changes affect future replenishment schedules only; current warehouse stock is
+              unchanged.
             </span>
-            <button type="submit" className="wm-btn wm-btn--primary wm-btn--sm"
-              disabled={isRealMode && (!products.some(p => p.sku === supplySku) || !supplyReason.trim())}>
+            <button
+              type="submit"
+              className="wm-btn wm-btn--primary wm-btn--sm"
+              disabled={
+                isRealMode && (!products.some((p) => p.sku === supplySku) || !supplyReason.trim())
+              }
+            >
               Send Supply Request
             </button>
           </div>
@@ -484,21 +678,33 @@ export function AdjustmentsPage() {
               </tr>
             </thead>
             <tbody>
-              {isRealMode && visibleSupplyRequests.length === 0 && <tr><td className="wm-empty-cell" colSpan={5}>No supply requests match this view.</td></tr>}
+              {isRealMode && visibleSupplyRequests.length === 0 && (
+                <tr>
+                  <td className="wm-empty-cell" colSpan={5}>
+                    No supply requests match this view.
+                  </td>
+                </tr>
+              )}
               {visibleSupplyRequests.map((sr) => (
                 <tr key={sr.id}>
-                  <td><strong>{sr.id}</strong></td>
-                  <td><strong>{sr.product}</strong></td>
+                  <td>
+                    <strong>{sr.id}</strong>
+                  </td>
+                  <td>
+                    <strong>{sr.product}</strong>
+                  </td>
                   <td className="wm-td-muted">{sr.current}</td>
-                  <td><strong>{sr.requested}</strong></td>
+                  <td>
+                    <strong>{sr.requested}</strong>
+                  </td>
                   <td>
                     <span
                       className={`wm-status-pill ${
                         sr.status.startsWith('Approved')
                           ? 'wm-status-pill--approved'
                           : sr.status === 'Pending Review'
-                          ? 'wm-status-pill--pending'
-                          : 'wm-status-pill--rejected'
+                            ? 'wm-status-pill--pending'
+                            : 'wm-status-pill--rejected'
                       }`}
                     >
                       <span className="wm-status-dot" />

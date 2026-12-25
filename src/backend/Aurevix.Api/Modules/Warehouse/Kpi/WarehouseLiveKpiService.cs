@@ -4,9 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Modules.Warehouse.Kpi;
 
-public sealed class WarehouseLiveKpiService(
-    ApplicationDbContext db,
-    WarehouseKpiCalculationService calculator)
+public sealed class WarehouseLiveKpiService(ApplicationDbContext db, WarehouseKpiCalculationService calculator)
 {
     private const string DefaultWarehouseCode = "WH_001";
 
@@ -15,27 +13,43 @@ public sealed class WarehouseLiveKpiService(
         CancellationToken ct,
         string? preset = null,
         DateOnly? fromDate = null,
-        DateOnly? toDate = null)
+        DateOnly? toDate = null
+    )
     {
         var (startUtc, endUtc) = ResolveDateWindow(preset, fromDate, toDate);
 
-        var items = await db.WarehouseStockItems.AsNoTracking()
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var zones = await db.WarehouseZones.AsNoTracking()
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var allRequests = await db.WarehouseBranchRequests.AsNoTracking()
+        var items = await db
+            .WarehouseStockItems.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var zones = await db
+            .WarehouseZones.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var allRequests = await db
+            .WarehouseBranchRequests.AsNoTracking()
             .Include(r => r.Items)
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var allPicking = await db.WarehousePickingTasks.AsNoTracking()
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var allAdjustments = await db.WarehouseStockAdjustments.AsNoTracking()
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var allExceptions = await db.WarehouseExceptionRecords.AsNoTracking()
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var allReceipts = await db.WarehouseGoodsReceipts.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var allPicking = await db
+            .WarehousePickingTasks.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var allAdjustments = await db
+            .WarehouseStockAdjustments.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var allExceptions = await db
+            .WarehouseExceptionRecords.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var allReceipts = await db
+            .WarehouseGoodsReceipts.AsNoTracking()
             .Include(g => g.Lines)
-            .Where(x => x.WarehouseCode == DefaultWarehouseCode).ToListAsync(ct);
-        var approvedRevisions = await db.WarehouseKpiRevisionRequests.AsNoTracking()
+            .Where(x => x.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        var approvedRevisions = await db
+            .WarehouseKpiRevisionRequests.AsNoTracking()
             .Where(k => k.WarehouseCode == DefaultWarehouseCode && k.Status == "Approved")
             .OrderBy(k => k.CreatedAtUtc)
             .ToListAsync(ct);
@@ -44,8 +58,7 @@ public sealed class WarehouseLiveKpiService(
             targetOverrides[rev.KpiCode] = rev.RequestedTarget;
 
         bool InWindow(DateTimeOffset ts) =>
-            (!startUtc.HasValue || ts >= startUtc.Value) &&
-            (!endUtc.HasValue || ts <= endUtc.Value);
+            (!startUtc.HasValue || ts >= startUtc.Value) && (!endUtc.HasValue || ts <= endUtc.Value);
 
         var requests = allRequests.Where(r => InWindow(r.CreatedAtUtc)).ToList();
         var picking = allPicking.Where(p => InWindow(p.UpdatedAtUtc)).ToList();
@@ -53,9 +66,18 @@ public sealed class WarehouseLiveKpiService(
         var exceptions = allExceptions.Where(e => InWindow(e.CreatedAtUtc)).ToList();
         var receipts = allReceipts.Where(g => InWindow(g.ReceivedAtUtc)).ToList();
 
-        if (items.Count == 0 && zones.Count == 0 && allRequests.Count == 0 &&
-            allPicking.Count == 0 && allAdjustments.Count == 0)
-            return calculator.BuildRealDashboard(warehouseId, liveInputs: null, approvedTargetOverrides: targetOverrides);
+        if (
+            items.Count == 0
+            && zones.Count == 0
+            && allRequests.Count == 0
+            && allPicking.Count == 0
+            && allAdjustments.Count == 0
+        )
+            return calculator.BuildRealDashboard(
+                warehouseId,
+                liveInputs: null,
+                approvedTargetOverrides: targetOverrides
+            );
 
         var totalInventoryValue = items.Sum(i => i.StockQty * i.UnitPriceLkr);
         var reviewedCounts = adjustments.Where(a => a.Status == "Approved").ToList();
@@ -72,8 +94,11 @@ public sealed class WarehouseLiveKpiService(
         var eligibleOrders = requests.Count(r => r.Status != "Rejected");
         var fulfilledOrders = requests.Count(r => r.Status == "Dispatched");
 
-        var reviewed = picking.Where(p => p.Status is "Picked" or "Packing" or "Packed"
-            or "Ready for Dispatch" or "Completed" or "Discrepancy").ToList();
+        var reviewed = picking
+            .Where(p =>
+                p.Status is "Picked" or "Packing" or "Packed" or "Ready for Dispatch" or "Completed" or "Discrepancy"
+            )
+            .ToList();
         var totalPickedLines = reviewed.Count;
         var correctlyPickedLines = reviewed.Count(p => p.Status != "Discrepancy");
 
@@ -85,14 +110,22 @@ public sealed class WarehouseLiveKpiService(
         var occupiedPallets = zones.Sum(z => z.OccupiedPallets);
 
         var itemPriceMap = items.ToDictionary(i => i.Sku, i => i.UnitPriceLkr, StringComparer.OrdinalIgnoreCase);
-        decimal ExcValue(IEnumerable<Domain.WarehouseExceptionRecord> source, Func<Domain.WarehouseExceptionRecord, bool> pred) =>
-            source.Where(pred).Sum(e => e.Quantity * (itemPriceMap.TryGetValue(e.Sku, out var p) ? p : 0m));
+        decimal ExcValue(
+            IEnumerable<Domain.WarehouseExceptionRecord> source,
+            Func<Domain.WarehouseExceptionRecord, bool> pred
+        ) => source.Where(pred).Sum(e => e.Quantity * (itemPriceMap.TryGetValue(e.Sku, out var p) ? p : 0m));
 
-        var wastedValue = ExcValue(exceptions, e => e.ExceptionType.Contains("Damag", StringComparison.OrdinalIgnoreCase) || e.ExceptionType.Contains("Break", StringComparison.OrdinalIgnoreCase));
-        var expiredValue = ExcValue(exceptions, e => e.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase));
+        var wastedValue = ExcValue(exceptions, e =>
+            e.ExceptionType.Contains("Damag", StringComparison.OrdinalIgnoreCase)
+            || e.ExceptionType.Contains("Break", StringComparison.OrdinalIgnoreCase)
+        );
+        var expiredValue = ExcValue(exceptions, e =>
+            e.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase)
+        );
         var handledValue = totalInventoryValue + wastedValue + expiredValue;
 
-        var shrinkageValue = reviewedCounts.Where(a => a.Variance < 0)
+        var shrinkageValue = reviewedCounts
+            .Where(a => a.Variance < 0)
             .Sum(a => Math.Abs(a.Variance) * (itemPriceMap.TryGetValue(a.Sku, out var p) ? p : 0m));
 
         var inputs = new KpiOperationalInputsDto
@@ -128,19 +161,34 @@ public sealed class WarehouseLiveKpiService(
             _ => 7,
         };
         var trendAnchor = (endUtc ?? DateTimeOffset.UtcNow).UtcDateTime.Date;
-        var trends = Enumerable.Range(0, daysBack)
+        var trends = Enumerable
+            .Range(0, daysBack)
             .Select(offset => trendAnchor.AddDays(-(daysBack - 1 - offset)))
             .Select(day =>
             {
                 var dayStart = new DateTimeOffset(day, TimeSpan.Zero);
                 var dayEnd = dayStart.AddDays(1);
-                var dayReceipts = allReceipts.Where(g => g.ReceivedAtUtc >= dayStart && g.ReceivedAtUtc < dayEnd).Sum(g => g.TotalReceivedQty);
-                var dayDispatched = allRequests.Where(r => r.Status == "Dispatched" && r.CreatedAtUtc >= dayStart && r.CreatedAtUtc < dayEnd).Sum(r => r.TotalUnits);
+                var dayReceipts = allReceipts
+                    .Where(g => g.ReceivedAtUtc >= dayStart && g.ReceivedAtUtc < dayEnd)
+                    .Sum(g => g.TotalReceivedQty);
+                var dayDispatched = allRequests
+                    .Where(r => r.Status == "Dispatched" && r.CreatedAtUtc >= dayStart && r.CreatedAtUtc < dayEnd)
+                    .Sum(r => r.TotalUnits);
                 var dayEx = allExceptions.Where(e => e.CreatedAtUtc >= dayStart && e.CreatedAtUtc < dayEnd).ToList();
-                var dayWastage = ExcValue(dayEx, e => e.ExceptionType.Contains("Damag", StringComparison.OrdinalIgnoreCase) || e.ExceptionType.Contains("Break", StringComparison.OrdinalIgnoreCase));
-                var dayExpired = ExcValue(dayEx, e => e.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase));
-                var dayAdj = allAdjustments.Where(a => a.Status == "Approved" && a.CreatedAtUtc >= dayStart && a.CreatedAtUtc < dayEnd).ToList();
-                var dayAcc = dayAdj.Count > 0 ? Math.Round(dayAdj.Count(a => a.Variance == 0) * 100m / dayAdj.Count, 1) : (totalCounted > 0 ? Math.Round(accurateCount * 100m / totalCounted, 1) : 0m);
+                var dayWastage = ExcValue(dayEx, e =>
+                    e.ExceptionType.Contains("Damag", StringComparison.OrdinalIgnoreCase)
+                    || e.ExceptionType.Contains("Break", StringComparison.OrdinalIgnoreCase)
+                );
+                var dayExpired = ExcValue(dayEx, e =>
+                    e.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase)
+                );
+                var dayAdj = allAdjustments
+                    .Where(a => a.Status == "Approved" && a.CreatedAtUtc >= dayStart && a.CreatedAtUtc < dayEnd)
+                    .ToList();
+                var dayAcc =
+                    dayAdj.Count > 0
+                        ? Math.Round(dayAdj.Count(a => a.Variance == 0) * 100m / dayAdj.Count, 1)
+                        : (totalCounted > 0 ? Math.Round(accurateCount * 100m / totalCounted, 1) : 0m);
                 var dayFulfill = eligibleOrders > 0 ? Math.Round(fulfilledOrders * 100m / eligibleOrders, 1) : 0m;
                 var dayPick = totalPickedLines > 0 ? Math.Round(correctlyPickedLines * 100m / totalPickedLines, 1) : 0m;
                 return new KpiTrendPointDto
@@ -166,14 +214,21 @@ public sealed class WarehouseLiveKpiService(
     }
 
     private static (DateTimeOffset? StartUtc, DateTimeOffset? EndUtc) ResolveDateWindow(
-        string? preset, DateOnly? fromDate, DateOnly? toDate)
+        string? preset,
+        DateOnly? fromDate,
+        DateOnly? toDate
+    )
     {
         var now = DateTimeOffset.UtcNow;
         var normalized = preset?.Trim().ToLowerInvariant();
         if (normalized == "custom" || fromDate.HasValue || toDate.HasValue)
         {
-            DateTimeOffset? start = fromDate.HasValue ? new DateTimeOffset(fromDate.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null;
-            DateTimeOffset? end = toDate.HasValue ? new DateTimeOffset(toDate.Value.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero) : null;
+            DateTimeOffset? start = fromDate.HasValue
+                ? new DateTimeOffset(fromDate.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+                : null;
+            DateTimeOffset? end = toDate.HasValue
+                ? new DateTimeOffset(toDate.Value.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero)
+                : null;
             return (start, end);
         }
 

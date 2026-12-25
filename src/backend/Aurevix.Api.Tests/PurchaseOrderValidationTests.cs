@@ -84,7 +84,8 @@ public sealed class PurchaseOrderValidationTests
         var errors = await CreateWithServiceAsync(factory, Draft(notes: new string('n', length)));
 
         Assert.Equal(accepted ? [] : ["notes"], errors.Keys);
-        if (!accepted) Assert.Equal("Notes may not exceed 2,000 characters.", Assert.Single(errors["notes"]));
+        if (!accepted)
+            Assert.Equal("Notes may not exceed 2,000 characters.", Assert.Single(errors["notes"]));
     }
 
     [Fact]
@@ -119,12 +120,17 @@ public sealed class PurchaseOrderValidationTests
         using var factory = new AuthenticationFactory();
         using var client = await BuyerClientAsync(factory);
 
-        using var response = await client.PostAsJsonAsync(DraftsPath,
-            DraftWithLines(Line("prd-coffee"), Line("prd-oil"), Line("prd-coffee")));
+        using var response = await client.PostAsJsonAsync(
+            DraftsPath,
+            DraftWithLines(Line("prd-coffee"), Line("prd-oil"), Line("prd-coffee"))
+        );
 
         var error = await SingleErrorAsync(response);
         Assert.Equal("lines[2].productId", error.Key);
-        Assert.Equal("This product is already in the order. Use one line for each product.", Assert.Single(error.Value));
+        Assert.Equal(
+            "This product is already in the order. Use one line for each product.",
+            Assert.Single(error.Value)
+        );
         await AssertNothingSavedAsync(factory);
     }
 
@@ -134,7 +140,10 @@ public sealed class PurchaseOrderValidationTests
         using var factory = new AuthenticationFactory();
         using var client = await BuyerClientAsync(factory);
 
-        using var response = await client.PostAsJsonAsync(DraftsPath, DraftWithLines(Line("prd-coffee"), Line("prd-oil")));
+        using var response = await client.PostAsJsonAsync(
+            DraftsPath,
+            DraftWithLines(Line("prd-coffee"), Line("prd-oil"))
+        );
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
@@ -149,14 +158,18 @@ public sealed class PurchaseOrderValidationTests
         using var createResponse = await client.PostAsJsonAsync(DraftsPath, DraftWithLines(Line("prd-coffee", 12)));
         var created = (await createResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
 
-        using var response = await client.PutAsJsonAsync($"{DraftsPath}/{created.Id}?revision=1",
-            DraftWithLines(Line("prd-coffee", 5), Line("prd-coffee", 7)));
+        using var response = await client.PutAsJsonAsync(
+            $"{DraftsPath}/{created.Id}?revision=1",
+            DraftWithLines(Line("prd-coffee", 5), Line("prd-coffee", 7))
+        );
 
         Assert.Equal("lines[1].productId", (await SingleErrorAsync(response)).Key);
         var saved = (await client.GetFromJsonAsync<PurchaseOrderResponse>($"{DraftsPath}/{created.Id}"))!;
         Assert.Equal(1, saved.Revision);
         Assert.Equal(12, Assert.Single(saved.Lines).Quantity);
-        var history = await client.GetFromJsonAsync<PurchaseOrderRevisionResponse[]>($"{DraftsPath}/{created.Id}/revisions");
+        var history = await client.GetFromJsonAsync<PurchaseOrderRevisionResponse[]>(
+            $"{DraftsPath}/{created.Id}/revisions"
+        );
         Assert.Single(history!);
     }
 
@@ -167,27 +180,33 @@ public sealed class PurchaseOrderValidationTests
         using var client = await BuyerClientAsync(factory);
         using var createResponse = await client.PostAsJsonAsync(DraftsPath, DraftWithLines(Line("prd-coffee")));
         var created = (await createResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
-        await factory.MutateAsync(async (database, _) =>
-        {
-            // Drafts saved before these rules existed can still contain such values.
-            var order = await database.PurchaseOrders.SingleAsync(item => item.Id == created.Id);
-            order.ExpectedDeliveryDate = new DateOnly(2001, 1, 1);
-            database.PurchaseOrderLines.Add(new PurchaseOrderLine
+        await factory.MutateAsync(
+            async (database, _) =>
             {
-                Id = Guid.NewGuid(),
-                PurchaseOrderId = order.Id,
-                ProductId = "prd-coffee",
-                ProductCodeSnapshot = "SKU-C01",
-                ProductNameSnapshot = "Coffee Beans 1kg",
-                UnitSnapshot = "bag",
-                Quantity = 3
-            });
-            await database.SaveChangesAsync();
-        });
+                // Drafts saved before these rules existed can still contain such values.
+                var order = await database.PurchaseOrders.SingleAsync(item => item.Id == created.Id);
+                order.ExpectedDeliveryDate = new DateOnly(2001, 1, 1);
+                database.PurchaseOrderLines.Add(
+                    new PurchaseOrderLine
+                    {
+                        Id = Guid.NewGuid(),
+                        PurchaseOrderId = order.Id,
+                        ProductId = "prd-coffee",
+                        ProductCodeSnapshot = "SKU-C01",
+                        ProductNameSnapshot = "Coffee Beans 1kg",
+                        UnitSnapshot = "bag",
+                        Quantity = 3,
+                    }
+                );
+                await database.SaveChangesAsync();
+            }
+        );
 
         var opened = (await client.GetFromJsonAsync<PurchaseOrderResponse>($"{DraftsPath}/{created.Id}"))!;
-        using var corrected = await client.PutAsJsonAsync($"{DraftsPath}/{created.Id}?revision={opened.Revision}",
-            DraftWithLines(Line("prd-coffee", 4)));
+        using var corrected = await client.PutAsJsonAsync(
+            $"{DraftsPath}/{created.Id}?revision={opened.Revision}",
+            DraftWithLines(Line("prd-coffee", 4))
+        );
 
         Assert.Equal(new DateOnly(2001, 1, 1), opened.ExpectedDeliveryDate);
         Assert.Equal(2, opened.Lines.Count);
@@ -202,7 +221,11 @@ public sealed class PurchaseOrderValidationTests
     [InlineData("2026-12-25T18:30:00Z", "2026-12-26", true)]
     [InlineData("2026-12-25T18:30:00Z", "2027-06-01", true)]
     [InlineData("2026-12-25T18:30:00Z", null, true)]
-    public async Task Expected_delivery_date_cannot_be_before_today_in_Sri_Lanka(string nowUtc, string? date, bool accepted)
+    public async Task Expected_delivery_date_cannot_be_before_today_in_Sri_Lanka(
+        string nowUtc,
+        string? date,
+        bool accepted
+    )
     {
         using var factory = new AuthenticationFactory();
         var draft = Draft(expectedDeliveryDate: date is null ? null : DateOnly.Parse(date));
@@ -220,8 +243,10 @@ public sealed class PurchaseOrderValidationTests
         using var createResponse = await client.PostAsJsonAsync(DraftsPath, Draft());
         var created = (await createResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
 
-        using var response = await client.PutAsJsonAsync($"{DraftsPath}/{created.Id}?revision=1",
-            Draft(expectedDeliveryDate: new DateOnly(2001, 1, 1)));
+        using var response = await client.PutAsJsonAsync(
+            $"{DraftsPath}/{created.Id}?revision=1",
+            Draft(expectedDeliveryDate: new DateOnly(2001, 1, 1))
+        );
 
         var error = await SingleErrorAsync(response);
         Assert.Equal("expectedDeliveryDate", error.Key);
@@ -238,7 +263,10 @@ public sealed class PurchaseOrderValidationTests
               "lines": [{ "productId": "prd-coffee", "quantity": 1 }] }
             """;
 
-        using var response = await client.PostAsync(DraftsPath, new StringContent(json, Encoding.UTF8, "application/json"));
+        using var response = await client.PostAsync(
+            DraftsPath,
+            new StringContent(json, Encoding.UTF8, "application/json")
+        );
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await AssertNothingSavedAsync(factory);
@@ -247,17 +275,23 @@ public sealed class PurchaseOrderValidationTests
     private static DraftPurchaseOrderLineRequest Line(string productId, int quantity = 1) =>
         new() { ProductId = productId, Quantity = quantity };
 
-    private static DraftPurchaseOrderRequest DraftWithLines(params DraftPurchaseOrderLineRequest[] lines) => Draft(lines);
+    private static DraftPurchaseOrderRequest DraftWithLines(params DraftPurchaseOrderLineRequest[] lines) =>
+        Draft(lines);
 
-    private static DraftPurchaseOrderRequest Draft(DraftPurchaseOrderLineRequest[]? lines = null,
-        string supplierId = "sup-01", string warehouseId = "wh-kelaniya", DateOnly? expectedDeliveryDate = null,
-        string? notes = null) => new()
+    private static DraftPurchaseOrderRequest Draft(
+        DraftPurchaseOrderLineRequest[]? lines = null,
+        string supplierId = "sup-01",
+        string warehouseId = "wh-kelaniya",
+        DateOnly? expectedDeliveryDate = null,
+        string? notes = null
+    ) =>
+        new()
         {
             SupplierId = supplierId,
             WarehouseId = warehouseId,
             ExpectedDeliveryDate = expectedDeliveryDate,
             Notes = notes,
-            Lines = lines ?? [Line("prd-coffee")]
+            Lines = lines ?? [Line("prd-coffee")],
         };
 
     private static async Task<HttpClient> BuyerClientAsync(AuthenticationFactory factory)
@@ -269,13 +303,20 @@ public sealed class PurchaseOrderValidationTests
     }
 
     // Calls the service directly, because the API host always uses the real clock.
-    private static async Task<IDictionary<string, string[]>> CreateWithServiceAsync(AuthenticationFactory factory,
-        DraftPurchaseOrderRequest draft, TimeProvider? clock = null, IPurchasingReferenceCatalog? catalog = null)
+    private static async Task<IDictionary<string, string[]>> CreateWithServiceAsync(
+        AuthenticationFactory factory,
+        DraftPurchaseOrderRequest draft,
+        TimeProvider? clock = null,
+        IPurchasingReferenceCatalog? catalog = null
+    )
     {
         var buyer = await factory.CreateUserAsync("PurchasingManager");
         await using var database = new ApplicationDbContext(factory.DatabaseOptions);
-        var service = new PurchaseOrderService(database, catalog ?? new DevelopmentPurchasingReferenceCatalog(),
-            clock ?? TimeProvider.System);
+        var service = new PurchaseOrderService(
+            database,
+            catalog ?? new DevelopmentPurchasingReferenceCatalog(),
+            clock ?? TimeProvider.System
+        );
         try
         {
             await service.CreateDraftAsync(buyer.Id, draft, CancellationToken.None);
@@ -306,16 +347,30 @@ public sealed class PurchaseOrderValidationTests
         private readonly PurchasingReferenceChoices choices = new(
             [new SupplierChoice("sup-01", "Supplier", true)],
             [new WarehouseChoice("wh-kelaniya", "Warehouse", true)],
-            [.. Enumerable.Range(1, productCount).Select(number =>
-                new ProductChoice($"product-{number}", $"SKU-{number}", $"Product {number}", "unit", true))],
-            true);
+            [
+                .. Enumerable
+                    .Range(1, productCount)
+                    .Select(number => new ProductChoice(
+                        $"product-{number}",
+                        $"SKU-{number}",
+                        $"Product {number}",
+                        "unit",
+                        true
+                    )),
+            ],
+            true
+        );
 
         public bool IsAvailable => true;
+
         public PurchasingReferenceChoices GetChoices() => choices;
+
         public bool TryGetSupplier(string id, out SupplierChoice value) =>
             (value = choices.Suppliers.FirstOrDefault(item => item.Id == id)!) is not null;
+
         public bool TryGetWarehouse(string id, out WarehouseChoice value) =>
             (value = choices.Warehouses.FirstOrDefault(item => item.Id == id)!) is not null;
+
         public bool TryGetProduct(string id, out ProductChoice value) =>
             (value = choices.Products.FirstOrDefault(item => item.Id == id)!) is not null;
     }

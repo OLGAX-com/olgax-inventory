@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Mail;
-using System.Net.Sockets;
 using System.Net.Mime;
+using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,20 +9,36 @@ using Microsoft.Extensions.Options;
 
 namespace Aurevix.Api.Auth;
 
-public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<SmtpEmailSender> logger) : IAurevixEmailSender
+public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<SmtpEmailSender> logger)
+    : IAurevixEmailSender
 {
     private readonly EmailSettings settings = settings.Value;
 
-    public Task SendAsync(string recipientEmail, string recipientName, string subject, string textBody,
-        CancellationToken cancellationToken) =>
-        SendCoreAsync(recipientEmail, recipientName, subject, null, textBody, cancellationToken);
+    public Task SendAsync(
+        string recipientEmail,
+        string recipientName,
+        string subject,
+        string textBody,
+        CancellationToken cancellationToken
+    ) => SendCoreAsync(recipientEmail, recipientName, subject, null, textBody, cancellationToken);
 
-    public Task SendMimeAsync(string recipientEmail, string recipientName, string subject, string htmlBody,
-        string textBody, CancellationToken cancellationToken) =>
-        SendCoreAsync(recipientEmail, recipientName, subject, htmlBody, textBody, cancellationToken);
+    public Task SendMimeAsync(
+        string recipientEmail,
+        string recipientName,
+        string subject,
+        string htmlBody,
+        string textBody,
+        CancellationToken cancellationToken
+    ) => SendCoreAsync(recipientEmail, recipientName, subject, htmlBody, textBody, cancellationToken);
 
-    private async Task SendCoreAsync(string recipientEmail, string recipientName, string subject, string? htmlBody,
-        string textBody, CancellationToken cancellationToken)
+    private async Task SendCoreAsync(
+        string recipientEmail,
+        string recipientName,
+        string subject,
+        string? htmlBody,
+        string textBody,
+        CancellationToken cancellationToken
+    )
     {
         var host = settings.Host.Trim();
         var gmail = host.Equals("smtp.gmail.com", StringComparison.OrdinalIgnoreCase);
@@ -44,7 +60,9 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
             if (password.Length == 0)
                 throw ConfigurationError("Set Password to the Gmail account's app password.");
             if (!from.Equals(username, StringComparison.OrdinalIgnoreCase))
-                logger.LogWarning("Gmail SMTP uses the authenticated Username as FromAddress. Check Email:Smtp:FromAddress.");
+                logger.LogWarning(
+                    "Gmail SMTP uses the authenticated Username as FromAddress. Check Email:Smtp:FromAddress."
+                );
             from = username;
         }
         else if (from.Length == 0)
@@ -62,24 +80,31 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
                 SubjectEncoding = Encoding.UTF8,
                 Body = textBody,
                 BodyEncoding = Encoding.UTF8,
-                IsBodyHtml = false
+                IsBodyHtml = false,
             };
 
             if (!string.IsNullOrWhiteSpace(htmlBody))
             {
                 var plainView = AlternateView.CreateAlternateViewFromString(
-                    textBody, Encoding.UTF8, MediaTypeNames.Text.Plain);
+                    textBody,
+                    Encoding.UTF8,
+                    MediaTypeNames.Text.Plain
+                );
                 var htmlView = AlternateView.CreateAlternateViewFromString(
-                    htmlBody, Encoding.UTF8, MediaTypeNames.Text.Html);
+                    htmlBody,
+                    Encoding.UTF8,
+                    MediaTypeNames.Text.Html
+                );
                 var logoStream = typeof(SmtpEmailSender).Assembly.GetManifestResourceStream(
-                    "Aurevix.Api.Resources.aurevix-logo.png");
+                    "Aurevix.Api.Resources.aurevix-logo.png"
+                );
 
                 if (logoStream is not null)
                 {
                     var logo = new LinkedResource(logoStream, new ContentType("image/png"))
                     {
                         ContentId = "aurevix-logo",
-                        TransferEncoding = TransferEncoding.Base64
+                        TransferEncoding = TransferEncoding.Base64,
                     };
                     htmlView.LinkedResources.Add(logo);
                 }
@@ -100,7 +125,7 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
                 EnableSsl = settings.UseSsl,
                 DeliveryMethod = SmtpDeliveryMethod.Network,
                 UseDefaultCredentials = false,
-                Credentials = username.Length == 0 ? null : new NetworkCredential(username, password)
+                Credentials = username.Length == 0 ? null : new NetworkCredential(username, password),
             };
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
@@ -110,8 +135,14 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             // Never log exception text, SMTP replies, addresses, credentials or message content.
-            logger.LogError("SMTP failed during {Stage} (Gmail={Gmail}, port={Port}, STARTTLS={Tls}). {Reason}",
-                stage, gmail, settings.Port, settings.UseSsl, DescribeFailure(error));
+            logger.LogError(
+                "SMTP failed during {Stage} (Gmail={Gmail}, port={Port}, STARTTLS={Tls}). {Reason}",
+                stage,
+                gmail,
+                settings.Port,
+                settings.UseSsl,
+                DescribeFailure(error)
+            );
             throw new EmailDeliveryException(FailureCode(error), IsTransientFailure(error));
         }
     }
@@ -138,9 +169,12 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
     {
         for (Exception? cause = error; cause is not null; cause = cause.InnerException)
         {
-            if (cause is SocketException) return "network";
-            if (cause is OperationCanceledException or TimeoutException) return "timeout";
-            if (cause is AuthenticationException) return "tls";
+            if (cause is SocketException)
+                return "network";
+            if (cause is OperationCanceledException or TimeoutException)
+                return "timeout";
+            if (cause is AuthenticationException)
+                return "tls";
             if (cause is SmtpException smtp)
                 return (int)smtp.StatusCode is >= 400 and < 500 ? "smtp-temporary" : "smtp-rejected";
         }
@@ -151,11 +185,15 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
     {
         for (Exception? cause = error; cause is not null; cause = cause.InnerException)
         {
-            if (cause is SocketException socket) return $"Network error {socket.SocketErrorCode}.";
-            if (cause is AuthenticationException) return "TLS handshake or certificate validation failed.";
-            if (cause is OperationCanceledException or TimeoutException) return "SMTP operation timed out.";
+            if (cause is SocketException socket)
+                return $"Network error {socket.SocketErrorCode}.";
+            if (cause is AuthenticationException)
+                return "TLS handshake or certificate validation failed.";
+            if (cause is OperationCanceledException or TimeoutException)
+                return "SMTP operation timed out.";
         }
-        if (error is not SmtpException smtp) return error.GetType().Name;
+        if (error is not SmtpException smtp)
+            return error.GetType().Name;
         // Extract only an enhanced SMTP status code, even if a reply contains private data.
         var code = Regex.Match(smtp.Message, @"(?<![\d.])[245]\.[0-7]\.[0-9]{1,3}(?!\d)").Value;
         var hint = (int)smtp.StatusCode switch
@@ -167,7 +205,7 @@ public sealed class SmtpEmailSender(IOptions<EmailSettings> settings, ILogger<Sm
             550 or 551 or 553 => "Address or sender policy rejected.",
             552 => "Message size or mailbox quota exceeded.",
             _ when smtp is SmtpFailedRecipientException => "Recipient rejected.",
-            _ => "Check SMTP policy and transport settings."
+            _ => "Check SMTP policy and transport settings.",
         };
         return $"SMTP {(int)smtp.StatusCode} {code} ({smtp.StatusCode}). {hint}";
     }

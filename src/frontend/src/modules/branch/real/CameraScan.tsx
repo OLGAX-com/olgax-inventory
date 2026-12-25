@@ -22,7 +22,7 @@ export function CameraScan({ onScan }: { onScan: (barcode: string) => void }) {
         const ctor = (window as Window & { BarcodeDetector?: new () => Detector }).BarcodeDetector
         if (!ctor || !navigator.mediaDevices?.getUserMedia)
           throw new Error(
-            'Camera decoding is unavailable in this browser. Enter a barcode or use a USB scanner.'
+            'Camera decoding is unavailable in this browser. Enter a barcode or use a USB scanner.',
           )
         const detector = new ctor()
         stream = await navigator.mediaDevices.getUserMedia({

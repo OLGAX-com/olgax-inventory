@@ -18,18 +18,21 @@ public sealed class DevAdminPasswordResetTests
         var user = await factory.CreateUserAsync("Admin");
         var login = await factory.LoginAsync(client, user);
 
-        await factory.MutateAsync(async (_, users) =>
-        {
-            var stored = await users.FindByIdAsync(user.Id);
-            Assert.NotNull(stored);
-            await users.AccessFailedAsync(stored!);
-            await users.AccessFailedAsync(stored!);
-            await users.SetLockoutEndDateAsync(stored!, DateTimeOffset.UtcNow.AddMinutes(10));
-        });
+        await factory.MutateAsync(
+            async (_, users) =>
+            {
+                var stored = await users.FindByIdAsync(user.Id);
+                Assert.NotNull(stored);
+                await users.AccessFailedAsync(stored!);
+                await users.AccessFailedAsync(stored!);
+                await users.SetLockoutEndDateAsync(stored!, DateTimeOffset.UtcNow.AddMinutes(10));
+            }
+        );
 
         var oldUsername = Environment.GetEnvironmentVariable("AUREVIX_RESET_ADMIN_USERNAME");
         var oldPassword = Environment.GetEnvironmentVariable("AUREVIX_RESET_ADMIN_NEW_PASSWORD");
-        var newPassword = "Reset9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
+        var newPassword =
+            "Reset9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
 
         try
         {
@@ -47,15 +50,16 @@ public sealed class DevAdminPasswordResetTests
             Assert.Equal(0, await users.GetAccessFailedCountAsync(stored!));
 
             await using var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var sessions = await database.AuthenticationSessions
-                .Where(session => session.UserId == user.Id)
+            var sessions = await database
+                .AuthenticationSessions.Where(session => session.UserId == user.Id)
                 .ToListAsync();
             Assert.All(sessions, session => Assert.NotNull(session.RevokedAtUtc));
 
-            client.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", login.AccessToken);
-            Assert.Equal(System.Net.HttpStatusCode.Unauthorized,
-                (await client.GetAsync("/api/auth/me")).StatusCode);
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                login.AccessToken
+            );
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
         }
         finally
         {
@@ -74,19 +78,22 @@ public sealed class DevAdminPasswordResetTests
 
         try
         {
-            Environment.SetEnvironmentVariable("AUREVIX_RESET_ADMIN_USERNAME",
-                "missing-admin-" + Guid.NewGuid().ToString("N"));
+            Environment.SetEnvironmentVariable(
+                "AUREVIX_RESET_ADMIN_USERNAME",
+                "missing-admin-" + Guid.NewGuid().ToString("N")
+            );
             Environment.SetEnvironmentVariable("AUREVIX_RESET_ADMIN_NEW_PASSWORD", "Reset9!Missing1");
 
             var missing = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevAdminPasswordReset.ResetAsync(factory.Services));
+                DevAdminPasswordReset.ResetAsync(factory.Services)
+            );
             Assert.Contains("not found", missing.Message, StringComparison.OrdinalIgnoreCase);
 
             Environment.SetEnvironmentVariable("AUREVIX_RESET_ADMIN_USERNAME", nonAdmin.UserName);
             var nonAdminError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevAdminPasswordReset.ResetAsync(factory.Services));
-            Assert.Contains("not an Admin", nonAdminError.Message,
-                StringComparison.OrdinalIgnoreCase);
+                DevAdminPasswordReset.ResetAsync(factory.Services)
+            );
+            Assert.Contains("not an Admin", nonAdminError.Message, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {

@@ -118,26 +118,79 @@ export type Workspace = {
   proposals: Proposal[]
   opportunities: SupplierLowStockOpportunity[] | null
   drafts:
-    | { id: string; revision: number; reference: string; supplier: string; warehouse: string; lines: Line[] }[]
+    | {
+        id: string
+        revision: number
+        reference: string
+        supplier: string
+        warehouse: string
+        lines: Line[]
+      }[]
     | null
 }
 export type SupplierLowStockOpportunity = {
-  id: string; reference: string; productSkuId: string; variantId: string | null; sku: string
-  productName: string; unitName: string; requiredQuantity: number; createdAtUtc: string; status: 'Active'
+  id: string
+  reference: string
+  productSkuId: string
+  variantId: string | null
+  sku: string
+  productName: string
+  unitName: string
+  requiredQuantity: number
+  createdAtUtc: string
+  status: 'Active'
 }
-export type SupplierOfferProduct = { productSkuId: string; variantId: string | null; sku: string; productName: string; unitId: string; unitCode: string; unitName: string }
+export type SupplierOfferProduct = {
+  productSkuId: string
+  variantId: string | null
+  sku: string
+  productName: string
+  unitId: string
+  unitCode: string
+  unitName: string
+}
 export type SupplierOffer = {
-  id: string; supplierId: string; supplierName: string; productSkuId: string; sku: string; productName: string
-  unitId: string; unitCode: string; unitName: string; currencyCode: 'LKR'; unitPrice: number
-  availableQuantity: number | null; validUntilUtc: string | null; status: 'Active' | 'Withdrawn'; isExpired: boolean
-  version: number; revision: number; createdAtUtc: string; updatedAtUtc: string
+  id: string
+  supplierId: string
+  supplierName: string
+  productSkuId: string
+  sku: string
+  productName: string
+  unitId: string
+  unitCode: string
+  unitName: string
+  currencyCode: 'LKR'
+  unitPrice: number
+  availableQuantity: number | null
+  validUntilUtc: string | null
+  status: 'Active' | 'Withdrawn'
+  isExpired: boolean
+  version: number
+  revision: number
+  createdAtUtc: string
+  updatedAtUtc: string
 }
 export type SupplierOfferRevision = {
-  revision: number; productSkuId: string; sku: string; productName: string; unitName: string
-  currencyCode: 'LKR'; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null
-  status: 'Active' | 'Withdrawn'; actorId: string; actorName: string; changedAtUtc: string
+  revision: number
+  productSkuId: string
+  sku: string
+  productName: string
+  unitName: string
+  currencyCode: 'LKR'
+  unitPrice: number
+  availableQuantity: number | null
+  validUntilUtc: string | null
+  status: 'Active' | 'Withdrawn'
+  actorId: string
+  actorName: string
+  changedAtUtc: string
 }
-export type SupplierOfferPage = { items: SupplierOffer[]; page: number; pageSize: number; total: number }
+export type SupplierOfferPage = {
+  items: SupplierOffer[]
+  page: number
+  pageSize: number
+  total: number
+}
 export type Portal = {
   data: Workspace
   busy: boolean
@@ -151,7 +204,15 @@ export type Portal = {
   offersLoading: boolean
   offersError: string
   reloadOffers: () => void
-  saveOffer: (input: { productSkuId: string; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null }, offer?: SupplierOffer) => Promise<boolean>
+  saveOffer: (
+    input: {
+      productSkuId: string
+      unitPrice: number
+      availableQuantity: number | null
+      validUntilUtc: string | null
+    },
+    offer?: SupplierOffer,
+  ) => Promise<boolean>
   withdrawOffer: (offer: SupplierOffer) => Promise<boolean>
   offerHistory: (id: string) => Promise<SupplierOfferRevision[]>
 }

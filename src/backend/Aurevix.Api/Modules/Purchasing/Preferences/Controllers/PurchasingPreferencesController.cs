@@ -17,22 +17,30 @@ public sealed class PurchasingPreferencesController(PurchasingPreferenceService 
 
     [HttpPut]
     public async Task<ActionResult<PurchasingPreferenceResponse>> Save(
-        [FromBody] PurchasingPreferenceRequest request, CancellationToken cancellationToken)
+        [FromBody] PurchasingPreferenceRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        try { return Ok(await service.SaveAsync(CurrentUserId(), request, cancellationToken)); }
+        try
+        {
+            return Ok(await service.SaveAsync(CurrentUserId(), request, cancellationToken));
+        }
         catch (PurchasingPreferenceValidationException error)
         {
             foreach (var (field, messages) in error.Errors)
-                foreach (var message in messages)
-                    ModelState.AddModelError(field, message);
+            foreach (var message in messages)
+                ModelState.AddModelError(field, message);
             return BadRequest(new ValidationProblemDetails(ModelState));
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new ProblemDetails { Status = 409, Title = "These preferences changed. Reload before saving." });
+            return Conflict(
+                new ProblemDetails { Status = 409, Title = "These preferences changed. Reload before saving." }
+            );
         }
     }
 
-    private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
+    private string CurrentUserId() =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("Authenticated user ID claim is missing.");
 }

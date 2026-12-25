@@ -34,7 +34,7 @@ export const sharedChatRoleOptions = [
   { value: 'PurchasingManager', label: 'Purchasing Manager' },
 ] as const
 
-export type SharedChatRole = typeof sharedChatRoleOptions[number]['value']
+export type SharedChatRole = (typeof sharedChatRoleOptions)[number]['value']
 
 export type SharedChatConversation = SharedChatContact & {
   messages: SharedChatMessage[]
@@ -47,7 +47,12 @@ export type SharedChatService = {
   sendMessage: (contactId: string, text: string) => Promise<boolean>
   selectConversation?: (contactId: string) => Promise<void>
   addContact?: (contact: SharedChatContact) => void | Promise<void>
-  searchContacts?: (username: string, page: number, role?: SharedChatRole, signal?: AbortSignal) => Promise<SharedChatContactPage>
+  searchContacts?: (
+    username: string,
+    page: number,
+    role?: SharedChatRole,
+    signal?: AbortSignal,
+  ) => Promise<SharedChatContactPage>
   loadOlder?: (contactId: string) => void | Promise<void>
   clearConversation?: (contactId: string) => Promise<void>
 }

@@ -14,8 +14,12 @@ public sealed class JwtSettings(string key, string issuer, string audience)
         var key = configuration["Jwt:Key"];
         var issuer = configuration["Jwt:Issuer"];
         var audience = configuration["Jwt:Audience"];
-        if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32 ||
-            string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience))
+        if (
+            string.IsNullOrWhiteSpace(key)
+            || Encoding.UTF8.GetByteCount(key) < 32
+            || string.IsNullOrWhiteSpace(issuer)
+            || string.IsNullOrWhiteSpace(audience)
+        )
             throw new InvalidOperationException("JWT key (at least 32 bytes), issuer and audience must be configured.");
         return new JwtSettings(key, issuer, audience);
     }

@@ -30,18 +30,27 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     private readonly string? databaseName;
     private readonly string? postgresConnection;
     private readonly string dataProtectionPath = Path.Combine(
-        AppContext.BaseDirectory, "test-data-protection", Guid.NewGuid().ToString("N"));
+        AppContext.BaseDirectory,
+        "test-data-protection",
+        Guid.NewGuid().ToString("N")
+    );
     private int cleanupStarted;
     public string? CleanupFailure { get; private set; }
+
     public bool DisposableDatabaseExists()
     {
-        if (databaseName is null || postgresAdmin is null) return false;
+        if (databaseName is null || postgresAdmin is null)
+            return false;
         using var admin = new NpgsqlConnection(postgresAdmin);
         admin.Open();
-        using var command = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @databaseName)", admin);
+        using var command = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @databaseName)",
+            admin
+        );
         command.Parameters.AddWithValue("databaseName", databaseName);
         return (bool)command.ExecuteScalar()!;
     }
+
     public string SigningKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
     public const string Issuer = "aurevix-isolated-tests";
     public const string Audience = "aurevix-test-client";
@@ -52,7 +61,11 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     public bool FailAuditWrites { get; set; }
     public DbContextOptions<ApplicationDbContext> DatabaseOptions { get; }
 
-    public AuthenticationFactory(bool postgres = false, bool initialMigrationOnly = false, bool concurrentBrowserRequests = false)
+    public AuthenticationFactory(
+        bool postgres = false,
+        bool initialMigrationOnly = false,
+        bool concurrentBrowserRequests = false
+    )
     {
         this.concurrentBrowserRequests = concurrentBrowserRequests;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>();
@@ -73,17 +86,21 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         else
         {
             // Parallel browser requests need separate connections to the same isolated database.
-            sqlite = new SqliteConnection(concurrentBrowserRequests
-                ? $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False"
-                : "Data Source=:memory:");
+            sqlite = new SqliteConnection(
+                concurrentBrowserRequests
+                    ? $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False"
+                    : "Data Source=:memory:"
+            );
             sqlite.Open();
             options.UseSqlite(sqlite);
             options.ReplaceService<IModelCustomizer, SqliteTestModelCustomizer>();
         }
         DatabaseOptions = options.Options;
         using var database = new ApplicationDbContext(DatabaseOptions);
-        if (postgres) database.GetService<IMigrator>().Migrate(initialMigrationOnly ? "20261022070211_InitialIdentity" : null);
-        else database.Database.EnsureCreated();
+        if (postgres)
+            database.GetService<IMigrator>().Migrate(initialMigrationOnly ? "20261022070211_InitialIdentity" : null);
+        else
+            database.Database.EnsureCreated();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -104,8 +121,7 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
             // Identity reset/recovery tokens require a Data Protection key ring.
             // Keep test keys isolated under the test output directory rather than
             // writing into the developer's persistent Windows profile.
-            services.AddDataProtection()
-                .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
+            services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
             services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             // EF 9+ retains AddDbContext configuration separately from its options.
             // Remove the production provider callback before selecting the isolated test provider.
@@ -115,20 +131,28 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
             {
                 if (sqlite is not null && concurrentBrowserRequests)
                     options.UseSqlite(sqlite.ConnectionString);
-                else if (sqlite is not null) options.UseSqlite(sqlite);
-                else options.UseNpgsql(postgresConnection);
-                if (sqlite is not null) options.ReplaceService<IModelCustomizer, SqliteTestModelCustomizer>();
+                else if (sqlite is not null)
+                    options.UseSqlite(sqlite);
+                else
+                    options.UseNpgsql(postgresConnection);
+                if (sqlite is not null)
+                    options.ReplaceService<IModelCustomizer, SqliteTestModelCustomizer>();
                 options.AddInterceptors(new FailingReadsInterceptor(this), new FailingAuditWritesInterceptor(this));
             });
-            if (Mailbox != null) services.AddSingleton(Mailbox);
+            if (Mailbox != null)
+                services.AddSingleton(Mailbox);
             services.AddControllers().AddApplicationPart(typeof(PurchasingProbeController).Assembly);
         });
     }
 
-    public HttpClient NewClient() => CreateClient(new WebApplicationFactoryClientOptions
-    {
-        BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
-    });
+    public HttpClient NewClient() =>
+        CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"),
+                AllowAutoRedirect = false,
+            }
+        );
 
     public async Task<ApplicationUser> CreateUserAsync(string? role = "Admin")
     {
@@ -136,21 +160,30 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = new ApplicationUser { UserName = "user-" + Guid.NewGuid().ToString("N"), LockoutEnabled = true };
         var created = await manager.CreateAsync(user, Password);
-        Assert.True(created.Succeeded, string.Join(" | ", created.Errors.Select(error => $"{error.Code}: {error.Description}")));
-        if (role is not null) Assert.True((await manager.AddToRoleAsync(user, role)).Succeeded);
+        Assert.True(
+            created.Succeeded,
+            string.Join(" | ", created.Errors.Select(error => $"{error.Code}: {error.Description}"))
+        );
+        if (role is not null)
+            Assert.True((await manager.AddToRoleAsync(user, role)).Succeeded);
         return user;
     }
 
     public async Task MutateAsync(Func<ApplicationDbContext, UserManager<ApplicationUser>, Task> action)
     {
         using var scope = Services.CreateScope();
-        await action(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(),
-            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        await action(
+            scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(),
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>()
+        );
     }
 
     public async Task<LoginResponse> LoginAsync(HttpClient client, ApplicationUser user)
     {
-        using var reply = await client.PostAsJsonAsync("/api/auth/login", new { username = user.UserName, password = Password });
+        using var reply = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { username = user.UserName, password = Password }
+        );
         reply.EnsureSuccessStatusCode();
         return (await reply.Content.ReadFromJsonAsync<LoginResponse>())!;
     }
@@ -172,7 +205,10 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
                     {
                         using var admin = new NpgsqlConnection(postgresAdmin);
                         admin.Open();
-                        using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{databaseName}\" WITH (FORCE)", admin);
+                        using var drop = new NpgsqlCommand(
+                            $"DROP DATABASE IF EXISTS \"{databaseName}\" WITH (FORCE)",
+                            admin
+                        );
                         drop.ExecuteNonQuery();
                     }
                     catch (Exception error)
@@ -186,7 +222,8 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
 
                 try
                 {
-                    if (Directory.Exists(dataProtectionPath)) Directory.Delete(dataProtectionPath, recursive: true);
+                    if (Directory.Exists(dataProtectionPath))
+                        Directory.Delete(dataProtectionPath, recursive: true);
                 }
                 catch (IOException)
                 {
@@ -208,22 +245,33 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
         public override void Customize(ModelBuilder modelBuilder, DbContext context)
         {
             base.Customize(modelBuilder, context);
-            modelBuilder.Entity<SupplierOffer>().Property(x => x.ValidUntilUtc)
+            modelBuilder
+                .Entity<SupplierOffer>()
+                .Property(x => x.ValidUntilUtc)
                 .HasConversion(value => value!.Value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
-            modelBuilder.Entity<SupplierOffer>().Property(x => x.UnitPrice)
+            modelBuilder
+                .Entity<SupplierOffer>()
+                .Property(x => x.UnitPrice)
                 .HasConversion(price => (long)(price * 100m), cents => cents / 100m);
-            modelBuilder.Entity<WarehouseKpiRevisionRequest>().Property(x => x.CreatedAtUtc)
+            modelBuilder
+                .Entity<WarehouseKpiRevisionRequest>()
+                .Property(x => x.CreatedAtUtc)
                 .HasConversion(value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
         }
     }
 
     private sealed class FailingAuditWritesInterceptor(AuthenticationFactory factory) : SaveChangesInterceptor
     {
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
-            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
         {
-            if (factory.FailAuditWrites && eventData.Context!.ChangeTracker.Entries<AuditEvent>()
-                .Any(entry => entry.State == EntityState.Added))
+            if (
+                factory.FailAuditWrites
+                && eventData.Context!.ChangeTracker.Entries<AuditEvent>().Any(entry => entry.State == EntityState.Added)
+            )
                 throw new DbUpdateException("Simulated audit insert failure.");
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
@@ -232,10 +280,14 @@ public sealed class AuthenticationFactory : WebApplicationFactory<Program>
     private sealed class FailingReadsInterceptor(AuthenticationFactory factory) : DbCommandInterceptor
     {
         public override ValueTask<System.Data.Common.DbDataReader> ReaderExecutedAsync(
-            System.Data.Common.DbCommand command, CommandExecutedEventData eventData,
-            System.Data.Common.DbDataReader result, CancellationToken cancellationToken = default)
+            System.Data.Common.DbCommand command,
+            CommandExecutedEventData eventData,
+            System.Data.Common.DbDataReader result,
+            CancellationToken cancellationToken = default
+        )
         {
-            if (factory.FailDatabaseReads) throw new TimeoutException("Simulated test database outage.");
+            if (factory.FailDatabaseReads)
+                throw new TimeoutException("Simulated test database outage.");
             return base.ReaderExecutedAsync(command, eventData, result, cancellationToken);
         }
     }

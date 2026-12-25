@@ -9,7 +9,8 @@ import { useWarehouseStaff } from '../data/warehouseStaffStore'
 import type { ManagerInstruction } from '../data/warehouseStaffStore'
 
 export function Exceptions() {
-  const { isRealMode,
+  const {
+    isRealMode,
     products,
     exceptions,
     managerInstructions,
@@ -17,15 +18,21 @@ export function Exceptions() {
     addException,
   } = useWarehouseStaff()
 
-  const [issueSource, setIssueSource] = useState<'Supplier arrival' | 'Stored stock'>('Stored stock')
-  const [exceptionType, setExceptionType] = useState<'Damaged' | 'Expired' | 'Near Expiry'>('Expired')
+  const [issueSource, setIssueSource] = useState<'Supplier arrival' | 'Stored stock'>(
+    'Stored stock',
+  )
+  const [exceptionType, setExceptionType] = useState<'Damaged' | 'Expired' | 'Near Expiry'>(
+    'Expired',
+  )
   const [selectedSku, setSelectedSku] = useState(isRealMode ? '' : 'SKU-CL04')
   const [batchInput, setBatchInput] = useState(isRealMode ? '' : 'BJ-0710')
   const [qtyInput, setQtyInput] = useState(isRealMode ? '' : '12')
   const [expiryInput, setExpiryInput] = useState(isRealMode ? '' : '2026-10-19')
   const [supplierInput, setSupplierInput] = useState(isRealMode ? '' : 'Ceylon Beverages · PO-4582')
-  const [noteInput, setNoteInput] = useState(isRealMode ? '' :
-    'During the inbound check, 12 bottled juice units were found expired upon delivery.'
+  const [noteInput, setNoteInput] = useState(
+    isRealMode
+      ? ''
+      : 'During the inbound check, 12 bottled juice units were found expired upon delivery.',
   )
   const [errorMessage, setErrorMessage] = useState('')
 
@@ -41,14 +48,17 @@ export function Exceptions() {
     footNote?: string
   } | null>(null)
 
-  const activeProduct = products.find(p => p.sku === selectedSku) ?? (isRealMode ? undefined : products[0])
+  const activeProduct =
+    products.find((p) => p.sku === selectedSku) ?? (isRealMode ? undefined : products[0])
 
   async function handleAcknowledge(inst: ManagerInstruction) {
-    if (await acknowledgeInstruction(inst.id) === false) return
+    if ((await acknowledgeInstruction(inst.id)) === false) return
     setFeedbackModal({
       title: 'Task acknowledged!',
       badgeText: `${inst.tag.toUpperCase()} ACKNOWLEDGED`,
-      description: isRealMode ? inst.detail : 'Task acknowledged for ' + inst.product + '. Proceed with quarantine isolation.',
+      description: isRealMode
+        ? inst.detail
+        : 'Task acknowledged for ' + inst.product + '. Proceed with quarantine isolation.',
       summaryTitle: 'TASK INSTRUCTION',
       summaryBadge: 'Acknowledged',
       details: (
@@ -69,8 +79,9 @@ export function Exceptions() {
       ),
       backLabel: 'Back to Exceptions',
       tone: inst.tone === 'red' ? 'red' : 'blue',
-      footNote: isRealMode ? undefined :
-        'Acknowledging this instruction flags the task as in-progress. Record destruction or return manifests separately.',
+      footNote: isRealMode
+        ? undefined
+        : 'Acknowledging this instruction flags the task as in-progress. Record destruction or return manifests separately.',
     })
   }
 
@@ -104,7 +115,10 @@ export function Exceptions() {
       location: `${activeProduct.zone} / ${activeProduct.bin}`,
     })
     if (!caseId) return
-    if (isRealMode) { setQtyInput(''); setNoteInput('') }
+    if (isRealMode) {
+      setQtyInput('')
+      setNoteInput('')
+    }
     setFeedbackModal({
       title: 'Exception report sent!',
       badgeText: 'EXCEPTION REPORT SENT',
@@ -158,7 +172,9 @@ export function Exceptions() {
         cards={[
           {
             title: 'OPEN EXCEPTIONS',
-            value: isRealMode ? String(exceptions.filter(e => e.status !== 'Resolved').length) : '04',
+            value: isRealMode
+              ? String(exceptions.filter((e) => e.status !== 'Resolved').length)
+              : '04',
             caption: 'Damage or expiry checks',
             accentColor: '#bd4850',
           },
@@ -176,7 +192,9 @@ export function Exceptions() {
           },
           {
             title: 'RESOLVED CASES',
-            value: isRealMode ? String(exceptions.filter(e => e.status === 'Resolved').length) : '09',
+            value: isRealMode
+              ? String(exceptions.filter((e) => e.status === 'Resolved').length)
+              : '09',
             caption: 'Previously completed',
             accentColor: '#15803d',
           },
@@ -186,19 +204,20 @@ export function Exceptions() {
       <div className="ws-warning-box">
         <strong>! &nbsp; SAFETY & QUARANTINE FIRST</strong>
         <p style={{ margin: '4px 0 0' }}>
-          Quarantine goods on arrival or in storage. Staff can acknowledge a manager task, but return, removal and disposal require approval and a recorded action.
+          Quarantine goods on arrival or in storage. Staff can acknowledge a manager task, but
+          return, removal and disposal require approval and a recorded action.
         </p>
       </div>
 
       {/* Instructions from Warehouse Manager (Figma 593:2549) */}
       <WarehouseStaffPanel
         title="Instructions from Warehouse Manager"
-        description={isRealMode ? 'Review shared warehouse instructions and acknowledge them once.' : 'Acknowledge your assigned tasks, then record the completed action separately.'}
-        extra={
-          <span className="ws-pill ws-pill--amber">
-            {unacknowledgedCount} to review
-          </span>
+        description={
+          isRealMode
+            ? 'Review shared warehouse instructions and acknowledge them once.'
+            : 'Acknowledge your assigned tasks, then record the completed action separately.'
         }
+        extra={<span className="ws-pill ws-pill--amber">{unacknowledgedCount} to review</span>}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {!managerInstructions.length && <p>No manager instructions.</p>}
@@ -211,7 +230,9 @@ export function Exceptions() {
             >
               <div className="ws-instruction-info">
                 <strong>{inst.title}</strong>
-                <small>{inst.product} · {inst.detail}</small>
+                <small>
+                  {inst.product} · {inst.detail}
+                </small>
                 <p>{inst.note}</p>
               </div>
 
@@ -247,7 +268,15 @@ export function Exceptions() {
           description="Send damage, expiry or near-expiry details to your Warehouse Manager."
         >
           <div style={{ marginBottom: '14px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', display: 'block', marginBottom: '6px' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 600,
+                color: 'var(--ws-muted)',
+                display: 'block',
+                marginBottom: '6px',
+              }}
+            >
               SOURCE OF ISSUE
             </span>
             <div className="ws-source-selector">
@@ -269,7 +298,15 @@ export function Exceptions() {
           </div>
 
           <div style={{ marginBottom: '14px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', display: 'block', marginBottom: '6px' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 600,
+                color: 'var(--ws-muted)',
+                display: 'block',
+                marginBottom: '6px',
+              }}
+            >
               EXCEPTION TYPE
             </span>
             <div className="ws-type-selector">
@@ -301,7 +338,11 @@ export function Exceptions() {
                   }
                 }}
               >
-                {isRealMode && <option value="">{products.length ? 'Select a product' : 'No products recorded'}</option>}
+                {isRealMode && (
+                  <option value="">
+                    {products.length ? 'Select a product' : 'No products recorded'}
+                  </option>
+                )}
                 {products.map((p) => (
                   <option key={p.sku} value={p.sku}>
                     {p.name} · {p.sku}
@@ -336,19 +377,12 @@ export function Exceptions() {
 
             <label>
               SUPPLIER / PURCHASE ORDER
-              <input
-                value={supplierInput}
-                onChange={(e) => setSupplierInput(e.target.value)}
-              />
+              <input value={supplierInput} onChange={(e) => setSupplierInput(e.target.value)} />
             </label>
 
             <label className="ws-col-full">
               MESSAGE TO WAREHOUSE MANAGER
-              <textarea
-                rows={4}
-                value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-              />
+              <textarea rows={4} value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
             </label>
           </div>
 
@@ -421,7 +455,8 @@ export function Exceptions() {
                 3. Notify Warehouse Manager
               </strong>
               <small style={{ color: 'var(--ws-muted)' }}>
-                Submit the digital exception report. The manager evaluates supplier return vs disposal.
+                Submit the digital exception report. The manager evaluates supplier return vs
+                disposal.
               </small>
             </div>
 
@@ -448,7 +483,8 @@ export function Exceptions() {
             <div>
               <strong>REPORT + REVIEW + ACTION</strong>
               <p>
-                Staff reports the issue. Manager decides what to do. Staff accepts and completes the approved task with a recorded movement.
+                Staff reports the issue. Manager decides what to do. Staff accepts and completes the
+                approved task with a recorded movement.
               </p>
             </div>
           </div>
@@ -458,7 +494,9 @@ export function Exceptions() {
       {/* Exceptions History Table */}
       <WarehouseStaffPanel
         title="Submitted reports and Warehouse Manager decisions"
-        description={isRealMode ? 'Your reports and review status' : 'Case history log for Central Warehouse'}
+        description={
+          isRealMode ? 'Your reports and review status' : 'Case history log for Central Warehouse'
+        }
       >
         <div className="ws-table-container">
           <table className="ws-table">
@@ -473,14 +511,24 @@ export function Exceptions() {
               </tr>
             </thead>
             <tbody>
-              {!exceptions.length && <tr><td colSpan={6}>No exception reports.</td></tr>}
+              {!exceptions.length && (
+                <tr>
+                  <td colSpan={6}>No exception reports.</td>
+                </tr>
+              )}
               {exceptions.map((ex) => (
                 <tr key={ex.id}>
                   <td>
                     <strong>
                       {ex.id} · {ex.product}
                     </strong>
-                  {isRealMode && <details><summary>Case details</summary><p>{ex.note}</p><p>{ex.actionRequired}</p></details>}
+                    {isRealMode && (
+                      <details>
+                        <summary>Case details</summary>
+                        <p>{ex.note}</p>
+                        <p>{ex.actionRequired}</p>
+                      </details>
+                    )}
                   </td>
                   <td>
                     <span
@@ -502,8 +550,8 @@ export function Exceptions() {
                         ex.status === 'Resolved'
                           ? 'ws-pill--green'
                           : ex.status === 'Task Issued'
-                          ? 'ws-pill--blue'
-                          : 'ws-pill--amber'
+                            ? 'ws-pill--blue'
+                            : 'ws-pill--amber'
                       }`}
                     >
                       {ex.status}
@@ -519,7 +567,8 @@ export function Exceptions() {
       <div className="ws-info-box">
         <span>◈</span>
         <p>
-          Manager approval and a recorded stock movement are required before returning, disposing of or writing off stock.
+          Manager approval and a recorded stock movement are required before returning, disposing of
+          or writing off stock.
         </p>
       </div>
 

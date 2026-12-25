@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+
 namespace Aurevix.Api.Data;
 
 /// <summary>
@@ -21,9 +22,7 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
 
         var connectionString = DatabaseConnectionSelector.Select(configuration, DatabaseConnectionPurpose.Direct);
 
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(connectionString)
-            .Options;
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connectionString).Options;
 
         return new ApplicationDbContext(options);
     }

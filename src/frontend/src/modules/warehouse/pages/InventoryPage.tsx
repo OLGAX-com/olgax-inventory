@@ -6,7 +6,8 @@ import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/Warehou
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
-  const { products, isRealMode, realSummary, refreshWarehouse, syncLoading, syncError } = useWarehouse()
+  const { products, isRealMode, realSummary, refreshWarehouse, syncLoading, syncError } =
+    useWarehouse()
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
@@ -20,11 +21,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(products.map((p) => p.category)))],
-    [products]
+    [products],
   )
   const zones = useMemo(
     () => ['All', ...Array.from(new Set(products.map((p) => p.zone)))],
-    [products]
+    [products],
   )
 
   const filteredProducts = useMemo(() => {
@@ -55,14 +56,17 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
+        <span className="wm-breadcrumb-right">
+          {isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}
+        </span>
       </div>
 
       <div className="wm-page-header">
         <div>
           <h2>Warehouse Inventory</h2>
           <p>
-            Monitor and manage stock levels, product availability and storage locations across the Central Warehouse.
+            Monitor and manage stock levels, product availability and storage locations across the
+            Central Warehouse.
           </p>
         </div>
         {isRealMode && (
@@ -80,7 +84,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
       </div>
 
       {isRealMode && syncError && (
-        <div className="wm-info-footnote" style={{ borderColor: '#fecaca', color: '#b91c1c' }} role="alert">
+        <div
+          className="wm-info-footnote"
+          style={{ borderColor: '#fecaca', color: '#b91c1c' }}
+          role="alert"
+        >
           <WarehouseIcon name="alert" size={14} />
           <span>{syncError}</span>
         </div>
@@ -91,7 +99,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Total Stock SKUs</span>
-            <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
+            <img
+              src="/figma-assets/warehouse/kpi-total-skus.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
@@ -110,7 +122,12 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {isRealMode ? String(realSummary?.inStockCount ?? products.filter((p) => p.status === 'In Stock').length) : '411'}
+              {isRealMode
+                ? String(
+                    realSummary?.inStockCount ??
+                      products.filter((p) => p.status === 'In Stock').length,
+                  )
+                : '411'}
             </span>
           </div>
           <span className="wm-metric-foot">SKUs with adequate stock</span>
@@ -125,7 +142,12 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {isRealMode ? String(realSummary?.lowStockCount ?? products.filter((p) => p.status === 'Low Stock').length) : '26'}
+              {isRealMode
+                ? String(
+                    realSummary?.lowStockCount ??
+                      products.filter((p) => p.status === 'Low Stock').length,
+                  )
+                : '26'}
             </span>
           </div>
           <span className="wm-metric-foot">Below reorder threshold</span>
@@ -134,12 +156,19 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
         <div className="wm-metric-card wm-metric-card--red">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Out of Stock</span>
-            <img src="/figma-assets/warehouse/kpi-out-stock.svg" alt="" className="wm-metric-figma-icon" />
+            <img
+              src="/figma-assets/warehouse/kpi-out-stock.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
               {isRealMode
-                ? String(realSummary?.outOfStockCount ?? products.filter((p) => p.status === 'Out of Stock').length).padStart(2, '0')
+                ? String(
+                    realSummary?.outOfStockCount ??
+                      products.filter((p) => p.status === 'Out of Stock').length,
+                  ).padStart(2, '0')
                 : '05'}
             </span>
           </div>
@@ -160,8 +189,34 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             onClick={() => {
               downloadWarehouseCsv(
                 `central-warehouse-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['SKU', 'Product', 'Category', 'Zone', 'Rack', 'Bin', 'Stock Qty', 'Reorder Level', 'Batch', 'Expiry', 'Unit Price', 'Status'],
-                filteredProducts.map((p) => [p.sku, p.name, p.category, p.zone, p.rack, p.bin, p.stock, p.reorder, p.batch, p.expiry, p.unitPrice, p.status])
+                [
+                  'SKU',
+                  'Product',
+                  'Category',
+                  'Zone',
+                  'Rack',
+                  'Bin',
+                  'Stock Qty',
+                  'Reorder Level',
+                  'Batch',
+                  'Expiry',
+                  'Unit Price',
+                  'Status',
+                ],
+                filteredProducts.map((p) => [
+                  p.sku,
+                  p.name,
+                  p.category,
+                  p.zone,
+                  p.rack,
+                  p.bin,
+                  p.stock,
+                  p.reorder,
+                  p.batch,
+                  p.expiry,
+                  p.unitPrice,
+                  p.status,
+                ]),
               )
               setExportNotice(true)
             }}
@@ -261,7 +316,13 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
               </tr>
             </thead>
             <tbody>
-              {isRealMode && pagedProducts.length === 0 && <tr><td className="wm-empty-cell" colSpan={7}>No inventory items match this view.</td></tr>}
+              {isRealMode && pagedProducts.length === 0 && (
+                <tr>
+                  <td className="wm-empty-cell" colSpan={7}>
+                    No inventory items match this view.
+                  </td>
+                </tr>
+              )}
               {pagedProducts.map((p) => (
                 <tr key={p.sku}>
                   <td>
@@ -290,8 +351,8 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                         p.status === 'In Stock'
                           ? 'wm-status-pill--in-stock'
                           : p.status === 'Low Stock'
-                          ? 'wm-status-pill--low-stock'
-                          : 'wm-status-pill--out-of-stock'
+                            ? 'wm-status-pill--low-stock'
+                            : 'wm-status-pill--out-of-stock'
                       }`}
                     >
                       <span className="wm-status-dot" />
@@ -318,7 +379,8 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
         <div className="wm-pagination-bar">
           <span>
             Showing {filteredProducts.length === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
-            {Math.min(safePage * rowsPerPage, filteredProducts.length)} of {filteredProducts.length} SKUs
+            {Math.min(safePage * rowsPerPage, filteredProducts.length)} of {filteredProducts.length}{' '}
+            SKUs
           </span>
           <div className="wm-pagination-controls">
             <span>Rows per page</span>
@@ -369,11 +431,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
       <section className="wm-ops-section">
         <h3>Warehouse Operations</h3>
         <div className="wm-ops-grid">
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('requests')}
-          >
+          <button type="button" className="wm-ops-card" onClick={() => onNavigate?.('requests')}>
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="request" size={18} />
             </div>
@@ -387,7 +445,9 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <button
             type="button"
             className="wm-ops-card"
-            onClick={() => (onNavigate ? onNavigate('adjustments') : setAdjustModalProduct(products[0]))}
+            onClick={() =>
+              onNavigate ? onNavigate('adjustments') : setAdjustModalProduct(products[0])
+            }
           >
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="adjustments" size={18} />
@@ -399,11 +459,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             <span className="wm-td-muted">›</span>
           </button>
 
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('locations')}
-          >
+          <button type="button" className="wm-ops-card" onClick={() => onNavigate?.('locations')}>
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="locations" size={18} />
             </div>
@@ -414,11 +470,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             <span className="wm-td-muted">›</span>
           </button>
 
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('history')}
-          >
+          <button type="button" className="wm-ops-card" onClick={() => onNavigate?.('history')}>
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="history" size={18} />
             </div>
@@ -442,7 +494,9 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
             <div className="wm-drawer-head">
               <div>
                 <h3>{selectedProduct.name}</h3>
-                <small className="wm-td-muted">{selectedProduct.sku} · {selectedProduct.category}</small>
+                <small className="wm-td-muted">
+                  {selectedProduct.sku} · {selectedProduct.category}
+                </small>
               </div>
               <button
                 type="button"
@@ -464,8 +518,8 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                       selectedProduct.status === 'In Stock'
                         ? 'wm-status-pill--in-stock'
                         : selectedProduct.status === 'Low Stock'
-                        ? 'wm-status-pill--low-stock'
-                        : 'wm-status-pill--out-of-stock'
+                          ? 'wm-status-pill--low-stock'
+                          : 'wm-status-pill--out-of-stock'
                     }`}
                   >
                     {selectedProduct.status}

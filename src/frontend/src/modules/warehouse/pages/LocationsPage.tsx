@@ -5,7 +5,20 @@ import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
 export function LocationsPage() {
-  const { zones, shelfLocations: rows, products, assignableStaff = [], addShelfLocation, updateShelfLocation, createRelocationTask, initializeZones, initializeLocationCatalog, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
+  const {
+    zones,
+    shelfLocations: rows,
+    products,
+    assignableStaff = [],
+    addShelfLocation,
+    updateShelfLocation,
+    createRelocationTask,
+    initializeZones,
+    initializeLocationCatalog,
+    isRealMode,
+    realSummary,
+    refreshWarehouse,
+  } = useWarehouse()
 
   const [searchId, setSearchId] = useState('')
   const [zoneFilter, setZoneFilter] = useState('All')
@@ -18,7 +31,7 @@ export function LocationsPage() {
   const [detailDrawerRow, setDetailDrawerRow] = useState<WarehouseShelfRow | null>(null)
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [newLocId, setNewLocId] = useState(isRealMode ? '' : 'C-R05-S02')
-  const [newLocZone, setNewLocZone] = useState(isRealMode ? zones[0]?.code ?? '' : 'ZONE-C')
+  const [newLocZone, setNewLocZone] = useState(isRealMode ? (zones[0]?.code ?? '') : 'ZONE-C')
   const [newLocRack, setNewLocRack] = useState(isRealMode ? '' : '05')
   const [newLocShelf, setNewLocShelf] = useState(isRealMode ? '' : '02')
   const [newLocStaff, setNewLocStaff] = useState(isRealMode ? '' : 'Amali Fernando')
@@ -93,7 +106,11 @@ export function LocationsPage() {
         desc: 'Populated Zones A–J with supermarket products and shelf locations.',
       })
     } catch (err) {
-      setLocationError(err instanceof Error ? err.message : 'Unable to populate zone products and shelf locations.')
+      setLocationError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to populate zone products and shelf locations.',
+      )
     } finally {
       setInitializingCatalog(false)
     }
@@ -198,14 +215,14 @@ export function LocationsPage() {
     ? (realSummary?.availableShelves ?? rows.filter((r) => r.status === 'Available').length)
     : rows.filter((r) => r.status === 'Available').length
   const activeZonesDisplay = isRealMode ? (realSummary?.activeZones ?? zones.length) : zones.length
-  const occupancyPct = totalShelvesDisplay > 0
-    ? Math.round((occupiedShelvesDisplay / totalShelvesDisplay) * 100)
-    : 0
+  const occupancyPct =
+    totalShelvesDisplay > 0 ? Math.round((occupiedShelvesDisplay / totalShelvesDisplay) * 100) : 0
   const zoneOverviewCards = zones.slice(0, 5).map((z) => {
     const zoneShelves = rows.filter((r) => r.zoneCode === z.code || r.zoneName === z.name)
     const total = z.totalShelves ?? zoneShelves.length
     const occupied = z.occupiedShelves ?? zoneShelves.filter((r) => r.status === 'Occupied').length
-    const available = z.availableShelves ?? zoneShelves.filter((r) => r.status === 'Available').length
+    const available =
+      z.availableShelves ?? zoneShelves.filter((r) => r.status === 'Available').length
     return {
       code: z.code,
       label: z.name.split('·')[0].trim() || z.code,
@@ -227,7 +244,9 @@ export function LocationsPage() {
           <WarehouseIcon name="inventory" size={14} />
           AUREVIX Central Warehouse
         </span>
-        <span className="wm-breadcrumb-right">{isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}</span>
+        <span className="wm-breadcrumb-right">
+          {isRealMode ? 'Warehouse operations' : 'Colombo, Sri Lanka'}
+        </span>
       </div>
 
       <div className="wm-page-header">
@@ -252,7 +271,11 @@ export function LocationsPage() {
             onClick={() => {
               setLocationError('')
               setRelSku(products.find((p) => p.stock > 0)?.sku || products[0]?.sku || '')
-              setRelDest(rows.find((r) => r.status !== 'Unavailable / Maintenance')?.locationCode || rows[0]?.locationCode || '')
+              setRelDest(
+                rows.find((r) => r.status !== 'Unavailable / Maintenance')?.locationCode ||
+                  rows[0]?.locationCode ||
+                  '',
+              )
               setRelStaff(assignableStaff[0] ? `@${assignableStaff[0].username}` : '')
               setRelQty('1')
               setRelocateOpen(true)
@@ -279,37 +302,59 @@ export function LocationsPage() {
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Total Shelves</span>
-            <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
+            <img
+              src="/figma-assets/warehouse/kpi-total-skus.svg"
+              alt=""
+              className="wm-metric-figma-icon"
+            />
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{totalShelvesDisplay}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{totalShelvesDisplay}</span>
+          </div>
           <span className="wm-metric-foot">Across all {activeZonesDisplay} storage zones</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Occupied Shelves</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="box" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{occupiedShelvesDisplay}</span></div>
-          <span className="wm-metric-foot">Stock physically present · {occupancyPct}% occupancy</span>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{occupiedShelvesDisplay}</span>
+          </div>
+          <span className="wm-metric-foot">
+            Stock physically present · {occupancyPct}% occupancy
+          </span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--green">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Available Shelves</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="box" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{availableShelvesDisplay}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{availableShelvesDisplay}</span>
+          </div>
           <span className="wm-metric-foot">Usable shelves with zero stock</span>
         </div>
 
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
             <span className="wm-metric-title">Active Storage Zones</span>
-            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="locations" size={22} /></span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
+              <WarehouseIcon name="locations" size={22} />
+            </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{activeZonesDisplay}</span></div>
-          <span className="wm-metric-foot">Zones A–J · {activeZonesDisplay} product categories</span>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{activeZonesDisplay}</span>
+          </div>
+          <span className="wm-metric-foot">
+            Zones A–J · {activeZonesDisplay} product categories
+          </span>
         </div>
       </div>
 
@@ -318,13 +363,18 @@ export function LocationsPage() {
         <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <span className="wm-td-muted">{zoneOverviewCards.length} of {activeZonesDisplay} zones · {isRealMode ? 'Live PostgreSQL shelf counts' : 'Dynamic shelf counts'}</span>
+            <span className="wm-td-muted">
+              {zoneOverviewCards.length} of {activeZonesDisplay} zones ·{' '}
+              {isRealMode ? 'Live PostgreSQL shelf counts' : 'Dynamic shelf counts'}
+            </span>
             {isRealMode && zones.length > 0 && zones.length < 10 && (
               <button
                 type="button"
                 className="wm-btn wm-btn--primary wm-btn--sm"
                 disabled={initializingZones}
-                onClick={() => { void handleInitializeZones() }}
+                onClick={() => {
+                  void handleInitializeZones()
+                }}
               >
                 {initializingZones ? 'Initializing…' : 'Initialize Zones A–J'}
               </button>
@@ -334,7 +384,9 @@ export function LocationsPage() {
                 type="button"
                 className="wm-btn wm-btn--primary wm-btn--sm"
                 disabled={initializingCatalog}
-                onClick={() => { void handleInitializeCatalog() }}
+                onClick={() => {
+                  void handleInitializeCatalog()
+                }}
               >
                 {initializingCatalog ? 'Populating…' : 'Populate Zone Products & Shelves'}
               </button>
@@ -350,18 +402,31 @@ export function LocationsPage() {
         </div>
 
         {isRealMode && zoneOverviewCards.length === 0 ? (
-          <div className="wm-card" style={{ padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+          <div
+            className="wm-card"
+            style={{
+              padding: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              flexWrap: 'wrap',
+            }}
+          >
             <div>
               <strong>No storage zones configured in PostgreSQL yet</strong>
               <p className="wm-td-muted" style={{ margin: '4px 0 0' }}>
-                Initialize the 10 standard warehouse storage zones (Zones A–J) to start adding shelf locations.
+                Initialize the 10 standard warehouse storage zones (Zones A–J) to start adding shelf
+                locations.
               </p>
             </div>
             <button
               type="button"
               className="wm-btn wm-btn--primary"
               disabled={initializingZones}
-              onClick={() => { void handleInitializeZones() }}
+              onClick={() => {
+                void handleInitializeZones()
+              }}
             >
               {initializingZones ? 'Initializing…' : 'Initialize Storage Zones (A–J)'}
             </button>
@@ -375,12 +440,21 @@ export function LocationsPage() {
                 className="wm-zone-mini-card"
                 onClick={() => setZoneFilter(z.code)}
               >
-                <span className="wm-zone-mini-title">{z.icon} {z.label}</span>
+                <span className="wm-zone-mini-title">
+                  {z.icon} {z.label}
+                </span>
                 <div>
                   <div className="wm-zone-mini-cat">{z.title}</div>
                   <div className="wm-zone-mini-sub">{z.storage}</div>
                 </div>
-                <div style={{ fontSize: '9.5px', fontWeight: 700, color: 'var(--wm-text-muted)', letterSpacing: '0.04em' }}>
+                <div
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 700,
+                    color: 'var(--wm-text-muted)',
+                    letterSpacing: '0.04em',
+                  }}
+                >
                   {isRealMode ? 'SHELVES · LIVE' : 'SHELVES · DYNAMIC'}
                 </div>
                 <div className="wm-zone-mini-stats">
@@ -440,30 +514,51 @@ export function LocationsPage() {
 
           <div className="wm-filter-field">
             <label>Storage Zone</label>
-            <select className="wm-select" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value)}
+            >
               <option value="All">All zones</option>
               {(zones.length > 0
                 ? zones.map((z) => ({ value: z.code, label: z.name }))
-                : Array.from(new Set(rows.map((r) => r.zoneCode))).map((zc) => ({ value: zc, label: zc }))
+                : Array.from(new Set(rows.map((r) => r.zoneCode))).map((zc) => ({
+                    value: zc,
+                    label: zc,
+                  }))
               ).map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
               ))}
             </select>
           </div>
 
           <div className="wm-filter-field">
             <label>Rack</label>
-            <select className="wm-select" value={rackFilter} onChange={(e) => setRackFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={rackFilter}
+              onChange={(e) => setRackFilter(e.target.value)}
+            >
               <option value="All">All racks</option>
-              {Array.from(new Set(rows.map((r) => r.rack))).sort().map((rk) => (
-                <option key={rk} value={rk}>Rack {rk}</option>
-              ))}
+              {Array.from(new Set(rows.map((r) => r.rack)))
+                .sort()
+                .map((rk) => (
+                  <option key={rk} value={rk}>
+                    Rack {rk}
+                  </option>
+                ))}
             </select>
           </div>
 
           <div className="wm-filter-field">
             <label>Occupancy Status</label>
-            <select className="wm-select" value={occupancyFilter} onChange={(e) => setOccupancyFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={occupancyFilter}
+              onChange={(e) => setOccupancyFilter(e.target.value)}
+            >
               <option value="All">All statuses</option>
               <option value="Occupied">Occupied</option>
               <option value="Available">Available</option>
@@ -472,17 +567,30 @@ export function LocationsPage() {
 
           <div className="wm-filter-field">
             <label>Assigned Staff</label>
-            <select className="wm-select" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={staffFilter}
+              onChange={(e) => setStaffFilter(e.target.value)}
+            >
               <option value="All">All staff</option>
               {Array.from(new Set(rows.map((r) => r.staff))).map((st) => (
-                <option key={st} value={st}>{st}</option>
+                <option key={st} value={st}>
+                  {st}
+                </option>
               ))}
             </select>
           </div>
         </div>
 
         <div className="wm-status-strip">
-          <div style={{ display: 'flex', gap: '8px', fontSize: '11.5px', color: 'var(--wm-text-muted)' }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: '8px',
+              fontSize: '11.5px',
+              color: 'var(--wm-text-muted)',
+            }}
+          >
             {['All', 'Occupied', 'Available'].map((st) => (
               <button
                 key={st}
@@ -518,22 +626,38 @@ export function LocationsPage() {
               {isRealMode && rows.length === 0 && (
                 <tr>
                   <td className="wm-empty-cell" colSpan={8}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', padding: '8px 0' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '8px 0',
+                      }}
+                    >
                       <span>No storage locations or products assigned in PostgreSQL yet.</span>
                       <button
                         type="button"
                         className="wm-btn wm-btn--primary wm-btn--sm"
                         disabled={initializingCatalog}
-                        onClick={() => { void handleInitializeCatalog() }}
+                        onClick={() => {
+                          void handleInitializeCatalog()
+                        }}
                       >
-                        {initializingCatalog ? 'Populating Zone Products & Shelves…' : 'Populate Zone Products & Shelves'}
+                        {initializingCatalog
+                          ? 'Populating Zone Products & Shelves…'
+                          : 'Populate Zone Products & Shelves'}
                       </button>
                     </div>
                   </td>
                 </tr>
               )}
               {isRealMode && rows.length > 0 && filteredRows.length === 0 && (
-                <tr><td className="wm-empty-cell" colSpan={8}>No storage locations match this view.</td></tr>
+                <tr>
+                  <td className="wm-empty-cell" colSpan={8}>
+                    No storage locations match this view.
+                  </td>
+                </tr>
               )}
               {filteredRows.map((row) => (
                 <tr
@@ -543,7 +667,9 @@ export function LocationsPage() {
                   style={{ cursor: 'pointer' }}
                 >
                   <td>
-                    <strong className={selectedRow?.id === row.id ? 'wm-text-primary' : ''}>{row.id}</strong>
+                    <strong className={selectedRow?.id === row.id ? 'wm-text-primary' : ''}>
+                      {row.id}
+                    </strong>
                   </td>
                   <td>
                     <strong>{row.zoneName}</strong>
@@ -558,7 +684,9 @@ export function LocationsPage() {
                   <td>
                     <span
                       className={`wm-status-pill ${
-                        row.status === 'Occupied' ? 'wm-status-pill--approved' : 'wm-status-pill--blue'
+                        row.status === 'Occupied'
+                          ? 'wm-status-pill--approved'
+                          : 'wm-status-pill--blue'
                       }`}
                     >
                       <span className="wm-status-dot" />
@@ -625,7 +753,9 @@ export function LocationsPage() {
             <div className="wm-drawer-head">
               <div>
                 <h3>Shelf {detailDrawerRow.id}</h3>
-                <small className="wm-td-muted">{detailDrawerRow.zoneName} · {detailDrawerRow.zoneCategory}</small>
+                <small className="wm-td-muted">
+                  {detailDrawerRow.zoneName} · {detailDrawerRow.zoneCategory}
+                </small>
               </div>
               <button
                 type="button"
@@ -638,11 +768,28 @@ export function LocationsPage() {
             </div>
             <div className="wm-drawer-body">
               <div className="wm-callout-box">
-                <div className="wm-callout-row"><span>Rack / Shelf</span><strong>Rack {detailDrawerRow.rack} · Shelf {detailDrawerRow.shelf}</strong></div>
-                <div className="wm-callout-row"><span>Occupancy</span><strong>{detailDrawerRow.status}</strong></div>
-                <div className="wm-callout-row"><span>Assigned Product</span><strong>{detailDrawerRow.product}</strong></div>
-                <div className="wm-callout-row"><span>SKU / Reference</span><strong>{detailDrawerRow.sku}</strong></div>
-                <div className="wm-callout-row"><span>Assigned Staff</span><strong>{detailDrawerRow.staff}</strong></div>
+                <div className="wm-callout-row">
+                  <span>Rack / Shelf</span>
+                  <strong>
+                    Rack {detailDrawerRow.rack} · Shelf {detailDrawerRow.shelf}
+                  </strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Occupancy</span>
+                  <strong>{detailDrawerRow.status}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Assigned Product</span>
+                  <strong>{detailDrawerRow.product}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>SKU / Reference</span>
+                  <strong>{detailDrawerRow.sku}</strong>
+                </div>
+                <div className="wm-callout-row">
+                  <span>Assigned Staff</span>
+                  <strong>{detailDrawerRow.staff}</strong>
+                </div>
               </div>
               <div className="wm-modal-btn-row">
                 <button
@@ -676,44 +823,85 @@ export function LocationsPage() {
           onMouseDown={(e) => e.target === e.currentTarget && setAddModalOpen(false)}
         >
           <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setAddModalOpen(false)}>×</button>
+            <button type="button" className="wm-modal-close" onClick={() => setAddModalOpen(false)}>
+              ×
+            </button>
             <h2>Add New Storage Location</h2>
             <form onSubmit={handleAddLocation} className="wm-form-vertical">
               <div className="wm-form-grid-2">
                 <div className="wm-field">
                   <label>Location ID</label>
-                  <input className="wm-input" value={newLocId} onChange={(e) => setNewLocId(e.target.value)} required />
+                  <input
+                    className="wm-input"
+                    value={newLocId}
+                    onChange={(e) => setNewLocId(e.target.value)}
+                    required
+                  />
                 </div>
                 <div className="wm-field">
                   <label>Storage Zone</label>
-                  <select className="wm-select" value={effectiveNewLocZone} onChange={(e) => setNewLocZone(e.target.value)} disabled={zones.length === 0}>
+                  <select
+                    className="wm-select"
+                    value={effectiveNewLocZone}
+                    onChange={(e) => setNewLocZone(e.target.value)}
+                    disabled={zones.length === 0}
+                  >
                     {zones.length === 0 && <option value="">No zones initialized yet</option>}
                     {zones.map((z) => (
-                      <option key={z.id} value={z.code}>{z.name} ({z.category})</option>
+                      <option key={z.id} value={z.code}>
+                        {z.name} ({z.category})
+                      </option>
                     ))}
                   </select>
                 </div>
                 <div className="wm-field">
                   <label>Rack Number</label>
-                  <input className="wm-input" value={newLocRack} onChange={(e) => setNewLocRack(e.target.value)} required />
+                  <input
+                    className="wm-input"
+                    value={newLocRack}
+                    onChange={(e) => setNewLocRack(e.target.value)}
+                    required
+                  />
                 </div>
                 <div className="wm-field">
                   <label>Shelf Number</label>
-                  <input className="wm-input" value={newLocShelf} onChange={(e) => setNewLocShelf(e.target.value)} required />
+                  <input
+                    className="wm-input"
+                    value={newLocShelf}
+                    onChange={(e) => setNewLocShelf(e.target.value)}
+                    required
+                  />
                 </div>
               </div>
               <div className="wm-field">
                 <label>Assigned Staff</label>
-                <input className="wm-input" value={newLocStaff} onChange={(e) => setNewLocStaff(e.target.value)} required />
+                <input
+                  className="wm-input"
+                  value={newLocStaff}
+                  onChange={(e) => setNewLocStaff(e.target.value)}
+                  required
+                />
               </div>
               {isRealMode && zones.length === 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                  <span className="wm-td-muted">Initialize storage zones before adding a shelf location.</span>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span className="wm-td-muted">
+                    Initialize storage zones before adding a shelf location.
+                  </span>
                   <button
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
                     disabled={initializingZones}
-                    onClick={() => { void handleInitializeZones() }}
+                    onClick={() => {
+                      void handleInitializeZones()
+                    }}
                   >
                     {initializingZones ? 'Initializing…' : 'Initialize Zones A–J'}
                   </button>
@@ -725,8 +913,18 @@ export function LocationsPage() {
                 </p>
               )}
               <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setAddModalOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation || zones.length === 0}>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setAddModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="wm-btn wm-btn--primary"
+                  disabled={savingLocation || zones.length === 0}
+                >
                   {savingLocation ? 'Saving...' : 'Create Location'}
                 </button>
               </div>
@@ -742,9 +940,16 @@ export function LocationsPage() {
           onMouseDown={(e) => e.target === e.currentTarget && setEditingRow(null)}
         >
           <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setEditingRow(null)}>×</button>
+            <button type="button" className="wm-modal-close" onClick={() => setEditingRow(null)}>
+              ×
+            </button>
             <h2>Edit Shelf {editingRow.id}</h2>
-            <form onSubmit={(e) => { void handleUpdateShelf(e) }} className="wm-form-vertical">
+            <form
+              onSubmit={(e) => {
+                void handleUpdateShelf(e)
+              }}
+              className="wm-form-vertical"
+            >
               <div className="wm-field">
                 <label>Occupancy Status</label>
                 <select
@@ -772,7 +977,13 @@ export function LocationsPage() {
                 </p>
               )}
               <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setEditingRow(null)}>Cancel</button>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setEditingRow(null)}
+                >
+                  Cancel
+                </button>
                 <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation}>
                   {savingLocation ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -789,43 +1000,86 @@ export function LocationsPage() {
           onMouseDown={(e) => e.target === e.currentTarget && setRelocateOpen(false)}
         >
           <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setRelocateOpen(false)}>×</button>
+            <button type="button" className="wm-modal-close" onClick={() => setRelocateOpen(false)}>
+              ×
+            </button>
             <h2>Assign Stock Relocation</h2>
-            <form onSubmit={(e) => { void handleAssignRelocation(e) }} className="wm-form-vertical">
+            <form
+              onSubmit={(e) => {
+                void handleAssignRelocation(e)
+              }}
+              className="wm-form-vertical"
+            >
               <div className="wm-field">
                 <label>SKU / Product</label>
-                <select className="wm-select" value={relSku} onChange={(e) => setRelSku(e.target.value)} required>
-                  {products.filter((p) => p.stock > 0).map((p) => (
-                    <option key={p.sku} value={p.sku}>{p.sku} · {p.name} ({p.stock} units)</option>
-                  ))}
+                <select
+                  className="wm-select"
+                  value={relSku}
+                  onChange={(e) => setRelSku(e.target.value)}
+                  required
+                >
+                  {products
+                    .filter((p) => p.stock > 0)
+                    .map((p) => (
+                      <option key={p.sku} value={p.sku}>
+                        {p.sku} · {p.name} ({p.stock} units)
+                      </option>
+                    ))}
                 </select>
               </div>
               <div className="wm-form-grid-2">
                 <div className="wm-field">
                   <label>Destination Shelf</label>
-                  <select className="wm-select" value={relDest} onChange={(e) => setRelDest(e.target.value)} required>
-                    {rows.filter((r) => r.status !== 'Unavailable / Maintenance').map((r) => (
-                      <option key={r.id} value={r.locationCode}>{r.locationCode} · {r.zoneName} ({r.status})</option>
-                    ))}
+                  <select
+                    className="wm-select"
+                    value={relDest}
+                    onChange={(e) => setRelDest(e.target.value)}
+                    required
+                  >
+                    {rows
+                      .filter((r) => r.status !== 'Unavailable / Maintenance')
+                      .map((r) => (
+                        <option key={r.id} value={r.locationCode}>
+                          {r.locationCode} · {r.zoneName} ({r.status})
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div className="wm-field">
                   <label>Quantity</label>
-                  <input className="wm-input" type="number" min="1" value={relQty} onChange={(e) => setRelQty(e.target.value)} required />
+                  <input
+                    className="wm-input"
+                    type="number"
+                    min="1"
+                    value={relQty}
+                    onChange={(e) => setRelQty(e.target.value)}
+                    required
+                  />
                 </div>
               </div>
               <div className="wm-form-grid-2">
                 <div className="wm-field">
                   <label>Assign to Warehouse Staff</label>
-                  <select className="wm-select" value={relStaff} onChange={(e) => setRelStaff(e.target.value)} required>
+                  <select
+                    className="wm-select"
+                    value={relStaff}
+                    onChange={(e) => setRelStaff(e.target.value)}
+                    required
+                  >
                     {assignableStaff.map((s) => (
-                      <option key={s.username} value={`@${s.username}`}>{s.displayName} (@{s.username})</option>
+                      <option key={s.username} value={`@${s.username}`}>
+                        {s.displayName} (@{s.username})
+                      </option>
                     ))}
                   </select>
                 </div>
                 <div className="wm-field">
                   <label>Priority</label>
-                  <select className="wm-select" value={relTone} onChange={(e) => setRelTone(e.target.value as 'blue' | 'amber')}>
+                  <select
+                    className="wm-select"
+                    value={relTone}
+                    onChange={(e) => setRelTone(e.target.value as 'blue' | 'amber')}
+                  >
                     <option value="blue">Standard</option>
                     <option value="amber">Urgent</option>
                   </select>
@@ -837,8 +1091,18 @@ export function LocationsPage() {
                 </p>
               )}
               <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setRelocateOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingRelocation}>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setRelocateOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="wm-btn wm-btn--primary"
+                  disabled={savingRelocation}
+                >
                   {savingRelocation ? 'Assigning...' : 'Assign Relocation'}
                 </button>
               </div>

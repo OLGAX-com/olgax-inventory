@@ -33,8 +33,12 @@ public sealed class AuthenticationAuditTests
         var supplierUser = await factory.CreateUserAsync("Supplier");
         var mfa = await factory.CreateUserAsync();
         var locked = await factory.CreateUserAsync();
-        await factory.MutateAsync(async (_, users) =>
-            Assert.True((await users.SetTwoFactorEnabledAsync((await users.FindByIdAsync(mfa.Id))!, true)).Succeeded));
+        await factory.MutateAsync(
+            async (_, users) =>
+                Assert.True(
+                    (await users.SetTwoFactorEnabledAsync((await users.FindByIdAsync(mfa.Id))!, true)).Succeeded
+                )
+        );
 
         var unknown = $"unknown-{Guid.NewGuid():N}";
         var wrong = $"incorrect-{Guid.NewGuid():N}";
@@ -55,15 +59,33 @@ public sealed class AuthenticationAuditTests
 
         var fullName = $"Private name {Guid.NewGuid():N}";
         const string phoneNumber = "+94 77 555 0101";
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/admin/account-settings/profile",
-            new { fullName, phoneNumber = "invalid" })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (
+                await admin.PutAsJsonAsync(
+                    "/api/admin/account-settings/profile",
+                    new { fullName, phoneNumber = "invalid" }
+                )
+            ).StatusCode
+        );
         for (var request = 0; request < 2; request++)
-            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/admin/account-settings/profile",
-                new { fullName, phoneNumber })).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.NoContent,
+                (
+                    await admin.PutAsJsonAsync("/api/admin/account-settings/profile", new { fullName, phoneNumber })
+                ).StatusCode
+            );
 
         var replacement = $"Bb8!{Guid.NewGuid():N}";
-        Assert.Equal(HttpStatusCode.BadRequest, (await supplier.PostAsJsonAsync("/api/auth/change-password",
-            new { currentPassword = wrong, newPassword = replacement })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (
+                await supplier.PostAsJsonAsync(
+                    "/api/auth/change-password",
+                    new { currentPassword = wrong, newPassword = replacement }
+                )
+            ).StatusCode
+        );
 
         var defaultResponse = await admin.GetAsync("/api/admin/audit-events");
         Assert.Equal(HttpStatusCode.OK, defaultResponse.StatusCode);
@@ -71,33 +93,75 @@ public sealed class AuthenticationAuditTests
         var firstPage = (await defaultResponse.Content.ReadFromJsonAsync<AuditPage>())!;
         Assert.Equal(5, firstPage.PageSize);
         Assert.Equal(5, firstPage.Items.Count);
-        Assert.True(firstPage.Items.Zip(firstPage.Items.Skip(1)).All(pair => pair.First.OccurredAtUtc >= pair.Second.OccurredAtUtc));
-        var secondPage = (await admin.GetFromJsonAsync<AuditPage>(
-            $"/api/admin/audit-events?page=2&asOfUtc={Uri.EscapeDataString(firstPage.AsOfUtc.ToString("O"))}"))!;
+        Assert.True(
+            firstPage
+                .Items.Zip(firstPage.Items.Skip(1))
+                .All(pair => pair.First.OccurredAtUtc >= pair.Second.OccurredAtUtc)
+        );
+        var secondPage = (
+            await admin.GetFromJsonAsync<AuditPage>(
+                $"/api/admin/audit-events?page=2&asOfUtc={Uri.EscapeDataString(firstPage.AsOfUtc.ToString("O"))}"
+            )
+        )!;
         Assert.Equal(firstPage.Total, secondPage.Total);
         Assert.Empty(firstPage.Items.Select(item => item.Id).Intersect(secondPage.Items.Select(item => item.Id)));
-        var filtered = (await admin.GetFromJsonAsync<AuditPage>("/api/admin/audit-events?category=accounts&period=24h&search=PROFILE%20updated"))!;
+        var filtered = (
+            await admin.GetFromJsonAsync<AuditPage>(
+                "/api/admin/audit-events?category=accounts&period=24h&search=PROFILE%20updated"
+            )
+        )!;
         var profile = Assert.Single(filtered.Items);
         Assert.Equal("succeeded", profile.Outcome);
         var details = (await admin.GetFromJsonAsync<AuditEventDetails>($"/api/admin/audit-events/{profile.Id}"))!;
         Assert.Equal(new[] { "fullName", "phoneNumber" }, details.ChangedFields);
-        Assert.Equal(HttpStatusCode.Forbidden, (await supplier.GetAsync($"/api/admin/audit-events/{profile.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/admin/audit-events?pageSize=51")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/admin/audit-events?period=invalid")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await supplier.GetAsync($"/api/admin/audit-events/{profile.Id}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await admin.GetAsync("/api/admin/audit-events?pageSize=51")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await admin.GetAsync("/api/admin/audit-events?period=invalid")).StatusCode
+        );
         Assert.Empty((await admin.GetFromJsonAsync<AuditPage>("/api/admin/audit-events?category=inventory"))!.Items);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/admin/audit-events/{Guid.NewGuid()}")).StatusCode);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await admin.PostAsync("/api/admin/audit-events", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await admin.DeleteAsync($"/api/admin/audit-events/{profile.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await supplier.PostAsJsonAsync("/api/auth/change-password",
-            new { currentPassword = factory.Password, newPassword = replacement })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await admin.GetAsync($"/api/admin/audit-events/{Guid.NewGuid()}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.MethodNotAllowed,
+            (await admin.PostAsync("/api/admin/audit-events", null)).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.MethodNotAllowed,
+            (await admin.DeleteAsync($"/api/admin/audit-events/{profile.Id}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (
+                await supplier.PostAsJsonAsync(
+                    "/api/auth/change-password",
+                    new { currentPassword = factory.Password, newPassword = replacement }
+                )
+            ).StatusCode
+        );
         Assert.Equal(HttpStatusCode.Unauthorized, (await supplier.GetAsync("/api/auth/me")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/auth/logout", null)).StatusCode);
 
         await using var database = new ApplicationDbContext(factory.DatabaseOptions);
         var events = await database.AuditEvents.AsNoTracking().ToListAsync();
-        Assert.Single(events, item => item.Code == "AccountLocked" && item.ActorUserId == null && item.TargetId == locked.Id);
-        Assert.Single(events, item => item.Code == "MfaRequired" && item.Outcome == "rejected"
-            && item.ActorUserId == null && item.TargetId == mfa.Id);
+        Assert.Single(events, item =>
+            item.Code == "AccountLocked" && item.ActorUserId == null && item.TargetId == locked.Id
+        );
+        Assert.Single(events, item =>
+            item.Code == "MfaRequired"
+            && item.Outcome == "rejected"
+            && item.ActorUserId == null
+            && item.TargetId == mfa.Id
+        );
         Assert.Single(events, item => item.Code == "LogoutSucceeded" && item.ActorUserId == administrator.Id);
         Assert.Single(events, item => item.Code == "ProfileUpdated");
         Assert.Single(events, item => item.Code == "PasswordChanged" && item.ActorRoles == "Supplier");
@@ -109,10 +173,23 @@ public sealed class AuthenticationAuditTests
             Assert.Null(item.TargetId);
         });
         var serialized = JsonSerializer.Serialize(events);
-        foreach (var secret in new[] { unknown, wrong, factory.Password, replacement, adminLogin.AccessToken,
-                     supplierLogin.AccessToken, fullName, phoneNumber, factory.SigningKey, locked.UserName!, mfa.UserName! })
+        foreach (
+            var secret in new[]
+            {
+                unknown,
+                wrong,
+                factory.Password,
+                replacement,
+                adminLogin.AccessToken,
+                supplierLogin.AccessToken,
+                fullName,
+                phoneNumber,
+                factory.SigningKey,
+                locked.UserName!,
+                mfa.UserName!,
+            }
+        )
             Assert.DoesNotContain(secret, serialized);
-
     }
 
     [Fact]
@@ -148,11 +225,25 @@ public sealed class AuthenticationAuditTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failedLogin.StatusCode);
         Assert.DoesNotContain("accessToken", await failedLogin.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Unauthorized, (await Login(second, "unknown", "wrong")).StatusCode);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PutAsJsonAsync("/api/admin/account-settings/profile",
-            new { fullName = "Rolled back", phoneNumber = "" })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (
+                await client.PutAsJsonAsync(
+                    "/api/admin/account-settings/profile",
+                    new { fullName = "Rolled back", phoneNumber = "" }
+                )
+            ).StatusCode
+        );
         var replacement = $"Bb8!{Guid.NewGuid():N}";
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync("/api/auth/change-password",
-            new { currentPassword = factory.Password, newPassword = replacement })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.ServiceUnavailable,
+            (
+                await client.PostAsJsonAsync(
+                    "/api/auth/change-password",
+                    new { currentPassword = factory.Password, newPassword = replacement }
+                )
+            ).StatusCode
+        );
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
         await using var database = new ApplicationDbContext(factory.DatabaseOptions);
         var stored = await database.Users.AsNoTracking().SingleAsync();

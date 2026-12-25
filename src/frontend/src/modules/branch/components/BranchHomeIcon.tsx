@@ -1,12 +1,25 @@
 import { useState } from 'react'
 
 export type BranchHomeIconName =
-  | 'shield' | 'location' | 'phone' | 'manager' | 'staff' | 'clock'
-  | 'products' | 'low-stock' | 'out-stock' | 'pending'
-  | 'warning' | 'replenish' | 'requests' | 'exceptions'
-  | 'calendar' | 'writeoff' | 'chevron'
+  | 'shield'
+  | 'location'
+  | 'phone'
+  | 'manager'
+  | 'staff'
+  | 'clock'
+  | 'products'
+  | 'low-stock'
+  | 'out-stock'
+  | 'pending'
+  | 'warning'
+  | 'replenish'
+  | 'requests'
+  | 'exceptions'
+  | 'calendar'
+  | 'writeoff'
+  | 'chevron'
 
-const iconPaths: Record<Exclude<BranchHomeIconName,'chevron'>,string> = {
+const iconPaths: Record<Exclude<BranchHomeIconName, 'chevron'>, string> = {
   shield: '/branch-assets/branch-shield.svg',
   location: '/branch-assets/location.svg',
   phone: '/branch-assets/phone.svg',
@@ -26,21 +39,56 @@ const iconPaths: Record<Exclude<BranchHomeIconName,'chevron'>,string> = {
 }
 
 // Fallback shown when the downloadable Figma assets have not yet been installed.
-const fallback:Record<BranchHomeIconName,string> = {
-  shield:'♢',location:'⌖',phone:'♧',manager:'♙',staff:'♧',clock:'◷',
-  products:'⬡','low-stock':'!', 'out-stock':'⬡', pending:'↟',
-  warning:'!', replenish:'⬡', requests:'▤',exceptions:'!',calendar:'▦',
-  writeoff:'▤',chevron:'›',
+const fallback: Record<BranchHomeIconName, string> = {
+  shield: '♢',
+  location: '⌖',
+  phone: '♧',
+  manager: '♙',
+  staff: '♧',
+  clock: '◷',
+  products: '⬡',
+  'low-stock': '!',
+  'out-stock': '⬡',
+  pending: '↟',
+  warning: '!',
+  replenish: '⬡',
+  requests: '▤',
+  exceptions: '!',
+  calendar: '▦',
+  writeoff: '▤',
+  chevron: '›',
 }
 
-export function BranchHomeIcon({name,className='',size=24}: {
-  name:BranchHomeIconName; className?:string; size?:number
+export function BranchHomeIcon({
+  name,
+  className = '',
+  size = 24,
+}: {
+  name: BranchHomeIconName
+  className?: string
+  size?: number
 }) {
-  const [imageFailed,setImageFailed]=useState(false)
-  if(name==='chevron' || imageFailed) {
-    return <span className={`bm-home-icon-fallback ${className}`} aria-hidden="true"
-      style={{width:size,height:size,fontSize:size*.95}}>{fallback[name]}</span>
+  const [imageFailed, setImageFailed] = useState(false)
+  if (name === 'chevron' || imageFailed) {
+    return (
+      <span
+        className={`bm-home-icon-fallback ${className}`}
+        aria-hidden="true"
+        style={{ width: size, height: size, fontSize: size * 0.95 }}
+      >
+        {fallback[name]}
+      </span>
+    )
   }
-  return <img className={className} alt="" aria-hidden="true" width={size} height={size}
-      src={iconPaths[name]} onError={()=>setImageFailed(true)} />
+  return (
+    <img
+      className={className}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      src={iconPaths[name]}
+      onError={() => setImageFailed(true)}
+    />
+  )
 }

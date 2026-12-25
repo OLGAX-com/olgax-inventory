@@ -44,7 +44,7 @@ export function WarehouseManagerModule({
     if (session?.mode === 'real') return 'light'
     try {
       const saved = localStorage.getItem('aurevix-wm-theme')
-      return (saved === 'dark' || saved === 'light') ? saved : 'light'
+      return saved === 'dark' || saved === 'light' ? saved : 'light'
     } catch {
       return 'light'
     }
@@ -52,19 +52,22 @@ export function WarehouseManagerModule({
 
   const currentTheme: Theme = controlledTheme ?? internalTheme
 
-  const applyThemeLocal = useCallback((newTheme: Theme) => {
-    if (onThemeChange) {
-      onThemeChange(newTheme)
-    } else {
-      setInternalTheme(newTheme)
-      if (session?.mode === 'real') return
-      try {
-        localStorage.setItem('aurevix-wm-theme', newTheme)
-      } catch {
-        // no-op
+  const applyThemeLocal = useCallback(
+    (newTheme: Theme) => {
+      if (onThemeChange) {
+        onThemeChange(newTheme)
+      } else {
+        setInternalTheme(newTheme)
+        if (session?.mode === 'real') return
+        try {
+          localStorage.setItem('aurevix-wm-theme', newTheme)
+        } catch {
+          // no-op
+        }
       }
-    }
-  }, [onThemeChange, session?.mode])
+    },
+    [onThemeChange, session?.mode],
+  )
 
   // Sync to document or root dataset for styling consistency
   useEffect(() => {
@@ -88,78 +91,97 @@ export function WarehouseManagerModule({
     }
   }
 
-  if (!session || !session.user.roles.includes('WarehouseManager') ||
-      (session.mode === 'real' && (!session.accessToken.trim() || session.setupStep)))
+  if (
+    !session ||
+    !session.user.roles.includes('WarehouseManager') ||
+    (session.mode === 'real' && (!session.accessToken.trim() || session.setupStep))
+  )
     return <p role="alert">Sign in with a Warehouse Manager account.</p>
 
   const shell = (
-      <div className={`portal-chrome portal-chrome--${currentTheme} wm-shell wm-shell--${currentTheme}`}>
-        {/* Left Navigation Sidebar */}
-        <WarehouseSidebar
-          activePage={page}
+    <div
+      className={`portal-chrome portal-chrome--${currentTheme} wm-shell wm-shell--${currentTheme}`}
+    >
+      {/* Left Navigation Sidebar */}
+      <WarehouseSidebar
+        activePage={page}
+        onNavigate={(targetPage) => {
+          setChatTargetId(undefined)
+          setPage(targetPage)
+          setMobileOpen(false)
+        }}
+        onLogout={handleLogout}
+        mobileOpen={mobileOpen}
+        onMobileClose={() => setMobileOpen(false)}
+      />
+
+      {/* Main Workspace Area */}
+      <div className="wm-workspace">
+        {/* Top Header */}
+        <WarehouseHeader
+          username={username}
+          theme={currentTheme}
+          onThemeChange={applyThemeLocal}
+          onLogout={handleLogout}
           onNavigate={(targetPage) => {
             setChatTargetId(undefined)
             setPage(targetPage)
             setMobileOpen(false)
           }}
-          onLogout={handleLogout}
           mobileOpen={mobileOpen}
-          onMobileClose={() => setMobileOpen(false)}
+          onMenuClick={() => setMobileOpen(true)}
         />
 
-        {/* Main Workspace Area */}
-        <div className="wm-workspace">
-          {/* Top Header */}
-          <WarehouseHeader
-            username={username}
-            theme={currentTheme}
-            onThemeChange={applyThemeLocal}
-            onLogout={handleLogout}
-            onNavigate={(targetPage) => {
-              setChatTargetId(undefined)
-              setPage(targetPage)
-              setMobileOpen(false)
-            }}
-            mobileOpen={mobileOpen}
-            onMenuClick={() => setMobileOpen(true)}
-          />
-
-          {/* Active Page View */}
-          <main className="wm-main">
-            {session.mode === 'demo' && <div className="wm-demo-label">Demo mode · Simulated warehouse activity</div>}
-            {page === 'home' && <HomePage onNavigate={setPage} />}
-            {page === 'inventory' && <InventoryPage onNavigate={setPage} />}
-            {page === 'requests' && <RequestsPage />}
-            {page === 'adjustments' && <AdjustmentsPage />}
-            {page === 'locations' && <LocationsPage />}
-            {page === 'exceptions' && <ExceptionsPage />}
-            {page === 'sop' && <SopPage />}
-            {page === 'kpi' && (
-              <KpiPage
-                onNavigate={setPage}
-                onExpired={onExpired}
-                authToken={session?.mode === 'real' ? session.accessToken : undefined}
-              />
-            )}
-            {page === 'staff' && (
-              <StaffPage onNavigateToChat={handleNavigateToChat} onNavigate={setPage} />
-            )}
-            {page === 'history' && <HistoryPage />}
-            {page === 'reports' && <ReportsPage />}
-            {page === 'profile' && <ProfilePage />}
-            {page === 'settings' && (
-              <SettingsPage theme={currentTheme} onThemeChange={applyThemeLocal} />
-            )}
-            {page === 'chat' && <ChatPage session={session} initialChatId={chatTargetId} onExpired={onExpired} />}
-          </main>
-        </div>
+        {/* Active Page View */}
+        <main className="wm-main">
+          {session.mode === 'demo' && (
+            <div className="wm-demo-label">Demo mode · Simulated warehouse activity</div>
+          )}
+          {page === 'home' && <HomePage onNavigate={setPage} />}
+          {page === 'inventory' && <InventoryPage onNavigate={setPage} />}
+          {page === 'requests' && <RequestsPage />}
+          {page === 'adjustments' && <AdjustmentsPage />}
+          {page === 'locations' && <LocationsPage />}
+          {page === 'exceptions' && <ExceptionsPage />}
+          {page === 'sop' && <SopPage />}
+          {page === 'kpi' && (
+            <KpiPage
+              onNavigate={setPage}
+              onExpired={onExpired}
+              authToken={session?.mode === 'real' ? session.accessToken : undefined}
+            />
+          )}
+          {page === 'staff' && (
+            <StaffPage onNavigateToChat={handleNavigateToChat} onNavigate={setPage} />
+          )}
+          {page === 'history' && <HistoryPage />}
+          {page === 'reports' && <ReportsPage />}
+          {page === 'profile' && <ProfilePage />}
+          {page === 'settings' && (
+            <SettingsPage theme={currentTheme} onThemeChange={applyThemeLocal} />
+          )}
+          {page === 'chat' && (
+            <ChatPage session={session} initialChatId={chatTargetId} onExpired={onExpired} />
+          )}
+        </main>
       </div>
+    </div>
   )
 
-  return session.mode === 'real'
-    ? <WarehouseRealProvider key={session.expiresAtUtc} session={session} onThemeSync={applyThemeLocal}
-        onExpired={onExpired} onLogout={onLogout} onPasswordChanged={onPasswordChanged}>{shell}</WarehouseRealProvider>
-    : <WarehouseProvider username={username}>{shell}</WarehouseProvider>
+  return session.mode === 'real' ? (
+    <WarehouseRealProvider
+      key={session.expiresAtUtc}
+      session={session}
+      onThemeSync={applyThemeLocal}
+      onExpired={onExpired}
+      onLogout={onLogout}
+      onPasswordChanged={onPasswordChanged}
+    >
+      {shell}
+    </WarehouseRealProvider>
+  ) : (
+    <WarehouseProvider username={username}>{shell}</WarehouseProvider>
+  )
 }
 
 // Named alias export for backwards compatibility with App.tsx

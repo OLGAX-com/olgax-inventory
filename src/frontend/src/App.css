@@ -1,135 +1,679 @@
 /* Login source: Figma 421:2388 (Light), 421:2449 (Dark), 30:1152 (Mobile).
    All selectors are scoped to the login; dashboard rules below are preserved. */
-@font-face { font-family: 'Aurevix Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/inter-400.ttf') format('truetype'); }
-@font-face { font-family: 'Aurevix Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/inter-500.ttf') format('truetype'); }
-@font-face { font-family: 'Aurevix Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/inter-600.ttf') format('truetype'); }
-@font-face { font-family: 'Aurevix Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/inter-700.ttf') format('truetype'); }
+@font-face {
+  font-family: 'Aurevix Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/inter-400.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Aurevix Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/inter-500.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Aurevix Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/inter-600.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Aurevix Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/inter-700.ttf') format('truetype');
+}
 .aurevix-auth {
-  --auth-background: #f6f9fd; --auth-card: #fff; --auth-border: #dde8f4;
-  --auth-input: #fff; --auth-input-border: #e2e8f0; --auth-heading: #0f172a;
-  --auth-copy: #475569; --auth-muted: #64748b; --auth-primary: #2563eb;
-  --auth-primary-text: #fff; --auth-note: #f0f7ff; --auth-note-text: #486683;
-  min-height: max(1070px, 100svh); display: grid;
+  --auth-background: #f6f9fd;
+  --auth-card: #fff;
+  --auth-border: #dde8f4;
+  --auth-input: #fff;
+  --auth-input-border: #e2e8f0;
+  --auth-heading: #0f172a;
+  --auth-copy: #475569;
+  --auth-muted: #64748b;
+  --auth-primary: #2563eb;
+  --auth-primary-text: #fff;
+  --auth-note: #f0f7ff;
+  --auth-note-text: #486683;
+  min-height: max(1070px, 100svh);
+  display: grid;
   grid-template-columns: 43.611111% minmax(0, 1fr);
   background: var(--auth-background);
   font-family: 'Aurevix Inter', Inter, sans-serif;
 }
 .aurevix-auth--dark {
-  --auth-background: #0b1220; --auth-card: #25344b; --auth-border: #314663;
-  --auth-input: #1e293b; --auth-input-border: #304059; --auth-heading: #f8fafc;
-  --auth-copy: #cbd5e1; --auth-muted: #94a3b8; --auth-primary: #60a5fa;
-  --auth-primary-text: #0b1220; --auth-note: #1b304b; --auth-note-text: #b8d4ee;
+  --auth-background: #0b1220;
+  --auth-card: #25344b;
+  --auth-border: #314663;
+  --auth-input: #1e293b;
+  --auth-input-border: #304059;
+  --auth-heading: #f8fafc;
+  --auth-copy: #cbd5e1;
+  --auth-muted: #94a3b8;
+  --auth-primary: #60a5fa;
+  --auth-primary-text: #0b1220;
+  --auth-note: #1b304b;
+  --auth-note-text: #b8d4ee;
 }
-.aurevix-brand-panel { position: relative; min-height: 1070px; padding: 80px 0 42px 82px; background: #102a4e; color: #f8fafc; overflow: hidden; }
-.aurevix-brand-identity { display: flex; align-items: center; gap: 18px; font-size: 28px; font-weight: 700; }
-.aurevix-logo { width: 61px; height: 61px; border-radius: 19px; object-fit: contain; }
-.aurevix-brand-copy { margin-top: 194px; position: relative; z-index: 1; }
-.aurevix-brand-copy h1 { margin: 0; font-size: 39px; line-height: 60px; font-weight: 600; }
-.aurevix-brand-copy p { margin: 27px 0 0; font-size: 17px; line-height: 27px; color: #b7cee8; }
-.aurevix-shield-art { position: absolute; display: block; width: 245px; height: 210px; top: 530px; left: 277px; }
-.aurevix-feature-area { position: absolute; left: 82px; right: 80px; top: 746px; max-width: 466px; }
-.aurevix-feature-caption { display: flex; align-items: center; width: 200px; height: 29px; border-radius: 13px; padding: 0 14px; margin: 0 0 7px 2px; background: #254976; color: #d8f1ff; font-size: 11px; font-weight: 500; }
-.aurevix-feature-list { display: grid; gap: 14px; border: 1px solid #2d5578; border-radius: 15px; padding: 21px; background: #19395c; }
-.aurevix-feature { display: flex; align-items: center; gap: 19px; min-height: 58px; background: #24496e; border-radius: 11px; padding: 0 17px; color: #e9f5ff; font-size: 14px; font-weight: 600; }
-.aurevix-feature img { width: 24px; height: 24px; flex: none; }
-.aurevix-auth-workspace { min-height: 1070px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 30px; position: relative; }
-.aurevix-session-restore { grid-column: 1 / -1; min-height: 100svh; display: grid; place-items: center; padding: 24px; color: var(--auth-heading); text-align: center; font-size: 15px; }
-.aurevix-auth-card { position: relative; width: min(100%, 584px); min-height: 722px; border: 1px solid var(--auth-border); border-radius: 28px; background: var(--auth-card); padding: 29px 44px 60px; box-shadow: 0 12px 26px rgba(6,23,46,.14); color: var(--auth-heading); transform: translate(-5px, -3px); }
-.aurevix-auth--dark .aurevix-auth-card { box-shadow: 0 12px 26px rgba(6,23,46,.24); }
-.aurevix-security-badge { display: inline-flex; align-items: center; height: 29px; width: 190px; margin-left: -4px; border-radius: 11px; background: #edf5ff; padding: 0 12px; color: #245ea0; font-weight: 600; font-size: 10px; white-space: nowrap; }
-.aurevix-desktop-badge { white-space: pre; }
-.aurevix-auth--dark .aurevix-security-badge { background: #1c395a; color: #b4deff; }
-.aurevix-auth-card h2 { margin: 41px 0 9.7px; font-size: 31px; line-height: 1.3; font-weight: 600; }
-.aurevix-auth-subtitle { margin: 0; color: var(--auth-copy); font-size: 14px; line-height: 1.3; }
-.aurevix-auth-form { width: calc(100% - 2px); position: relative; margin-top: 61.8px; }
-.aurevix-form-field { margin: 0; }
-.aurevix-form-field label { height: 15.6px; display: flex; align-items: center; gap: 12px; margin-bottom: 8.4px; font-size: 12px; line-height: 15.6px; font-weight: 600; color: var(--auth-copy); }
-.aurevix-form-field label img { width: auto; height: auto; flex: none; }
-.aurevix-form-field input { appearance: none; width: 100%; height: 44px; border: 1px solid var(--auth-input-border); border-radius: 9px; background: var(--auth-input); padding: 0 13px; color: var(--auth-heading); font-family: inherit; font-size: 12px; outline: none; }
-.aurevix-form-field input::placeholder { color: var(--auth-muted); opacity: 1; }
-.aurevix-form-field input:focus { border-color: var(--auth-primary); box-shadow: 0 0 0 3px rgb(37 99 235 / 12%); }
-.aurevix-password-field { margin-top: 28px; }
-.aurevix-password-box { position: relative; }
-.aurevix-password-box input { padding-right: 50px; }
-.aurevix-reveal-password { position: absolute; right: 10px; top: 4px; width: 36px; height: 36px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; border-radius: 7px; }
-.aurevix-reveal-password img { width: auto; height: auto; }
-.aurevix-form-links { display: flex; justify-content: flex-end; margin-top: 28px; }
-.aurevix-form-links button { border: 0; background: none; color: var(--auth-primary); font: 600 13px/17px 'Aurevix Inter', sans-serif; cursor: pointer; padding: 2px 12px; }
-.aurevix-form-links button:hover { text-decoration: underline; }
-.aurevix-form-error, .aurevix-form-notice { position: absolute; top: 215px; left: 0; margin: 0; font-size: 12px; line-height: 15px; }
-.aurevix-form-error { color: #b91c1c; }
-.aurevix-auth--dark .aurevix-form-error { color: #fca5a5; }
-.aurevix-form-notice { color: var(--auth-copy); }
-.aurevix-signin-button { margin-top: 38px; width: 100%; min-height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 16px; border: 0; border-radius: 10px; background: var(--auth-primary); color: var(--auth-primary-text); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.aurevix-signin-button img { width: 16px; height: 16px; }
-.aurevix-signin-button:hover { filter: brightness(.94); }
-.aurevix-signin-button:disabled { opacity: .6; cursor: wait; }
-.aurevix-trust-note { width: calc(100% - 2px); display: flex; align-items: center; min-height: 50px; margin: 79px 0 0; padding: 10px 12px; border-radius: 10px; color: var(--auth-note-text); background: var(--auth-note); font-size: 11px; font-weight: 500; }
-.aurevix-auth-footer { position: absolute; top: calc(50% + 425px); width: min(calc(100% - 60px), 584px); transform: translateX(-5px); margin: 0; font-size: 12px; color: var(--auth-muted); }
-.aurevix-theme-switch { position: absolute; right: 19px; bottom: 19px; min-height: 29px; background: #eff6ff; border: 1px solid var(--auth-input-border); border-radius: 14px; color: var(--auth-primary); padding: 5px 9px; font: 600 11px 'Aurevix Inter', sans-serif; cursor: pointer; }
-.aurevix-auth--dark .aurevix-theme-switch { background: #162c4d; }
-.aurevix-auth button:focus-visible, .aurevix-auth summary:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
-.aurevix-mobile-trust, .aurevix-mobile-safety { display: none; }
-.aurevix-login-demo-info { position: absolute; z-index: 2; top: 14px; left: 30px; right: 30px; color: var(--auth-copy); font-size: 12px; line-height: 1.5; }
-.aurevix-login-demo-info details { margin-top: 4px; }
-.aurevix-login-demo-info summary { cursor: pointer; color: var(--auth-primary); }
-.aurevix-login-demo-info details[open] { padding: 10px; border: 1px solid var(--auth-input-border); border-radius: 9px; background: var(--auth-card); box-shadow: 0 6px 18px rgb(20 46 87 / 9%); }
-.aurevix-login-demo-info ul { margin-bottom: 0; padding-left: 20px; }
+.aurevix-brand-panel {
+  position: relative;
+  min-height: 1070px;
+  padding: 80px 0 42px 82px;
+  background: #102a4e;
+  color: #f8fafc;
+  overflow: hidden;
+}
+.aurevix-brand-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 28px;
+  font-weight: 700;
+}
+.aurevix-logo {
+  width: 61px;
+  height: 61px;
+  border-radius: 19px;
+  object-fit: contain;
+}
+.aurevix-brand-copy {
+  margin-top: 194px;
+  position: relative;
+  z-index: 1;
+}
+.aurevix-brand-copy h1 {
+  margin: 0;
+  font-size: 39px;
+  line-height: 60px;
+  font-weight: 600;
+}
+.aurevix-brand-copy p {
+  margin: 27px 0 0;
+  font-size: 17px;
+  line-height: 27px;
+  color: #b7cee8;
+}
+.aurevix-shield-art {
+  position: absolute;
+  display: block;
+  width: 245px;
+  height: 210px;
+  top: 530px;
+  left: 277px;
+}
+.aurevix-feature-area {
+  position: absolute;
+  left: 82px;
+  right: 80px;
+  top: 746px;
+  max-width: 466px;
+}
+.aurevix-feature-caption {
+  display: flex;
+  align-items: center;
+  width: 200px;
+  height: 29px;
+  border-radius: 13px;
+  padding: 0 14px;
+  margin: 0 0 7px 2px;
+  background: #254976;
+  color: #d8f1ff;
+  font-size: 11px;
+  font-weight: 500;
+}
+.aurevix-feature-list {
+  display: grid;
+  gap: 14px;
+  border: 1px solid #2d5578;
+  border-radius: 15px;
+  padding: 21px;
+  background: #19395c;
+}
+.aurevix-feature {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  min-height: 58px;
+  background: #24496e;
+  border-radius: 11px;
+  padding: 0 17px;
+  color: #e9f5ff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.aurevix-feature img {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.aurevix-auth-workspace {
+  min-height: 1070px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 30px;
+  position: relative;
+}
+.aurevix-session-restore {
+  grid-column: 1 / -1;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--auth-heading);
+  text-align: center;
+  font-size: 15px;
+}
+.aurevix-auth-card {
+  position: relative;
+  width: min(100%, 584px);
+  min-height: 722px;
+  border: 1px solid var(--auth-border);
+  border-radius: 28px;
+  background: var(--auth-card);
+  padding: 29px 44px 60px;
+  box-shadow: 0 12px 26px rgba(6, 23, 46, 0.14);
+  color: var(--auth-heading);
+  transform: translate(-5px, -3px);
+}
+.aurevix-auth--dark .aurevix-auth-card {
+  box-shadow: 0 12px 26px rgba(6, 23, 46, 0.24);
+}
+.aurevix-security-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 29px;
+  width: 190px;
+  margin-left: -4px;
+  border-radius: 11px;
+  background: #edf5ff;
+  padding: 0 12px;
+  color: #245ea0;
+  font-weight: 600;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.aurevix-desktop-badge {
+  white-space: pre;
+}
+.aurevix-auth--dark .aurevix-security-badge {
+  background: #1c395a;
+  color: #b4deff;
+}
+.aurevix-auth-card h2 {
+  margin: 41px 0 9.7px;
+  font-size: 31px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.aurevix-auth-subtitle {
+  margin: 0;
+  color: var(--auth-copy);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.aurevix-auth-form {
+  width: calc(100% - 2px);
+  position: relative;
+  margin-top: 61.8px;
+}
+.aurevix-form-field {
+  margin: 0;
+}
+.aurevix-form-field label {
+  height: 15.6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8.4px;
+  font-size: 12px;
+  line-height: 15.6px;
+  font-weight: 600;
+  color: var(--auth-copy);
+}
+.aurevix-form-field label img {
+  width: auto;
+  height: auto;
+  flex: none;
+}
+.aurevix-form-field input {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--auth-input-border);
+  border-radius: 9px;
+  background: var(--auth-input);
+  padding: 0 13px;
+  color: var(--auth-heading);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.aurevix-form-field input::placeholder {
+  color: var(--auth-muted);
+  opacity: 1;
+}
+.aurevix-form-field input:focus {
+  border-color: var(--auth-primary);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+.aurevix-password-field {
+  margin-top: 28px;
+}
+.aurevix-password-box {
+  position: relative;
+}
+.aurevix-password-box input {
+  padding-right: 50px;
+}
+.aurevix-reveal-password {
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.aurevix-reveal-password img {
+  width: auto;
+  height: auto;
+}
+.aurevix-form-links {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 28px;
+}
+.aurevix-form-links button {
+  border: 0;
+  background: none;
+  color: var(--auth-primary);
+  font:
+    600 13px/17px 'Aurevix Inter',
+    sans-serif;
+  cursor: pointer;
+  padding: 2px 12px;
+}
+.aurevix-form-links button:hover {
+  text-decoration: underline;
+}
+.aurevix-form-error,
+.aurevix-form-notice {
+  position: absolute;
+  top: 215px;
+  left: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.aurevix-form-error {
+  color: #b91c1c;
+}
+.aurevix-auth--dark .aurevix-form-error {
+  color: #fca5a5;
+}
+.aurevix-form-notice {
+  color: var(--auth-copy);
+}
+.aurevix-signin-button {
+  margin-top: 38px;
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--auth-primary);
+  color: var(--auth-primary-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aurevix-signin-button img {
+  width: 16px;
+  height: 16px;
+}
+.aurevix-signin-button:hover {
+  filter: brightness(0.94);
+}
+.aurevix-signin-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.aurevix-trust-note {
+  width: calc(100% - 2px);
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  margin: 79px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--auth-note-text);
+  background: var(--auth-note);
+  font-size: 11px;
+  font-weight: 500;
+}
+.aurevix-auth-footer {
+  position: absolute;
+  top: calc(50% + 425px);
+  width: min(calc(100% - 60px), 584px);
+  transform: translateX(-5px);
+  margin: 0;
+  font-size: 12px;
+  color: var(--auth-muted);
+}
+.aurevix-theme-switch {
+  position: absolute;
+  right: 19px;
+  bottom: 19px;
+  min-height: 29px;
+  background: #eff6ff;
+  border: 1px solid var(--auth-input-border);
+  border-radius: 14px;
+  color: var(--auth-primary);
+  padding: 5px 9px;
+  font:
+    600 11px 'Aurevix Inter',
+    sans-serif;
+  cursor: pointer;
+}
+.aurevix-auth--dark .aurevix-theme-switch {
+  background: #162c4d;
+}
+.aurevix-auth button:focus-visible,
+.aurevix-auth summary:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+.aurevix-mobile-trust,
+.aurevix-mobile-safety {
+  display: none;
+}
+.aurevix-login-demo-info {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 30px;
+  right: 30px;
+  color: var(--auth-copy);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.aurevix-login-demo-info details {
+  margin-top: 4px;
+}
+.aurevix-login-demo-info summary {
+  cursor: pointer;
+  color: var(--auth-primary);
+}
+.aurevix-login-demo-info details[open] {
+  padding: 10px;
+  border: 1px solid var(--auth-input-border);
+  border-radius: 9px;
+  background: var(--auth-card);
+  box-shadow: 0 6px 18px rgb(20 46 87 / 9%);
+}
+.aurevix-login-demo-info ul {
+  margin-bottom: 0;
+  padding-left: 20px;
+}
 @media (min-width: 901px) and (max-width: 1250px) {
-  .aurevix-brand-panel { padding-left: 35px; }
-  .aurevix-brand-copy h1 { font-size: 30px; }
-  .aurevix-brand-copy p { font-size: 14px; }
-  .aurevix-shield-art { left: auto; right: 35px; }
-  .aurevix-feature-area { left: 35px; right: 35px; }
-  .aurevix-auth-card { padding-left: 28px; padding-right: 28px; }
+  .aurevix-brand-panel {
+    padding-left: 35px;
+  }
+  .aurevix-brand-copy h1 {
+    font-size: 30px;
+  }
+  .aurevix-brand-copy p {
+    font-size: 14px;
+  }
+  .aurevix-shield-art {
+    left: auto;
+    right: 35px;
+  }
+  .aurevix-feature-area {
+    left: 35px;
+    right: 35px;
+  }
+  .aurevix-auth-card {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
 }
 @media (max-width: 900px) {
-  .aurevix-auth { display: block; min-height: max(1700px, 100svh); background: #f8fafc; }
-  .aurevix-auth--dark { background: var(--auth-background); }
-  .aurevix-brand-panel { min-height: 80px; padding: 18px; background: var(--auth-input); color: var(--auth-heading); }
-  .aurevix-brand-identity { gap: 11px; align-items: flex-start; font-size: 21px; font-weight: 600; }
-  .aurevix-brand-identity span { padding-top: 2px; }
-  .aurevix-logo { width: 41px; height: 41px; border-radius: 12px; }
-  .aurevix-brand-copy, .aurevix-shield-art, .aurevix-feature-area { display: none; }
-  .aurevix-auth-workspace { min-height: 1620px; justify-content: flex-start; padding: 50px 17px 140px; }
-  .aurevix-auth-card { min-height: 690px; padding: 26px 20px; transform: none; border-radius: 15px; border-color: var(--auth-input-border); box-shadow: 0 6px 18px -4px rgb(20 46 87 / 9%); }
-  .aurevix-security-badge { width: auto; height: 26px; margin: 0; font-size: 11px; border-radius: 13px; color: var(--auth-primary); }
-  .aurevix-desktop-badge { display: none; }
-  .aurevix-auth-card h2 { margin: 28px 0 4.2px; font-size: 26px; }
-  .aurevix-auth-subtitle { font-size: 12px; line-height: 15.6px; }
-  .aurevix-auth-form { width: calc(100% - 4px); margin-top: 36.4px; }
-  .aurevix-form-field label img { display: none; }
-  .aurevix-password-field { margin-top: 23px; }
-  .aurevix-form-links { margin-top: 21px; }
-  .aurevix-form-links button { font-size: 12px; padding-right: 0; }
-  .aurevix-signin-button { margin-top: 29px; }
-  .aurevix-form-error, .aurevix-form-notice { top: 204px; font-size: 11px; }
-  .aurevix-trust-note { padding: 0; margin-top: 33px; min-height: 16px; background: none; color: var(--auth-muted); font-weight: 400; font-size: 12px; }
-  .aurevix-desktop-trust { display: none; }
-  .aurevix-mobile-trust { display: inline; }
-  .aurevix-mobile-safety { display: block; width: min(100%, 584px); min-height: 138px; margin-top: 24px; padding: 18px 15px; border: 1px solid var(--auth-input-border); border-radius: 15px; background: var(--auth-card); color: var(--auth-copy); }
-  .aurevix-mobile-safety h2 { display: flex; gap: 13px; align-items: center; margin: 0 0 19px; font-size: 15px; font-weight: 600; color: var(--auth-heading); }
-  .aurevix-mobile-safety h2 img { width: 24px; height: 24px; }
-  .aurevix-mobile-safety p { margin: 0 0 5px; font-size: 12px; line-height: 16px; }
-  .aurevix-auth-footer { display: none; }
-  .aurevix-theme-switch { right: 19px; bottom: 99px; }
-  .aurevix-login-demo-info { left: 17px; right: 17px; top: 5px; font-size: 10px; }
+  .aurevix-auth {
+    display: block;
+    min-height: max(1700px, 100svh);
+    background: #f8fafc;
+  }
+  .aurevix-auth--dark {
+    background: var(--auth-background);
+  }
+  .aurevix-brand-panel {
+    min-height: 80px;
+    padding: 18px;
+    background: var(--auth-input);
+    color: var(--auth-heading);
+  }
+  .aurevix-brand-identity {
+    gap: 11px;
+    align-items: flex-start;
+    font-size: 21px;
+    font-weight: 600;
+  }
+  .aurevix-brand-identity span {
+    padding-top: 2px;
+  }
+  .aurevix-logo {
+    width: 41px;
+    height: 41px;
+    border-radius: 12px;
+  }
+  .aurevix-brand-copy,
+  .aurevix-shield-art,
+  .aurevix-feature-area {
+    display: none;
+  }
+  .aurevix-auth-workspace {
+    min-height: 1620px;
+    justify-content: flex-start;
+    padding: 50px 17px 140px;
+  }
+  .aurevix-auth-card {
+    min-height: 690px;
+    padding: 26px 20px;
+    transform: none;
+    border-radius: 15px;
+    border-color: var(--auth-input-border);
+    box-shadow: 0 6px 18px -4px rgb(20 46 87 / 9%);
+  }
+  .aurevix-security-badge {
+    width: auto;
+    height: 26px;
+    margin: 0;
+    font-size: 11px;
+    border-radius: 13px;
+    color: var(--auth-primary);
+  }
+  .aurevix-desktop-badge {
+    display: none;
+  }
+  .aurevix-auth-card h2 {
+    margin: 28px 0 4.2px;
+    font-size: 26px;
+  }
+  .aurevix-auth-subtitle {
+    font-size: 12px;
+    line-height: 15.6px;
+  }
+  .aurevix-auth-form {
+    width: calc(100% - 4px);
+    margin-top: 36.4px;
+  }
+  .aurevix-form-field label img {
+    display: none;
+  }
+  .aurevix-password-field {
+    margin-top: 23px;
+  }
+  .aurevix-form-links {
+    margin-top: 21px;
+  }
+  .aurevix-form-links button {
+    font-size: 12px;
+    padding-right: 0;
+  }
+  .aurevix-signin-button {
+    margin-top: 29px;
+  }
+  .aurevix-form-error,
+  .aurevix-form-notice {
+    top: 204px;
+    font-size: 11px;
+  }
+  .aurevix-trust-note {
+    padding: 0;
+    margin-top: 33px;
+    min-height: 16px;
+    background: none;
+    color: var(--auth-muted);
+    font-weight: 400;
+    font-size: 12px;
+  }
+  .aurevix-desktop-trust {
+    display: none;
+  }
+  .aurevix-mobile-trust {
+    display: inline;
+  }
+  .aurevix-mobile-safety {
+    display: block;
+    width: min(100%, 584px);
+    min-height: 138px;
+    margin-top: 24px;
+    padding: 18px 15px;
+    border: 1px solid var(--auth-input-border);
+    border-radius: 15px;
+    background: var(--auth-card);
+    color: var(--auth-copy);
+  }
+  .aurevix-mobile-safety h2 {
+    display: flex;
+    gap: 13px;
+    align-items: center;
+    margin: 0 0 19px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--auth-heading);
+  }
+  .aurevix-mobile-safety h2 img {
+    width: 24px;
+    height: 24px;
+  }
+  .aurevix-mobile-safety p {
+    margin: 0 0 5px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .aurevix-auth-footer {
+    display: none;
+  }
+  .aurevix-theme-switch {
+    right: 19px;
+    bottom: 99px;
+  }
+  .aurevix-login-demo-info {
+    left: 17px;
+    right: 17px;
+    top: 5px;
+    font-size: 10px;
+  }
 }
 
 /* Preserve the existing working admin login verification screen. */
-.aurevix-dashboard { min-height: 100svh; background: #f4f7fb; font-family: Arial, Helvetica, sans-serif; color: #0f172a; }
-.aurevix-dashboard-header { display: flex; justify-content: space-between; align-items: center; background: #1c2d4a; color: #fff; padding: 16px 6%; }
-.aurevix-dashboard-header strong { font-size: 21px; }
-.aurevix-dashboard-header button { padding: 11px 17px; border: 0; border-radius: 6px; cursor: pointer; }
-.aurevix-dashboard-content { max-width: 820px; margin: 50px auto; padding: 0 20px; }
-.aurevix-dashboard-content h1 { font-size: 32px; margin: 10px 0; }
-.aurevix-success { color: #15803d; font-weight: 600; }
-.aurevix-profile-card { margin-top: 28px; padding: 26px; background: #fff; border-radius: 14px; box-shadow: 0 7px 28px rgba(0,0,0,.05); }
-.aurevix-profile-card h2 { font-size: 17px; }
-.aurevix-profile-card button { padding: 12px 24px; color: #fff; background: #245bc0; border: none; border-radius: 7px; cursor: pointer; }
-.aurevix-demo-note { color: #64748b; margin-top: 20px; }
+.aurevix-dashboard {
+  min-height: 100svh;
+  background: #f4f7fb;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #0f172a;
+}
+.aurevix-dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1c2d4a;
+  color: #fff;
+  padding: 16px 6%;
+}
+.aurevix-dashboard-header strong {
+  font-size: 21px;
+}
+.aurevix-dashboard-header button {
+  padding: 11px 17px;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.aurevix-dashboard-content {
+  max-width: 820px;
+  margin: 50px auto;
+  padding: 0 20px;
+}
+.aurevix-dashboard-content h1 {
+  font-size: 32px;
+  margin: 10px 0;
+}
+.aurevix-success {
+  color: #15803d;
+  font-weight: 600;
+}
+.aurevix-profile-card {
+  margin-top: 28px;
+  padding: 26px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 7px 28px rgba(0, 0, 0, 0.05);
+}
+.aurevix-profile-card h2 {
+  font-size: 17px;
+}
+.aurevix-profile-card button {
+  padding: 12px 24px;
+  color: #fff;
+  background: #245bc0;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.aurevix-demo-note {
+  color: #64748b;
+  margin-top: 20px;
+}
 
-.aurevix-demo-banner { padding: 14px 18px; margin-bottom: 18px; border: 2px solid #b45309; border-radius: 9px; background: #fffbeb; color: #78350f; font-size: 14px; line-height: 1.5; }
+.aurevix-demo-banner {
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border: 2px solid #b45309;
+  border-radius: 9px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 14px;
+  line-height: 1.5;
+}
 
 /* Responsive login layout: fit the viewport without changing either input's 44px height. */
 .aurevix-auth {
@@ -146,10 +690,20 @@
   justify-content: space-between;
   gap: 22px;
 }
-.aurevix-brand-identity { flex: none; }
-.aurevix-brand-copy { margin-top: auto; flex: none; }
-.aurevix-brand-copy h1 { font-size: clamp(26px, 2.7vw, 39px); line-height: 1.32; }
-.aurevix-brand-copy p { margin-top: 16px; }
+.aurevix-brand-identity {
+  flex: none;
+}
+.aurevix-brand-copy {
+  margin-top: auto;
+  flex: none;
+}
+.aurevix-brand-copy h1 {
+  font-size: clamp(26px, 2.7vw, 39px);
+  line-height: 1.32;
+}
+.aurevix-brand-copy p {
+  margin-top: 16px;
+}
 .aurevix-shield-art {
   position: static;
   align-self: flex-end;
@@ -159,9 +713,20 @@
   object-fit: contain;
   flex: 0 1 auto;
 }
-.aurevix-feature-area { position: static; max-width: 466px; width: 100%; margin: 0; flex: none; }
-.aurevix-feature-list { gap: 9px; padding: 12px; }
-.aurevix-feature { min-height: 44px; }
+.aurevix-feature-area {
+  position: static;
+  max-width: 466px;
+  width: 100%;
+  margin: 0;
+  flex: none;
+}
+.aurevix-feature-list {
+  gap: 9px;
+  padding: 12px;
+}
+.aurevix-feature {
+  min-height: 44px;
+}
 .aurevix-auth-workspace {
   min-height: 100vh;
   min-height: 100dvh;
@@ -174,13 +739,29 @@
   padding: clamp(24px, 3vh, 34px) clamp(24px, 3vw, 44px);
   transform: none;
 }
-.aurevix-auth-card h2 { margin-top: clamp(19px, 3vh, 35px); }
-.aurevix-auth-form { margin-top: clamp(24px, 4vh, 44px); }
-.aurevix-password-field { margin-top: 22px; }
-.aurevix-form-links { margin-top: 18px; }
-.aurevix-form-error, .aurevix-form-notice { position: static; margin: 10px 0 0; }
-.aurevix-signin-button { margin-top: 25px; }
-.aurevix-trust-note { margin-top: 30px; }
+.aurevix-auth-card h2 {
+  margin-top: clamp(19px, 3vh, 35px);
+}
+.aurevix-auth-form {
+  margin-top: clamp(24px, 4vh, 44px);
+}
+.aurevix-password-field {
+  margin-top: 22px;
+}
+.aurevix-form-links {
+  margin-top: 18px;
+}
+.aurevix-form-error,
+.aurevix-form-notice {
+  position: static;
+  margin: 10px 0 0;
+}
+.aurevix-signin-button {
+  margin-top: 25px;
+}
+.aurevix-trust-note {
+  margin-top: 30px;
+}
 .aurevix-auth-footer {
   position: static;
   width: min(100%, 584px);
@@ -188,31 +769,81 @@
   margin: 0;
   text-align: center;
 }
-.aurevix-theme-switch { right: 16px; bottom: 12px; }
-.aurevix-login-demo-info { top: 8px; }
+.aurevix-theme-switch {
+  right: 16px;
+  bottom: 12px;
+}
+.aurevix-login-demo-info {
+  top: 8px;
+}
 @media (min-width: 901px) and (max-height: 800px) {
-  .aurevix-brand-panel { gap: 10px; padding-top: 20px; padding-bottom: 20px; }
-  .aurevix-brand-copy p { margin-top: 9px; }
-  .aurevix-shield-art { height: clamp(60px, 11vh, 100px); }
-  .aurevix-feature-caption { height: 23px; }
-  .aurevix-feature-list { gap: 6px; padding: 9px; }
-  .aurevix-feature { min-height: 37px; }
-  .aurevix-auth-workspace { padding-top: 40px; padding-bottom: 30px; gap: 10px; }
-  .aurevix-auth-card { padding-top: 22px; padding-bottom: 22px; }
-  .aurevix-auth-card h2 { margin-top: 20px; }
-  .aurevix-auth-form { margin-top: 25px; }
-  .aurevix-trust-note { margin-top: 24px; }
+  .aurevix-brand-panel {
+    gap: 10px;
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+  .aurevix-brand-copy p {
+    margin-top: 9px;
+  }
+  .aurevix-shield-art {
+    height: clamp(60px, 11vh, 100px);
+  }
+  .aurevix-feature-caption {
+    height: 23px;
+  }
+  .aurevix-feature-list {
+    gap: 6px;
+    padding: 9px;
+  }
+  .aurevix-feature {
+    min-height: 37px;
+  }
+  .aurevix-auth-workspace {
+    padding-top: 40px;
+    padding-bottom: 30px;
+    gap: 10px;
+  }
+  .aurevix-auth-card {
+    padding-top: 22px;
+    padding-bottom: 22px;
+  }
+  .aurevix-auth-card h2 {
+    margin-top: 20px;
+  }
+  .aurevix-auth-form {
+    margin-top: 25px;
+  }
+  .aurevix-trust-note {
+    margin-top: 24px;
+  }
 }
 @media (min-width: 901px) and (max-height: 630px) {
-  .aurevix-shield-art { display: none; }
-  .aurevix-brand-copy h1 { font-size: 26px; }
-  .aurevix-feature { min-height: 34px; }
-  .aurevix-auth-workspace { justify-content: flex-start; }
-  .aurevix-auth-card { margin-top: auto; }
-  .aurevix-auth-footer { margin-bottom: auto; }
+  .aurevix-shield-art {
+    display: none;
+  }
+  .aurevix-brand-copy h1 {
+    font-size: 26px;
+  }
+  .aurevix-feature {
+    min-height: 34px;
+  }
+  .aurevix-auth-workspace {
+    justify-content: flex-start;
+  }
+  .aurevix-auth-card {
+    margin-top: auto;
+  }
+  .aurevix-auth-footer {
+    margin-bottom: auto;
+  }
 }
 @media (max-width: 900px) {
-  .aurevix-auth { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  .aurevix-auth {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
   .aurevix-brand-panel {
     min-height: 0;
     padding: 14px 18px;
@@ -225,24 +856,63 @@
     padding: 36px 17px 55px;
     gap: 16px;
   }
-  .aurevix-auth-card { min-height: 0; padding: 25px 20px; }
-  .aurevix-auth-form { margin-top: 27px; }
-  .aurevix-auth-card h2 { margin-top: 20px; }
-  .aurevix-trust-note { margin-top: 28px; }
-  .aurevix-mobile-safety { min-height: 0; margin-top: 0; padding: 13px 15px; }
-  .aurevix-mobile-safety h2 { margin-bottom: 10px; }
-  .aurevix-theme-switch { right: 14px; bottom: 10px; }
+  .aurevix-auth-card {
+    min-height: 0;
+    padding: 25px 20px;
+  }
+  .aurevix-auth-form {
+    margin-top: 27px;
+  }
+  .aurevix-auth-card h2 {
+    margin-top: 20px;
+  }
+  .aurevix-trust-note {
+    margin-top: 28px;
+  }
+  .aurevix-mobile-safety {
+    min-height: 0;
+    margin-top: 0;
+    padding: 13px 15px;
+  }
+  .aurevix-mobile-safety h2 {
+    margin-bottom: 10px;
+  }
+  .aurevix-theme-switch {
+    right: 14px;
+    bottom: 10px;
+  }
 }
 @media (max-width: 900px) and (max-height: 750px) {
-  .aurevix-auth-workspace { padding-top: 30px; padding-bottom: 46px; gap: 10px; }
-  .aurevix-auth-card { padding-top: 18px; padding-bottom: 18px; }
-  .aurevix-auth-card h2 { margin-top: 15px; }
-  .aurevix-auth-form { margin-top: 20px; }
-  .aurevix-password-field { margin-top: 16px; }
-  .aurevix-form-links { margin-top: 12px; }
-  .aurevix-signin-button { margin-top: 17px; }
-  .aurevix-trust-note { margin-top: 16px; }
-  .aurevix-mobile-safety { padding: 10px 15px; }
+  .aurevix-auth-workspace {
+    padding-top: 30px;
+    padding-bottom: 46px;
+    gap: 10px;
+  }
+  .aurevix-auth-card {
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+  .aurevix-auth-card h2 {
+    margin-top: 15px;
+  }
+  .aurevix-auth-form {
+    margin-top: 20px;
+  }
+  .aurevix-password-field {
+    margin-top: 16px;
+  }
+  .aurevix-form-links {
+    margin-top: 12px;
+  }
+  .aurevix-signin-button {
+    margin-top: 17px;
+  }
+  .aurevix-trust-note {
+    margin-top: 16px;
+  }
+  .aurevix-mobile-safety {
+    padding: 10px 15px;
+  }
 }
 
 /* The demo notice participates in the centred layout, but its expanded account
@@ -263,7 +933,9 @@
   font-size: 12px;
   line-height: 1.5;
 }
-.aurevix-login-demo-info > strong { color: var(--auth-primary); }
+.aurevix-login-demo-info > strong {
+  color: var(--auth-primary);
+}
 .aurevix-login-demo-info details {
   position: relative;
   margin-top: 5px;
@@ -304,14 +976,24 @@
   margin: 0;
   padding-left: 20px;
 }
-.aurevix-login-demo-info code { overflow-wrap: anywhere; }
+.aurevix-login-demo-info code {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 900px) {
-  .aurevix-auth-workspace > .aurevix-login-demo-info { font-size: 11px; }
+  .aurevix-auth-workspace > .aurevix-login-demo-info {
+    font-size: 11px;
+  }
   .aurevix-login-demo-info .aurevix-demo-popover {
     max-height: max(130px, min(300px, calc(100dvh - 165px)));
   }
 }
 @media (min-width: 901px) and (max-height: 800px) {
-  .aurevix-auth-workspace { padding-top: 24px; padding-bottom: 22px; gap: 9px; }
-  .aurevix-auth-workspace > .aurevix-login-demo-info { padding: 8px 12px; }
+  .aurevix-auth-workspace {
+    padding-top: 24px;
+    padding-bottom: 22px;
+    gap: 9px;
+  }
+  .aurevix-auth-workspace > .aurevix-login-demo-info {
+    padding: 8px 12px;
+  }
 }

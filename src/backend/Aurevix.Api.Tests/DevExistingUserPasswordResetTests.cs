@@ -16,7 +16,7 @@ public sealed class DevExistingUserPasswordResetTests
         "AUREVIX_RESET_EXISTING_USER",
         "AUREVIX_RESET_EXISTING_USERNAME",
         "AUREVIX_RESET_EXISTING_ROLE",
-        "AUREVIX_RESET_EXISTING_NEW_PASSWORD"
+        "AUREVIX_RESET_EXISTING_NEW_PASSWORD",
     };
 
     [Theory]
@@ -32,25 +32,30 @@ public sealed class DevExistingUserPasswordResetTests
         using var client = factory.NewClient();
         var user = await factory.CreateUserAsync(role);
         user.UserName = username;
-        await factory.MutateAsync(async (database, users) =>
-        {
-            var stored = await users.FindByIdAsync(user.Id);
-            Assert.NotNull(stored);
-            stored!.UserName = username;
-            stored.NormalizedUserName = username.ToUpperInvariant();
-            await database.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (database, users) =>
+            {
+                var stored = await users.FindByIdAsync(user.Id);
+                Assert.NotNull(stored);
+                stored!.UserName = username;
+                stored.NormalizedUserName = username.ToUpperInvariant();
+                await database.SaveChangesAsync();
+            }
+        );
 
         var login = await factory.LoginAsync(client, user);
-        await factory.MutateAsync(async (_, users) =>
-        {
-            var stored = await users.FindByIdAsync(user.Id);
-            Assert.NotNull(stored);
-            await users.AccessFailedAsync(stored!);
-            await users.SetLockoutEndDateAsync(stored!, DateTimeOffset.UtcNow.AddMinutes(10));
-        });
+        await factory.MutateAsync(
+            async (_, users) =>
+            {
+                var stored = await users.FindByIdAsync(user.Id);
+                Assert.NotNull(stored);
+                await users.AccessFailedAsync(stored!);
+                await users.SetLockoutEndDateAsync(stored!, DateTimeOffset.UtcNow.AddMinutes(10));
+            }
+        );
 
-        var newPassword = "Reset9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
+        var newPassword =
+            "Reset9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12));
         await WithVariablesAsync(username, role, newPassword, async () =>
         {
             await DevExistingUserPasswordReset.ResetAsync(factory.Services);
@@ -66,13 +71,13 @@ public sealed class DevExistingUserPasswordResetTests
             Assert.Equal(0, await users.GetAccessFailedCountAsync(stored!));
 
             await using var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            Assert.All(await database.AuthenticationSessions.Where(session => session.UserId == user.Id).ToListAsync(),
-                session => Assert.NotNull(session.RevokedAtUtc));
+            Assert.All(
+                await database.AuthenticationSessions.Where(session => session.UserId == user.Id).ToListAsync(),
+                session => Assert.NotNull(session.RevokedAtUtc)
+            );
 
-            client.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", login.AccessToken);
-            Assert.Equal(System.Net.HttpStatusCode.Unauthorized,
-                (await client.GetAsync("/api/auth/me")).StatusCode);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
         });
     }
 
@@ -81,12 +86,18 @@ public sealed class DevExistingUserPasswordResetTests
     {
         using var factory = new AuthenticationFactory();
         _ = factory.Services;
-        await WithVariablesAsync("missing-" + Guid.NewGuid().ToString("N"), "Supplier", "Reset9!ValidPassword1", async () =>
-        {
-            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevExistingUserPasswordReset.ResetAsync(factory.Services));
-            Assert.Contains("account not found", error.Message, StringComparison.OrdinalIgnoreCase);
-        });
+        await WithVariablesAsync(
+            "missing-" + Guid.NewGuid().ToString("N"),
+            "Supplier",
+            "Reset9!ValidPassword1",
+            async () =>
+            {
+                var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    DevExistingUserPasswordReset.ResetAsync(factory.Services)
+                );
+                Assert.Contains("account not found", error.Message, StringComparison.OrdinalIgnoreCase);
+            }
+        );
     }
 
     [Fact]
@@ -97,7 +108,8 @@ public sealed class DevExistingUserPasswordResetTests
         await WithVariablesAsync(user.UserName!, "PurchasingManager", "Reset9!ValidPassword1", async () =>
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevExistingUserPasswordReset.ResetAsync(factory.Services));
+                DevExistingUserPasswordReset.ResetAsync(factory.Services)
+            );
             Assert.Contains("does not match", error.Message, StringComparison.OrdinalIgnoreCase);
         });
     }
@@ -112,9 +124,12 @@ public sealed class DevExistingUserPasswordResetTests
         await WithVariablesAsync("existing-user", role, "Reset9!ValidPassword1", async () =>
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevExistingUserPasswordReset.ResetAsync(factory.Services));
-            Assert.True(error.Message.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
-                error.Message.Contains("Unsupported", StringComparison.OrdinalIgnoreCase));
+                DevExistingUserPasswordReset.ResetAsync(factory.Services)
+            );
+            Assert.True(
+                error.Message.Contains("Admin", StringComparison.OrdinalIgnoreCase)
+                    || error.Message.Contains("Unsupported", StringComparison.OrdinalIgnoreCase)
+            );
         });
     }
 
@@ -126,7 +141,8 @@ public sealed class DevExistingUserPasswordResetTests
         await WithVariablesAsync(user.UserName!, "BranchStaff", "weak", async () =>
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevExistingUserPasswordReset.ResetAsync(factory.Services));
+                DevExistingUserPasswordReset.ResetAsync(factory.Services)
+            );
             Assert.True(error.Message.Length > 0);
         });
     }
@@ -139,7 +155,8 @@ public sealed class DevExistingUserPasswordResetTests
         try
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                DevExistingUserPasswordReset.ResetAsync(factory.Services));
+                DevExistingUserPasswordReset.ResetAsync(factory.Services)
+            );
             Assert.Contains("AUREVIX_RESET_EXISTING_USER=1", error.Message);
         }
         finally
@@ -168,12 +185,14 @@ public sealed class DevExistingUserPasswordResetTests
     private static Dictionary<string, string?> SaveAndClearVariables()
     {
         var saved = VariableNames.ToDictionary(name => name, name => Environment.GetEnvironmentVariable(name));
-        foreach (var name in VariableNames) Environment.SetEnvironmentVariable(name, null);
+        foreach (var name in VariableNames)
+            Environment.SetEnvironmentVariable(name, null);
         return saved;
     }
 
     private static void RestoreVariables(IReadOnlyDictionary<string, string?> saved)
     {
-        foreach (var (name, value) in saved) Environment.SetEnvironmentVariable(name, value);
+        foreach (var (name, value) in saved)
+            Environment.SetEnvironmentVariable(name, value);
     }
 }

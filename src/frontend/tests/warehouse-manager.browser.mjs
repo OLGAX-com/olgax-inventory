@@ -17,22 +17,67 @@ const code = String(randomInt(100000, 1000000))
 let emailConfirmed = false
 const user = { id: randomUUID(), username: 'test-manager', roles: ['WarehouseManager'] }
 const profile = {
-  username: user.username, displayName: 'Test Manager', role: 'WarehouseManager',
-  isActive: true, phone: '', email: 'manager@example.test', address: '', photo: '', employeeId: '',
-  facility: '', facilityCode: '', assignedZones: '', shiftHours: '', joinedDate: '',
-  themePreference: 'light', notificationsEnabled: true,
+  username: user.username,
+  displayName: 'Test Manager',
+  role: 'WarehouseManager',
+  isActive: true,
+  phone: '',
+  email: 'manager@example.test',
+  address: '',
+  photo: '',
+  employeeId: '',
+  facility: '',
+  facilityCode: '',
+  assignedZones: '',
+  shiftHours: '',
+  joinedDate: '',
+  themePreference: 'light',
+  notificationsEnabled: true,
 }
 const workspace = {
-  profile, overview: { summary: { totalSkus: 0, inStockCount: 0, lowStockCount: 0, outOfStockCount: 0 },
-    inventory: [], shelfLocations: [], zones: [], recentLogs: [] },
+  profile,
+  overview: {
+    summary: { totalSkus: 0, inStockCount: 0, lowStockCount: 0, outOfStockCount: 0 },
+    inventory: [],
+    shelfLocations: [],
+    zones: [],
+    recentLogs: [],
+  },
   assignableStaff: [{ username: 'test-operator', displayName: 'Warehouse Operator' }],
-  requests: [], pickingTasks: [{
-    id: 'TEST-PICK', requestId: 'REQ-TEST', status: 'Pending', sku: 'ITEM-TEST', barcode: '007',
-    department: 'Dry storage', assignedStaff: '', branchName: 'Test branch', branchCode: 'TEST',
-    productName: 'Test item', batchNumber: 'B3', expiryDate: '', storageLocation: '', rackShelf: '',
-    approvedQty: 3, pickedQty: 0, remainingQty: 3, progress: 0, fefoCompliant: false,
-  }], adjustments: [], exceptions: [], staff: [], notifications: [],
-  conversations: [], instructions: [], sopScorecards: [], sopFindings: [], staffTasks: [], relocationTasks: [],
+  requests: [],
+  pickingTasks: [
+    {
+      id: 'TEST-PICK',
+      requestId: 'REQ-TEST',
+      status: 'Pending',
+      sku: 'ITEM-TEST',
+      barcode: '007',
+      department: 'Dry storage',
+      assignedStaff: '',
+      branchName: 'Test branch',
+      branchCode: 'TEST',
+      productName: 'Test item',
+      batchNumber: 'B3',
+      expiryDate: '',
+      storageLocation: '',
+      rackShelf: '',
+      approvedQty: 3,
+      pickedQty: 0,
+      remainingQty: 3,
+      progress: 0,
+      fefoCompliant: false,
+    },
+  ],
+  adjustments: [],
+  exceptions: [],
+  staff: [],
+  notifications: [],
+  conversations: [],
+  instructions: [],
+  sopScorecards: [],
+  sopFindings: [],
+  staffTasks: [],
+  relocationTasks: [],
 }
 const calls = []
 const errors = []
@@ -42,25 +87,37 @@ let expired = false
 try {
   const page = await browser.newPage({ viewport: { width: 1420, height: 960 } })
   page.setDefaultTimeout(7000)
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/*', async route => {
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/*', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (path === '/' || /^\/assets\/[\w.-]+\.(js|css)$/.test(path)) {
       const file = path === '/' ? '/index.html' : path
-      return route.fulfill({ body: await readFile('dist' + file),
-        contentType: path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html' })
+      return route.fulfill({
+        body: await readFile('dist' + file),
+        contentType: path.endsWith('.js')
+          ? 'text/javascript'
+          : path.endsWith('.css')
+            ? 'text/css'
+            : 'text/html',
+      })
     }
     if (!path.startsWith('/api/')) return route.abort()
     calls.push(path)
     if (!real) return route.abort()
-    if (path === '/api/auth/login') return route.fulfill({ json: {
-      accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString(),
-    } })
-    if (req.headers().authorization !== 'Bearer ' + token) errors.push('Missing authorization on ' + path)
+    if (path === '/api/auth/login')
+      return route.fulfill({
+        json: {
+          accessToken: token,
+          expiresAtUtc: new Date(Date.now() + 3600000).toISOString(),
+        },
+      })
+    if (req.headers().authorization !== 'Bearer ' + token)
+      errors.push('Missing authorization on ' + path)
     if (path === '/api/auth/me') return route.fulfill({ json: user })
     if (path === '/api/warehouse/picking-tasks/TEST-PICK/assign') {
-      if (req.postDataJSON().staffName !== '@test-operator') errors.push('Expected an Identity username')
+      if (req.postDataJSON().staffName !== '@test-operator')
+        errors.push('Expected an Identity username')
       workspace.pickingTasks[0].assignedStaff = req.postDataJSON().staffName
       return route.fulfill({ status: 204 })
     }
@@ -71,33 +128,69 @@ try {
     if (path === '/api/warehouse/preferences' && req.method() === 'PUT') {
       preferences++
       if (expired) return route.fulfill({ status: 401, json: {} })
-      if (preferences === 1) return route.fulfill({ status: 409, json: { message: 'Preference conflict' } })
+      if (preferences === 1)
+        return route.fulfill({ status: 409, json: { message: 'Preference conflict' } })
       Object.assign(profile, req.postDataJSON())
       return route.fulfill({ json: profile })
     }
-    if (path === '/api/warehouse/reports') return route.fulfill({ json: {
-      movementSeries: [], categoryBreakdown: [], snapshots: [], totalStockUnits: 0, inventoryValueLkr: 0,
-      lowStockCount: 0, urgentLowStockCount: 0, expiredUnits: 0, affectedExpiredBatches: 0,
-      branchFulfillmentPct: 0, stockMovementDeltaPct: 0, exceptionExposureLkr: 0,
-    } })
-    if (path === '/api/warehouse/kpi/dashboard') return route.fulfill({ json: {
-      mode: 'real', dataSourceAvailable: false, missingSources: [], metrics: [], alerts: [], trends: [],
-      overallScore: null, warehouseName: 'Central Warehouse', warehouseId: 'WH_001', generatedAt: '',
-    } })
+    if (path === '/api/warehouse/reports')
+      return route.fulfill({
+        json: {
+          movementSeries: [],
+          categoryBreakdown: [],
+          snapshots: [],
+          totalStockUnits: 0,
+          inventoryValueLkr: 0,
+          lowStockCount: 0,
+          urgentLowStockCount: 0,
+          expiredUnits: 0,
+          affectedExpiredBatches: 0,
+          branchFulfillmentPct: 0,
+          stockMovementDeltaPct: 0,
+          exceptionExposureLkr: 0,
+        },
+      })
+    if (path === '/api/warehouse/kpi/dashboard')
+      return route.fulfill({
+        json: {
+          mode: 'real',
+          dataSourceAvailable: false,
+          missingSources: [],
+          metrics: [],
+          alerts: [],
+          trends: [],
+          overallScore: null,
+          warehouseName: 'Central Warehouse',
+          warehouseId: 'WH_001',
+          generatedAt: '',
+        },
+      })
     if (path === '/api/chat/conversations') return route.fulfill({ json: [] })
-    if (path === '/api/auth/email-verification/me') return route.fulfill({ json: {
-      maskedEmail: 'm***@example.test', emailRegistered: true, emailConfirmed,
-      codePending: false, resendCooldownSeconds: 0,
-      verifiedEmail: emailConfirmed ? profile.email : null,
-    } })
-    if (path === '/api/auth/email-verification/me/send') return route.fulfill({ json: {
-      maskedEmail: 'm***@example.test', resendCooldownSeconds: 60,
-    } })
+    if (path === '/api/auth/email-verification/me')
+      return route.fulfill({
+        json: {
+          maskedEmail: 'm***@example.test',
+          emailRegistered: true,
+          emailConfirmed,
+          codePending: false,
+          resendCooldownSeconds: 0,
+          verifiedEmail: emailConfirmed ? profile.email : null,
+        },
+      })
+    if (path === '/api/auth/email-verification/me/send')
+      return route.fulfill({
+        json: {
+          maskedEmail: 'm***@example.test',
+          resendCooldownSeconds: 60,
+        },
+      })
     if (path === '/api/auth/email-verification/me/verify') {
       if (req.postDataJSON().code !== code) return route.fulfill({ status: 400, json: {} })
       emailConfirmed = true
       token = randomUUID()
-      return route.fulfill({ json: { accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() } })
+      return route.fulfill({
+        json: { accessToken: token, expiresAtUtc: new Date(Date.now() + 3600000).toISOString() },
+      })
     }
     errors.push('Unexpected request to ' + path)
     return route.fulfill({ status: 404, json: {} })
@@ -121,12 +214,21 @@ try {
   const nav = page.locator('.wm-nav-item')
   assert.equal(await nav.count(), 14)
   for (const label of await nav.allTextContents()) {
-    const endpoint = real && { Reports: 'reports', KPI: 'kpi/dashboard', Settings: 'email-verification/me', Chat: 'conversations' }[label.trim()]
-    const ready = endpoint && page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/' + endpoint))
+    const endpoint =
+      real &&
+      {
+        Reports: 'reports',
+        KPI: 'kpi/dashboard',
+        Settings: 'email-verification/me',
+        Chat: 'conversations',
+      }[label.trim()]
+    const ready =
+      endpoint &&
+      page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/' + endpoint))
     await page.locator('.wm-nav').getByRole('button', { name: label.trim(), exact: true }).click()
     await page.locator('.wm-nav-item.active').filter({ hasText: label.trim() }).waitFor()
     if (ready) assert.ok((await ready).ok(), label + ' did not request live data')
-    if (real && await page.locator('.wm-fulfillment-tabs-bar').count()) {
+    if (real && (await page.locator('.wm-fulfillment-tabs-bar').count())) {
       await page.locator('.wm-fulfillment-tab').filter({ hasText: 'Picking & Packing' }).click()
       await page.locator('.wm-staff-chip-btn').first().click()
       await page.locator('#pick-owner').selectOption('@test-operator')
@@ -134,7 +236,12 @@ try {
       await page.locator('.wm-staff-chip-btn').filter({ hasText: '@test-operator' }).waitFor()
     }
     const view = await page.locator('.wm-main').innerText()
-    if (real) assert.doesNotMatch(view, /sahiru\.sheyan|SKU-R25|Araliya Agro Mills|42,860|NaN|undefined|Invalid Date/i, label)
+    if (real)
+      assert.doesNotMatch(
+        view,
+        /sahiru\.sheyan|SKU-R25|Araliya Agro Mills|42,860|NaN|undefined|Invalid Date/i,
+        label,
+      )
     else assert.match(view, /Demo mode/)
     assert.deepEqual(errors, [], label)
   }
@@ -145,9 +252,12 @@ try {
     await page.getByRole('button', { name: 'Send Verification Code' }).click()
     await page.getByRole('button', { name: /Resend Code in/ }).waitFor()
     await page.getByLabel('Six-digit verification code').fill(code)
-    const refreshed = page.waitForResponse(response =>
-      response.url().endsWith('/api/warehouse/workspace') && response.request().headers().authorization === 'Bearer ' + token &&
-      token !== originalToken)
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/warehouse/workspace') &&
+        response.request().headers().authorization === 'Bearer ' + token &&
+        token !== originalToken,
+    )
     await page.getByRole('button', { name: 'Verify Email' }).click()
     assert.ok((await refreshed).ok())
     await page.locator('.sp-email-badge.is-verified').waitFor()
@@ -164,9 +274,10 @@ try {
     await toggle.click()
     await page.locator('#username').waitFor()
     const storage = await page.evaluate(() => JSON.stringify(localStorage))
-    for (const secret of [originalToken, token, code, password]) assert.ok(!storage.includes(secret))
+    for (const secret of [originalToken, token, code, password])
+      assert.ok(!storage.includes(secret))
     assert.ok(calls.includes('/api/warehouse/picking-tasks/TEST-PICK/assign'))
-    assert.ok(!calls.some(path => path.startsWith('/api/warehouse/chat')))
+    assert.ok(!calls.some((path) => path.startsWith('/api/warehouse/chat')))
   } else assert.deepEqual(calls, [])
   assert.deepEqual(errors, [])
   console.log('Warehouse', mode, 'passed all 14 pages and mode isolation checks.')

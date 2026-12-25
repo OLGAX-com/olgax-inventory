@@ -6,11 +6,25 @@ import {
   WarehouseStaffPanel,
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
-import { useWarehouseStaff, type WarehouseStaffPage, type WarehouseTask } from '../data/warehouseStaffStore'
+import {
+  useWarehouseStaff,
+  type WarehouseStaffPage,
+  type WarehouseTask,
+} from '../data/warehouseStaffStore'
 import { PickingPanel } from '../components/StaffOperations'
 
 export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }) {
-  const { profile, username, tasks, activities, toggleTask, isRealMode, realSummary, products, exceptions } = useWarehouseStaff()
+  const {
+    profile,
+    username,
+    tasks,
+    activities,
+    toggleTask,
+    isRealMode,
+    realSummary,
+    products,
+    exceptions,
+  } = useWarehouseStaff()
   const [selectedTask, setSelectedTask] = useState<WarehouseTask | null>(null)
 
   const completedCount = tasks.filter((t) => t.status === 'Completed').length
@@ -25,7 +39,11 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
     <>
       <WarehouseStaffTitle
         eyebrow="HOME"
-        title={isRealMode ? 'Welcome, ' + (profile.displayName || username) : `Good morning, ${profile.firstName}!`}
+        title={
+          isRealMode
+            ? 'Welcome, ' + (profile.displayName || username)
+            : `Good morning, ${profile.firstName}!`
+        }
         description="Your warehouse tasks and stock-handling priorities for today."
       >
         {isRealMode ? scanAction : null}
@@ -35,7 +53,9 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
         <div className="ws-priority-banner">
           <div>
             <span className="ws-priority-eyebrow">TODAY’S WAREHOUSE PRIORITY</span>
-            <strong>Finish inbound scans and put away received stock before the next dispatch.</strong>
+            <strong>
+              Finish inbound scans and put away received stock before the next dispatch.
+            </strong>
           </div>
           {scanAction}
         </div>
@@ -52,14 +72,19 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
           {
             title: 'PENDING PUTAWAY',
             value: isRealMode
-              ? String(products.filter((p) => p.status === 'Awaiting Putaway').length).padStart(2, '0')
+              ? String(products.filter((p) => p.status === 'Awaiting Putaway').length).padStart(
+                  2,
+                  '0',
+                )
               : '12',
             caption: isRealMode ? 'Products awaiting placement' : 'Units awaiting bin placement',
             accentColor: '#a76813',
           },
           {
             title: 'OPEN EXCEPTIONS',
-            value: isRealMode ? String(exceptions.filter((e) => e.status !== 'Resolved').length).padStart(2, '0') : '04',
+            value: isRealMode
+              ? String(exceptions.filter((e) => e.status !== 'Resolved').length).padStart(2, '0')
+              : '04',
             caption: 'Damage or expiry checks',
             accentColor: '#bd4850',
           },
@@ -78,9 +103,15 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
       <div className="ws-grid-2-1">
         <WarehouseStaffPanel
           title={isRealMode ? 'Shift tasks' : 'My warehouse tasks'}
-          description={isRealMode ? 'Shared warehouse duties' : 'Assigned work for your current shift'}
+          description={
+            isRealMode ? 'Shared warehouse duties' : 'Assigned work for your current shift'
+          }
           extra={
-            <button type="button" className="ws-pill ws-pill--blue ws-pending-tasks" onClick={() => navigate('scan')}>
+            <button
+              type="button"
+              className="ws-pill ws-pill--blue ws-pending-tasks"
+              onClick={() => navigate('scan')}
+            >
               {tasks.filter((t) => t.status !== 'Completed').length} Pending
             </button>
           }
@@ -103,10 +134,10 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                         task.tone === 'blue'
                           ? 'var(--ws-primary)'
                           : task.tone === 'amber'
-                          ? 'var(--ws-amber)'
-                          : task.tone === 'red'
-                          ? 'var(--ws-red)'
-                          : 'var(--ws-green)',
+                            ? 'var(--ws-amber)'
+                            : task.tone === 'red'
+                              ? 'var(--ws-red)'
+                              : 'var(--ws-green)',
                     }}
                   />
                   <div className="ws-task-text">
@@ -121,8 +152,8 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                       task.status === 'Completed'
                         ? 'ws-pill--green'
                         : task.status === 'In Progress'
-                        ? 'ws-pill--blue'
-                        : 'ws-pill--amber'
+                          ? 'ws-pill--blue'
+                          : 'ws-pill--amber'
                     }`}
                   >
                     {task.status}
@@ -196,7 +227,11 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
 
       <WarehouseStaffPanel
         title="Recent warehouse activity"
-        description={isRealMode ? 'Live scans, movements and exception records' : 'Latest sample scans, movements and exception records'}
+        description={
+          isRealMode
+            ? 'Live scans, movements and exception records'
+            : 'Latest sample scans, movements and exception records'
+        }
       >
         <div className="ws-table-container">
           <table className="ws-table">
@@ -210,7 +245,11 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
               </tr>
             </thead>
             <tbody>
-              {!activities.length && <tr><td colSpan={5}>No activity recorded.</td></tr>}
+              {!activities.length && (
+                <tr>
+                  <td colSpan={5}>No activity recorded.</td>
+                </tr>
+              )}
               {activities.map((a) => (
                 <tr key={a.id}>
                   <td>
@@ -227,8 +266,8 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                         a.status === 'Verified' || a.status === 'Scanned' || a.status === 'Put Away'
                           ? 'ws-pill--green'
                           : a.status === 'Flagged'
-                          ? 'ws-pill--red'
-                          : 'ws-pill--blue'
+                            ? 'ws-pill--red'
+                            : 'ws-pill--blue'
                       }`}
                     >
                       {a.status}
@@ -248,7 +287,8 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
             Warehouse Staff Access
           </strong>
           <p>
-            Scan and record stock, put away items, report exceptions and use private chat. Stock approvals remain with authorized roles.
+            Scan and record stock, put away items, report exceptions and use private chat. Stock
+            approvals remain with authorized roles.
           </p>
         </div>
       </div>
@@ -257,7 +297,11 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
         <WarehouseConfirmModal
           title={selectedTask.title}
           badgeText="TASK DETAILS"
-          description={isRealMode ? 'Shared warehouse duty' : 'Assigned warehouse operational task for ' + profile.facility + '.'}
+          description={
+            isRealMode
+              ? 'Shared warehouse duty'
+              : 'Assigned warehouse operational task for ' + profile.facility + '.'
+          }
           summaryTitle="TASK SPECIFICATION"
           summaryBadge={selectedTask.status}
           details={
@@ -279,7 +323,7 @@ export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }
                   type="button"
                   className="ws-btn-secondary ws-btn-wide"
                   onClick={async () => {
-                    if (await toggleTask(selectedTask.id) !== false) setSelectedTask(null)
+                    if ((await toggleTask(selectedTask.id)) !== false) setSelectedTask(null)
                   }}
                 >
                   {selectedTask.status === 'Completed'

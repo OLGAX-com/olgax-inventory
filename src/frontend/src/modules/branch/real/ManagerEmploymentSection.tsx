@@ -7,7 +7,10 @@ import { ReadOnlyDetailsGrid } from '../../shared'
 
 type State = { status: 'loading' | 'error' } | { status: 'ready'; details: ManagerEmployment }
 
-export function ManagerEmploymentSection({ session, onExpired }: {
+export function ManagerEmploymentSection({
+  session,
+  onExpired,
+}: {
   session: RealSession
   onExpired: () => void
 }) {
@@ -30,19 +33,32 @@ export function ManagerEmploymentSection({ session, onExpired }: {
   }, [session, onExpired, attempt])
   function retry() {
     setState({ status: 'loading' })
-    setAttempt(value => value + 1)
+    setAttempt((value) => value + 1)
   }
-  return <EmploymentPanel state={state} onRetry={retry}/>
+  return <EmploymentPanel state={state} onRetry={retry} />
 }
 
 export function EmploymentPanel({ state, onRetry }: { state: State; onRetry: () => void }) {
-  return <Panel title="Employment & Account Details"
-    subtitle="Current warehouse assignment is shown for reference. HR-controlled fields may need approval.">
-    {state.status === 'loading' && <p role="status">Loading employment details…</p>}
-    {state.status === 'error' && <div role="alert">Employment details could not be loaded.{' '}
-      <button type="button" className="bp-secondary" onClick={onRetry}>Retry</button>
-    </div>}
-    {state.status === 'ready' && <ReadOnlyDetailsGrid fields={employmentFields(state.details)} columns={4}/>}
-    <p className="bp-muted">HR manages the joined date, experience, employment type, employee ID and monthly salary.</p>
-  </Panel>
+  return (
+    <Panel
+      title="Employment & Account Details"
+      subtitle="Current warehouse assignment is shown for reference. HR-controlled fields may need approval."
+    >
+      {state.status === 'loading' && <p role="status">Loading employment details…</p>}
+      {state.status === 'error' && (
+        <div role="alert">
+          Employment details could not be loaded.{' '}
+          <button type="button" className="bp-secondary" onClick={onRetry}>
+            Retry
+          </button>
+        </div>
+      )}
+      {state.status === 'ready' && (
+        <ReadOnlyDetailsGrid fields={employmentFields(state.details)} columns={4} />
+      )}
+      <p className="bp-muted">
+        HR manages the joined date, experience, employment type, employee ID and monthly salary.
+      </p>
+    </Panel>
+  )
 }

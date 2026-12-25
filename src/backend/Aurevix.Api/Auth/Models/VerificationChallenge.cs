@@ -3,7 +3,7 @@ namespace Aurevix.Api.Auth;
 public enum VerificationPurpose
 {
     EmailVerification = 1,
-    PasswordRecovery = 2
+    PasswordRecovery = 2,
 }
 
 public sealed class VerificationChallenge

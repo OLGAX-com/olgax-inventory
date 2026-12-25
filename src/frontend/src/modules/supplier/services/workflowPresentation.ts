@@ -16,14 +16,19 @@ export function offerPageForSearch(search: string, pageState: { search: string; 
 }
 
 export function remainingDeliveryQuantity(ordered: number, notes: DeliveryNote[], sku: string) {
-  const documented = notes.flatMap(note => note.lines)
-    .filter(line => line.sku === sku)
+  const documented = notes
+    .flatMap((note) => note.lines)
+    .filter((line) => line.sku === sku)
     .reduce((sum, line) => sum + line.quantity, 0)
   return ordered - documented
 }
 
-export function validateDeliveryQuantity(value: string | number, remaining: number): string | undefined {
-  const quantity = typeof value === 'number' ? value : value.trim() === '' ? Number.NaN : Number(value)
+export function validateDeliveryQuantity(
+  value: string | number,
+  remaining: number,
+): string | undefined {
+  const quantity =
+    typeof value === 'number' ? value : value.trim() === '' ? Number.NaN : Number(value)
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > remaining) {
     return remaining > 0
       ? `Enter a whole quantity from 1 to ${remaining}.`
@@ -37,7 +42,7 @@ export function deliveryNoteSubmission(
   entered: Record<string, string>,
 ) {
   const errors: Record<string, string> = {}
-  const lines = order.lines.flatMap(line => {
+  const lines = order.lines.flatMap((line) => {
     const remaining = remainingDeliveryQuantity(line.quantity, order.deliveryNotes, line.sku)
     if (remaining <= 0) return []
     const raw = entered[line.sku] ?? String(remaining)
@@ -50,7 +55,7 @@ export function deliveryNoteSubmission(
 }
 
 export function invoiceDocumentLines(order: Pick<PortalOrder, 'lines'>) {
-  return order.lines.map(line => ({
+  return order.lines.map((line) => ({
     product: line.product,
     sku: line.sku,
     unit: line.unit,
@@ -62,7 +67,7 @@ export function invoiceDocumentLines(order: Pick<PortalOrder, 'lines'>) {
 }
 
 export function receivedQuantitySummary(order: Pick<PortalOrder, 'lines'>) {
-  return order.lines.map(line => `${line.received} ${line.unit}`).join(' + ')
+  return order.lines.map((line) => `${line.received} ${line.unit}`).join(' + ')
 }
 
 export function offerCurrentDisplayStatus(status: 'Active' | 'Withdrawn', expired: boolean) {

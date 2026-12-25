@@ -34,6 +34,10 @@ export function localDateTimeInputToUtc(value: string): string | null {
 }
 
 /** Keeps the exact stored timestamp when an edit leaves its displayed expiry untouched. */
-export function preserveUnchangedDateTimeUtc(originalUtc: string | null, originalInput: string, currentInput: string): string | null {
+export function preserveUnchangedDateTimeUtc(
+  originalUtc: string | null,
+  originalInput: string,
+  currentInput: string,
+): string | null {
   return currentInput === originalInput ? originalUtc : localDateTimeInputToUtc(currentInput)
 }

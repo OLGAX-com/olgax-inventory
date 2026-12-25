@@ -18,29 +18,44 @@ public sealed class PurchasingLimitsTests
     {
         using var factory = new AuthenticationFactory();
         using var database = new ApplicationDbContext(factory.DatabaseOptions);
-        int? ColumnSize<T>(string property) => database.Model.FindEntityType(typeof(T))!.FindProperty(property)!.GetMaxLength();
+        int? ColumnSize<T>(string property) =>
+            database.Model.FindEntityType(typeof(T))!.FindProperty(property)!.GetMaxLength();
 
         Assert.Equal(PurchaseOrderLimits.MaximumNotesLength, ColumnSize<PurchaseOrder>(nameof(PurchaseOrder.Notes)));
-        Assert.Equal(PurchaseOrderLimits.MaximumReferenceIdLength,
-            ColumnSize<PurchaseOrder>(nameof(PurchaseOrder.SupplierId)));
-        Assert.Equal(PurchasingQuotationLimits.MaximumNotesLength,
-            ColumnSize<PurchasingQuotation>(nameof(PurchasingQuotation.Notes)));
-        Assert.Equal(PurchasingQuotationLimits.MaximumExternalIdLength,
-            ColumnSize<PurchasingQuotation>(nameof(PurchasingQuotation.SupplierExternalId)));
-        Assert.Equal(PurchasingQuotationLimits.MaximumNameLength,
-            ColumnSize<PurchasingQuotation>(nameof(PurchasingQuotation.SupplierNameSnapshot)));
-        Assert.Equal(PurchasingQuotationLimits.MaximumCodeLength,
-            ColumnSize<PurchasingQuotationLine>(nameof(PurchasingQuotationLine.ProductCodeSnapshot)));
+        Assert.Equal(
+            PurchaseOrderLimits.MaximumReferenceIdLength,
+            ColumnSize<PurchaseOrder>(nameof(PurchaseOrder.SupplierId))
+        );
+        Assert.Equal(
+            PurchasingQuotationLimits.MaximumNotesLength,
+            ColumnSize<PurchasingQuotation>(nameof(PurchasingQuotation.Notes))
+        );
+        Assert.Equal(
+            PurchasingQuotationLimits.MaximumExternalIdLength,
+            ColumnSize<PurchasingQuotation>(nameof(PurchasingQuotation.SupplierExternalId))
+        );
+        Assert.Equal(
+            PurchasingQuotationLimits.MaximumNameLength,
+            ColumnSize<PurchasingQuotation>(nameof(PurchasingQuotation.SupplierNameSnapshot))
+        );
+        Assert.Equal(
+            PurchasingQuotationLimits.MaximumCodeLength,
+            ColumnSize<PurchasingQuotationLine>(nameof(PurchasingQuotationLine.ProductCodeSnapshot))
+        );
         Assert.Equal(ChatLimits.MaximumMessageLength, ColumnSize<ChatMessage>(nameof(ChatMessage.Body)));
     }
 
     [Fact]
     public void Quotation_text_and_number_limits_have_the_same_value()
     {
-        Assert.Equal(PurchasingQuotationLimits.MaximumQuantity,
-            decimal.Parse(PurchasingQuotationLimits.MaximumQuantityText, CultureInfo.InvariantCulture));
-        Assert.Equal(PurchasingQuotationLimits.MaximumUnitPrice,
-            decimal.Parse(PurchasingQuotationLimits.MaximumUnitPriceText, CultureInfo.InvariantCulture));
+        Assert.Equal(
+            PurchasingQuotationLimits.MaximumQuantity,
+            decimal.Parse(PurchasingQuotationLimits.MaximumQuantityText, CultureInfo.InvariantCulture)
+        );
+        Assert.Equal(
+            PurchasingQuotationLimits.MaximumUnitPrice,
+            decimal.Parse(PurchasingQuotationLimits.MaximumUnitPriceText, CultureInfo.InvariantCulture)
+        );
     }
 
     [Fact]

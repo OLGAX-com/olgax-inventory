@@ -13,19 +13,33 @@ let mode = 'incorrect'
 const user = { id: 'manager-1', username: 'manager-test', roles: ['BranchManager'] }
 const workspace = () => ({
   member: {
-    locationId: 'branch-1', name: 'Test Branch', code: 'BR_TEST', address: '',
-    fullName: 'Manager Test', notificationsReadUtc: null, theme,
+    locationId: 'branch-1',
+    name: 'Test Branch',
+    code: 'BR_TEST',
+    address: '',
+    fullName: 'Manager Test',
+    notificationsReadUtc: null,
+    theme,
   },
-  warehouses: [], stocks: [], catalog: [], entries: [], members: [],
+  warehouses: [],
+  stocks: [],
+  catalog: [],
+  entries: [],
+  members: [],
 })
 
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-  await page.route('**/api/**', async route => {
+  await page.route('**/api/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.pathname === '/api/auth/login') {
-      await route.fulfill({ json: { accessToken: 'browser-test-token', expiresAtUtc: new Date(Date.now() + 3600000).toISOString() } })
+      await route.fulfill({
+        json: {
+          accessToken: 'browser-test-token',
+          expiresAtUtc: new Date(Date.now() + 3600000).toISOString(),
+        },
+      })
     } else if (url.pathname === '/api/auth/me') {
       await route.fulfill({ json: user })
     } else if (url.pathname === '/api/branch/workspace') {
@@ -38,7 +52,7 @@ try {
       if (mode === 'incorrect') {
         await route.fulfill({ status: 400, json: { message: 'Current password is incorrect.' } })
       } else {
-        await new Promise(resolve => setTimeout(resolve, 350))
+        await new Promise((resolve) => setTimeout(resolve, 350))
         await route.fulfill({ status: 204 })
       }
     } else {
@@ -70,7 +84,13 @@ try {
 
   await next.fill('NewPassword456!')
   assert.equal(await page.getByText('Strong', { exact: true }).count(), 1)
-  for (const rule of ['At least 8 characters', 'One uppercase letter', 'One lowercase letter', 'One number', 'One special character'])
+  for (const rule of [
+    'At least 8 characters',
+    'One uppercase letter',
+    'One lowercase letter',
+    'One number',
+    'One special character',
+  ])
     assert.match(await page.getByText(rule, { exact: true }).getAttribute('aria-label'), /met$/)
 
   await current.fill('wrong-current')
@@ -89,9 +109,14 @@ try {
   await themeToggle.click()
   await page.locator('.bm-shell--dark').waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
-  const passwordCard = await page.locator('.sp-settings-section').filter({ has: page.getByRole('heading', { name: 'Change password', exact: true }) }).boundingBox()
-  assert.ok(passwordCard && passwordCard.x >= 0 && passwordCard.x + passwordCard.width <= 390,
-    'password card must fit the mobile viewport')
+  const passwordCard = await page
+    .locator('.sp-settings-section')
+    .filter({ has: page.getByRole('heading', { name: 'Change password', exact: true }) })
+    .boundingBox()
+  assert.ok(
+    passwordCard && passwordCard.x >= 0 && passwordCard.x + passwordCard.width <= 390,
+    'password card must fit the mobile viewport',
+  )
 
   mode = 'success'
   await current.fill('CurrentPassword123!')
@@ -100,7 +125,10 @@ try {
   await pending.waitFor()
   assert.equal(await pending.isDisabled(), true)
   await page.locator('#username').waitFor()
-  await page.getByRole('status').getByText('Password changed. Sign in with your new password.').waitFor()
+  await page
+    .getByRole('status')
+    .getByText('Password changed. Sign in with your new password.')
+    .waitFor()
   assert.equal(passwordRequests, 2)
   console.log('Branch Manager password browser flow passed with mocked APIs.')
 } finally {

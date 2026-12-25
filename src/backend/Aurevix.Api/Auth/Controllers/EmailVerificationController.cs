@@ -32,11 +32,18 @@ public sealed class EmailVerificationController(EmailVerificationService verific
     public async Task<IActionResult> SendMine(SendMyEmailCodeRequest request, CancellationToken ct)
     {
         var result = await verification.SendMineAsync(request.Email, ct);
-        if (result.Error is not null) return BadRequest(new { message = result.Error });
-        if (result.Delivery != DeliveryResult.Sent) return Delivery(result.Delivery);
+        if (result.Error is not null)
+            return BadRequest(new { message = result.Error });
+        if (result.Delivery != DeliveryResult.Sent)
+            return Delivery(result.Delivery);
 
-        return Ok(new EmailVerificationCodeResponse("Check your email for a six-digit verification code.",
-            VerificationCodeService.CooldownSeconds, result.MaskedEmail!));
+        return Ok(
+            new EmailVerificationCodeResponse(
+                "Check your email for a six-digit verification code.",
+                VerificationCodeService.CooldownSeconds,
+                result.MaskedEmail!
+            )
+        );
     }
 
     [HttpPost("me/verify"), EnableRateLimiting(AuthenticationPolicies.VerificationRateLimit)]
@@ -48,15 +55,25 @@ public sealed class EmailVerificationController(EmailVerificationService verific
             : Continue(result);
     }
 
-    private IActionResult Delivery(DeliveryResult? delivery) => delivery switch
+    private IActionResult Delivery(DeliveryResult? delivery) =>
+        delivery switch
         {
             null => BadRequest(new { message = EmailVerificationService.UnavailableEmail }),
             DeliveryResult.Limited => StatusCode(429, new { message = "Please wait before requesting another code." }),
-            DeliveryResult.Sent => Ok(new CodeResponse("Check your registered email for a six-digit code.", VerificationCodeService.CooldownSeconds)),
-            DeliveryResult.AddressUnavailable => BadRequest(new { message = EmailVerificationService.EmailAddressUnavailable }),
-            _ => StatusCode(503, new { message = "Email delivery is temporarily unavailable." })
+            DeliveryResult.Sent => Ok(
+                new CodeResponse(
+                    "Check your registered email for a six-digit code.",
+                    VerificationCodeService.CooldownSeconds
+                )
+            ),
+            DeliveryResult.AddressUnavailable => BadRequest(
+                new { message = EmailVerificationService.EmailAddressUnavailable }
+            ),
+            _ => StatusCode(503, new { message = "Email delivery is temporarily unavailable." }),
         };
 
-    private IActionResult Continue(SetupResult result) => result.Error != null
-        ? BadRequest(new { message = result.Error }) : AuthController.SessionResponse(Response, result.Session);
+    private IActionResult Continue(SetupResult result) =>
+        result.Error != null
+            ? BadRequest(new { message = result.Error })
+            : AuthController.SessionResponse(Response, result.Session);
 }

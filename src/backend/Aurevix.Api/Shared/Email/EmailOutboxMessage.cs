@@ -6,13 +6,13 @@ public enum EmailOutboxStatus
     Processing,
     Sent,
     Failed,
-    Suppressed
+    Suppressed,
 }
 
 public enum EmailRecipientRole
 {
     PurchasingManager,
-    Supplier
+    Supplier,
 }
 
 public enum EmailNotificationPreference
@@ -20,7 +20,7 @@ public enum EmailNotificationPreference
     SupplierResponses,
     DeliveryUpdates,
     InvoiceUpdates,
-    SupplierNotifications
+    SupplierNotifications,
 }
 
 public enum PurchasingEmailEventType
@@ -31,7 +31,7 @@ public enum PurchasingEmailEventType
     SupplierInvoiceIssued,
     SupplierProposalSubmitted,
     SupplierProposalReviewed,
-    GoodsReceiptRecorded
+    GoodsReceiptRecorded,
 }
 
 public sealed class EmailOutboxMessage

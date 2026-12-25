@@ -1,5 +1,9 @@
 // Exact SVG exports from approved Figma node 25:2. Keep native asset dimensions.
-const asset = (file: string, width: number, height = width) => ({ src: `/figma-assets/admin/${file}.svg`, width, height })
+const asset = (file: string, width: number, height = width) => ({
+  src: `/figma-assets/admin/${file}.svg`,
+  width,
+  height,
+})
 
 export const adminAssets = {
   logout: asset('d91d2', 21),

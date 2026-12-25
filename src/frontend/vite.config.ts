@@ -8,9 +8,15 @@ const apiProxy = {
 
 export default defineConfig(({ command, mode, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const preview = process.env.NODE_ENV !== 'production' && enableManagerPreview(
-    command, mode, !!isPreview, env.VITE_APP_MODE, env.VITE_BRANCH_MANAGER_UI_PREVIEW,
-  )
+  const preview =
+    process.env.NODE_ENV !== 'production' &&
+    enableManagerPreview(
+      command,
+      mode,
+      !!isPreview,
+      env.VITE_APP_MODE,
+      env.VITE_BRANCH_MANAGER_UI_PREVIEW,
+    )
   return {
     define: { __AUREVIX_MANAGER_PREVIEW__: JSON.stringify(preview) },
     plugins: [react()],

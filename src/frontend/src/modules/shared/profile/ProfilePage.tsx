@@ -1,22 +1,41 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { SharedProfileAdapter, SharedProfileField } from './types'
 
-export function ProfilePage({ adapter, title = 'My Profile', description = 'Manage your personal information and account details.' }: {
+export function ProfilePage({
+  adapter,
+  title = 'My Profile',
+  description = 'Manage your personal information and account details.',
+}: {
   adapter: SharedProfileAdapter
   title?: string
   description?: string
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(adapter.sections.flatMap(section => section.fields.map(field => [field.key, field.value]))))
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      adapter.sections.flatMap((section) =>
+        section.fields.map((field) => [field.key, field.value]),
+      ),
+    ),
+  )
   const [avatar, setAvatar] = useState(adapter.account.avatar ?? '')
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [saving, setSaving] = useState(false)
   const file = useRef<HTMLInputElement>(null)
-  const signature = JSON.stringify([adapter.account.avatar ?? '', adapter.sections.map(section => section.fields.map(field => [field.key, field.value]))])
+  const signature = JSON.stringify([
+    adapter.account.avatar ?? '',
+    adapter.sections.map((section) => section.fields.map((field) => [field.key, field.value])),
+  ])
   const [previousSignature, setPreviousSignature] = useState(signature)
   if (previousSignature !== signature) {
     setPreviousSignature(signature)
-    setValues(Object.fromEntries(adapter.sections.flatMap(section => section.fields.map(field => [field.key, field.value]))))
+    setValues(
+      Object.fromEntries(
+        adapter.sections.flatMap((section) =>
+          section.fields.map((field) => [field.key, field.value]),
+        ),
+      ),
+    )
     // Keep a locally selected photo when a controlled text field updates.
   }
   const incomingAvatar = adapter.account.avatar ?? ''
@@ -27,11 +46,12 @@ export function ProfilePage({ adapter, title = 'My Profile', description = 'Mana
   }
   const canEditAvatar = Boolean(adapter.onSave && adapter.avatarEditable !== false)
 
-
   const save = async (event: FormEvent) => {
     event.preventDefault()
     if (!adapter.onSave || saving) return
-    const invalid = adapter.sections.flatMap(section => section.fields).find(field => field.required && !field.readOnly && !values[field.key]?.trim())
+    const invalid = adapter.sections
+      .flatMap((section) => section.fields)
+      .find((field) => field.required && !field.readOnly && !values[field.key]?.trim())
     if (invalid) {
       setError(`${invalid.label.replace(/\s*\*$/, '')} is required.`)
       return
@@ -43,7 +63,11 @@ export function ProfilePage({ adapter, title = 'My Profile', description = 'Mana
       await adapter.onSave({ ...values, avatar })
       setFeedback('Profile saved.')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Profile could not be saved. Your changes are still available.')
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Profile could not be saved. Your changes are still available.',
+      )
     } finally {
       setSaving(false)
     }
@@ -65,25 +89,167 @@ export function ProfilePage({ adapter, title = 'My Profile', description = 'Mana
     }
     const reader = new FileReader()
     reader.onload = () => {
-      if (typeof reader.result === 'string') { setAvatar(reader.result); adapter.onAvatarChange?.(reader.result) }
+      if (typeof reader.result === 'string') {
+        setAvatar(reader.result)
+        adapter.onAvatarChange?.(reader.result)
+      }
     }
     reader.onerror = () => setError('This image could not be read. Choose another JPG or PNG.')
     reader.readAsDataURL(fileValue)
   }
 
-  return <section className="sp-profile-page">
-    <header className="sp-page-heading"><div><h1>{title}</h1><p>{description}</p></div><span className="sp-account-tag">{adapter.account.username ?? adapter.account.role}</span></header>
-    {adapter.state === 'loading' && <p className="sp-page-state" role="status">Loading profile…</p>}
-    {adapter.state === 'error' && <div className="sp-page-state sp-page-error" role="alert">{adapter.message ?? 'Profile could not be loaded.'}{adapter.onRetry && <button type="button" onClick={adapter.onRetry}>Retry</button>}</div>}
-    {adapter.state === 'unavailable' && <p className="sp-page-state" role="status">{adapter.message ?? 'Profile is unavailable for this account.'}</p>}
-    {adapter.state === 'ready' && <form className="sp-profile-form" onSubmit={event => void save(event)}>
-      <section className="sp-profile-card sp-profile-overview"><div className="sp-profile-avatar" aria-label={`${adapter.account.name} avatar`}>{avatar ? <img src={avatar} alt="Profile"/> : adapter.account.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()}</div><div><h2>{adapter.account.name || 'Account profile'}</h2><p>{adapter.account.role}{adapter.account.status ? ` · ${adapter.account.status}` : ''}</p></div>{canEditAvatar && <div className="sp-profile-photo-actions"><input ref={file} type="file" accept="image/png,image/jpeg" hidden onChange={event => { upload(event.target.files?.[0]); event.currentTarget.value = '' }}/><button type="button" className="sp-button-secondary" onClick={() => file.current?.click()}>Upload photo</button><button type="button" className="sp-button-quiet" disabled={!avatar} onClick={() => { setAvatar(''); adapter.onAvatarChange?.('') }}>Remove</button></div>}</section>
-      {adapter.sections.filter(section => section.fields.length > 0).map(section => <section key={section.id} className="sp-profile-card"><header><h2>{section.title}</h2>{section.description && <p>{section.description}</p>}</header><div className={`sp-profile-fields sp-profile-fields--${section.id === 'employment' ? 'four' : 'three'}`}>
-        {section.fields.map(field => <label key={field.key}>{field.label}{field.options ? <select value={values[field.key] ?? ''} disabled={field.readOnly || !adapter.onSave} onChange={event => update(field, event.target.value)}><option value="">Select…</option>{field.options.map(option => <option key={option}>{option}</option>)}</select> : <input type={field.type} value={values[field.key] ?? ''} readOnly={field.readOnly || !adapter.onSave} required={field.required} onChange={event => update(field, event.target.value)}/>}</label>)}
-      </div></section>)}
-      {adapter.extension}
-      {error && <p className="sp-profile-error" role="alert">{error}</p>}{feedback && <p className="sp-profile-feedback" role="status">{feedback}</p>}
-      {adapter.onSave && <footer className="sp-profile-actions"><div><strong>Profile changes</strong><small>Review your updates before saving to this account.</small></div>{adapter.onCancel && <button className="sp-button-secondary" type="button" onClick={adapter.onCancel}>Cancel</button>}<button className="sp-button-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button></footer>}
-    </form>}
-  </section>
+  return (
+    <section className="sp-profile-page">
+      <header className="sp-page-heading">
+        <div>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+        <span className="sp-account-tag">{adapter.account.username ?? adapter.account.role}</span>
+      </header>
+      {adapter.state === 'loading' && (
+        <p className="sp-page-state" role="status">
+          Loading profile…
+        </p>
+      )}
+      {adapter.state === 'error' && (
+        <div className="sp-page-state sp-page-error" role="alert">
+          {adapter.message ?? 'Profile could not be loaded.'}
+          {adapter.onRetry && (
+            <button type="button" onClick={adapter.onRetry}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+      {adapter.state === 'unavailable' && (
+        <p className="sp-page-state" role="status">
+          {adapter.message ?? 'Profile is unavailable for this account.'}
+        </p>
+      )}
+      {adapter.state === 'ready' && (
+        <form className="sp-profile-form" onSubmit={(event) => void save(event)}>
+          <section className="sp-profile-card sp-profile-overview">
+            <div className="sp-profile-avatar" aria-label={`${adapter.account.name} avatar`}>
+              {avatar ? (
+                <img src={avatar} alt="Profile" />
+              ) : (
+                adapter.account.name
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .slice(0, 2)
+                  .join('')
+                  .toUpperCase()
+              )}
+            </div>
+            <div>
+              <h2>{adapter.account.name || 'Account profile'}</h2>
+              <p>
+                {adapter.account.role}
+                {adapter.account.status ? ` · ${adapter.account.status}` : ''}
+              </p>
+            </div>
+            {canEditAvatar && (
+              <div className="sp-profile-photo-actions">
+                <input
+                  ref={file}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  hidden
+                  onChange={(event) => {
+                    upload(event.target.files?.[0])
+                    event.currentTarget.value = ''
+                  }}
+                />
+                <button
+                  type="button"
+                  className="sp-button-secondary"
+                  onClick={() => file.current?.click()}
+                >
+                  Upload photo
+                </button>
+                <button
+                  type="button"
+                  className="sp-button-quiet"
+                  disabled={!avatar}
+                  onClick={() => {
+                    setAvatar('')
+                    adapter.onAvatarChange?.('')
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </section>
+          {adapter.sections
+            .filter((section) => section.fields.length > 0)
+            .map((section) => (
+              <section key={section.id} className="sp-profile-card">
+                <header>
+                  <h2>{section.title}</h2>
+                  {section.description && <p>{section.description}</p>}
+                </header>
+                <div
+                  className={`sp-profile-fields sp-profile-fields--${section.id === 'employment' ? 'four' : 'three'}`}
+                >
+                  {section.fields.map((field) => (
+                    <label key={field.key}>
+                      {field.label}
+                      {field.options ? (
+                        <select
+                          value={values[field.key] ?? ''}
+                          disabled={field.readOnly || !adapter.onSave}
+                          onChange={(event) => update(field, event.target.value)}
+                        >
+                          <option value="">Select…</option>
+                          {field.options.map((option) => (
+                            <option key={option}>{option}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={field.type}
+                          value={values[field.key] ?? ''}
+                          readOnly={field.readOnly || !adapter.onSave}
+                          required={field.required}
+                          onChange={(event) => update(field, event.target.value)}
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </section>
+            ))}
+          {adapter.extension}
+          {error && (
+            <p className="sp-profile-error" role="alert">
+              {error}
+            </p>
+          )}
+          {feedback && (
+            <p className="sp-profile-feedback" role="status">
+              {feedback}
+            </p>
+          )}
+          {adapter.onSave && (
+            <footer className="sp-profile-actions">
+              <div>
+                <strong>Profile changes</strong>
+                <small>Review your updates before saving to this account.</small>
+              </div>
+              {adapter.onCancel && (
+                <button className="sp-button-secondary" type="button" onClick={adapter.onCancel}>
+                  Cancel
+                </button>
+              )}
+              <button className="sp-button-primary" type="submit" disabled={saving}>
+                {saving ? 'Saving…' : 'Save Changes'}
+              </button>
+            </footer>
+          )}
+        </form>
+      )}
+    </section>
+  )
 }

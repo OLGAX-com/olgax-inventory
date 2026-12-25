@@ -15,8 +15,10 @@ import { PersonalProfile } from './PersonalProfile'
 import '../styles/real.css'
 
 declare const __AUREVIX_MANAGER_PREVIEW__: boolean
-const Preview = typeof __AUREVIX_MANAGER_PREVIEW__ !== 'undefined' && __AUREVIX_MANAGER_PREVIEW__
-  ? lazy(() => import('./preview/ManagerPreview')) : null
+const Preview =
+  typeof __AUREVIX_MANAGER_PREVIEW__ !== 'undefined' && __AUREVIX_MANAGER_PREVIEW__
+    ? lazy(() => import('./preview/ManagerPreview'))
+    : null
 
 type Props = {
   session: RealSession
@@ -26,7 +28,14 @@ type Props = {
   onExpired: () => void
   onPasswordChanged?: () => void
 }
-export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExpired, onPasswordChanged }: Props) {
+export function BranchWorkspace({
+  session,
+  theme,
+  onThemeChange,
+  onLogout,
+  onExpired,
+  onPasswordChanged,
+}: Props) {
   const manager = session.user.roles.includes('BranchManager')
   const [page, setPage] = useState('home'),
     [mobile, setMobile] = useState(false)
@@ -62,7 +71,9 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
   useEffect(() => {
     const generation = reads.current
     let active = true
-    void Promise.resolve().then(() => { if (active) return refresh() })
+    void Promise.resolve().then(() => {
+      if (active) return refresh()
+    })
     return () => {
       active = false
       generation.version++
@@ -111,104 +122,143 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
         (e.actorId !== session.user.id || e.reviewedUtc) &&
         (manager || e.recipientId === session.user.id || e.actorId === session.user.id) &&
         (!data.member.notificationsReadUtc ||
-          (e.reviewedUtc ?? e.createdUtc) > data.member.notificationsReadUtc)
+          (e.reviewedUtc ?? e.createdUtc) > data.member.notificationsReadUtc),
     ) ?? []
   const low = data?.stocks.filter((s) => s.quantity <= s.threshold) ?? []
-  const notifications = <ManagerNotifications key={page} data={data} issues={issues} low={low} busy={busy}
-    read={() => void save('notifications/read', 'PUT', {})} onChat={() => nav('chat')}
-    deliveryPreview={manager && data && Preview ? <Suspense fallback={null}><Preview page="notifications"/></Suspense> : null} />
+  const notifications = (
+    <ManagerNotifications
+      key={page}
+      data={data}
+      issues={issues}
+      low={low}
+      busy={busy}
+      read={() => void save('notifications/read', 'PUT', {})}
+      onChat={() => nav('chat')}
+      deliveryPreview={
+        manager && data && Preview ? (
+          <Suspense fallback={null}>
+            <Preview page="notifications" />
+          </Suspense>
+        ) : null
+      }
+    />
+  )
   const today = new Date().toISOString().slice(0, 10)
   const mine =
     data?.entries.filter((e) => e.actorId === session.user.id && e.createdUtc.startsWith(today)) ??
     []
-  const content = page === 'chat' ? <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} /> : (
-    <>
-      {error && (
-        <p role="alert">
-          {error} <button onClick={() => void refresh()}>Reload</button>
-        </p>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {!data && !error && <p role="status">Loading branch workspace…</p>}
-      {data && (
-        <>
-          {manager && Preview && <span className="bm-preview-indicator">Development preview · sample panels are labelled</span>}
-          <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
-            Refresh
-          </button>
-          <fieldset className="branch-content" disabled={busy}>
-            {page === 'home' ? (
-              manager ? (
-                <HomePage workspace={data} onNavigate={nav} />
-              ) : (
-                <StaffHomeView
-                  navigate={nav}
-                  live={{
-                    name: data.member.fullName ?? session.user.username,
-                    branch: data.member.name,
-                    scans: mine.filter((e) => e.kind === 'Scan').length,
-                    updates: mine.filter((e) => e.kind === 'Count').length,
-                    issues: mine.filter((e) => ['Damage', 'Expiry', 'Near expiry'].includes(e.kind))
-                      .length,
-                  }}
-                  tasks={data.entries
-                    .filter((e) => e.kind === 'Task' && e.recipientId === session.user.id)
-                    .map((e) => ({
-                      id: e.id,
-                      title: e.note,
-                      detail: new Date(e.createdUtc).toLocaleDateString(),
-                      status: e.status,
-                      tone: 'blue',
-                    }))}
-                  activities={data.entries
-                    .filter((e) => ['Count', 'Scan'].includes(e.kind))
-                    .map((e) => {
-                      const item = data.catalog.find((x) => x.id === e.productSkuId)
-                      return {
-                        id: e.id,
-                        product: item?.name ?? '',
-                        sku: item?.sku ?? '',
-                        action: e.kind,
-                        qty: e.quantity,
-                        time: new Date(e.createdUtc).toLocaleString(),
-                        status: e.status,
-                      }
-                    })}
-                  changeTask={(id) => void save('entries/' + id, 'PATCH', { status: 'Completed' })}
-                />
-              )
-            ) : page === 'profile' ? (
-              <PersonalProfile session={session} data={data} save={save} onExpired={onExpired} />
-            ) : (
-              <div className={manager ? "bm-manager-forms" : page === "settings" ? "bs-shared-settings" : "branch-forms"}>
-                <BranchWorkflow
-                  key={page}
-                  data={data}
-                  page={page}
-                  manager={manager}
-                  actor={session.user.id}
-                  save={save}
-                  passwordPanel={
-                    page === 'settings' ? (
-                      <PasswordSettings
-                        session={session}
-                        onExpired={onExpired}
-                        onPasswordChanged={onPasswordChanged}
-                        manager={manager}
-                      />
-                    ) : undefined
-                  }
-                />
-              </div>
+  const content =
+    page === 'chat' ? (
+      <SharedPrivateChatPage session={session} search="" onReauthenticate={onLogout} />
+    ) : (
+      <>
+        {error && (
+          <p role="alert">
+            {error} <button onClick={() => void refresh()}>Reload</button>
+          </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {!data && !error && <p role="status">Loading branch workspace…</p>}
+        {data && (
+          <>
+            {manager && Preview && (
+              <span className="bm-preview-indicator">
+                Development preview · sample panels are labelled
+              </span>
             )}
-          </fieldset>
-          {manager && Preview && <Suspense fallback={<p role="status">Loading preview…</p>}><Preview key={page} page={page}/></Suspense>}
-        </>
-      )}
-    </>
-  )
+            <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
+              Refresh
+            </button>
+            <fieldset className="branch-content" disabled={busy}>
+              {page === 'home' ? (
+                manager ? (
+                  <HomePage workspace={data} onNavigate={nav} />
+                ) : (
+                  <StaffHomeView
+                    navigate={nav}
+                    live={{
+                      name: data.member.fullName ?? session.user.username,
+                      branch: data.member.name,
+                      scans: mine.filter((e) => e.kind === 'Scan').length,
+                      updates: mine.filter((e) => e.kind === 'Count').length,
+                      issues: mine.filter((e) =>
+                        ['Damage', 'Expiry', 'Near expiry'].includes(e.kind),
+                      ).length,
+                    }}
+                    tasks={data.entries
+                      .filter((e) => e.kind === 'Task' && e.recipientId === session.user.id)
+                      .map((e) => ({
+                        id: e.id,
+                        title: e.note,
+                        detail: new Date(e.createdUtc).toLocaleDateString(),
+                        status: e.status,
+                        tone: 'blue',
+                      }))}
+                    activities={data.entries
+                      .filter((e) => ['Count', 'Scan'].includes(e.kind))
+                      .map((e) => {
+                        const item = data.catalog.find((x) => x.id === e.productSkuId)
+                        return {
+                          id: e.id,
+                          product: item?.name ?? '',
+                          sku: item?.sku ?? '',
+                          action: e.kind,
+                          qty: e.quantity,
+                          time: new Date(e.createdUtc).toLocaleString(),
+                          status: e.status,
+                        }
+                      })}
+                    changeTask={(id) =>
+                      void save('entries/' + id, 'PATCH', { status: 'Completed' })
+                    }
+                  />
+                )
+              ) : page === 'profile' ? (
+                <PersonalProfile session={session} data={data} save={save} onExpired={onExpired} />
+              ) : (
+                <div
+                  className={
+                    manager
+                      ? 'bm-manager-forms'
+                      : page === 'settings'
+                        ? 'bs-shared-settings'
+                        : 'branch-forms'
+                  }
+                >
+                  <BranchWorkflow
+                    key={page}
+                    data={data}
+                    page={page}
+                    manager={manager}
+                    actor={session.user.id}
+                    save={save}
+                    passwordPanel={
+                      page === 'settings' ? (
+                        <PasswordSettings
+                          session={session}
+                          onExpired={onExpired}
+                          onPasswordChanged={onPasswordChanged}
+                          manager={manager}
+                        />
+                      ) : undefined
+                    }
+                  />
+                </div>
+              )}
+            </fieldset>
+            {manager && Preview && (
+              <Suspense fallback={<p role="status">Loading preview…</p>}>
+                <Preview key={page} page={page} />
+              </Suspense>
+            )}
+          </>
+        )}
+      </>
+    )
   return manager ? (
-    <div className={`portal-chrome portal-chrome--${theme} bm-shell bm-real-manager bm-shell--${theme}`}>
+    <div
+      className={`portal-chrome portal-chrome--${theme} bm-shell bm-real-manager bm-shell--${theme}`}
+    >
       <BranchSidebar
         activePage={page}
         onNavigate={nav}
@@ -217,7 +267,7 @@ export function BranchWorkspace({ session, theme, onThemeChange, onLogout, onExp
         onMobileClose={() => setMobile(false)}
       />
       <div className="bm-workspace">
-        <BranchHeader {...header} notifications={notifications}/>
+        <BranchHeader {...header} notifications={notifications} />
         <main className="bm-main">{content}</main>
       </div>
     </div>

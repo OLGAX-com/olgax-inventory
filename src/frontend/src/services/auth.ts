@@ -1,7 +1,11 @@
 export type User = { id: string; username: string; roles: string[] }
 export type RealSession = {
-  mode: 'real'; accessToken: string; expiresAtUtc?: string; user: User
-  setupStep?: 'password' | 'email'; maskedEmail?: string
+  mode: 'real'
+  accessToken: string
+  expiresAtUtc?: string
+  user: User
+  setupStep?: 'password' | 'email'
+  maskedEmail?: string
 }
 export type DemoSession = { mode: 'demo'; user: User }
 export type Session = RealSession | DemoSession

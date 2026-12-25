@@ -29,7 +29,11 @@ const STANDARD_ZONE_OPTIONS = [
   { code: 'ZONE-A', name: 'Zone A · Fruits & Vegetables', category: 'Fruits & Vegetables' },
   { code: 'ZONE-B', name: 'Zone B · Meat & Seafood', category: 'Meat & Seafood' },
   { code: 'ZONE-C', name: 'Zone C · Grocery & Dry Products', category: 'Grocery & Dry Products' },
-  { code: 'ZONE-D', name: 'Zone D · Dairy & Chilled Products', category: 'Dairy & Chilled Products' },
+  {
+    code: 'ZONE-D',
+    name: 'Zone D · Dairy & Chilled Products',
+    category: 'Dairy & Chilled Products',
+  },
   { code: 'ZONE-E', name: 'Zone E · Frozen Products', category: 'Frozen Products' },
   { code: 'ZONE-F', name: 'Zone F · Bakery & Prepared Food', category: 'Bakery & Prepared Food' },
   { code: 'ZONE-G', name: 'Zone G · Beverages', category: 'Beverages' },
@@ -43,14 +47,29 @@ function getBarcodeDetectorConstructor(): BarcodeDetectorConstructor | undefined
 }
 
 export function Scan({ initialSku = '' }: { initialSku?: string }) {
-  const { products, activities, exceptions, updateStock, addScannedProduct, addException, shelfLocations = [], zones = [], isRealMode, live } = useWarehouseStaff()
-  const initial = products.find(item => item.sku === initialSku)
+  const {
+    products,
+    activities,
+    exceptions,
+    updateStock,
+    addScannedProduct,
+    addException,
+    shelfLocations = [],
+    zones = [],
+    isRealMode,
+    live,
+  } = useWarehouseStaff()
+  const initial = products.find((item) => item.sku === initialSku)
   const [selectedSku, setSelectedSku] = useState(initial?.sku ?? (isRealMode ? '' : 'SKU-R25'))
   const [snapshot, setSnapshot] = useState<WarehouseProduct | undefined>(initial)
   const [barcodeInput, setBarcodeInput] = useState('')
-  const [quantityInput, setQuantityInput] = useState(initial ? String(initial.stock) : isRealMode ? '' : '80')
-  const [expiryInput, setExpiryInput] = useState(initial?.expiry ?? (isRealMode ? '' : '2027-02-28'))
-  const [destBin, setDestBin] = useState(isRealMode ? '' : initial?.bin ?? 'Bin A01')
+  const [quantityInput, setQuantityInput] = useState(
+    initial ? String(initial.stock) : isRealMode ? '' : '80',
+  )
+  const [expiryInput, setExpiryInput] = useState(
+    initial?.expiry ?? (isRealMode ? '' : '2027-02-28'),
+  )
+  const [destBin, setDestBin] = useState(isRealMode ? '' : (initial?.bin ?? 'Bin A01'))
   const [affected, setAffected] = useState('')
   const [cameraActive, setCameraActive] = useState(false)
   const [cameraStatus, setCameraStatus] = useState('')
@@ -87,10 +106,17 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
   const barcodeInputRef = useRef<HTMLInputElement | null>(null)
   const imageInputRef = useRef<HTMLInputElement | null>(null)
 
-  const activeProduct = isRealMode ? snapshot : products.find(p => p.sku === selectedSku) || products[0]
-  const changed = isRealMode && activeProduct && products.find(p => p.sku === activeProduct.sku)?.version !== activeProduct.version
+  const activeProduct = isRealMode
+    ? snapshot
+    : products.find((p) => p.sku === selectedSku) || products[0]
+  const changed =
+    isRealMode &&
+    activeProduct &&
+    products.find((p) => p.sku === activeProduct.sku)?.version !== activeProduct.version
   const availableZones = zones.length > 0 ? zones : STANDARD_ZONE_OPTIONS
-  const zoneShelves = shelfLocations.filter((s) => s.zoneCode === newZoneCode && s.status !== 'Unavailable / Maintenance')
+  const zoneShelves = shelfLocations.filter(
+    (s) => s.zoneCode === newZoneCode && s.status !== 'Unavailable / Maintenance',
+  )
 
   function stopCamera() {
     if (scanTimerRef.current !== null) {
@@ -119,9 +145,10 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
   function openNewScannedProductForm(rawTerm: string) {
     const parsed = parseScannedPayload(rawTerm)
     const fallbackZone = availableZones[0]?.code ?? 'ZONE-C'
-    const resolvedZone = parsed.zoneCode && availableZones.some((z) => z.code === parsed.zoneCode)
-      ? parsed.zoneCode
-      : newZoneCode || fallbackZone
+    const resolvedZone =
+      parsed.zoneCode && availableZones.some((z) => z.code === parsed.zoneCode)
+        ? parsed.zoneCode
+        : newZoneCode || fallbackZone
     const matchedZoneObj = availableZones.find((z) => z.code === resolvedZone)
     setNewBarcode(parsed.barcode)
     setNewSku(parsed.sku ?? suggestSkuFromBarcode(parsed.barcode))
@@ -157,12 +184,14 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     const term = parsed.lookupCode.trim()
     if (!term) return
     setBarcodeInput(term)
-    const match = isRealMode ? identifyProduct(products, term) : products.find(
-      (p) =>
-        p.barcode === term ||
-        p.sku.toLowerCase() === term.toLowerCase() ||
-        p.name.toLowerCase().includes(term.toLowerCase())
-    )
+    const match = isRealMode
+      ? identifyProduct(products, term)
+      : products.find(
+          (p) =>
+            p.barcode === term ||
+            p.sku.toLowerCase() === term.toLowerCase() ||
+            p.name.toLowerCase().includes(term.toLowerCase()),
+        )
     if (match) {
       choose(match)
       setFeedbackModal({
@@ -219,7 +248,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     setCameraStatus('')
     setScannerMode('camera')
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraStatus('Camera access is not available in this browser. Upload a barcode image or enter the code below.')
+      setCameraStatus(
+        'Camera access is not available in this browser. Upload a barcode image or enter the code below.',
+      )
       return
     }
     try {
@@ -239,7 +270,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
 
       const Detector = getBarcodeDetectorConstructor()
       if (!Detector) {
-        setCameraStatus('Camera preview active. Auto-decode requires Chromium BarcodeDetector; type or paste scanned digits below.')
+        setCameraStatus(
+          'Camera preview active. Auto-decode requires Chromium BarcodeDetector; type or paste scanned digits below.',
+        )
         return
       }
       const detector = new Detector({ formats: SUPPORTED_BARCODE_FORMATS })
@@ -261,7 +294,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       }, 350)
     } catch {
       stopCamera()
-      setCameraStatus('Camera permission denied or no camera device detected. You can upload a barcode image or enter the SKU/barcode below.')
+      setCameraStatus(
+        'Camera permission denied or no camera device detected. You can upload a barcode image or enter the SKU/barcode below.',
+      )
     }
   }
 
@@ -271,7 +306,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     if (!file) return
     const Detector = getBarcodeDetectorConstructor()
     if (!Detector) {
-      setCameraStatus('Barcode image decoding requires a browser with BarcodeDetector support (Chrome or Edge). Enter the code manually below.')
+      setCameraStatus(
+        'Barcode image decoding requires a browser with BarcodeDetector support (Chrome or Edge). Enter the code manually below.',
+      )
       return
     }
     try {
@@ -281,13 +318,17 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       bitmap.close?.()
       const value = hits.find((h) => h.rawValue && h.rawValue.trim())?.rawValue?.trim()
       if (!value) {
-        setCameraStatus('No readable barcode or QR code was found in that image. Try a clearer photo or enter the code manually.')
+        setCameraStatus(
+          'No readable barcode or QR code was found in that image. Try a clearer photo or enter the code manually.',
+        )
         return
       }
       setCameraStatus(`Read barcode from image: ${value}`)
       processScannedCode(value)
     } catch {
-      setCameraStatus('Unable to read that image file. Try a clear PNG or JPEG photo of the barcode.')
+      setCameraStatus(
+        'Unable to read that image file. Try a clear PNG or JPEG photo of the barcode.',
+      )
     }
   }
 
@@ -351,7 +392,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>SKU / Barcode</span>
-                <strong>{created.sku} · {created.barcode}</strong>
+                <strong>
+                  {created.sku} · {created.barcode}
+                </strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Initial Stock</span>
@@ -359,7 +402,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Storage Location</span>
-                <strong>{created.zoneEmoji} {created.zone} / {created.bin}</strong>
+                <strong>
+                  {created.zoneEmoji} {created.zone} / {created.bin}
+                </strong>
               </div>
             </>
           ),
@@ -382,13 +427,18 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       return
     }
     setErrorMessage('')
-    if (await updateStock(activeProduct.sku, qty, destBin || undefined, activeProduct.version) === false) return
+    if (
+      (await updateStock(activeProduct.sku, qty, destBin || undefined, activeProduct.version)) ===
+      false
+    )
+      return
     if (isRealMode) setSnapshot(undefined)
     setFeedbackModal({
       title: isRealMode ? 'Stock updated' : 'Stock received successfully!',
       badgeText: isRealMode ? 'STOCK UPDATE SAVED' : 'STOCK RECEIPT SAVED',
-      description: isRealMode ? 'The recorded stock balance has been updated.' :
-        'The inbound receipt has been recorded for Central Warehouse. Verify the destination bin before putaway.',
+      description: isRealMode
+        ? 'The recorded stock balance has been updated.'
+        : 'The inbound receipt has been recorded for Central Warehouse. Verify the destination bin before putaway.',
       summaryTitle: isRealMode ? 'STOCK SUMMARY' : 'STOCK RECEIPT SUMMARY',
       details: (
         <>
@@ -406,9 +456,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           </div>
           <div className="ws-modal-item-row">
             <span style={{ color: 'var(--ws-muted)' }}>Destination Bin</span>
-            <strong>
-              {destBin || activeProduct.bin || '—'}
-            </strong>
+            <strong>{destBin || activeProduct.bin || '—'}</strong>
           </div>
         </>
       ),
@@ -487,7 +535,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           {
             title: 'OPEN EXCEPTIONS',
             value: String(
-              isRealMode ? exceptions.filter((e) => e.status !== 'Resolved').length : exceptions.length
+              isRealMode
+                ? exceptions.filter((e) => e.status !== 'Resolved').length
+                : exceptions.length,
             ).padStart(2, '0'),
             caption: 'Damage / expiry flagged',
             accentColor: '#bd4850',
@@ -532,7 +582,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
 
           {scannerMode === 'camera' && (
             <div className={`ws-viewfinder-box ${cameraActive ? 'ws-camera-active' : ''}`}>
-              {cameraActive && <video ref={videoRef} autoPlay playsInline muted className="ws-camera-video" />}
+              {cameraActive && (
+                <video ref={videoRef} autoPlay playsInline muted className="ws-camera-video" />
+              )}
               {cameraActive && <div className="ws-laser-line" />}
               <div className="ws-viewfinder-reticle">
                 <div className="ws-corner-tl" />
@@ -572,7 +624,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 )}
               </div>
               <span className="ws-viewfinder-hint">
-                {cameraActive ? 'Scanning active... hold barcode steady' : 'Center the barcode inside the frame'}
+                {cameraActive
+                  ? 'Scanning active... hold barcode steady'
+                  : 'Center the barcode inside the frame'}
               </span>
             </div>
           )}
@@ -582,7 +636,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               type="button"
               className={cameraActive ? 'ws-btn-secondary' : 'ws-btn-primary'}
               style={{ flex: 1 }}
-              onClick={() => { void toggleCamera() }}
+              onClick={() => {
+                void toggleCamera()
+              }}
             >
               ▣ &nbsp; {cameraActive ? 'Stop Camera' : 'Start Camera'}
             </button>
@@ -603,7 +659,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               type="file"
               accept="image/*"
               hidden
-              onChange={(e) => { void handleBarcodeImageUpload(e) }}
+              onChange={(e) => {
+                void handleBarcodeImageUpload(e)
+              }}
             />
             <button
               type="button"
@@ -616,7 +674,15 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           </div>
 
           {cameraStatus && (
-            <p role="status" style={{ fontSize: '12px', color: 'var(--ws-muted)', marginTop: '8px', marginBottom: 0 }}>
+            <p
+              role="status"
+              style={{
+                fontSize: '12px',
+                color: 'var(--ws-muted)',
+                marginTop: '8px',
+                marginBottom: 0,
+              }}
+            >
               {cameraStatus}
             </p>
           )}
@@ -625,7 +691,10 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             <input
               ref={barcodeInputRef}
               value={barcodeInput}
-              onChange={(e) => { setBarcodeInput(e.target.value); if (isRealMode) setSnapshot(undefined) }}
+              onChange={(e) => {
+                setBarcodeInput(e.target.value)
+                if (isRealMode) setSnapshot(undefined)
+              }}
               onKeyDown={(e) => e.key === 'Enter' && handleIdentify()}
               placeholder={isRealMode ? 'SKU or barcode' : 'e.g. 4790123456796 or SKU-R25'}
               aria-label="Barcode input"
@@ -636,8 +705,19 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           </div>
 
           {errorMessage && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '8px' }}>
-              <p role="alert" style={{ color: 'var(--ws-red)', margin: 0 }}>{errorMessage}</p>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginTop: '8px',
+              }}
+            >
+              <p role="alert" style={{ color: 'var(--ws-red)', margin: 0 }}>
+                {errorMessage}
+              </p>
               <button
                 type="button"
                 className="ws-btn-secondary"
@@ -655,61 +735,69 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           title="Scanned product details"
           description={isRealMode ? 'Warehouse catalog' : 'Central Warehouse sample catalog'}
         >
-          {!activeProduct ? <p>{products.length ? 'Identify a product to see its stock and location.' : 'No stock records available.'}</p> : <>
-          <div className="ws-product-hero">
-            <div className="ws-product-hero-info">
-              <div className="ws-product-hero-icon">{activeProduct.zoneEmoji}</div>
-              <div>
-                <strong>{activeProduct.name}</strong>
-                <small>
-                  {activeProduct.sku} · {activeProduct.category}
-                </small>
+          {!activeProduct ? (
+            <p>
+              {products.length
+                ? 'Identify a product to see its stock and location.'
+                : 'No stock records available.'}
+            </p>
+          ) : (
+            <>
+              <div className="ws-product-hero">
+                <div className="ws-product-hero-info">
+                  <div className="ws-product-hero-icon">{activeProduct.zoneEmoji}</div>
+                  <div>
+                    <strong>{activeProduct.name}</strong>
+                    <small>
+                      {activeProduct.sku} · {activeProduct.category}
+                    </small>
+                  </div>
+                </div>
+                <span className="ws-pill ws-pill--green">✓ Verified</span>
               </div>
-            </div>
-            <span className="ws-pill ws-pill--green">✓ Verified</span>
-          </div>
 
-          <div className="ws-kv-row">
-            <small>BARCODE</small>
-            <strong>{activeProduct.barcode}</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>SUPPLIER</small>
-            <strong>{activeProduct.supplier}</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>CURRENT STOCK</small>
-            <strong>{activeProduct.stock} units</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>BATCH NUMBER</small>
-            <strong>{activeProduct.batch}</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>EXPIRY DATE</small>
-            <strong>{activeProduct.expiry}</strong>
-          </div>
-          <div className="ws-kv-row">
-            <small>ASSIGNED BIN</small>
-            <strong>
-              {activeProduct.zoneEmoji} {activeProduct.zone} / {activeProduct.bin}
-            </strong>
-          </div>
+              <div className="ws-kv-row">
+                <small>BARCODE</small>
+                <strong>{activeProduct.barcode}</strong>
+              </div>
+              <div className="ws-kv-row">
+                <small>SUPPLIER</small>
+                <strong>{activeProduct.supplier}</strong>
+              </div>
+              <div className="ws-kv-row">
+                <small>CURRENT STOCK</small>
+                <strong>{activeProduct.stock} units</strong>
+              </div>
+              <div className="ws-kv-row">
+                <small>BATCH NUMBER</small>
+                <strong>{activeProduct.batch}</strong>
+              </div>
+              <div className="ws-kv-row">
+                <small>EXPIRY DATE</small>
+                <strong>{activeProduct.expiry}</strong>
+              </div>
+              <div className="ws-kv-row">
+                <small>ASSIGNED BIN</small>
+                <strong>
+                  {activeProduct.zoneEmoji} {activeProduct.zone} / {activeProduct.bin}
+                </strong>
+              </div>
 
-          <div
-            style={{
-              marginTop: '14px',
-              padding: '10px 14px',
-              borderRadius: '8px',
-              background: 'var(--ws-green-light)',
-              color: 'var(--ws-green)',
-              fontSize: '11px',
-              fontWeight: 600,
-            }}
-          >
-            {isRealMode ? activeProduct.status : '✓ Product verified — ready for putaway'}
-          </div>
-          </>}
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: 'var(--ws-green-light)',
+                  color: 'var(--ws-green)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                }}
+              >
+                {isRealMode ? activeProduct.status : '✓ Product verified — ready for putaway'}
+              </div>
+            </>
+          )}
         </WarehouseStaffPanel>
       </div>
 
@@ -717,13 +805,22 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
         <WarehouseStaffPanel
           title="Add scanned product to inventory"
           description="Register a newly scanned product directly into Warehouse Inventory and assign its storage zone."
-          extra={(
-            <button type="button" className="ws-btn-secondary" onClick={() => setNewProductOpen(false)}>
+          extra={
+            <button
+              type="button"
+              className="ws-btn-secondary"
+              onClick={() => setNewProductOpen(false)}
+            >
               Close
             </button>
-          )}
+          }
         >
-          <form className="ws-form-grid" onSubmit={(e) => { void handleAddScannedProduct(e) }}>
+          <form
+            className="ws-form-grid"
+            onSubmit={(e) => {
+              void handleAddScannedProduct(e)
+            }}
+          >
             <label>
               SCANNED BARCODE *
               <input
@@ -764,7 +861,9 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 }}
               >
                 {availableZones.map((z) => (
-                  <option key={z.code} value={z.code}>{z.name}</option>
+                  <option key={z.code} value={z.code}>
+                    {z.name}
+                  </option>
                 ))}
               </select>
             </label>
@@ -845,8 +944,15 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 {scanAddError}
               </p>
             )}
-            <div className="ws-col-full" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
-              <button type="button" className="ws-btn-secondary" onClick={() => setNewProductOpen(false)}>
+            <div
+              className="ws-col-full"
+              style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}
+            >
+              <button
+                type="button"
+                className="ws-btn-secondary"
+                onClick={() => setNewProductOpen(false)}
+              >
                 Cancel
               </button>
               <button type="submit" className="ws-btn-primary" disabled={savingScannedProduct}>
@@ -857,173 +963,236 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
         </WarehouseStaffPanel>
       )}
 
-      {changed && <p role="alert">Stock changed. Identify the product again to review its new balance.</p>}
-      {activeProduct && !changed && <div className="ws-grid-2">
-        {/* Receive & Update Stock Form */}
-        <WarehouseStaffPanel
-          title={isRealMode ? 'Stock balance & putaway' : 'Receive & update warehouse stock'}
-          description={isRealMode ? 'Enter the resulting balance. Record deliveries under Receive inbound goods.' : 'Confirm physical stock count after scanning the shipment.'}
-        >
-          <div className="ws-form-grid">
-            <label>
-              CURRENT COUNT
-              <input value={`${activeProduct.stock} units`} readOnly />
-            </label>
-            <label>
-              {isRealMode ? 'NEW STOCK BALANCE' : 'RECEIVED QUANTITY'}
-              <input
-                type="number"
-                min="0"
-                value={quantityInput}
-                onChange={(e) => setQuantityInput(e.target.value)}
-              />
-            </label>
-            <label className="ws-col-full">
-              EXPIRY DATE *
-              <input
-                type="date"
-                value={expiryInput}
-                readOnly={isRealMode} onChange={(e) => setExpiryInput(e.target.value)}
-              />
-            </label>
-            <label className="ws-col-full">
-              DESTINATION BIN
-              <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
-                {isRealMode && <option value="">Keep current location</option>}
-                {isRealMode ? (
-                  shelfLocations.filter(s => s.status !== 'Unavailable / Maintenance').map((s) => (
-                    <option key={s.id} value={s.locationCode}>
-                      {s.zoneName} / Rack {s.rack} / {s.bin} ({s.locationCode} · {s.status})
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="Bin A01">Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)</option>
-                    <option value="Bin B01">Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)</option>
-                    <option value="Bin C01">Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)</option>
-                    <option value="Bin D02">Zone D / Rack 02 / Bin D02 (Dairy & Chilled Products – Chilled Storage)</option>
-                    <option value="Bin E01">Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)</option>
-                    <option value="Bin F01">Zone F / Rack 01 / Bin F01 (Bakery & Prepared Food – Bakery Storage)</option>
-                    <option value="Bin G01">Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)</option>
-                    <option value="Bin H01">Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)</option>
-                    <option value="Bin I01">Zone I / Rack 01 / Bin I01 (Household Products – General Storage)</option>
-                    <option value="Bin J01">Zone J / Rack 01 / Bin J01 (Other Products – General Storage)</option>
-                  </>
-                )}
-              </select>
-            </label>
-          </div>
-
-          <div className="ws-info-box" style={{ marginTop: '16px' }}>
-            <span>ℹ</span>
-            <div>
-              <strong>Expiry monitoring</strong>
-              <p>Alert the warehouse manager when batch shelf life drops below 30 days.</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="ws-btn-primary ws-btn-wide"
-            style={{ marginTop: '16px', minHeight: '44px' }}
-            disabled={isRealMode && (activeProduct.status === 'Quarantined' || !quantityInput.trim() || (!destBin && Number(quantityInput) === activeProduct.stock))}
-            onClick={handleStockUpdate}
+      {changed && (
+        <p role="alert">Stock changed. Identify the product again to review its new balance.</p>
+      )}
+      {activeProduct && !changed && (
+        <div className="ws-grid-2">
+          {/* Receive & Update Stock Form */}
+          <WarehouseStaffPanel
+            title={isRealMode ? 'Stock balance & putaway' : 'Receive & update warehouse stock'}
+            description={
+              isRealMode
+                ? 'Enter the resulting balance. Record deliveries under Receive inbound goods.'
+                : 'Confirm physical stock count after scanning the shipment.'
+            }
           >
-            {isRealMode ? 'Confirm stock update' : '✓ Confirm Stock Receipt'}
-          </button>
-        </WarehouseStaffPanel>
-
-        {/* Product Condition Reports */}
-        <WarehouseStaffPanel
-          title="Product condition reports"
-          description="Flag damaged, expired or near-expiry goods for manager action."
-        >
-          {isRealMode && <div className="ws-form-grid">
-            <label>Affected units<input type="number" min="1" value={affected} onChange={e => setAffected(e.target.value)} /></label>
-          </div>}
-          <div className="ws-action-list">
-            <button
-              type="button"
-              className="ws-action-btn"
-              onClick={() => handleReport('Damaged')}
-            >
-              <div
-                className="ws-action-icon-wrap"
-                style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
-              >
-                !
-              </div>
-              <div className="ws-action-text">
-                <strong>Damaged Product</strong>
-                <small>Broken packaging, leakage or torn sack</small>
-              </div>
-              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
-                Report Damage →
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="ws-action-btn"
-              onClick={() => handleReport('Expired')}
-            >
-              <div
-                className="ws-action-icon-wrap"
-                style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
-              >
-                ×
-              </div>
-              <div className="ws-action-text">
-                <strong>Expired Product</strong>
-                <small>Expired stock must be quarantined immediately</small>
-              </div>
-              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
-                Report Expiry →
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="ws-action-btn"
-              onClick={() => handleReport('Near Expiry')}
-            >
-              <div
-                className="ws-action-icon-wrap"
-                style={{ background: 'var(--ws-amber-light)', color: 'var(--ws-amber)' }}
-              >
-                ⌛
-              </div>
-              <div className="ws-action-text">
-                <strong>Near-Expiry Product</strong>
-                <small>Stock nearing shelf-life warning threshold</small>
-              </div>
-              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
-                Flag for Review →
-              </span>
-            </button>
-          </div>
-
-          <div className="ws-info-box" style={{ marginTop: '16px' }}>
-            <span>◈</span>
-            <div>
-              <strong>Expiry alerts to Warehouse Manager</strong>
-              <p>1. Scan product and verify batch expiry date.</p>
-              <p>2. Record stock receipt with exact destination bin.</p>
-              <p>{isRealMode ? '3. Report the affected quantity for manager review.' : '3. Automatic alerts trigger if expiration is within critical window.'}</p>
+            <div className="ws-form-grid">
+              <label>
+                CURRENT COUNT
+                <input value={`${activeProduct.stock} units`} readOnly />
+              </label>
+              <label>
+                {isRealMode ? 'NEW STOCK BALANCE' : 'RECEIVED QUANTITY'}
+                <input
+                  type="number"
+                  min="0"
+                  value={quantityInput}
+                  onChange={(e) => setQuantityInput(e.target.value)}
+                />
+              </label>
+              <label className="ws-col-full">
+                EXPIRY DATE *
+                <input
+                  type="date"
+                  value={expiryInput}
+                  readOnly={isRealMode}
+                  onChange={(e) => setExpiryInput(e.target.value)}
+                />
+              </label>
+              <label className="ws-col-full">
+                DESTINATION BIN
+                <select value={destBin} onChange={(e) => setDestBin(e.target.value)}>
+                  {isRealMode && <option value="">Keep current location</option>}
+                  {isRealMode ? (
+                    shelfLocations
+                      .filter((s) => s.status !== 'Unavailable / Maintenance')
+                      .map((s) => (
+                        <option key={s.id} value={s.locationCode}>
+                          {s.zoneName} / Rack {s.rack} / {s.bin} ({s.locationCode} · {s.status})
+                        </option>
+                      ))
+                  ) : (
+                    <>
+                      <option value="Bin A01">
+                        Zone A / Rack 01 / Bin A01 (Fruits & Vegetables – Fresh Produce)
+                      </option>
+                      <option value="Bin B01">
+                        Zone B / Rack 01 / Bin B01 (Meat & Seafood – Cold Storage)
+                      </option>
+                      <option value="Bin C01">
+                        Zone C / Rack 01 / Bin C01 (Grocery & Dry Products – Dry Storage)
+                      </option>
+                      <option value="Bin D02">
+                        Zone D / Rack 02 / Bin D02 (Dairy & Chilled Products – Chilled Storage)
+                      </option>
+                      <option value="Bin E01">
+                        Zone E / Rack 01 / Bin E01 (Frozen Products – Freezer)
+                      </option>
+                      <option value="Bin F01">
+                        Zone F / Rack 01 / Bin F01 (Bakery & Prepared Food – Bakery Storage)
+                      </option>
+                      <option value="Bin G01">
+                        Zone G / Rack 01 / Bin G01 (Beverages – Dry / Chilled)
+                      </option>
+                      <option value="Bin H01">
+                        Zone H / Rack 01 / Bin H01 (Personal Care & Health – General Storage)
+                      </option>
+                      <option value="Bin I01">
+                        Zone I / Rack 01 / Bin I01 (Household Products – General Storage)
+                      </option>
+                      <option value="Bin J01">
+                        Zone J / Rack 01 / Bin J01 (Other Products – General Storage)
+                      </option>
+                    </>
+                  )}
+                </select>
+              </label>
             </div>
-          </div>
-        </WarehouseStaffPanel>
-      </div>}
-      {isRealMode && <>
-        <AdjustmentPanel key={activeProduct?.sku} item={changed ? undefined : activeProduct} />
-        <ReceivingPanel />
-        <PickingPanel />
-      </>}
+
+            <div className="ws-info-box" style={{ marginTop: '16px' }}>
+              <span>ℹ</span>
+              <div>
+                <strong>Expiry monitoring</strong>
+                <p>Alert the warehouse manager when batch shelf life drops below 30 days.</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="ws-btn-primary ws-btn-wide"
+              style={{ marginTop: '16px', minHeight: '44px' }}
+              disabled={
+                isRealMode &&
+                (activeProduct.status === 'Quarantined' ||
+                  !quantityInput.trim() ||
+                  (!destBin && Number(quantityInput) === activeProduct.stock))
+              }
+              onClick={handleStockUpdate}
+            >
+              {isRealMode ? 'Confirm stock update' : '✓ Confirm Stock Receipt'}
+            </button>
+          </WarehouseStaffPanel>
+
+          {/* Product Condition Reports */}
+          <WarehouseStaffPanel
+            title="Product condition reports"
+            description="Flag damaged, expired or near-expiry goods for manager action."
+          >
+            {isRealMode && (
+              <div className="ws-form-grid">
+                <label>
+                  Affected units
+                  <input
+                    type="number"
+                    min="1"
+                    value={affected}
+                    onChange={(e) => setAffected(e.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+            <div className="ws-action-list">
+              <button
+                type="button"
+                className="ws-action-btn"
+                onClick={() => handleReport('Damaged')}
+              >
+                <div
+                  className="ws-action-icon-wrap"
+                  style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
+                >
+                  !
+                </div>
+                <div className="ws-action-text">
+                  <strong>Damaged Product</strong>
+                  <small>Broken packaging, leakage or torn sack</small>
+                </div>
+                <span
+                  className="ws-btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '11px' }}
+                >
+                  Report Damage →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="ws-action-btn"
+                onClick={() => handleReport('Expired')}
+              >
+                <div
+                  className="ws-action-icon-wrap"
+                  style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
+                >
+                  ×
+                </div>
+                <div className="ws-action-text">
+                  <strong>Expired Product</strong>
+                  <small>Expired stock must be quarantined immediately</small>
+                </div>
+                <span
+                  className="ws-btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '11px' }}
+                >
+                  Report Expiry →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="ws-action-btn"
+                onClick={() => handleReport('Near Expiry')}
+              >
+                <div
+                  className="ws-action-icon-wrap"
+                  style={{ background: 'var(--ws-amber-light)', color: 'var(--ws-amber)' }}
+                >
+                  ⌛
+                </div>
+                <div className="ws-action-text">
+                  <strong>Near-Expiry Product</strong>
+                  <small>Stock nearing shelf-life warning threshold</small>
+                </div>
+                <span
+                  className="ws-btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '11px' }}
+                >
+                  Flag for Review →
+                </span>
+              </button>
+            </div>
+
+            <div className="ws-info-box" style={{ marginTop: '16px' }}>
+              <span>◈</span>
+              <div>
+                <strong>Expiry alerts to Warehouse Manager</strong>
+                <p>1. Scan product and verify batch expiry date.</p>
+                <p>2. Record stock receipt with exact destination bin.</p>
+                <p>
+                  {isRealMode
+                    ? '3. Report the affected quantity for manager review.'
+                    : '3. Automatic alerts trigger if expiration is within critical window.'}
+                </p>
+              </div>
+            </div>
+          </WarehouseStaffPanel>
+        </div>
+      )}
+      {isRealMode && (
+        <>
+          <AdjustmentPanel key={activeProduct?.sku} item={changed ? undefined : activeProduct} />
+          <ReceivingPanel />
+          <PickingPanel />
+        </>
+      )}
 
       {/* Recent Scans Table */}
       <WarehouseStaffPanel
         title={isRealMode ? 'Warehouse activity' : 'Recent warehouse scans & movements'}
-        description={isRealMode ? 'Your recent activity' : 'Latest scanned items at Central Warehouse'}
+        description={
+          isRealMode ? 'Your recent activity' : 'Latest scanned items at Central Warehouse'
+        }
       >
         <div className="ws-table-container">
           <table className="ws-table">
@@ -1038,7 +1207,11 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               </tr>
             </thead>
             <tbody>
-              {!activities.length && <tr><td colSpan={5}>No recorded movements.</td></tr>}
+              {!activities.length && (
+                <tr>
+                  <td colSpan={5}>No recorded movements.</td>
+                </tr>
+              )}
               {activities.map((a) => (
                 <tr key={a.id}>
                   <td>
@@ -1056,8 +1229,8 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                         a.status === 'Verified' || a.status === 'Scanned' || a.status === 'Received'
                           ? 'ws-pill--green'
                           : a.status === 'Flagged'
-                          ? 'ws-pill--red'
-                          : 'ws-pill--blue'
+                            ? 'ws-pill--red'
+                            : 'ws-pill--blue'
                       }`}
                     >
                       {a.status}

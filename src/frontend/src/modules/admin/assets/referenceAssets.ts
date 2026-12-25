@@ -1,5 +1,9 @@
 // Exact A08 exports. Native dimensions are preserved at every callsite.
-const local = (file: string, width: number) => ({ src: `/figma-assets/admin/references/${file}.svg`, width, height: width })
+const local = (file: string, width: number) => ({
+  src: `/figma-assets/admin/references/${file}.svg`,
+  width,
+  height: width,
+})
 export const adminReferenceAssets = {
   referenceBanner: { light: local('46fea', 19), dark: local('c1d39', 19) },
   referenceCategory: { light: local('cc03b', 23), dark: local('b4568', 23) },

@@ -13,7 +13,8 @@ public sealed record ValidatedDraft(
     SupplierChoice Supplier,
     WarehouseChoice Warehouse,
     IReadOnlyList<ValidatedDraftLine> Lines,
-    string? Notes);
+    string? Notes
+);
 
 public sealed record ValidatedDraftLine(ProductChoice Product, int Quantity);
 
@@ -24,8 +25,11 @@ public sealed record ValidatedDraftLine(ProductChoice Product, int Quantity);
 public static class PurchaseOrderValidator
 {
     /// <summary>Returns the checked draft, or throws one exception that lists every invalid field.</summary>
-    public static ValidatedDraft Validate(DraftPurchaseOrderRequest request, IPurchasingReferenceCatalog references,
-        DateOnly today)
+    public static ValidatedDraft Validate(
+        DraftPurchaseOrderRequest request,
+        IPurchasingReferenceCatalog references,
+        DateOnly today
+    )
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -40,12 +44,16 @@ public static class PurchaseOrderValidator
         if (request.Notes?.Length > PurchaseOrderLimits.MaximumNotesLength)
             errors["notes"] = [$"Notes may not exceed {Format(PurchaseOrderLimits.MaximumNotesLength)} characters."];
 
-        if (errors.Count > 0) throw new PurchaseOrderValidationException(errors);
+        if (errors.Count > 0)
+            throw new PurchaseOrderValidationException(errors);
         return new ValidatedDraft(supplier, warehouse, lines, CleanNotes(request.Notes));
     }
 
-    private static List<ValidatedDraftLine> ValidateLines(IReadOnlyList<DraftPurchaseOrderLineRequest>? lines,
-        IPurchasingReferenceCatalog references, Dictionary<string, string[]> errors)
+    private static List<ValidatedDraftLine> ValidateLines(
+        IReadOnlyList<DraftPurchaseOrderLineRequest>? lines,
+        IPurchasingReferenceCatalog references,
+        Dictionary<string, string[]> errors
+    )
     {
         if (lines is null || lines.Count is < 1 or > PurchaseOrderLimits.MaximumLines)
             errors["lines"] = [$"Add between 1 and {PurchaseOrderLimits.MaximumLines} product lines."];
@@ -59,14 +67,16 @@ public static class PurchaseOrderValidator
             if (line.Quantity is < PurchaseOrderLimits.MinimumQuantity or > PurchaseOrderLimits.MaximumQuantity)
                 errors[$"lines[{index}].quantity"] =
                 [
-                    $"Quantity must be between {PurchaseOrderLimits.MinimumQuantity} and {Format(PurchaseOrderLimits.MaximumQuantity)}."
+                    $"Quantity must be between {PurchaseOrderLimits.MinimumQuantity} and {Format(PurchaseOrderLimits.MaximumQuantity)}.",
                 ];
 
             if (!references.TryGetProduct(line.ProductId, out var product))
                 errors[$"lines[{index}].productId"] = ["Select an active product."];
             else if (!productIds.Add(product.Id))
                 errors[$"lines[{index}].productId"] =
-                    ["This product is already in the order. Use one line for each product."];
+                [
+                    "This product is already in the order. Use one line for each product.",
+                ];
             else
                 validLines.Add(new ValidatedDraftLine(product, line.Quantity));
         }

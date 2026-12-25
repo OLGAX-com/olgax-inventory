@@ -11,11 +11,15 @@ public sealed class SupplierOffer
     public ApplicationUser Supplier { get; set; } = null!;
     public Guid ProductSkuId { get; set; }
     public ProductSku ProductSku { get; set; } = null!;
-    [MaxLength(3)] public string CurrencyCode { get; set; } = "LKR";
+
+    [MaxLength(3)]
+    public string CurrencyCode { get; set; } = "LKR";
     public decimal UnitPrice { get; set; }
     public decimal? AvailableQuantity { get; set; }
     public DateTimeOffset? ValidUntilUtc { get; set; }
-    [MaxLength(16)] public string Status { get; set; } = "Active";
+
+    [MaxLength(16)]
+    public string Status { get; set; } = "Active";
     public int Version { get; set; } = 1;
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
@@ -32,11 +36,15 @@ public sealed class SupplierOfferRevision
     public string SkuSnapshot { get; set; } = "";
     public string ProductNameSnapshot { get; set; } = "";
     public string UnitNameSnapshot { get; set; } = "";
-    [MaxLength(3)] public string CurrencyCode { get; set; } = "LKR";
+
+    [MaxLength(3)]
+    public string CurrencyCode { get; set; } = "LKR";
     public decimal UnitPrice { get; set; }
     public decimal? AvailableQuantity { get; set; }
     public DateTimeOffset? ValidUntilUtc { get; set; }
-    [MaxLength(16)] public string Status { get; set; } = "Active";
+
+    [MaxLength(16)]
+    public string Status { get; set; } = "Active";
     public string ActorId { get; set; } = "";
     public ApplicationUser Actor { get; set; } = null!;
     public DateTimeOffset ChangedAtUtc { get; set; }

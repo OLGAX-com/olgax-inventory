@@ -2,22 +2,52 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Aurevix.Api.Shared.Chat.Contracts;
 
-public sealed record SharedChatContactDto(string Id, string Username, string DisplayName,
-    string Role, bool SetupPending = false);
+public sealed record SharedChatContactDto(
+    string Id,
+    string Username,
+    string DisplayName,
+    string Role,
+    bool SetupPending = false
+);
 
-public sealed record SharedChatContactPageDto(IReadOnlyList<SharedChatContactDto> Items, int Page,
-    int PageSize, int TotalCount, bool HasMore);
+public sealed record SharedChatContactPageDto(
+    IReadOnlyList<SharedChatContactDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    bool HasMore
+);
 
-public sealed record SharedChatMessageDto(Guid Id, long Sequence, bool IsMine,
-    string Body, DateTimeOffset CreatedAtUtc, Guid ClientMessageId);
+public sealed record SharedChatMessageDto(
+    Guid Id,
+    long Sequence,
+    bool IsMine,
+    string Body,
+    DateTimeOffset CreatedAtUtc,
+    Guid ClientMessageId
+);
 
-public sealed record SharedChatConversationDto(Guid Id, string ContactId, string Username, string DisplayName,
-    string Role, int UnreadCount, long LastMessageSequence, string? LastMessagePreview,
-    DateTimeOffset? LastMessageAtUtc, bool SetupPending = false, bool ContactActive = true,
-    long ClearedThroughSequence = 0);
+public sealed record SharedChatConversationDto(
+    Guid Id,
+    string ContactId,
+    string Username,
+    string DisplayName,
+    string Role,
+    int UnreadCount,
+    long LastMessageSequence,
+    string? LastMessagePreview,
+    DateTimeOffset? LastMessageAtUtc,
+    bool SetupPending = false,
+    bool ContactActive = true,
+    long ClearedThroughSequence = 0
+);
 
-public sealed record SharedChatMessagePageDto(IReadOnlyList<SharedChatMessageDto> Messages, bool HasMore,
-    long? NextBeforeSequence, long ClearedThroughSequence = 0);
+public sealed record SharedChatMessagePageDto(
+    IReadOnlyList<SharedChatMessageDto> Messages,
+    bool HasMore,
+    long? NextBeforeSequence,
+    long ClearedThroughSequence = 0
+);
 
 public sealed class SharedChatStartDirectConversationInput
 {

@@ -5,7 +5,17 @@ import { BranchNotifications } from './BranchNotifications'
 import { branchNavigation, type BranchPage } from './branchNavigation'
 
 type Theme = 'light' | 'dark'
-export function BranchHeader({ username, theme, onThemeChange, onLogout, onNavigate, onMenuClick, mobileOpen, branchName, notifications }: {
+export function BranchHeader({
+  username,
+  theme,
+  onThemeChange,
+  onLogout,
+  onNavigate,
+  onMenuClick,
+  mobileOpen,
+  branchName,
+  notifications,
+}: {
   branchName?: string
   notifications?: ReactNode
   username: string
@@ -17,9 +27,33 @@ export function BranchHeader({ username, theme, onThemeChange, onLogout, onNavig
   mobileOpen?: boolean
 }) {
   const search = usePortalPageSearch(branchNavigation, onNavigate, 'Search branch pages')
-  return <SharedTopbar title={branchName ?? 'Moratuwa Branch'} subtitle="Multi-branch inventory management"
-    role="Branch Manager" username={username} theme={theme} onThemeChange={onThemeChange}
-    onLogout={onLogout} onMenuClick={onMenuClick} mobileOpen={mobileOpen} search={search}
-    notifications={({ closeAccount }) => notifications ?? <BranchNotifications key={username} username={username} onOpen={closeAccount} onChat={() => onNavigate('chat')} />}
-    accountActions={[{ label: 'View Profile', onClick: () => onNavigate('profile') }, { label: 'Settings', onClick: () => onNavigate('settings') }, { label: 'Private Chat', onClick: () => onNavigate('chat') }]} />
+  return (
+    <SharedTopbar
+      title={branchName ?? 'Moratuwa Branch'}
+      subtitle="Multi-branch inventory management"
+      role="Branch Manager"
+      username={username}
+      theme={theme}
+      onThemeChange={onThemeChange}
+      onLogout={onLogout}
+      onMenuClick={onMenuClick}
+      mobileOpen={mobileOpen}
+      search={search}
+      notifications={({ closeAccount }) =>
+        notifications ?? (
+          <BranchNotifications
+            key={username}
+            username={username}
+            onOpen={closeAccount}
+            onChat={() => onNavigate('chat')}
+          />
+        )
+      }
+      accountActions={[
+        { label: 'View Profile', onClick: () => onNavigate('profile') },
+        { label: 'Settings', onClick: () => onNavigate('settings') },
+        { label: 'Private Chat', onClick: () => onNavigate('chat') },
+      ]}
+    />
+  )
 }

@@ -17,15 +17,18 @@ internal static class EmailAddressGuard
         UserManager<ApplicationUser> users,
         string normalizedEmail,
         string? exceptUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
-        if (string.IsNullOrWhiteSpace(normalizedEmail)) return false;
+        if (string.IsNullOrWhiteSpace(normalizedEmail))
+            return false;
 
         if (database.Database.IsNpgsql())
         {
             await database.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({normalizedEmail}, 0))",
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         var matches = users.Users.Where(user => user.NormalizedEmail == normalizedEmail);

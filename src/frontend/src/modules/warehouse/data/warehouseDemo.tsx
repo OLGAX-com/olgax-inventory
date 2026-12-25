@@ -94,7 +94,12 @@ export type StockAdjustment = {
   recordedQty: number
   countedQty: number
   variance: number
-  reason: 'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
+  reason:
+    | 'Cycle count discrepancy'
+    | 'Damaged goods'
+    | 'Packaging tear'
+    | 'Spillage'
+    | 'Missing items'
   date: string
   reportedBy: string
   status: 'Pending Review' | 'Approved' | 'Recount Requested' | 'Rejected'
@@ -142,7 +147,12 @@ export type WarehouseException = {
   sku: string
   product: string
   zone: string
-  type: 'Damaged in transit' | 'Expiry within 48h' | 'Temperature break' | 'Packaging tear' | 'Barcode unreadable'
+  type:
+    | 'Damaged in transit'
+    | 'Expiry within 48h'
+    | 'Temperature break'
+    | 'Packaging tear'
+    | 'Barcode unreadable'
   severity: 'High' | 'Medium' | 'Low'
   qty: number
   reportedDate: string
@@ -179,7 +189,13 @@ export type WarehouseStaffMember = {
   username?: string
   id: string
   name: string
-  role: 'Forklift Operator' | 'Inbound Receiver' | 'Inventory Auditor' | 'Dispatch Coordinator' | 'Quality Checker' | 'Warehouse Staff'
+  role:
+    | 'Forklift Operator'
+    | 'Inbound Receiver'
+    | 'Inventory Auditor'
+    | 'Dispatch Coordinator'
+    | 'Quality Checker'
+    | 'Warehouse Staff'
   zone: string
   shift: 'Day Shift' | 'Night Shift'
   status: 'On Duty' | 'Break' | 'Off Duty'
@@ -192,7 +208,17 @@ export type WarehouseAuditLog = {
   createdAt?: string
   id: string
   timestamp: string
-  type: 'Receipt' | 'Dispatch' | 'Adjustment' | 'Relocation' | 'Exception' | 'Profile' | 'Task' | 'KPI' | 'SOP' | 'Request'
+  type:
+    | 'Receipt'
+    | 'Dispatch'
+    | 'Adjustment'
+    | 'Relocation'
+    | 'Exception'
+    | 'Profile'
+    | 'Task'
+    | 'KPI'
+    | 'SOP'
+    | 'Request'
   reference: string
   detail: string
   actor: string
@@ -909,7 +935,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles A01 – A06',
     assignedStaff: 'Kapila G., Nuwan K.',
     status: 'Near Capacity',
-    description: 'Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.',
+    description:
+      'Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.',
   },
   {
     id: 'zone-b',
@@ -939,7 +966,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles C01 – C12',
     assignedStaff: 'Roshan S., Dileep M.',
     status: 'Near Capacity',
-    description: 'Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.',
+    description:
+      'Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.',
   },
   {
     id: 'zone-d',
@@ -954,7 +982,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles D01 – D04',
     assignedStaff: 'Kapila G.',
     status: 'Normal',
-    description: 'Fresh milk, yogurts, cheeses and butter pallets with continuous digital data-logging.',
+    description:
+      'Fresh milk, yogurts, cheeses and butter pallets with continuous digital data-logging.',
   },
   {
     id: 'zone-e',
@@ -969,7 +998,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles E01 – E03',
     assignedStaff: 'Sunil F.',
     status: 'Critical',
-    description: 'Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.',
+    description:
+      'Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.',
   },
   {
     id: 'zone-f',
@@ -984,7 +1014,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles F01 – F03',
     assignedStaff: 'Mahesh B.',
     status: 'Normal',
-    description: 'Artisan breads, pastries, prepared food ingredients and bakery packaging materials.',
+    description:
+      'Artisan breads, pastries, prepared food ingredients and bakery packaging materials.',
   },
   {
     id: 'zone-g',
@@ -999,7 +1030,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles G01 – G06',
     assignedStaff: 'Pradeep R.',
     status: 'Normal',
-    description: 'Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.',
+    description:
+      'Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.',
   },
   {
     id: 'zone-h',
@@ -1014,7 +1046,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles H01 – H04',
     assignedStaff: 'Anura K.',
     status: 'Normal',
-    description: 'Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.',
+    description:
+      'Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.',
   },
   {
     id: 'zone-i',
@@ -1029,7 +1062,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles I01 – I05',
     assignedStaff: 'Kasun T.',
     status: 'Normal',
-    description: 'Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.',
+    description:
+      'Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.',
   },
   {
     id: 'zone-j',
@@ -1044,7 +1078,8 @@ const initialZones: StorageZone[] = [
     aisles: 'Aisles J01 – J06',
     assignedStaff: 'Nalin D., Chaminda P.',
     status: 'Normal',
-    description: 'General merchandise, seasonal goods, utility crates and miscellaneous retail stock.',
+    description:
+      'General merchandise, seasonal goods, utility crates and miscellaneous retail stock.',
   },
 ]
 
@@ -1127,7 +1162,8 @@ const initialSopScorecards: ManagerSopScorecard[] = [
     status: 'Improving',
     deductions: 5,
     restored: 2,
-    zones: 'Zone C · Grocery & Dry Products\nZone G · Beverages\nZone H · Personal Care & Health\nZone I · Household Products\nZone J · Other Products',
+    zones:
+      'Zone C · Grocery & Dry Products\nZone G · Beverages\nZone H · Personal Care & Health\nZone I · Household Products\nZone J · Other Products',
     keyFocus: 'Date labels, pest checks and food/non-food separation.',
   },
   {
@@ -1363,7 +1399,8 @@ const initialNotifications: WarehouseNotification[] = [
   {
     id: 'wnot-03',
     title: 'Zone E Deep Cold Warning',
-    detail: 'Zone E occupied capacity reached 91%. Relocate incoming frozen arrivals to Reefer Bay 2.',
+    detail:
+      'Zone E occupied capacity reached 91%. Relocate incoming frozen arrivals to Reefer Bay 2.',
     time: '2 hours ago',
     tone: 'blue',
     read: false,
@@ -1525,12 +1562,42 @@ export type WarehouseStore = {
   initializeZones: () => Promise<void>
   initializeLocationCatalog: () => Promise<void>
   addShelfLocation: (input: CreateShelfLocationInput) => Promise<void>
-  updateShelfLocation: (id: string, input: { status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'; assignedStaff: string; version: number }) => Promise<void>
-  createStaffTask: (input: { title: string; detail: string; tone?: 'blue' | 'amber' | 'green' | 'red'; referenceCode?: string }) => Promise<void>
-  createRelocationTask: (input: { sku: string; destLocationCode: string; qty: number; assignedStaff: string; title?: string; priorityTone?: 'blue' | 'amber' }) => Promise<void>
-  createManagerInstruction: (input: { title: string; product: string; detail: string; tag?: string; actionLabel?: string; tone?: 'blue' | 'amber' | 'red'; note?: string }) => Promise<void>
+  updateShelfLocation: (
+    id: string,
+    input: {
+      status: 'Occupied' | 'Available' | 'Unavailable / Maintenance'
+      assignedStaff: string
+      version: number
+    },
+  ) => Promise<void>
+  createStaffTask: (input: {
+    title: string
+    detail: string
+    tone?: 'blue' | 'amber' | 'green' | 'red'
+    referenceCode?: string
+  }) => Promise<void>
+  createRelocationTask: (input: {
+    sku: string
+    destLocationCode: string
+    qty: number
+    assignedStaff: string
+    title?: string
+    priorityTone?: 'blue' | 'amber'
+  }) => Promise<void>
+  createManagerInstruction: (input: {
+    title: string
+    product: string
+    detail: string
+    tag?: string
+    actionLabel?: string
+    tone?: 'blue' | 'amber' | 'red'
+    note?: string
+  }) => Promise<void>
   updateProfile: (draft: WarehouseManagerProfile) => Promise<void> | void
-  updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
+  updatePreferences: (prefs: {
+    themePreference?: 'light' | 'dark'
+    notificationsEnabled?: boolean
+  }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   approveBranchRequest: (requestId: string) => CommandResult
   rejectBranchRequest: (requestId: string, reason: string) => CommandResult
@@ -1538,7 +1605,12 @@ export type WarehouseStore = {
   approveStockAdjustment: (adjId: string) => CommandResult
   rejectStockAdjustment: (adjId: string) => CommandResult
   resolveException: (excId: string, resolutionNotes: string) => CommandResult
-  addExceptionNote: (excId: string, note: string, status?: string, actionRequired?: string) => CommandResult
+  addExceptionNote: (
+    excId: string,
+    note: string,
+    status?: string,
+    actionRequired?: string,
+  ) => CommandResult
   submitSopRestorationSignoff: (deductionId: string) => CommandResult
   sendChatMessage: (conversationId: string, text: string) => CommandResult
   startNewChat: (name: string, username: string, role: string) => string
@@ -1554,62 +1626,549 @@ export type WarehouseStore = {
   completePackingTask: (taskId: string) => CommandResult
   markReadyForDispatch: (taskId: string) => CommandResult
   completeFulfillmentTask: (taskId: string) => CommandResult
-  fetchReports: (params: { period?: string; reportType?: string; category?: string }) => Promise<WarehouseReportsApi | null>
-  createReplenishmentRequest: (payload: { items: string; quantities: string; purchasingOfficer?: string; notes?: string }) => Promise<void>
-  receiveInboundGoods: (payload: { linkedReference: string; supplierName: string; notes?: string; lines: { sku: string; productName: string; orderedQty: number; receivedQty: number; batchNumber?: string }[] }) => Promise<void>
-  createKpiRevisionRequest: (payload: { kpiCode: string; kpiName: string; currentTarget: number; requestedTarget: number; reason: string }) => Promise<void>
-  createSupplyAdjustment: (payload: { product: string; currentQty?: string; requestedQty: string; deliveryFrequency?: string; effectiveDate?: string; reason: string }) => Promise<void>
+  fetchReports: (params: {
+    period?: string
+    reportType?: string
+    category?: string
+  }) => Promise<WarehouseReportsApi | null>
+  createReplenishmentRequest: (payload: {
+    items: string
+    quantities: string
+    purchasingOfficer?: string
+    notes?: string
+  }) => Promise<void>
+  receiveInboundGoods: (payload: {
+    linkedReference: string
+    supplierName: string
+    notes?: string
+    lines: {
+      sku: string
+      productName: string
+      orderedQty: number
+      receivedQty: number
+      batchNumber?: string
+    }[]
+  }) => Promise<void>
+  createKpiRevisionRequest: (payload: {
+    kpiCode: string
+    kpiName: string
+    currentTarget: number
+    requestedTarget: number
+    reason: string
+  }) => Promise<void>
+  createSupplyAdjustment: (payload: {
+    product: string
+    currentQty?: string
+    requestedQty: string
+    deliveryFrequency?: string
+    effectiveDate?: string
+    reason: string
+  }) => Promise<void>
   initializeSopAudit: () => Promise<void>
   requestSopFollowUp: () => Promise<void>
 }
 
-
 const initialShelfRows: WarehouseShelfRow[] = [
   // Zone A · Fruits & Vegetables (4 total: 3 occupied, 1 available)
-  { id: 'A-R01-S01', locationCode: 'A-R01-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '01', shelf: '01', bin: 'Bin A01', product: 'Fresh Red Tomatoes (1kg Crate) · 60 units', sku: 'SKU-FV-001', status: 'Occupied', staff: 'Kapila Gamage' },
-  { id: 'A-R02-S01', locationCode: 'A-R02-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '02', shelf: '01', bin: 'Bin A02', product: 'Crisp Royal Gala Apples (Box 5kg) · 8 boxes', sku: 'SKU-APP', status: 'Occupied', staff: 'Nuwan Kumara' },
-  { id: 'A-R03-S01', locationCode: 'A-R03-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '03', shelf: '01', bin: 'Bin A03', product: 'Ambul Banana Bundles (2kg) · 42 bundles', sku: 'SKU-FV-002', status: 'Occupied', staff: 'Kapila Gamage' },
-  { id: 'A-R04-S01', locationCode: 'A-R04-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A', zoneCategory: 'Fruits & Vegetables', rack: '04', shelf: '01', bin: 'Bin A04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Nuwan Kumara' },
+  {
+    id: 'A-R01-S01',
+    locationCode: 'A-R01-S01',
+    zoneCode: 'ZONE-A',
+    zoneName: 'Zone A',
+    zoneCategory: 'Fruits & Vegetables',
+    rack: '01',
+    shelf: '01',
+    bin: 'Bin A01',
+    product: 'Fresh Red Tomatoes (1kg Crate) · 60 units',
+    sku: 'SKU-FV-001',
+    status: 'Occupied',
+    staff: 'Kapila Gamage',
+  },
+  {
+    id: 'A-R02-S01',
+    locationCode: 'A-R02-S01',
+    zoneCode: 'ZONE-A',
+    zoneName: 'Zone A',
+    zoneCategory: 'Fruits & Vegetables',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin A02',
+    product: 'Crisp Royal Gala Apples (Box 5kg) · 8 boxes',
+    sku: 'SKU-APP',
+    status: 'Occupied',
+    staff: 'Nuwan Kumara',
+  },
+  {
+    id: 'A-R03-S01',
+    locationCode: 'A-R03-S01',
+    zoneCode: 'ZONE-A',
+    zoneName: 'Zone A',
+    zoneCategory: 'Fruits & Vegetables',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin A03',
+    product: 'Ambul Banana Bundles (2kg) · 42 bundles',
+    sku: 'SKU-FV-002',
+    status: 'Occupied',
+    staff: 'Kapila Gamage',
+  },
+  {
+    id: 'A-R04-S01',
+    locationCode: 'A-R04-S01',
+    zoneCode: 'ZONE-A',
+    zoneName: 'Zone A',
+    zoneCategory: 'Fruits & Vegetables',
+    rack: '04',
+    shelf: '01',
+    bin: 'Bin A04',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Nuwan Kumara',
+  },
   // Zone B · Meat & Seafood (3 total: 2 occupied, 1 available)
-  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '01', shelf: '02', bin: 'Bin B01', product: 'Freezer Fresh Whole Chicken 1kg · 65 packs', sku: 'SKU-CHK', status: 'Occupied', staff: 'Samantha Fernando' },
-  { id: 'B-R02-S01', locationCode: 'B-R02-S01', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '01', bin: 'Bin B02', product: 'Fresh Yellowfin Tuna Cuts 500g · 30 packs', sku: 'SKU-MS-002', status: 'Occupied', staff: 'Nimal Perera' },
-  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'ZONE-B', zoneName: 'Zone B', zoneCategory: 'Meat & Seafood', rack: '02', shelf: '04', bin: 'Bin B04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Samantha Fernando' },
+  {
+    id: 'B-R01-S02',
+    locationCode: 'B-R01-S02',
+    zoneCode: 'ZONE-B',
+    zoneName: 'Zone B',
+    zoneCategory: 'Meat & Seafood',
+    rack: '01',
+    shelf: '02',
+    bin: 'Bin B01',
+    product: 'Freezer Fresh Whole Chicken 1kg · 65 packs',
+    sku: 'SKU-CHK',
+    status: 'Occupied',
+    staff: 'Samantha Fernando',
+  },
+  {
+    id: 'B-R02-S01',
+    locationCode: 'B-R02-S01',
+    zoneCode: 'ZONE-B',
+    zoneName: 'Zone B',
+    zoneCategory: 'Meat & Seafood',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin B02',
+    product: 'Fresh Yellowfin Tuna Cuts 500g · 30 packs',
+    sku: 'SKU-MS-002',
+    status: 'Occupied',
+    staff: 'Nimal Perera',
+  },
+  {
+    id: 'B-R02-S04',
+    locationCode: 'B-R02-S04',
+    zoneCode: 'ZONE-B',
+    zoneName: 'Zone B',
+    zoneCategory: 'Meat & Seafood',
+    rack: '02',
+    shelf: '04',
+    bin: 'Bin B04',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Samantha Fernando',
+  },
   // Zone C · Grocery & Dry Products (6 total: 5 occupied, 1 available)
-  { id: 'C-R04-S02', locationCode: 'C-R04-S02', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '04', shelf: '02', bin: 'Bin C02', product: 'Keeri Samba Rice 5kg · 280 bags', sku: 'SKU-R25', status: 'Occupied', staff: 'Roshan Silva' },
-  { id: 'C-R01-S02', locationCode: 'C-R01-S02', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '01', shelf: '02', bin: 'Bin C05', product: 'White Sugar 1kg Pack · 18 packs', sku: 'SKU-SUG', status: 'Occupied', staff: 'Dileep Madushan' },
-  { id: 'C-R05-S01', locationCode: 'C-R05-S01', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '05', shelf: '01', bin: 'Bin C08', product: 'Prima Superior Wheat Flour 1kg · 12 packs', sku: 'SKU-FLR', status: 'Occupied', staff: 'Roshan Silva' },
-  { id: 'C-R02-S03', locationCode: 'C-R02-S03', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '02', shelf: '03', bin: 'Bin C03', product: 'Fortune Cooking Oil 1L Bottle · 145 bottles', sku: 'SKU-OIL', status: 'Occupied', staff: 'Dileep Madushan' },
-  { id: 'C-R06-S01', locationCode: 'C-R06-S01', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '06', shelf: '01', bin: 'Bin C06', product: 'Mysuru Red Lentils (Dhal) 1kg · 95 packs', sku: 'SKU-GR-005', status: 'Occupied', staff: 'Roshan Silva' },
-  { id: 'C-R07-S11', locationCode: 'C-R07-S11', zoneCode: 'ZONE-C', zoneName: 'Zone C', zoneCategory: 'Grocery & Dry Products', rack: '07', shelf: '11', bin: 'Bin C11', product: 'No stock assigned', sku: 'SKU-BCT · 0 stock', status: 'Available', staff: 'Dileep Madushan' },
+  {
+    id: 'C-R04-S02',
+    locationCode: 'C-R04-S02',
+    zoneCode: 'ZONE-C',
+    zoneName: 'Zone C',
+    zoneCategory: 'Grocery & Dry Products',
+    rack: '04',
+    shelf: '02',
+    bin: 'Bin C02',
+    product: 'Keeri Samba Rice 5kg · 280 bags',
+    sku: 'SKU-R25',
+    status: 'Occupied',
+    staff: 'Roshan Silva',
+  },
+  {
+    id: 'C-R01-S02',
+    locationCode: 'C-R01-S02',
+    zoneCode: 'ZONE-C',
+    zoneName: 'Zone C',
+    zoneCategory: 'Grocery & Dry Products',
+    rack: '01',
+    shelf: '02',
+    bin: 'Bin C05',
+    product: 'White Sugar 1kg Pack · 18 packs',
+    sku: 'SKU-SUG',
+    status: 'Occupied',
+    staff: 'Dileep Madushan',
+  },
+  {
+    id: 'C-R05-S01',
+    locationCode: 'C-R05-S01',
+    zoneCode: 'ZONE-C',
+    zoneName: 'Zone C',
+    zoneCategory: 'Grocery & Dry Products',
+    rack: '05',
+    shelf: '01',
+    bin: 'Bin C08',
+    product: 'Prima Superior Wheat Flour 1kg · 12 packs',
+    sku: 'SKU-FLR',
+    status: 'Occupied',
+    staff: 'Roshan Silva',
+  },
+  {
+    id: 'C-R02-S03',
+    locationCode: 'C-R02-S03',
+    zoneCode: 'ZONE-C',
+    zoneName: 'Zone C',
+    zoneCategory: 'Grocery & Dry Products',
+    rack: '02',
+    shelf: '03',
+    bin: 'Bin C03',
+    product: 'Fortune Cooking Oil 1L Bottle · 145 bottles',
+    sku: 'SKU-OIL',
+    status: 'Occupied',
+    staff: 'Dileep Madushan',
+  },
+  {
+    id: 'C-R06-S01',
+    locationCode: 'C-R06-S01',
+    zoneCode: 'ZONE-C',
+    zoneName: 'Zone C',
+    zoneCategory: 'Grocery & Dry Products',
+    rack: '06',
+    shelf: '01',
+    bin: 'Bin C06',
+    product: 'Mysuru Red Lentils (Dhal) 1kg · 95 packs',
+    sku: 'SKU-GR-005',
+    status: 'Occupied',
+    staff: 'Roshan Silva',
+  },
+  {
+    id: 'C-R07-S11',
+    locationCode: 'C-R07-S11',
+    zoneCode: 'ZONE-C',
+    zoneName: 'Zone C',
+    zoneCategory: 'Grocery & Dry Products',
+    rack: '07',
+    shelf: '11',
+    bin: 'Bin C11',
+    product: 'No stock assigned',
+    sku: 'SKU-BCT · 0 stock',
+    status: 'Available',
+    staff: 'Dileep Madushan',
+  },
   // Zone D · Dairy & Chilled Products (4 total: 3 occupied, 1 available)
-  { id: 'D-R02-S01', locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '02', shelf: '01', bin: 'Bin D01', product: 'Rich Life Fresh Milk 1L · 24 cartons', sku: 'SKU-M01', status: 'Occupied', staff: 'Kapila Gamage' },
-  { id: 'D-R01-S02', locationCode: 'D-R01-S02', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '01', shelf: '02', bin: 'Bin D02', product: 'Highland Salted Butter 200g · 52 packs', sku: 'SKU-DC-002', status: 'Occupied', staff: 'Kapila Gamage' },
-  { id: 'D-R03-S01', locationCode: 'D-R03-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '03', shelf: '01', bin: 'Bin D04', product: 'Kotmale Set Yoghurt 90g (6-Pack) · 74 packs', sku: 'SKU-DC-003', status: 'Occupied', staff: 'Kasun Silva' },
-  { id: 'D-R04-S03', locationCode: 'D-R04-S03', zoneCode: 'ZONE-D', zoneName: 'Zone D', zoneCategory: 'Dairy & Chilled Products', rack: '04', shelf: '03', bin: 'Bin D03', product: 'No stock assigned', sku: 'SKU-EGG · 0 stock', status: 'Available', staff: 'Kapila Gamage' },
+  {
+    id: 'D-R02-S01',
+    locationCode: 'D-R02-S01',
+    zoneCode: 'ZONE-D',
+    zoneName: 'Zone D',
+    zoneCategory: 'Dairy & Chilled Products',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin D01',
+    product: 'Rich Life Fresh Milk 1L · 24 cartons',
+    sku: 'SKU-M01',
+    status: 'Occupied',
+    staff: 'Kapila Gamage',
+  },
+  {
+    id: 'D-R01-S02',
+    locationCode: 'D-R01-S02',
+    zoneCode: 'ZONE-D',
+    zoneName: 'Zone D',
+    zoneCategory: 'Dairy & Chilled Products',
+    rack: '01',
+    shelf: '02',
+    bin: 'Bin D02',
+    product: 'Highland Salted Butter 200g · 52 packs',
+    sku: 'SKU-DC-002',
+    status: 'Occupied',
+    staff: 'Kapila Gamage',
+  },
+  {
+    id: 'D-R03-S01',
+    locationCode: 'D-R03-S01',
+    zoneCode: 'ZONE-D',
+    zoneName: 'Zone D',
+    zoneCategory: 'Dairy & Chilled Products',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin D04',
+    product: 'Kotmale Set Yoghurt 90g (6-Pack) · 74 packs',
+    sku: 'SKU-DC-003',
+    status: 'Occupied',
+    staff: 'Kasun Silva',
+  },
+  {
+    id: 'D-R04-S03',
+    locationCode: 'D-R04-S03',
+    zoneCode: 'ZONE-D',
+    zoneName: 'Zone D',
+    zoneCategory: 'Dairy & Chilled Products',
+    rack: '04',
+    shelf: '03',
+    bin: 'Bin D03',
+    product: 'No stock assigned',
+    sku: 'SKU-EGG · 0 stock',
+    status: 'Available',
+    staff: 'Kapila Gamage',
+  },
   // Zone E · Frozen Products (3 total: 2 occupied, 1 available)
-  { id: 'E-R01-S02', locationCode: 'E-R01-S02', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '01', shelf: '02', bin: 'Bin E02', product: 'Ocean Fresh Sailfish Slices 500g · 35 packs', sku: 'SKU-FSH', status: 'Occupied', staff: 'Sunil Fernando' },
-  { id: 'E-R02-S01', locationCode: 'E-R02-S01', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '02', shelf: '01', bin: 'Bin E03', product: 'Elephant House Vanilla Ice Cream 1L · 48 tubs', sku: 'SKU-FZ-002', status: 'Occupied', staff: 'Sunil Fernando' },
-  { id: 'E-R03-S01', locationCode: 'E-R03-S01', zoneCode: 'ZONE-E', zoneName: 'Zone E', zoneCategory: 'Frozen Products', rack: '03', shelf: '01', bin: 'Bin E04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Sunil Fernando' },
+  {
+    id: 'E-R01-S02',
+    locationCode: 'E-R01-S02',
+    zoneCode: 'ZONE-E',
+    zoneName: 'Zone E',
+    zoneCategory: 'Frozen Products',
+    rack: '01',
+    shelf: '02',
+    bin: 'Bin E02',
+    product: 'Ocean Fresh Sailfish Slices 500g · 35 packs',
+    sku: 'SKU-FSH',
+    status: 'Occupied',
+    staff: 'Sunil Fernando',
+  },
+  {
+    id: 'E-R02-S01',
+    locationCode: 'E-R02-S01',
+    zoneCode: 'ZONE-E',
+    zoneName: 'Zone E',
+    zoneCategory: 'Frozen Products',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin E03',
+    product: 'Elephant House Vanilla Ice Cream 1L · 48 tubs',
+    sku: 'SKU-FZ-002',
+    status: 'Occupied',
+    staff: 'Sunil Fernando',
+  },
+  {
+    id: 'E-R03-S01',
+    locationCode: 'E-R03-S01',
+    zoneCode: 'ZONE-E',
+    zoneName: 'Zone E',
+    zoneCategory: 'Frozen Products',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin E04',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Sunil Fernando',
+  },
   // Zone F · Bakery & Prepared Food (3 total: 2 occupied, 1 available)
-  { id: 'F-R01-S01', locationCode: 'F-R01-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '01', shelf: '01', bin: 'Bin F01', product: 'Whole Wheat Sandwich Loaf 450g · 28 loaves', sku: 'SKU-BK-001', status: 'Occupied', staff: 'Mahesh Bandara' },
-  { id: 'F-R02-S01', locationCode: 'F-R02-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '02', shelf: '01', bin: 'Bin F02', product: 'Roast Chicken Kottu Meal Pack 400g · 19 packs', sku: 'SKU-BK-002', status: 'Occupied', staff: 'Mahesh Bandara' },
-  { id: 'F-R03-S01', locationCode: 'F-R03-S01', zoneCode: 'ZONE-F', zoneName: 'Zone F', zoneCategory: 'Bakery & Prepared Food', rack: '03', shelf: '01', bin: 'Bin F03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Mahesh Bandara' },
+  {
+    id: 'F-R01-S01',
+    locationCode: 'F-R01-S01',
+    zoneCode: 'ZONE-F',
+    zoneName: 'Zone F',
+    zoneCategory: 'Bakery & Prepared Food',
+    rack: '01',
+    shelf: '01',
+    bin: 'Bin F01',
+    product: 'Whole Wheat Sandwich Loaf 450g · 28 loaves',
+    sku: 'SKU-BK-001',
+    status: 'Occupied',
+    staff: 'Mahesh Bandara',
+  },
+  {
+    id: 'F-R02-S01',
+    locationCode: 'F-R02-S01',
+    zoneCode: 'ZONE-F',
+    zoneName: 'Zone F',
+    zoneCategory: 'Bakery & Prepared Food',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin F02',
+    product: 'Roast Chicken Kottu Meal Pack 400g · 19 packs',
+    sku: 'SKU-BK-002',
+    status: 'Occupied',
+    staff: 'Mahesh Bandara',
+  },
+  {
+    id: 'F-R03-S01',
+    locationCode: 'F-R03-S01',
+    zoneCode: 'ZONE-F',
+    zoneName: 'Zone F',
+    zoneCategory: 'Bakery & Prepared Food',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin F03',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Mahesh Bandara',
+  },
   // Zone G · Beverages (3 total: 2 occupied, 1 available)
-  { id: 'G-R03-S01', locationCode: 'G-R03-S01', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '03', shelf: '01', bin: 'Bin G01', product: 'Zesta Premium BOPF Tea 200g · 94 packs', sku: 'SKU-TEA', status: 'Occupied', staff: 'Pradeep Ratnayake' },
-  { id: 'G-R01-S02', locationCode: 'G-R01-S02', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '01', shelf: '02', bin: 'Bin G02', product: 'Milo Activ-Go UHT Pack 180ml (12s) · 110 packs', sku: 'SKU-BV-002', status: 'Occupied', staff: 'Pradeep Ratnayake' },
-  { id: 'G-R02-S02', locationCode: 'G-R02-S02', zoneCode: 'ZONE-G', zoneName: 'Zone G', zoneCategory: 'Beverages', rack: '02', shelf: '02', bin: 'Bin G03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Pradeep Ratnayake' },
+  {
+    id: 'G-R03-S01',
+    locationCode: 'G-R03-S01',
+    zoneCode: 'ZONE-G',
+    zoneName: 'Zone G',
+    zoneCategory: 'Beverages',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin G01',
+    product: 'Zesta Premium BOPF Tea 200g · 94 packs',
+    sku: 'SKU-TEA',
+    status: 'Occupied',
+    staff: 'Pradeep Ratnayake',
+  },
+  {
+    id: 'G-R01-S02',
+    locationCode: 'G-R01-S02',
+    zoneCode: 'ZONE-G',
+    zoneName: 'Zone G',
+    zoneCategory: 'Beverages',
+    rack: '01',
+    shelf: '02',
+    bin: 'Bin G02',
+    product: 'Milo Activ-Go UHT Pack 180ml (12s) · 110 packs',
+    sku: 'SKU-BV-002',
+    status: 'Occupied',
+    staff: 'Pradeep Ratnayake',
+  },
+  {
+    id: 'G-R02-S02',
+    locationCode: 'G-R02-S02',
+    zoneCode: 'ZONE-G',
+    zoneName: 'Zone G',
+    zoneCategory: 'Beverages',
+    rack: '02',
+    shelf: '02',
+    bin: 'Bin G03',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Pradeep Ratnayake',
+  },
   // Zone H · Personal Care & Health (3 total: 2 occupied, 1 available)
-  { id: 'H-R01-S04', locationCode: 'H-R01-S04', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '01', shelf: '04', bin: 'Bin H04', product: 'Panadol Paracetamol 500mg (Box) · 120 boxes', sku: 'SKU-MD-003', status: 'Occupied', staff: 'Dilini Jayasuriya' },
-  { id: 'H-R02-S01', locationCode: 'H-R02-S01', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '02', shelf: '01', bin: 'Bin H02', product: 'Signal Herbal Toothpaste 160g · 86 tubes', sku: 'SKU-PC-002', status: 'Occupied', staff: 'Dilini Jayasuriya' },
-  { id: 'H-R03-S01', locationCode: 'H-R03-S01', zoneCode: 'ZONE-H', zoneName: 'Zone H', zoneCategory: 'Personal Care & Health', rack: '03', shelf: '01', bin: 'Bin H03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Dilini Jayasuriya' },
+  {
+    id: 'H-R01-S04',
+    locationCode: 'H-R01-S04',
+    zoneCode: 'ZONE-H',
+    zoneName: 'Zone H',
+    zoneCategory: 'Personal Care & Health',
+    rack: '01',
+    shelf: '04',
+    bin: 'Bin H04',
+    product: 'Panadol Paracetamol 500mg (Box) · 120 boxes',
+    sku: 'SKU-MD-003',
+    status: 'Occupied',
+    staff: 'Dilini Jayasuriya',
+  },
+  {
+    id: 'H-R02-S01',
+    locationCode: 'H-R02-S01',
+    zoneCode: 'ZONE-H',
+    zoneName: 'Zone H',
+    zoneCategory: 'Personal Care & Health',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin H02',
+    product: 'Signal Herbal Toothpaste 160g · 86 tubes',
+    sku: 'SKU-PC-002',
+    status: 'Occupied',
+    staff: 'Dilini Jayasuriya',
+  },
+  {
+    id: 'H-R03-S01',
+    locationCode: 'H-R03-S01',
+    zoneCode: 'ZONE-H',
+    zoneName: 'Zone H',
+    zoneCategory: 'Personal Care & Health',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin H03',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Dilini Jayasuriya',
+  },
   // Zone I · Household Products (3 total: 2 occupied, 1 available)
-  { id: 'I-R04-S02', locationCode: 'I-R04-S02', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '04', shelf: '02', bin: 'Bin I02', product: 'Sunlight Detergent Powder 1kg · 210 packs', sku: 'SKU-DET', status: 'Occupied', staff: 'Ruwan de Silva' },
-  { id: 'I-R02-S03', locationCode: 'I-R02-S03', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '02', shelf: '03', bin: 'Bin I03', product: 'Flora Quilted Paper Towels (2-Roll) · 48 packs', sku: 'SKU-OG-008', status: 'Occupied', staff: 'Ruwan de Silva' },
-  { id: 'I-R03-S01', locationCode: 'I-R03-S01', zoneCode: 'ZONE-I', zoneName: 'Zone I', zoneCategory: 'Household Products', rack: '03', shelf: '01', bin: 'Bin I04', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Ruwan de Silva' },
+  {
+    id: 'I-R04-S02',
+    locationCode: 'I-R04-S02',
+    zoneCode: 'ZONE-I',
+    zoneName: 'Zone I',
+    zoneCategory: 'Household Products',
+    rack: '04',
+    shelf: '02',
+    bin: 'Bin I02',
+    product: 'Sunlight Detergent Powder 1kg · 210 packs',
+    sku: 'SKU-DET',
+    status: 'Occupied',
+    staff: 'Ruwan de Silva',
+  },
+  {
+    id: 'I-R02-S03',
+    locationCode: 'I-R02-S03',
+    zoneCode: 'ZONE-I',
+    zoneName: 'Zone I',
+    zoneCategory: 'Household Products',
+    rack: '02',
+    shelf: '03',
+    bin: 'Bin I03',
+    product: 'Flora Quilted Paper Towels (2-Roll) · 48 packs',
+    sku: 'SKU-OG-008',
+    status: 'Occupied',
+    staff: 'Ruwan de Silva',
+  },
+  {
+    id: 'I-R03-S01',
+    locationCode: 'I-R03-S01',
+    zoneCode: 'ZONE-I',
+    zoneName: 'Zone I',
+    zoneCategory: 'Household Products',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin I04',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Ruwan de Silva',
+  },
   // Zone J · Other Products (3 total: 2 occupied, 1 available)
-  { id: 'J-R01-S01', locationCode: 'J-R01-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '01', shelf: '01', bin: 'Bin J01', product: 'Heavy-Duty Storage Crates 40L · 20 units', sku: 'SKU-OP-001', status: 'Occupied', staff: 'Chaminda Perera' },
-  { id: 'J-R02-S01', locationCode: 'J-R02-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '02', shelf: '01', bin: 'Bin J02', product: 'Energizer AA Alkaline Batteries (4-Pack) · 64 packs', sku: 'SKU-OP-002', status: 'Occupied', staff: 'Chaminda Perera' },
-  { id: 'J-R03-S01', locationCode: 'J-R03-S01', zoneCode: 'ZONE-J', zoneName: 'Zone J', zoneCategory: 'Other Products', rack: '03', shelf: '01', bin: 'Bin J03', product: 'No stock assigned', sku: '0 stock · usable shelf', status: 'Available', staff: 'Chaminda Perera' },
+  {
+    id: 'J-R01-S01',
+    locationCode: 'J-R01-S01',
+    zoneCode: 'ZONE-J',
+    zoneName: 'Zone J',
+    zoneCategory: 'Other Products',
+    rack: '01',
+    shelf: '01',
+    bin: 'Bin J01',
+    product: 'Heavy-Duty Storage Crates 40L · 20 units',
+    sku: 'SKU-OP-001',
+    status: 'Occupied',
+    staff: 'Chaminda Perera',
+  },
+  {
+    id: 'J-R02-S01',
+    locationCode: 'J-R02-S01',
+    zoneCode: 'ZONE-J',
+    zoneName: 'Zone J',
+    zoneCategory: 'Other Products',
+    rack: '02',
+    shelf: '01',
+    bin: 'Bin J02',
+    product: 'Energizer AA Alkaline Batteries (4-Pack) · 64 packs',
+    sku: 'SKU-OP-002',
+    status: 'Occupied',
+    staff: 'Chaminda Perera',
+  },
+  {
+    id: 'J-R03-S01',
+    locationCode: 'J-R03-S01',
+    zoneCode: 'ZONE-J',
+    zoneName: 'Zone J',
+    zoneCategory: 'Other Products',
+    rack: '03',
+    shelf: '01',
+    bin: 'Bin J03',
+    product: 'No stock assigned',
+    sku: '0 stock · usable shelf',
+    status: 'Available',
+    staff: 'Chaminda Perera',
+  },
 ]
 
 export function WarehouseProvider({
@@ -1622,30 +2181,32 @@ export function WarehouseProvider({
   const prefix = `aurevix-wm-v3-${username}-`
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
-  const [profile, setProfile] = useState<WarehouseManagerProfile>(() => loadStorage(prefix + 'profile', initialProfile))
+  const [profile, setProfile] = useState<WarehouseManagerProfile>(() =>
+    loadStorage(prefix + 'profile', initialProfile),
+  )
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
-    loadStorage(prefix + 'products', initialProducts)
+    loadStorage(prefix + 'products', initialProducts),
   )
   const [requests, setRequests] = useState<BranchRequest[]>(() =>
-    loadStorage(prefix + 'requests', initialRequests)
+    loadStorage(prefix + 'requests', initialRequests),
   )
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>(() =>
-    loadStorage(prefix + 'adjustments', initialAdjustments)
+    loadStorage(prefix + 'adjustments', initialAdjustments),
   )
-  const [zones] = useState<StorageZone[]>(() => (initialZones))
+  const [zones] = useState<StorageZone[]>(() => initialZones)
   const [shelfLocations, setShelfLocations] = useState<WarehouseShelfRow[]>(() =>
-    loadStorage(prefix + 'shelves', initialShelfRows)
+    loadStorage(prefix + 'shelves', initialShelfRows),
   )
   const [exceptions, setExceptions] = useState<WarehouseException[]>(() =>
-    loadStorage(prefix + 'exceptions', initialExceptions)
+    loadStorage(prefix + 'exceptions', initialExceptions),
   )
-  const [sopScorecards] = useState<ManagerSopScorecard[]>(() => (initialSopScorecards))
+  const [sopScorecards] = useState<ManagerSopScorecard[]>(() => initialSopScorecards)
   const [sopDeductions, setSopDeductions] = useState<ManagerSopDeduction[]>(() =>
-    loadStorage(prefix + 'sop-deductions', initialSopDeductions)
+    loadStorage(prefix + 'sop-deductions', initialSopDeductions),
   )
-  const [staff] = useState<WarehouseStaffMember[]>(() => (initialStaff))
+  const [staff] = useState<WarehouseStaffMember[]>(() => initialStaff)
   const [logs, setLogs] = useState<WarehouseAuditLog[]>(() =>
-    loadStorage(prefix + 'logs', initialLogs)
+    loadStorage(prefix + 'logs', initialLogs),
   )
   const [notifications, setNotifications] = useState<WarehouseNotification[]>(() => {
     const loaded = loadStorage(prefix + 'notifications', initialNotifications)
@@ -1656,10 +2217,10 @@ export function WarehouseProvider({
     return loaded
   })
   const [conversations, setConversations] = useState<WarehouseConversation[]>(() =>
-    loadStorage(prefix + 'conversations', initialConversations)
+    loadStorage(prefix + 'conversations', initialConversations),
   )
   const [pickingTasks, setPickingTasks] = useState<PickingTask[]>(() =>
-    loadStorage(prefix + 'picking-tasks', initialPickingTasks)
+    loadStorage(prefix + 'picking-tasks', initialPickingTasks),
   )
   const [replenishments, setReplenishments] = useState<ReplenishmentRequestApi[]>([])
   const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceiptApi[]>([])
@@ -1683,18 +2244,31 @@ export function WarehouseProvider({
     } catch {
       /* ignore */
     }
-  }, [prefix, profile, products, requests, adjustments, shelfLocations, exceptions, sopDeductions, logs, notifications, conversations, pickingTasks])
+  }, [
+    prefix,
+    profile,
+    products,
+    requests,
+    adjustments,
+    shelfLocations,
+    exceptions,
+    sopDeductions,
+    logs,
+    notifications,
+    conversations,
+    pickingTasks,
+  ])
 
   const unreadNotificationsCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
-    [notifications]
+    [notifications],
   )
 
   const computedZones = useMemo(
     () =>
       zones.map((zone) => {
         const zoneShelves = shelfLocations.filter(
-          (s) => s.zoneCode === zone.code || s.zoneName === zone.name
+          (s) => s.zoneCode === zone.code || s.zoneName === zone.name,
         )
         const totalShelves = zoneShelves.length
         const occupiedShelves = zoneShelves.filter((s) => s.status === 'Occupied').length
@@ -1706,7 +2280,7 @@ export function WarehouseProvider({
           availableShelves,
         }
       }),
-    [zones, shelfLocations]
+    [zones, shelfLocations],
   )
 
   const value = useMemo<WarehouseStore>(
@@ -1743,7 +2317,9 @@ export function WarehouseProvider({
       initializeLocationCatalog: async () => {},
 
       async addShelfLocation(input) {
-        const matchedZone = zones.find((z) => z.code === input.zoneCode || z.name.startsWith(input.zoneCode))
+        const matchedZone = zones.find(
+          (z) => z.code === input.zoneCode || z.name.startsWith(input.zoneCode),
+        )
         const newRow: WarehouseShelfRow = {
           id: input.locationCode.trim() || 'C-R05-S02',
           locationCode: input.locationCode.trim() || 'C-R05-S02',
@@ -1765,9 +2341,14 @@ export function WarehouseProvider({
         setShelfLocations((prev) =>
           prev.map((row) =>
             row.id === id || row.apiId === id
-              ? { ...row, status: input.status, staff: input.assignedStaff, version: (row.version ?? 1) + 1 }
-              : row
-          )
+              ? {
+                  ...row,
+                  status: input.status,
+                  staff: input.assignedStaff,
+                  version: (row.version ?? 1) + 1,
+                }
+              : row,
+          ),
         )
       },
 
@@ -1791,7 +2372,7 @@ export function WarehouseProvider({
 
       approveBranchRequest(requestId) {
         setRequests((prev) =>
-          prev.map((r) => (r.id === requestId ? { ...r, status: 'Approved' } : r))
+          prev.map((r) => (r.id === requestId ? { ...r, status: 'Approved' } : r)),
         )
         const target = requests.find((r) => r.id === requestId)
         if (target) {
@@ -1804,11 +2385,16 @@ export function WarehouseProvider({
                 return {
                   ...p,
                   stock: nextStock,
-                  status: nextStock === 0 ? 'Out of Stock' : nextStock <= p.reorder ? 'Low Stock' : 'In Stock',
+                  status:
+                    nextStock === 0
+                      ? 'Out of Stock'
+                      : nextStock <= p.reorder
+                        ? 'Low Stock'
+                        : 'In Stock',
                 }
               }
               return p
-            })
+            }),
           )
           setLogs((prev) => [
             {
@@ -1829,8 +2415,13 @@ export function WarehouseProvider({
             if (hasTasks) return prev
             const newTasks: PickingTask[] = target.items.map((item, idx) => {
               const matchedProd = products.find((p) => p.sku === item.sku)
-              const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Products'
-              const assignedStaffName = staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
+              const department = matchedProd
+                ? matchedProd.zone.split('·')[0].trim()
+                : 'Zone C · Grocery & Dry Products'
+              const assignedStaffName =
+                staff.find((s) =>
+                  s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)),
+                )?.name || 'Roshan Silva'
               return {
                 id: `PKL-${target.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
                 requestId: target.id,
@@ -1844,7 +2435,9 @@ export function WarehouseProvider({
                 batchNumber: matchedProd?.batch || `BATCH-2026-11-${idx + 1}`,
                 expiryDate: matchedProd?.expiry || '2027-04-15',
                 storageLocation: matchedProd ? matchedProd.zone : 'Zone C · Rack 05',
-                rackShelf: matchedProd ? `${matchedProd.rack} · ${matchedProd.bin}` : 'Rack C01 · Shelf 1',
+                rackShelf: matchedProd
+                  ? `${matchedProd.rack} · ${matchedProd.bin}`
+                  : 'Rack C01 · Shelf 1',
                 approvedQty: item.qty,
                 pickedQty: 0,
                 remainingQty: item.qty,
@@ -1879,7 +2472,9 @@ export function WarehouseProvider({
               batchNumber: matchedProd?.batch || `BATCH-2026-11-${idx + 1}`,
               expiryDate: matchedProd?.expiry || '2027-04-15',
               storageLocation: matchedProd ? matchedProd.zone : 'Zone C · Rack 05',
-              rackShelf: matchedProd ? `${matchedProd.rack} · ${matchedProd.bin}` : 'Rack C01 · Shelf 1',
+              rackShelf: matchedProd
+                ? `${matchedProd.rack} · ${matchedProd.bin}`
+                : 'Rack C01 · Shelf 1',
               approvedQty: item.qty,
               pickedQty: 0,
               remainingQty: item.qty,
@@ -1894,13 +2489,13 @@ export function WarehouseProvider({
 
       assignPickingStaff(taskId, staffName) {
         setPickingTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, assignedStaff: staffName } : t))
+          prev.map((t) => (t.id === taskId ? { ...t, assignedStaff: staffName } : t)),
         )
       },
 
       startPickingTask(taskId) {
         setPickingTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, status: 'In Progress' } : t))
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'In Progress' } : t)),
         )
       },
 
@@ -1919,27 +2514,27 @@ export function WarehouseProvider({
               progress: nextProgress,
               status: nextStatus,
             }
-          })
+          }),
         )
       },
 
       reportPickingDiscrepancy(taskId, note) {
         setPickingTasks((prev) =>
           prev.map((t) =>
-            t.id === taskId ? { ...t, status: 'Discrepancy', discrepancyNote: note } : t
-          )
+            t.id === taskId ? { ...t, status: 'Discrepancy', discrepancyNote: note } : t,
+          ),
         )
       },
 
       verifyPickingTask(taskId) {
         setPickingTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, status: 'Picked' } : t))
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'Picked' } : t)),
         )
       },
 
       startPackingTask(taskId) {
         setPickingTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, status: 'Packing' } : t))
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'Packing' } : t)),
         )
       },
 
@@ -1949,16 +2544,14 @@ export function WarehouseProvider({
           prev.map((t) =>
             t.id === taskId
               ? { ...t, status: 'Packed', packingSlipId: t.packingSlipId || slipId }
-              : t
-          )
+              : t,
+          ),
         )
       },
 
       markReadyForDispatch(taskId) {
         setPickingTasks((prev) =>
-          prev.map((t) =>
-            t.id === taskId ? { ...t, status: 'Ready for Dispatch' } : t
-          )
+          prev.map((t) => (t.id === taskId ? { ...t, status: 'Ready for Dispatch' } : t)),
         )
       },
 
@@ -1967,19 +2560,20 @@ export function WarehouseProvider({
           prev.map((t) => {
             if (t.id !== taskId) return t
             return { ...t, status: 'Completed' }
-          })
+          }),
         )
       },
 
       rejectBranchRequest(requestId, reason) {
         setRequests((prev) =>
-          prev.map((r) => (r.id === requestId ? { ...r, status: 'Rejected', remarks: reason } : r))
+          prev.map((r) => (r.id === requestId ? { ...r, status: 'Rejected', remarks: reason } : r)),
         )
       },
 
       createStockAdjustment(adj) {
         const id = `ADJ-WH-${Date.now().toString().slice(-3)}`
-        const date = 'Today · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        const date =
+          'Today · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         const record: StockAdjustment = { ...adj, id, date, status: 'Pending Review' }
         setAdjustments((prev) => [record, ...prev])
         setLogs((prev) => [
@@ -1998,7 +2592,7 @@ export function WarehouseProvider({
 
       approveStockAdjustment(adjId) {
         setAdjustments((prev) =>
-          prev.map((a) => (a.id === adjId ? { ...a, status: 'Approved' } : a))
+          prev.map((a) => (a.id === adjId ? { ...a, status: 'Approved' } : a)),
         )
         const target = adjustments.find((a) => a.id === adjId)
         if (target) {
@@ -2009,18 +2603,23 @@ export function WarehouseProvider({
                 return {
                   ...p,
                   stock: nextStock,
-                  status: nextStock === 0 ? 'Out of Stock' : nextStock <= p.reorder ? 'Low Stock' : 'In Stock',
+                  status:
+                    nextStock === 0
+                      ? 'Out of Stock'
+                      : nextStock <= p.reorder
+                        ? 'Low Stock'
+                        : 'In Stock',
                 }
               }
               return p
-            })
+            }),
           )
         }
       },
 
       rejectStockAdjustment(adjId) {
         setAdjustments((prev) =>
-          prev.map((a) => (a.id === adjId ? { ...a, status: 'Rejected' } : a))
+          prev.map((a) => (a.id === adjId ? { ...a, status: 'Rejected' } : a)),
         )
       },
 
@@ -2029,8 +2628,8 @@ export function WarehouseProvider({
           prev.map((e) =>
             e.id === excId
               ? { ...e, status: 'Resolved', notes: e.notes + ' · Resolved: ' + resolutionNotes }
-              : e
-          )
+              : e,
+          ),
         )
       },
 
@@ -2044,14 +2643,14 @@ export function WarehouseProvider({
                   ...(status === 'Open' || status === 'Investigating' ? { status } : {}),
                   ...(actionRequired ? { actionRequired } : {}),
                 }
-              : e
-          )
+              : e,
+          ),
         )
       },
 
       submitSopRestorationSignoff(deductionId) {
         setSopDeductions((prev) =>
-          prev.map((d) => (d.id === deductionId ? { ...d, status: 'Verified & Restored' } : d))
+          prev.map((d) => (d.id === deductionId ? { ...d, status: 'Verified & Restored' } : d)),
         )
       },
 
@@ -2067,7 +2666,7 @@ export function WarehouseProvider({
               }
             }
             return c
-          })
+          }),
         )
       },
 
@@ -2110,7 +2709,9 @@ export function WarehouseProvider({
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
 
-      async fetchReports() { return null },
+      async fetchReports() {
+        return null
+      },
 
       async createReplenishmentRequest(payload) {
         setReplenishments((prev) => [
@@ -2118,7 +2719,11 @@ export function WarehouseProvider({
             id: `RPL-${2043 + prev.length}`,
             items: payload.items,
             qty: payload.quantities,
-            date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+            date: new Date().toLocaleDateString('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            }),
             to: payload.purchasingOfficer || 'Sakith Wijesinghe',
             status: 'Pending',
             notes: payload.notes || '',
@@ -2136,9 +2741,15 @@ export function WarehouseProvider({
             supplier: payload.supplierName,
             items: payload.lines.map((l) => l.productName).join(', '),
             qty: `${total} units`,
-            date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+            date: new Date().toLocaleDateString('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            }),
             receivedBy: profile.displayName,
-            status: payload.lines.some((l) => l.orderedQty > 0 && l.receivedQty < l.orderedQty) ? 'Partially Received' : 'Received',
+            status: payload.lines.some((l) => l.orderedQty > 0 && l.receivedQty < l.orderedQty)
+              ? 'Partially Received'
+              : 'Received',
           },
           ...prev,
         ])
@@ -2181,9 +2792,31 @@ export function WarehouseProvider({
       async initializeSopAudit() {},
       async requestSopFollowUp() {},
     }),
-    [profile, products, requests, adjustments, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, unreadNotificationsCount, username, notificationsEnabled]
+    [
+      profile,
+      products,
+      requests,
+      adjustments,
+      computedZones,
+      shelfLocations,
+      exceptions,
+      sopScorecards,
+      sopDeductions,
+      staff,
+      logs,
+      notifications,
+      conversations,
+      pickingTasks,
+      replenishments,
+      goodsReceipts,
+      inboundPurchaseOrders,
+      kpiRevisionRequests,
+      supplyAdjustments,
+      unreadNotificationsCount,
+      username,
+      notificationsEnabled,
+    ],
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>
 }
-

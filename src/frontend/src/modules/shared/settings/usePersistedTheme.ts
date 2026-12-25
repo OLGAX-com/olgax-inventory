@@ -20,15 +20,18 @@ export function usePersistedTheme(
     }
   })
 
-  const changeTheme = useCallback((nextTheme: PersistedTheme) => {
-    setTheme(nextTheme)
-    try {
-      window.localStorage.setItem(storageKey, nextTheme)
-    } catch {
-      // Local storage is optional; the in-memory preference still applies.
-    }
-    onThemeChange(nextTheme)
-  }, [storageKey, onThemeChange])
+  const changeTheme = useCallback(
+    (nextTheme: PersistedTheme) => {
+      setTheme(nextTheme)
+      try {
+        window.localStorage.setItem(storageKey, nextTheme)
+      } catch {
+        // Local storage is optional; the in-memory preference still applies.
+      }
+      onThemeChange(nextTheme)
+    },
+    [storageKey, onThemeChange],
+  )
 
   return { theme, changeTheme }
 }

@@ -1,7 +1,12 @@
 import { createContext, useContext } from 'react'
 import type {
-  StaffProduct, StaffRequest, StaffException, StaffActivity, StaffChat,
-  StaffProfile, StaffTask,
+  StaffProduct,
+  StaffRequest,
+  StaffException,
+  StaffActivity,
+  StaffChat,
+  StaffProfile,
+  StaffTask,
 } from '../types/staffTypes'
 
 export type StaffStore = {

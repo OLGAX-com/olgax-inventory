@@ -10,7 +10,16 @@ import {
   type WarehouseZoneApi,
 } from '../../../services/api/warehouseService'
 
-export type WarehouseStaffPage = 'home' | 'scan' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
+export type WarehouseStaffPage =
+  | 'home'
+  | 'scan'
+  | 'sop'
+  | 'kpi'
+  | 'exceptions'
+  | 'locations'
+  | 'profile'
+  | 'settings'
+  | 'chat'
 
 export type WarehouseSopFinding = {
   id: string
@@ -607,11 +616,31 @@ const initialChats: WarehouseChat[] = [
     initials: 'SS',
     snippet: 'Thanks, I received the location move confirmation.',
     messages: [
-      { id: 1, from: 'other', body: 'Hi Kapila, please move Fresh Milk stock to Bin D05.', time: '09:15 AM' },
+      {
+        id: 1,
+        from: 'other',
+        body: 'Hi Kapila, please move Fresh Milk stock to Bin D05.',
+        time: '09:15 AM',
+      },
       { id: 2, from: 'me', body: 'Noted. I will verify the batch and quantity.', time: '09:18 AM' },
-      { id: 3, from: 'other', body: 'Please also isolate damaged units during scanning.', time: '09:25 AM' },
-      { id: 4, from: 'me', body: 'Moved 24 units to D05 and reported 2 damaged items.', time: '09:34 AM' },
-      { id: 5, from: 'other', body: 'Thanks, I received the location move confirmation.', time: '09:42 AM' },
+      {
+        id: 3,
+        from: 'other',
+        body: 'Please also isolate damaged units during scanning.',
+        time: '09:25 AM',
+      },
+      {
+        id: 4,
+        from: 'me',
+        body: 'Moved 24 units to D05 and reported 2 damaged items.',
+        time: '09:34 AM',
+      },
+      {
+        id: 5,
+        from: 'other',
+        body: 'Thanks, I received the location move confirmation.',
+        time: '09:42 AM',
+      },
     ],
   },
   {
@@ -622,8 +651,18 @@ const initialChats: WarehouseChat[] = [
     initials: 'HK',
     snippet: 'Warehouse staff access permissions verified.',
     messages: [
-      { id: 1, from: 'other', body: 'Warehouse staff access permissions verified.', time: 'Yesterday' },
-      { id: 2, from: 'me', body: 'Thank you Himath, barcode scanner working smoothly.', time: 'Yesterday' },
+      {
+        id: 1,
+        from: 'other',
+        body: 'Warehouse staff access permissions verified.',
+        time: 'Yesterday',
+      },
+      {
+        id: 2,
+        from: 'me',
+        body: 'Thank you Himath, barcode scanner working smoothly.',
+        time: 'Yesterday',
+      },
     ],
   },
   {
@@ -646,7 +685,12 @@ const initialChats: WarehouseChat[] = [
     initials: 'DS',
     snippet: 'Driver will pick up quarantined items tomorrow.',
     messages: [
-      { id: 1, from: 'other', body: 'Driver will pick up quarantined items tomorrow.', time: 'Sun' },
+      {
+        id: 1,
+        from: 'other',
+        body: 'Driver will pick up quarantined items tomorrow.',
+        time: 'Sun',
+      },
     ],
   },
 ]
@@ -783,7 +827,8 @@ const initialSopFindings: WarehouseSopFinding[] = [
     points: -2,
     status: 'Assigned',
     actionLabel: 'Fix & submit  →',
-    containmentAction: 'Move bleach and chemical detergents to chemical rack I-04 away from cereals.',
+    containmentAction:
+      'Move bleach and chemical detergents to chemical rack I-04 away from cereals.',
   },
   {
     id: 'SOP-F-03',
@@ -805,7 +850,8 @@ const initialSopFindings: WarehouseSopFinding[] = [
     points: -3,
     status: 'Awaiting admin review',
     actionLabel: 'View submission  →',
-    evidenceNote: 'Digital temperature log sheet updated with morning and afternoon readings (-18°C).',
+    evidenceNote:
+      'Digital temperature log sheet updated with morning and afternoon readings (-18°C).',
     evidenceSubmittedAt: '18 Nov, 16:40',
     containmentAction: 'Updated temperature chart attached to door and digital logger checked.',
   },
@@ -860,8 +906,10 @@ function loadStorage<T>(key: string, fallback: T): T {
 
 type WarehouseApi = typeof warehouseService
 
-export type StaffOperations = Pick<WarehouseFullWorkspaceApi,
-  'pickingTasks' | 'adjustments' | 'goodsReceipts' | 'replenishments' | 'inboundPurchaseOrders'> & {
+export type StaffOperations = Pick<
+  WarehouseFullWorkspaceApi,
+  'pickingTasks' | 'adjustments' | 'goodsReceipts' | 'replenishments' | 'inboundPurchaseOrders'
+> & {
   startPicking: (code: string) => Promise<boolean>
   confirmPicked: (code: string, qty: number, barcode: string) => Promise<boolean>
   discrepancy: (code: string, note: string) => Promise<boolean>
@@ -898,14 +946,22 @@ export type WarehouseStaffStore = {
   refreshStaffWarehouse: () => Promise<void>
   markNotificationsAllRead: () => void | Promise<boolean>
   dismissNotification: (id: string) => void | Promise<boolean>
-  updateStock: (sku: string, newQty: number, destBin?: string, version?: number) => Promise<boolean | void> | void
+  updateStock: (
+    sku: string,
+    newQty: number,
+    destBin?: string,
+    version?: number,
+  ) => Promise<boolean | void> | void
   addScannedProduct: (input: CreateScannedStockItemInput) => Promise<WarehouseProduct | null>
   toggleTask: (id: string) => void | Promise<boolean>
   acknowledgeInstruction: (id: string) => void | Promise<boolean>
   confirmRelocation: (id: string) => void | Promise<boolean>
   addException: (ex: Omit<WarehouseException, 'id' | 'date' | 'status'>) => string | Promise<string>
   updateProfile: (draft: WarehouseStaffProfile) => Promise<void> | void
-  updatePreferences: (prefs: { themePreference?: 'light' | 'dark'; notificationsEnabled?: boolean }) => Promise<void>
+  updatePreferences: (prefs: {
+    themePreference?: 'light' | 'dark'
+    notificationsEnabled?: boolean
+  }) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   sendChatMessage: (chatId: string, body: string) => void
   startNewChat: (name: string, username: string, role: string) => string
@@ -914,16 +970,20 @@ export type WarehouseStaffStore = {
   toggleSopChecklist: (code: string) => Promise<boolean | void>
 }
 
-
-
-export function WarehouseStaffProvider({ username, children }: { username: string; children: ReactNode }) {
+export function WarehouseStaffProvider({
+  username,
+  children,
+}: {
+  username: string
+  children: ReactNode
+}) {
   const isRealMode = false
   const prefix = `aurevix-warehouse-staff-v1-${username}-`
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(true)
 
   const [products, setProducts] = useState<WarehouseProduct[]>(() =>
-    loadStorage(prefix + 'products', initialProducts)
+    loadStorage(prefix + 'products', initialProducts),
   )
   const [zones] = useState<WarehouseZoneApi[]>([])
   const [shelfLocations] = useState<WarehouseShelfLocationApi[]>([])
@@ -931,32 +991,32 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
   const [syncLoading] = useState<boolean>(isRealMode)
   const [syncError] = useState<string>('')
   const [tasks, setTasks] = useState<WarehouseTask[]>(() =>
-    loadStorage(prefix + 'tasks', initialTasks)
+    loadStorage(prefix + 'tasks', initialTasks),
   )
   const [activities, setActivities] = useState<WarehouseActivity[]>(() =>
-    loadStorage(prefix + 'activities', initialActivities)
+    loadStorage(prefix + 'activities', initialActivities),
   )
   const [managerInstructions, setManagerInstructions] = useState<ManagerInstruction[]>(() =>
-    loadStorage(prefix + 'instructions', initialManagerInstructions)
+    loadStorage(prefix + 'instructions', initialManagerInstructions),
   )
   const [relocationTasks, setRelocationTasks] = useState<RelocationTask[]>(() =>
-    loadStorage(prefix + 'relocations', initialRelocationTasks)
+    loadStorage(prefix + 'relocations', initialRelocationTasks),
   )
   const [exceptions, setExceptions] = useState<WarehouseException[]>(() =>
-    loadStorage(prefix + 'exceptions', initialExceptions)
+    loadStorage(prefix + 'exceptions', initialExceptions),
   )
   const [chats, setChats] = useState<WarehouseChat[]>(() =>
-    loadStorage(prefix + 'chats', initialChats)
+    loadStorage(prefix + 'chats', initialChats),
   )
-  const [profile, setProfile] = useState<WarehouseStaffProfile>(() => loadStorage(prefix + 'profile', initialProfile))
+  const [profile, setProfile] = useState<WarehouseStaffProfile>(() =>
+    loadStorage(prefix + 'profile', initialProfile),
+  )
   const [notifications, setNotifications] = useState<WarehouseNotification[]>(() =>
-    loadStorage(prefix + 'notifications', initialNotifications)
+    loadStorage(prefix + 'notifications', initialNotifications),
   )
-  const [sopScorecards] = useState<WarehouseSopDepartmentScore[]>(() =>
-    initialSopScorecards
-  )
+  const [sopScorecards] = useState<WarehouseSopDepartmentScore[]>(() => initialSopScorecards)
   const [sopFindings, setSopFindings] = useState<WarehouseSopFinding[]>(() =>
-    loadStorage(prefix + 'sop-findings', initialSopFindings)
+    loadStorage(prefix + 'sop-findings', initialSopFindings),
   )
   const [sopChecklist, setSopChecklist] = useState<SopChecklistItemApi[]>([])
 
@@ -976,7 +1036,19 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
     } catch {
       /* optional storage */
     }
-  }, [prefix, products, tasks, activities, managerInstructions, relocationTasks, exceptions, chats, profile, notifications, sopFindings])
+  }, [
+    prefix,
+    products,
+    tasks,
+    activities,
+    managerInstructions,
+    relocationTasks,
+    exceptions,
+    chats,
+    profile,
+    notifications,
+    sopFindings,
+  ])
 
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications])
 
@@ -1012,15 +1084,39 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
       },
       async addScannedProduct(input) {
         const zoneLookup: Record<string, { name: string; category: string; emoji: string }> = {
-          'ZONE-A': { name: 'Zone A · Fruits & Vegetables', category: 'Fruits & Vegetables', emoji: '🍎' },
+          'ZONE-A': {
+            name: 'Zone A · Fruits & Vegetables',
+            category: 'Fruits & Vegetables',
+            emoji: '🍎',
+          },
           'ZONE-B': { name: 'Zone B · Meat & Seafood', category: 'Meat & Seafood', emoji: '🥩' },
-          'ZONE-C': { name: 'Zone C · Grocery & Dry Products', category: 'Grocery & Dry Products', emoji: '🌾' },
-          'ZONE-D': { name: 'Zone D · Dairy & Chilled Products', category: 'Dairy & Chilled Products', emoji: '🥛' },
+          'ZONE-C': {
+            name: 'Zone C · Grocery & Dry Products',
+            category: 'Grocery & Dry Products',
+            emoji: '🌾',
+          },
+          'ZONE-D': {
+            name: 'Zone D · Dairy & Chilled Products',
+            category: 'Dairy & Chilled Products',
+            emoji: '🥛',
+          },
           'ZONE-E': { name: 'Zone E · Frozen Products', category: 'Frozen Products', emoji: '🧊' },
-          'ZONE-F': { name: 'Zone F · Bakery & Prepared Food', category: 'Bakery & Prepared Food', emoji: '🥖' },
+          'ZONE-F': {
+            name: 'Zone F · Bakery & Prepared Food',
+            category: 'Bakery & Prepared Food',
+            emoji: '🥖',
+          },
           'ZONE-G': { name: 'Zone G · Beverages', category: 'Beverages', emoji: '🧃' },
-          'ZONE-H': { name: 'Zone H · Personal Care & Health', category: 'Personal Care & Health', emoji: '🧼' },
-          'ZONE-I': { name: 'Zone I · Household Products', category: 'Household Products', emoji: '🧹' },
+          'ZONE-H': {
+            name: 'Zone H · Personal Care & Health',
+            category: 'Personal Care & Health',
+            emoji: '🧼',
+          },
+          'ZONE-I': {
+            name: 'Zone I · Household Products',
+            category: 'Household Products',
+            emoji: '🧹',
+          },
           'ZONE-J': { name: 'Zone J · Other Products', category: 'Other Products', emoji: '📦' },
         }
         const skuUpper = input.sku.trim().toUpperCase()
@@ -1031,7 +1127,11 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
         if (products.some((p) => p.barcode === barcodeTrim)) {
           throw new Error(`Barcode '${barcodeTrim}' is already assigned to an existing item.`)
         }
-        const zInfo = zoneLookup[input.zoneCode] ?? { name: input.zoneCode, category: input.category || 'General Storage', emoji: '📦' }
+        const zInfo = zoneLookup[input.zoneCode] ?? {
+          name: input.zoneCode,
+          category: input.category || 'General Storage',
+          emoji: '📦',
+        }
         const created: WarehouseProduct = {
           sku: skuUpper,
           name: input.name.trim(),
@@ -1039,7 +1139,9 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
           barcode: barcodeTrim,
           supplier: input.supplier?.trim() || 'Scanned Inbound',
           stock: input.stockQty,
-          batch: input.batchNumber?.trim() || `SCN-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+          batch:
+            input.batchNumber?.trim() ||
+            `SCN-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
           expiry: input.expiryDate?.trim() || '2027-12-31',
           price: `LKR ${(input.unitPriceLkr ?? 0).toLocaleString()}`,
           zone: zInfo.name,
@@ -1078,7 +1180,7 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
               }
             }
             return p
-          })
+          }),
         )
         const target = products.find((p) => p.sku === sku)
         if (target) {
@@ -1110,17 +1212,17 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
               }
             }
             return t
-          })
+          }),
         )
       },
       acknowledgeInstruction(id: string) {
         setManagerInstructions((prev) =>
-          prev.map((inst) => (inst.id === id ? { ...inst, acknowledged: true } : inst))
+          prev.map((inst) => (inst.id === id ? { ...inst, acknowledged: true } : inst)),
         )
       },
       confirmRelocation(id: string) {
         setRelocationTasks((prev) =>
-          prev.map((req) => (req.id === id ? { ...req, status: 'Completed' } : req))
+          prev.map((req) => (req.id === id ? { ...req, status: 'Completed' } : req)),
         )
         const found = relocationTasks.find((r) => r.id === id)
         if (found) {
@@ -1173,7 +1275,9 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
           setNotificationsEnabled(prefs.notificationsEnabled)
         }
       },
-      async changePassword() { throw new Error('Password changes require a real account.') },
+      async changePassword() {
+        throw new Error('Password changes require a real account.')
+      },
       sendChatMessage(chatId: string, body: string) {
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setChats((prev) =>
@@ -1192,12 +1296,14 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
               }
             }
             return c
-          })
+          }),
         )
       },
       startNewChat(name: string, username: string, role: string) {
         const id = username.replace('@', '').toLowerCase()
-        const existing = chats.find((c) => c.id === id || c.username.toLowerCase() === username.toLowerCase())
+        const existing = chats.find(
+          (c) => c.id === id || c.username.toLowerCase() === username.toLowerCase(),
+        )
         if (existing) {
           return existing.id
         }
@@ -1227,7 +1333,9 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
         return id
       },
       submitSopEvidence(findingId: string, note: string) {
-        const timeStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ', ' +
+        const timeStr =
+          new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) +
+          ', ' +
           new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         setSopFindings((prev) =>
           prev.map((f) => {
@@ -1241,7 +1349,7 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
               }
             }
             return f
-          })
+          }),
         )
         const target = sopFindings.find((f) => f.id === findingId)
         if (target) {
@@ -1270,12 +1378,12 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
               }
             }
             return f
-          })
+          }),
         )
       },
       async toggleSopChecklist(code: string) {
         setSopChecklist((prev) =>
-          prev.map((c) => (c.code === code ? { ...c, isChecked: !c.isChecked } : c))
+          prev.map((c) => (c.code === code ? { ...c, isChecked: !c.isChecked } : c)),
         )
       },
     }),
@@ -1302,9 +1410,8 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
       sopFindings,
       sopChecklist,
       refreshStaffWarehouse,
-    ]
+    ],
   )
 
   return <WarehouseStaffContext.Provider value={value}>{children}</WarehouseStaffContext.Provider>
 }
-

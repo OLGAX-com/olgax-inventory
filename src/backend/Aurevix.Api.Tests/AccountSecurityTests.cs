@@ -10,10 +10,14 @@ namespace Aurevix.Api.Tests;
 
 public sealed class AccountSecurityTests
 {
-    private const string Login = "/api/auth/login", Me = "/api/auth/me", Setup = "/api/auth/setup/password";
-    private const string Send = "/api/auth/email-verification/send", Verify = "/api/auth/email-verification/verify";
+    private const string Login = "/api/auth/login",
+        Me = "/api/auth/me",
+        Setup = "/api/auth/setup/password";
+    private const string Send = "/api/auth/email-verification/send",
+        Verify = "/api/auth/email-verification/verify";
     private const string MeEmail = "/api/auth/email-verification/me";
-    private const string Request = "/api/auth/forgot-password/request", Reset = "/api/auth/forgot-password/reset";
+    private const string Request = "/api/auth/forgot-password/request",
+        Reset = "/api/auth/forgot-password/reset";
     private const string Email = "account@example.test";
 
     private sealed class Inbox : IAurevixEmailSender
@@ -21,27 +25,35 @@ public sealed class AccountSecurityTests
         public List<string> Codes { get; } = [];
         public bool Fail { get; set; }
         public string? Recipient { get; private set; }
+
         public Task SendAsync(string email, string name, string subject, string body, CancellationToken ct)
         {
             Recipient = email;
             Codes.Add(Regex.Match(body, @"\b[0-9]{6}\b").Value);
-            if (Fail) throw new InvalidOperationException();
+            if (Fail)
+                throw new InvalidOperationException();
             return Task.CompletedTask;
         }
     }
 
-    private static async Task<ApplicationUser> Seed(AuthenticationFactory factory, string role = "Supplier",
-        AccountSetupState step = AccountSetupState.Complete, string? email = Email)
+    private static async Task<ApplicationUser> Seed(
+        AuthenticationFactory factory,
+        string role = "Supplier",
+        AccountSetupState step = AccountSetupState.Complete,
+        string? email = Email
+    )
     {
         var created = await factory.CreateUserAsync(role);
-        await factory.MutateAsync(async (_, users) =>
-        {
-            var user = (await users.FindByIdAsync(created.Id))!;
-            user.Email = email;
-            user.EmailConfirmed = step == AccountSetupState.Complete && email is not null;
-            user.AccountSetup = step;
-            Assert.True((await users.UpdateAsync(user)).Succeeded);
-        });
+        await factory.MutateAsync(
+            async (_, users) =>
+            {
+                var user = (await users.FindByIdAsync(created.Id))!;
+                user.Email = email;
+                user.EmailConfirmed = step == AccountSetupState.Complete && email is not null;
+                user.AccountSetup = step;
+                Assert.True((await users.UpdateAsync(user)).Succeeded);
+            }
+        );
         return created;
     }
 
@@ -58,7 +70,10 @@ public sealed class AccountSecurityTests
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Me)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/admin/users")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/change-password", new { })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync("/api/auth/change-password", new { })).StatusCode
+        );
     }
 
     [Theory]
@@ -89,8 +104,7 @@ public sealed class AccountSecurityTests
         beforeVerification.EnsureSuccessStatusCode();
         Assert.Empty(inbox.Codes);
 
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await client.PostAsJsonAsync(MeEmail + "/send", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MeEmail + "/send", new { })).StatusCode);
 
         var sent = await client.PostAsJsonAsync(MeEmail + "/send", new { email = Email });
         sent.EnsureSuccessStatusCode();
@@ -117,8 +131,10 @@ public sealed class AccountSecurityTests
         }
 
         // A code cannot be redeemed against a different address.
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await client.PostAsJsonAsync(MeEmail + "/verify", new { email = "other@example.test", code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(MeEmail + "/verify", new { email = "other@example.test", code })).StatusCode
+        );
 
         var verifiedResponse = await client.PostAsJsonAsync(MeEmail + "/verify", new { email = Email, code });
         var verified = await Continue(verifiedResponse);
@@ -140,16 +156,30 @@ public sealed class AccountSecurityTests
         recovery.EnsureSuccessStatusCode();
         Assert.Equal(2, inbox.Codes.Count);
         var nextPassword = factory.Password + "2";
-        (await client.PostAsJsonAsync(Reset, new
-        {
-            email = Email, code = inbox.Codes[1], newPassword = nextPassword, confirmPassword = nextPassword
-        })).EnsureSuccessStatusCode();
+        (
+            await client.PostAsJsonAsync(
+                Reset,
+                new
+                {
+                    email = Email,
+                    code = inbox.Codes[1],
+                    newPassword = nextPassword,
+                    confirmPassword = nextPassword,
+                }
+            )
+        ).EnsureSuccessStatusCode();
 
         using var login = factory.NewClient();
-        Assert.Equal(HttpStatusCode.Unauthorized,
-            (await login.PostAsJsonAsync(Login, new { username = user.UserName, password = factory.Password })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK,
-            (await login.PostAsJsonAsync(Login, new { username = user.UserName, password = nextPassword })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (
+                await login.PostAsJsonAsync(Login, new { username = user.UserName, password = factory.Password })
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await login.PostAsJsonAsync(Login, new { username = user.UserName, password = nextPassword })).StatusCode
+        );
     }
 
     [Fact]
@@ -242,17 +272,35 @@ public sealed class AccountSecurityTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Send, new { email = Email })).StatusCode);
         var password = factory.Password + "2";
         Task<HttpResponseMessage> Change(string current, string next, string confirm) =>
-            client.PostAsJsonAsync(Setup, new { currentPassword = current, newPassword = next, confirmPassword = confirm });
+            client.PostAsJsonAsync(
+                Setup,
+                new
+                {
+                    currentPassword = current,
+                    newPassword = next,
+                    confirmPassword = confirm,
+                }
+            );
         Assert.Equal(HttpStatusCode.BadRequest, (await Change("wrong", password, password)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Change(factory.Password, "weak", "weak")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Change(factory.Password, password, "different")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Change(factory.Password, factory.Password, factory.Password)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await Change(factory.Password, factory.Password, factory.Password)).StatusCode
+        );
         var pending = await Continue(await Change(factory.Password, password, password));
         Assert.Equal("email", pending.SetupStep);
         Assert.Equal("a***@example.test", pending.MaskedEmail);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Send, new { email = Email })).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Login,
-            new { username = user.UserName, password = factory.Password })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync(Send, new { email = Email })).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (
+                await client.PostAsJsonAsync(Login, new { username = user.UserName, password = factory.Password })
+            ).StatusCode
+        );
         var resumed = await Continue(await client.PostAsJsonAsync(Login, new { username = user.UserName, password }));
         Assert.Equal("email", resumed.SetupStep);
         Use(client, resumed);
@@ -266,26 +314,48 @@ public sealed class AccountSecurityTests
         var code = Assert.Single(inbox.Codes);
         Assert.Equal(6, code.Length);
         Assert.DoesNotContain(code, await sent.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Verify,
-            new { email = Email, code = Wrong(code) })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(Verify, new { email = Email, code = Wrong(code) })).StatusCode
+        );
         await Denied(client);
         var verified = await Continue(await client.PostAsJsonAsync(Verify, new { email = Email, code }));
         Assert.Null(verified.SetupStep);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode
+        );
         Use(client, verified);
         Assert.Equal(role, Assert.Single((await client.GetFromJsonAsync<AuthenticatedUser>(Me))!.Roles));
-        Assert.Equal(role == "Admin" ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden,
-            (await client.GetAsync("/api/admin/access")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode);
+        Assert.Equal(
+            role == "Admin" ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden,
+            (await client.GetAsync("/api/admin/access")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode
+        );
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
         await Denied(client);
         using var recovery = factory.NewClient();
         (await recovery.PostAsJsonAsync(Request, new { email = Email })).EnsureSuccessStatusCode();
         Assert.Equal(2, inbox.Codes.Count);
         var reset = factory.Password + "3";
-        (await recovery.PostAsJsonAsync(Reset, new { email = Email, code = inbox.Codes[1],
-            newPassword = reset, confirmPassword = reset })).EnsureSuccessStatusCode();
-        var recovered = await Continue(await recovery.PostAsJsonAsync(Login, new { username = user.UserName, password = reset }));
+        (
+            await recovery.PostAsJsonAsync(
+                Reset,
+                new
+                {
+                    email = Email,
+                    code = inbox.Codes[1],
+                    newPassword = reset,
+                    confirmPassword = reset,
+                }
+            )
+        ).EnsureSuccessStatusCode();
+        var recovered = await Continue(
+            await recovery.PostAsJsonAsync(Login, new { username = user.UserName, password = reset })
+        );
         Assert.Equal(role, Assert.Single(recovered.User.Roles));
     }
 
@@ -298,17 +368,33 @@ public sealed class AccountSecurityTests
         using var factory = new AuthenticationFactory { Mailbox = inbox };
         using var admin = factory.NewClient();
         Use(admin, await factory.LoginAsync(admin, await factory.CreateUserAsync()));
-        var account = new { username = "new-supplier", fullName = "New Supplier", role = "Supplier",
-            accountStatus = "Active", workEmail = Email, temporaryPassword = factory.Password, confirmTemporaryPassword = factory.Password };
+        var account = new
+        {
+            username = "new-supplier",
+            fullName = "New Supplier",
+            role = "Supplier",
+            accountStatus = "Active",
+            workEmail = Email,
+            temporaryPassword = factory.Password,
+            confirmTemporaryPassword = factory.Password,
+        };
         var response = await admin.PostAsJsonAsync("/api/admin/users", account);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Empty(inbox.Codes);
         using var client = factory.NewClient();
-        var session = await Continue(await client.PostAsJsonAsync(Login, new { account.username, password = factory.Password }));
+        var session = await Continue(
+            await client.PostAsJsonAsync(Login, new { account.username, password = factory.Password })
+        );
         Assert.Equal("password", session.SetupStep);
         Use(client, session);
         var path = "/api/admin/users/" + session.User.Id;
-        var edit = new { account.fullName, workEmail = "new@example.test", account.role, account.accountStatus };
+        var edit = new
+        {
+            account.fullName,
+            workEmail = "new@example.test",
+            account.role,
+            account.accountStatus,
+        };
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsJsonAsync(path, edit)).StatusCode);
         (await admin.PutAsJsonAsync(path, edit)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
@@ -332,16 +418,21 @@ public sealed class AccountSecurityTests
         Assert.Equal(RecoveryService.Generic, (await unknown.Content.ReadFromJsonAsync<CodeResponse>())!.Message);
         Assert.Equal(await unknown.Content.ReadAsStringAsync(), await reply.Content.ReadAsStringAsync());
         Assert.Contains("contact your administrator", RecoveryService.Generic);
-        await factory.MutateAsync(async (_, users) =>
-        {
-            var account = (await users.FindByIdAsync(user.Id))!;
-            account.IsActive = false;
-            Assert.True((await users.UpdateAsync(account)).Succeeded);
-        });
+        await factory.MutateAsync(
+            async (_, users) =>
+            {
+                var account = (await users.FindByIdAsync(user.Id))!;
+                account.IsActive = false;
+                Assert.True((await users.UpdateAsync(account)).Succeeded);
+            }
+        );
         var disabled = await client.PostAsJsonAsync(Request, new { email = Email });
         Assert.Equal(await unknown.Content.ReadAsStringAsync(), await disabled.Content.ReadAsStringAsync());
         Assert.Empty(inbox.Codes);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/auth/forgot-password/verify", new { })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.PostAsJsonAsync("/api/auth/forgot-password/verify", new { })).StatusCode
+        );
     }
 
     [Theory]
@@ -353,12 +444,23 @@ public sealed class AccountSecurityTests
         using var factory = new AuthenticationFactory { Mailbox = inbox };
         using var client = factory.NewClient();
         var user = await Seed(factory, step: recovery ? AccountSetupState.Complete : AccountSetupState.EmailRequired);
-        if (!recovery) Use(client, await factory.LoginAsync(client, user));
+        if (!recovery)
+            Use(client, await factory.LoginAsync(client, user));
         var next = factory.Password + "2";
         Task<HttpResponseMessage> Issue() => client.PostAsJsonAsync(recovery ? Request : Send, new { email = Email });
-        Task<HttpResponseMessage> Check(string code) => recovery
-            ? client.PostAsJsonAsync(Reset, new { email = Email, code, newPassword = next, confirmPassword = next })
-            : client.PostAsJsonAsync(Verify, new { email = Email, code });
+        Task<HttpResponseMessage> Check(string code) =>
+            recovery
+                ? client.PostAsJsonAsync(
+                    Reset,
+                    new
+                    {
+                        email = Email,
+                        code,
+                        newPassword = next,
+                        confirmPassword = next,
+                    }
+                )
+                : client.PostAsJsonAsync(Verify, new { email = Email, code });
         await Issue();
         var first = Assert.Single(inbox.Codes);
         await Issue();
@@ -380,8 +482,10 @@ public sealed class AccountSecurityTests
         await Age(false);
         await Issue();
         var third = inbox.Codes[2];
-        if (second != third) Assert.Equal(HttpStatusCode.BadRequest, (await Check(second)).StatusCode);
-        for (var i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.BadRequest, (await Check(Wrong(third))).StatusCode);
+        if (second != third)
+            Assert.Equal(HttpStatusCode.BadRequest, (await Check(second)).StatusCode);
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.BadRequest, (await Check(Wrong(third))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Check(third)).StatusCode);
         using var db = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.All(await db.VerificationChallenges.ToListAsync(), item => Assert.NotNull(item.InvalidatedAtUtc));
@@ -399,8 +503,16 @@ public sealed class AccountSecurityTests
         var before = await factory.LoginAsync(client, user);
         var second = await factory.LoginAsync(client, user);
         using var db = new ApplicationDbContext(factory.DatabaseOptions);
-        db.PasswordResetTickets.Add(new PasswordResetTicket { Id = Guid.NewGuid(), UserId = user.Id,
-            NormalizedEmail = Email.ToUpperInvariant(), TicketDigest = new string('A', 64), ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(5) });
+        db.PasswordResetTickets.Add(
+            new PasswordResetTicket
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                NormalizedEmail = Email.ToUpperInvariant(),
+                TicketDigest = new string('A', 64),
+                ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(5),
+            }
+        );
         await db.SaveChangesAsync();
         var reply = await client.PostAsJsonAsync(Request, new { email = Email });
         Assert.Equal(RecoveryService.Generic, (await reply.Content.ReadFromJsonAsync<CodeResponse>())!.Message);
@@ -408,13 +520,28 @@ public sealed class AccountSecurityTests
         Assert.DoesNotContain(code, await reply.Content.ReadAsStringAsync());
         var next = factory.Password + "next";
         Task<HttpResponseMessage> Attempt(string email, string otp, string password, string confirm) =>
-            client.PostAsJsonAsync(Reset, new { email, code = otp, newPassword = password, confirmPassword = confirm });
+            client.PostAsJsonAsync(
+                Reset,
+                new
+                {
+                    email,
+                    code = otp,
+                    newPassword = password,
+                    confirmPassword = confirm,
+                }
+            );
         Assert.Equal(HttpStatusCode.BadRequest, (await Attempt("other@example.test", code, next, next)).StatusCode);
         Use(client, before);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode
+        );
         Assert.Equal(HttpStatusCode.BadRequest, (await Attempt(Email, code, "weak", "weak")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Attempt(Email, code, next, "mismatch")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Attempt(Email, code, factory.Password, factory.Password)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await Attempt(Email, code, factory.Password, factory.Password)).StatusCode
+        );
         var result = await Attempt(Email, code, next, next);
         result.EnsureSuccessStatusCode();
         Assert.Contains(RecoveryService.Success, await result.Content.ReadAsStringAsync());
@@ -425,9 +552,17 @@ public sealed class AccountSecurityTests
         db.ChangeTracker.Clear();
         Assert.NotNull((await db.PasswordResetTickets.SingleAsync()).ConsumedAtUtc);
         Assert.NotNull((await db.VerificationChallenges.SingleAsync()).ConsumedAtUtc);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Login,
-            new { username = user.UserName, password = factory.Password })).StatusCode);
-        Assert.Null((await Continue(await client.PostAsJsonAsync(Login, new { username = user.UserName, password = next }))).SetupStep);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (
+                await client.PostAsJsonAsync(Login, new { username = user.UserName, password = factory.Password })
+            ).StatusCode
+        );
+        Assert.Null(
+            (
+                await Continue(await client.PostAsJsonAsync(Login, new { username = user.UserName, password = next }))
+            ).SetupStep
+        );
         await factory.LoginAsync(client, other);
     }
 
@@ -442,14 +577,24 @@ public sealed class AccountSecurityTests
         await client.PostAsJsonAsync(Request, new { email = Email });
         using var db = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.Equal("Failed", (await db.VerificationChallenges.AsNoTracking().SingleAsync()).DeliveryStatus);
-        var reset = await client.PostAsJsonAsync(Reset, new { email = Email, code = Assert.Single(inbox.Codes),
-            newPassword = next, confirmPassword = next });
+        var reset = await client.PostAsJsonAsync(
+            Reset,
+            new
+            {
+                email = Email,
+                code = Assert.Single(inbox.Codes),
+                newPassword = next,
+                confirmPassword = next,
+            }
+        );
         Assert.Equal(HttpStatusCode.BadRequest, reset.StatusCode);
         inbox.Fail = false;
         for (var i = 0; i < 5; i++)
         {
             var beforeCooldown = DateTimeOffset.UtcNow.AddMinutes(-2);
-            await db.VerificationChallenges.ExecuteUpdateAsync(set => set.SetProperty(c => c.CreatedAtUtc, beforeCooldown));
+            await db.VerificationChallenges.ExecuteUpdateAsync(set =>
+                set.SetProperty(c => c.CreatedAtUtc, beforeCooldown)
+            );
             (await client.PostAsJsonAsync(Request, new { email = Email })).EnsureSuccessStatusCode();
         }
         Assert.Equal(5, inbox.Codes.Count);
@@ -463,7 +608,10 @@ public sealed class AccountSecurityTests
         using var client = factory.NewClient();
         for (var i = 0; i < 30; i++)
             Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(Request, new { email = Email })).StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync(Request, new { email = Email })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            (await client.PostAsJsonAsync(Request, new { email = Email })).StatusCode
+        );
     }
 
     [Fact]
@@ -473,19 +621,45 @@ public sealed class AccountSecurityTests
         using var client = factory.NewClient();
         var admin = await factory.CreateUserAsync();
         Use(client, await factory.LoginAsync(client, admin));
-        var request = new { username = "restricted", fullName = "Restricted", workEmail = Email, accountStatus = "Active",
-            role = "Admin", temporaryPassword = factory.Password, confirmTemporaryPassword = factory.Password };
+        var request = new
+        {
+            username = "restricted",
+            fullName = "Restricted",
+            workEmail = Email,
+            accountStatus = "Active",
+            role = "Admin",
+            temporaryPassword = factory.Password,
+            confirmTemporaryPassword = factory.Password,
+        };
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/admin/users", request)).StatusCode);
         var inactive = request with { role = "BranchManager", accountStatus = "Inactive" };
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/admin/users", inactive)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Login,
-            new { request.username, password = factory.Password })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync("/api/admin/users/" + admin.Id,
-            new { inactive.fullName, inactive.workEmail, inactive.accountStatus, inactive.role })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync(Login, new { request.username, password = factory.Password })).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (
+                await client.PutAsJsonAsync(
+                    "/api/admin/users/" + admin.Id,
+                    new
+                    {
+                        inactive.fullName,
+                        inactive.workEmail,
+                        inactive.accountStatus,
+                        inactive.role,
+                    }
+                )
+            ).StatusCode
+        );
         var user = await Seed(factory, "BranchStaff", AccountSetupState.EmailRequired, "staff@example.test");
         Use(client, await factory.LoginAsync(client, user));
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Send, new { email = "staff@example.test" })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync(Send, new { email = "staff@example.test" })).StatusCode
+        );
     }
 
     [Fact]
@@ -501,17 +675,37 @@ public sealed class AccountSecurityTests
         (await client.PostAsJsonAsync(Send, new { email = Email })).EnsureSuccessStatusCode();
         var code = Assert.Single(inbox.Codes);
         Use(client, await factory.LoginAsync(client, second));
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Verify, new { email = "second@example.test", code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(Verify, new { email = "second@example.test", code })).StatusCode
+        );
         Use(client, await factory.LoginAsync(client, await factory.CreateUserAsync()));
-        (await client.PutAsJsonAsync("/api/admin/users/" + first.Id,
-            new { fullName = "First", role = "BranchManager", accountStatus = "Active", workEmail = "changed@example.test" }))
-            .EnsureSuccessStatusCode();
+        (
+            await client.PutAsJsonAsync(
+                "/api/admin/users/" + first.Id,
+                new
+                {
+                    fullName = "First",
+                    role = "BranchManager",
+                    accountStatus = "Active",
+                    workEmail = "changed@example.test",
+                }
+            )
+        ).EnsureSuccessStatusCode();
         Use(client, initial);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync(Verify, new { email = Email, code })).StatusCode
+        );
         Use(client, await factory.LoginAsync(client, first));
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Verify,
-            new { email = "changed@example.test", code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(Verify, new { email = "changed@example.test", code })).StatusCode
+        );
         await Denied(client);
     }
 
@@ -525,25 +719,45 @@ public sealed class AccountSecurityTests
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => client.PostAsJsonAsync(Request, new { email = Email })));
         var code = Assert.Single(inbox.Codes);
         var next = factory.Password + "2";
-        var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => client.PostAsJsonAsync(Reset,
-            new { email = Email, code, newPassword = next, confirmPassword = next })));
+        var results = await Task.WhenAll(
+            Enumerable
+                .Range(0, 3)
+                .Select(_ =>
+                    client.PostAsJsonAsync(
+                        Reset,
+                        new
+                        {
+                            email = Email,
+                            code,
+                            newPassword = next,
+                            confirmPassword = next,
+                        }
+                    )
+                )
+        );
         Assert.Single(results, r => r.StatusCode == HttpStatusCode.OK);
         Assert.Equal(2, results.Count(r => r.StatusCode == HttpStatusCode.BadRequest));
     }
 
     private const string MyStatus = "/api/auth/email-verification/me";
-    private const string MySend = MyStatus + "/send", MyVerify = MyStatus + "/verify";
+    private const string MySend = MyStatus + "/send",
+        MyVerify = MyStatus + "/verify";
 
-    private static async Task<ApplicationUser> ExistingUser(AuthenticationFactory factory, string role = "BranchStaff",
-        string email = Email)
+    private static async Task<ApplicationUser> ExistingUser(
+        AuthenticationFactory factory,
+        string role = "BranchStaff",
+        string email = Email
+    )
     {
         var user = await factory.CreateUserAsync(role);
-        await factory.MutateAsync(async (_, users) =>
-        {
-            var stored = (await users.FindByIdAsync(user.Id))!;
-            stored.Email = email;
-            Assert.True((await users.UpdateAsync(stored)).Succeeded);
-        });
+        await factory.MutateAsync(
+            async (_, users) =>
+            {
+                var stored = (await users.FindByIdAsync(user.Id))!;
+                stored.Email = email;
+                Assert.True((await users.UpdateAsync(stored)).Succeeded);
+            }
+        );
         return user;
     }
 
@@ -566,8 +780,10 @@ public sealed class AccountSecurityTests
         var response = await client.GetAsync(MyStatus);
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.DoesNotContain(Email, await response.Content.ReadAsStringAsync());
-        Assert.Equal(new EmailVerificationStatus("a***@example.test", false),
-            await response.Content.ReadFromJsonAsync<EmailVerificationStatus>());
+        Assert.Equal(
+            new EmailVerificationStatus("a***@example.test", false),
+            await response.Content.ReadFromJsonAsync<EmailVerificationStatus>()
+        );
 
         var issued = await client.PostAsJsonAsync(MySend, new { });
         issued.EnsureSuccessStatusCode();
@@ -584,8 +800,10 @@ public sealed class AccountSecurityTests
         Assert.Equal(role, Assert.Single(verified.User.Roles));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(MyStatus)).StatusCode);
         Use(client, verified);
-        Assert.Equal(new EmailVerificationStatus("a***@example.test", true, VerifiedEmail: Email),
-            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
+        Assert.Equal(
+            new EmailVerificationStatus("a***@example.test", true, VerifiedEmail: Email),
+            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus)
+        );
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MyVerify, new { code })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MySend, new { })).StatusCode);
         Assert.Single(inbox.Codes);
@@ -609,7 +827,9 @@ public sealed class AccountSecurityTests
     [InlineData("Dana.Smith@Example.test", "D***@Example.test")]
     [InlineData("DANA.SMITH@EXAMPLE.TEST", "d***@example.test")]
     public async Task Settings_reentry_checks_only_the_current_address_and_keeps_the_stored_recipient(
-        string address, string mask)
+        string address,
+        string mask
+    )
     {
         var inbox = new Inbox();
         using var factory = new AuthenticationFactory { Mailbox = inbox };
@@ -631,9 +851,14 @@ public sealed class AccountSecurityTests
         var bad = await client.PostAsJsonAsync(MyVerify, new { email = "different@example.test", code });
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         Assert.Contains(EmailVerificationService.EmailMismatch, await bad.Content.ReadAsStringAsync());
-        Use(client, await Continue(await client.PostAsJsonAsync(MyVerify, new { email = address.ToLowerInvariant(), code })));
-        Assert.Equal(new EmailVerificationStatus(mask, true, VerifiedEmail: address),
-            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
+        Use(
+            client,
+            await Continue(await client.PostAsJsonAsync(MyVerify, new { email = address.ToLowerInvariant(), code }))
+        );
+        Assert.Equal(
+            new EmailVerificationStatus(mask, true, VerifiedEmail: address),
+            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus)
+        );
         using var db = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.Equal(address, (await db.Users.SingleAsync(u => u.Id == user.Id)).Email);
     }
@@ -648,14 +873,22 @@ public sealed class AccountSecurityTests
         const string email = "Dana.Smith@Example.test";
         var send = await client.PostAsJsonAsync(MySend, new { email });
         send.EnsureSuccessStatusCode();
-        Assert.Equal("D***@Example.test", (await send.Content.ReadFromJsonAsync<EmailVerificationCodeResponse>())!.MaskedEmail);
+        Assert.Equal(
+            "D***@Example.test",
+            (await send.Content.ReadFromJsonAsync<EmailVerificationCodeResponse>())!.MaskedEmail
+        );
         var pending = await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus);
         Assert.False(pending!.EmailRegistered);
         Assert.True(pending.CodePending);
         Assert.Equal("d***@example.test", pending.MaskedEmail);
-        Use(client, await Continue(await client.PostAsJsonAsync(MyVerify, new { email, code = Assert.Single(inbox.Codes) })));
-        Assert.Equal(new EmailVerificationStatus("D***@Example.test", true, VerifiedEmail: email),
-            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus));
+        Use(
+            client,
+            await Continue(await client.PostAsJsonAsync(MyVerify, new { email, code = Assert.Single(inbox.Codes) }))
+        );
+        Assert.Equal(
+            new EmailVerificationStatus("D***@Example.test", true, VerifiedEmail: email),
+            await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus)
+        );
     }
 
     [Fact]
@@ -708,7 +941,10 @@ public sealed class AccountSecurityTests
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(MyStatus)).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(MySend, new { })).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(MyVerify, new { code = "123456" })).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                (await client.PostAsJsonAsync(MyVerify, new { code = "123456" })).StatusCode
+            );
         }
         await Deny();
         foreach (var step in new[] { AccountSetupState.PasswordRequired, AccountSetupState.EmailRequired })
@@ -723,13 +959,22 @@ public sealed class AccountSecurityTests
         var first = await ExistingUser(factory);
         var second = await ExistingUser(factory, email: "second@example.test");
         Use(client, await factory.LoginAsync(client, first));
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MySend, new { email = "second@example.test" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MySend, new { userId = second.Id })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(MySend, new { email = "second@example.test" })).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(MySend, new { userId = second.Id })).StatusCode
+        );
         Assert.Empty(inbox.Codes);
         (await client.PostAsJsonAsync(MySend, new { })).EnsureSuccessStatusCode();
         var code = Assert.Single(inbox.Codes);
         Use(client, await factory.LoginAsync(client, second));
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MyVerify, new { userId = first.Id, code })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(MyVerify, new { userId = first.Id, code })).StatusCode
+        );
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(MyVerify, new { code })).StatusCode);
         using var db = new ApplicationDbContext(factory.DatabaseOptions);
         Assert.False(await db.Users.AnyAsync(u => u.EmailConfirmed));
@@ -767,7 +1012,8 @@ public sealed class AccountSecurityTests
             Assert.Equal(HttpStatusCode.BadRequest, (await Check(Wrong(second))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Check(second)).StatusCode);
         Assert.False((await client.GetFromJsonAsync<EmailVerificationStatus>(MyStatus))!.EmailConfirmed);
-        for (int i = 0; i < 18; i++) Assert.Equal(HttpStatusCode.BadRequest, (await Check(second)).StatusCode);
+        for (int i = 0; i < 18; i++)
+            Assert.Equal(HttpStatusCode.BadRequest, (await Check(second)).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Check(second)).StatusCode);
     }
 
@@ -783,8 +1029,12 @@ public sealed class AccountSecurityTests
         Use(client, await factory.LoginAsync(client, user));
         (await client.PostAsJsonAsync(MySend, new { })).EnsureSuccessStatusCode();
         var code = Assert.Single(inbox.Codes);
-        var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => client.PostAsJsonAsync(MyVerify, new { code })));
-        Assert.All(results, r => Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized));
+        var results = await Task.WhenAll(
+            Enumerable.Range(0, 3).Select(_ => client.PostAsJsonAsync(MyVerify, new { code }))
+        );
+        Assert.All(results, r =>
+            Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+        );
         var verified = await Continue(Assert.Single(results, r => r.IsSuccessStatusCode));
         Use(client, verified);
         using var recovery = factory.NewClient();
@@ -792,12 +1042,28 @@ public sealed class AccountSecurityTests
         Assert.Equal(2, inbox.Codes.Count);
         Assert.Equal(Email, inbox.Recipient);
         var next = factory.Password + "next";
-        (await recovery.PostAsJsonAsync(Reset, new { email = Email, code = inbox.Codes[1],
-            newPassword = next, confirmPassword = next })).EnsureSuccessStatusCode();
+        (
+            await recovery.PostAsJsonAsync(
+                Reset,
+                new
+                {
+                    email = Email,
+                    code = inbox.Codes[1],
+                    newPassword = next,
+                    confirmPassword = next,
+                }
+            )
+        ).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Me)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await recovery.PostAsJsonAsync(Login,
-            new { username = user.UserName, password = factory.Password })).StatusCode);
-        var signedIn = await Continue(await recovery.PostAsJsonAsync(Login, new { username = user.UserName, password = next }));
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (
+                await recovery.PostAsJsonAsync(Login, new { username = user.UserName, password = factory.Password })
+            ).StatusCode
+        );
+        var signedIn = await Continue(
+            await recovery.PostAsJsonAsync(Login, new { username = user.UserName, password = next })
+        );
         Assert.Null(signedIn.SetupStep);
         Assert.Equal(user.Id, signedIn.User.Id);
     }

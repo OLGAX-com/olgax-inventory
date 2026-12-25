@@ -33,4 +33,5 @@ public sealed record PurchasingPreferenceResponse(
     bool NotifyOnDeliveryUpdates,
     bool NotifyOnInvoiceUpdates,
     DateTimeOffset? UpdatedAtUtc,
-    int Revision);
+    int Revision
+);

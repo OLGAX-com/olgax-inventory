@@ -6,7 +6,8 @@ import { ResolveExceptionModal, WarehouseConfirmModal } from '../components/Ware
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
 export function ExceptionsPage() {
-  const { exceptions, products, addExceptionNote, createManagerInstruction, isRealMode } = useWarehouse()
+  const { exceptions, products, addExceptionNote, createManagerInstruction, isRealMode } =
+    useWarehouse()
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
@@ -15,7 +16,9 @@ export function ExceptionsPage() {
   const [zoneFilter, setZoneFilter] = useState('All')
   const [selectedId, setSelectedId] = useState<string>(exceptions[0]?.id || '')
   const [noteInput, setNoteInput] = useState('')
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, 'Open' | 'Investigating' | 'Resolved'>>({})
+  const [statusOverrides, setStatusOverrides] = useState<
+    Record<string, 'Open' | 'Investigating' | 'Resolved'>
+  >({})
   const [actionOverrides, setActionOverrides] = useState<Record<string, string>>({})
   const [instructionOpen, setInstructionOpen] = useState(false)
   const [instTitle, setInstTitle] = useState('')
@@ -45,7 +48,9 @@ export function ExceptionsPage() {
   const selectedExc = filtered.find((e) => e.id === selectedId) || filtered[0]
 
   const openCount = exceptions.filter((e) => e.status !== 'Resolved').length
-  const criticalCount = exceptions.filter((e) => e.severity === 'High' && e.status !== 'Resolved').length
+  const criticalCount = exceptions.filter(
+    (e) => e.severity === 'High' && e.status !== 'Resolved',
+  ).length
   const resolvedCount = exceptions.filter((e) => e.status === 'Resolved').length
 
   const resetFilters = () => {
@@ -62,11 +67,13 @@ export function ExceptionsPage() {
     if (!text) return
     const chosenStatus = statusOverrides[selectedExc.id] ?? selectedExc.status
     const chosenAction = actionOverrides[selectedExc.id] ?? selectedExc.actionRequired
-    if (await addExceptionNote(selectedExc.id, text, chosenStatus, chosenAction) === false) return
+    if ((await addExceptionNote(selectedExc.id, text, chosenStatus, chosenAction)) === false) return
     setNoteInput('')
     setNotice({
       title: 'Investigation Notes Saved',
-      desc: isRealMode ? 'Investigation notes and case status were saved.' : `Updated investigation notes and next action ("${chosenAction}") for ${selectedExc.id}.`,
+      desc: isRealMode
+        ? 'Investigation notes and case status were saved.'
+        : `Updated investigation notes and next action ("${chosenAction}") for ${selectedExc.id}.`,
     })
   }
 
@@ -127,10 +134,37 @@ export function ExceptionsPage() {
             onClick={() => {
               downloadWarehouseCsv(
                 `warehouse-exceptions-${new Date().toISOString().slice(0, 10)}.csv`,
-                ['ID', 'SKU', 'Product', 'Zone', 'Type', 'Severity', 'Qty', 'Reported By', 'Date', 'Status', 'Notes'],
-                filtered.map((e) => [e.id, e.sku, e.product, e.zone, e.type, e.severity, e.qty, e.reportedBy, e.reportedDate, e.status, e.notes])
+                [
+                  'ID',
+                  'SKU',
+                  'Product',
+                  'Zone',
+                  'Type',
+                  'Severity',
+                  'Qty',
+                  'Reported By',
+                  'Date',
+                  'Status',
+                  'Notes',
+                ],
+                filtered.map((e) => [
+                  e.id,
+                  e.sku,
+                  e.product,
+                  e.zone,
+                  e.type,
+                  e.severity,
+                  e.qty,
+                  e.reportedBy,
+                  e.reportedDate,
+                  e.status,
+                  e.notes,
+                ]),
               )
-              setNotice({ title: 'Exception Records Exported', desc: 'Exception register exported to CSV.' })
+              setNotice({
+                title: 'Exception Records Exported',
+                desc: 'Exception register exported to CSV.',
+              })
             }}
           >
             <WarehouseIcon name="download" size={14} />
@@ -148,7 +182,11 @@ export function ExceptionsPage() {
               <WarehouseIcon name="exceptions" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? exceptions.length : exceptions.length + 34}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {isRealMode ? exceptions.length : exceptions.length + 34}
+            </span>
+          </div>
           <span className="wm-metric-foot">Recorded discrepancy & damage cases</span>
         </div>
         <div className="wm-metric-card wm-metric-card--amber">
@@ -158,7 +196,9 @@ export function ExceptionsPage() {
               <WarehouseIcon name="clock" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{(isRealMode ? openCount : openCount + 9)}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{isRealMode ? openCount : openCount + 9}</span>
+          </div>
           <span className="wm-metric-foot">Pending manager review or action</span>
         </div>
         <div className="wm-metric-card wm-metric-card--red">
@@ -168,7 +208,11 @@ export function ExceptionsPage() {
               <WarehouseIcon name="alert" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{String((isRealMode ? criticalCount : criticalCount + 2)).padStart(2, '0')}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">
+              {String(isRealMode ? criticalCount : criticalCount + 2).padStart(2, '0')}
+            </span>
+          </div>
           <span className="wm-metric-foot">High-severity temperature or expiry</span>
         </div>
         <div className="wm-metric-card wm-metric-card--green">
@@ -178,7 +222,9 @@ export function ExceptionsPage() {
               <WarehouseIcon name="check" size={22} />
             </span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{(isRealMode ? resolvedCount : resolvedCount + 25)}</span></div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{isRealMode ? resolvedCount : resolvedCount + 25}</span>
+          </div>
           <span className="wm-metric-foot">Closed & approved investigations</span>
         </div>
       </div>
@@ -200,19 +246,31 @@ export function ExceptionsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select className="wm-select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+          <select
+            className="wm-select"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
             <option value="All">Type</option>
             <option value="Damaged in transit">Damaged in transit</option>
             <option value="Expiry within 48h">Expiry within 48h</option>
             <option value="Temperature break">Temperature break</option>
           </select>
-          <select className="wm-select" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+          <select
+            className="wm-select"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+          >
             <option value="All">Priority</option>
             <option value="High">High</option>
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
           </select>
-          <select className="wm-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select
+            className="wm-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
             <option value="All">Status</option>
             <option value="Open">Open</option>
             <option value="Investigating">Investigating</option>
@@ -237,7 +295,13 @@ export function ExceptionsPage() {
               </tr>
             </thead>
             <tbody>
-              {isRealMode && filtered.length === 0 && <tr><td className="wm-empty-cell" colSpan={7}>No exceptions match this view.</td></tr>}
+              {isRealMode && filtered.length === 0 && (
+                <tr>
+                  <td className="wm-empty-cell" colSpan={7}>
+                    No exceptions match this view.
+                  </td>
+                </tr>
+              )}
               {filtered.map((exc) => (
                 <tr
                   key={exc.id}
@@ -247,8 +311,14 @@ export function ExceptionsPage() {
                   }}
                   style={{ cursor: 'pointer' }}
                 >
-                  <td><strong className="wm-text-primary">{exc.id}</strong></td>
-                  <td><strong>{exc.type} · {exc.product}</strong></td>
+                  <td>
+                    <strong className="wm-text-primary">{exc.id}</strong>
+                  </td>
+                  <td>
+                    <strong>
+                      {exc.type} · {exc.product}
+                    </strong>
+                  </td>
                   <td className="wm-td-muted">{exc.reportedBy}</td>
                   <td>
                     <span
@@ -256,8 +326,8 @@ export function ExceptionsPage() {
                         exc.severity === 'High'
                           ? 'wm-status-pill--error'
                           : exc.severity === 'Medium'
-                          ? 'wm-status-pill--pending'
-                          : 'wm-status-pill--blue'
+                            ? 'wm-status-pill--pending'
+                            : 'wm-status-pill--blue'
                       }`}
                     >
                       {exc.severity}
@@ -269,8 +339,8 @@ export function ExceptionsPage() {
                         exc.status === 'Resolved'
                           ? 'wm-status-pill--resolved'
                           : exc.status === 'Investigating'
-                          ? 'wm-status-pill--blue'
-                          : 'wm-status-pill--pending'
+                            ? 'wm-status-pill--blue'
+                            : 'wm-status-pill--pending'
                       }`}
                     >
                       {exc.status}
@@ -278,7 +348,10 @@ export function ExceptionsPage() {
                   </td>
                   <td className="wm-td-muted">{exc.reportedDate}</td>
                   <td>
-                    <span className="wm-link-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <span
+                      className="wm-link-btn"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                    >
                       <WarehouseIcon name="eye" size={14} /> View
                     </span>
                   </td>
@@ -295,21 +368,47 @@ export function ExceptionsPage() {
           <section className="wm-card">
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Selected Exception Details</h3>
-              <strong className="wm-text-primary wm-d-block" style={{ marginTop: '8px', fontSize: '14px' }}>
+              <strong
+                className="wm-text-primary wm-d-block"
+                style={{ marginTop: '8px', fontSize: '14px' }}
+              >
                 {selectedExc.id} • {selectedExc.type}
               </strong>
-              <small className="wm-text-amber wm-d-block" style={{ fontWeight: 600, marginTop: '2px' }}>
+              <small
+                className="wm-text-amber wm-d-block"
+                style={{ fontWeight: 600, marginTop: '2px' }}
+              >
                 {selectedExc.status} • {selectedExc.severity} Priority
               </small>
             </div>
 
             <div className="wm-kv-table">
-              <div className="wm-kv-row"><span>Reported By</span><strong>{selectedExc.reportedBy}</strong></div>
-              <div className="wm-kv-row"><span>Storage Location</span><strong>Central Warehouse — {selectedExc.zone}</strong></div>
-              <div className="wm-kv-row"><span>Reported Date</span><strong>{selectedExc.reportedDate}</strong></div>
-              <div className="wm-kv-row"><span>Product / SKU</span><strong>{selectedExc.product} • {selectedExc.sku}</strong></div>
-              <div className="wm-kv-row"><span>Affected Quantity</span><strong>{selectedExc.qty} units</strong></div>
-              <div className="wm-kv-row"><span>Action Required</span><strong>{selectedExc.actionRequired}</strong></div>
+              <div className="wm-kv-row">
+                <span>Reported By</span>
+                <strong>{selectedExc.reportedBy}</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Storage Location</span>
+                <strong>Central Warehouse — {selectedExc.zone}</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Reported Date</span>
+                <strong>{selectedExc.reportedDate}</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Product / SKU</span>
+                <strong>
+                  {selectedExc.product} • {selectedExc.sku}
+                </strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Affected Quantity</span>
+                <strong>{selectedExc.qty} units</strong>
+              </div>
+              <div className="wm-kv-row">
+                <span>Action Required</span>
+                <strong>{selectedExc.actionRequired}</strong>
+              </div>
             </div>
 
             <span className="wm-td-muted" style={{ marginTop: 'auto' }}>
@@ -365,9 +464,18 @@ export function ExceptionsPage() {
               </div>
             </div>
 
-            <span className="wm-td-muted">Inventory corrections require approved stock adjustments.</span>
+            <span className="wm-td-muted">
+              Inventory corrections require approved stock adjustments.
+            </span>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: 'auto' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '10px',
+                marginTop: 'auto',
+              }}
+            >
               {selectedExc.status !== 'Resolved' && (
                 <button
                   type="button"
@@ -377,11 +485,7 @@ export function ExceptionsPage() {
                   Mark Resolved
                 </button>
               )}
-              <button
-                type="button"
-                className="wm-btn wm-btn--tint"
-                onClick={handleSaveNotes}
-              >
+              <button type="button" className="wm-btn wm-btn--tint" onClick={handleSaveNotes}>
                 Save Notes
               </button>
             </div>
@@ -392,8 +496,19 @@ export function ExceptionsPage() {
       {/* Bottom Exception Handling Workflow Bar */}
       <section className="wm-card" style={{ padding: '16px 20px' }}>
         <strong style={{ fontSize: '14px' }}>Exception handling workflow</strong>
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', fontSize: '12px', color: 'var(--wm-text-secondary)' }}>
-          <span>Reported &nbsp;→&nbsp; Investigating &nbsp;→&nbsp; Follow-up &nbsp;→&nbsp; Resolved</span>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            fontSize: '12px',
+            color: 'var(--wm-text-secondary)',
+          }}
+        >
+          <span>
+            Reported &nbsp;→&nbsp; Investigating &nbsp;→&nbsp; Follow-up &nbsp;→&nbsp; Resolved
+          </span>
           <span className="wm-td-muted">Keep decisions and notes in the audit history.</span>
         </div>
       </section>
@@ -405,9 +520,20 @@ export function ExceptionsPage() {
           onMouseDown={(e) => e.target === e.currentTarget && setInstructionOpen(false)}
         >
           <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setInstructionOpen(false)}>×</button>
+            <button
+              type="button"
+              className="wm-modal-close"
+              onClick={() => setInstructionOpen(false)}
+            >
+              ×
+            </button>
             <h2>Issue Staff Instruction</h2>
-            <form onSubmit={(e) => { void handleIssueInstruction(e) }} className="wm-form-vertical">
+            <form
+              onSubmit={(e) => {
+                void handleIssueInstruction(e)
+              }}
+              className="wm-form-vertical"
+            >
               <div className="wm-field">
                 <label>Instruction Title</label>
                 <input
@@ -430,7 +556,11 @@ export function ExceptionsPage() {
                 </div>
                 <div className="wm-field">
                   <label>Priority</label>
-                  <select className="wm-select" value={instTone} onChange={(e) => setInstTone(e.target.value as 'amber' | 'red' | 'blue')}>
+                  <select
+                    className="wm-select"
+                    value={instTone}
+                    onChange={(e) => setInstTone(e.target.value as 'amber' | 'red' | 'blue')}
+                  >
                     <option value="amber">Warning</option>
                     <option value="red">Critical</option>
                     <option value="blue">Standard</option>
@@ -453,8 +583,18 @@ export function ExceptionsPage() {
                 </p>
               )}
               <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setInstructionOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingInstruction}>
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setInstructionOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="wm-btn wm-btn--primary"
+                  disabled={savingInstruction}
+                >
                   {savingInstruction ? 'Sending...' : 'Send Instruction'}
                 </button>
               </div>

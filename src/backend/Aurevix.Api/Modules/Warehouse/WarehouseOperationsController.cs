@@ -24,13 +24,15 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
         [FromQuery] string? zoneCode,
         [FromQuery] string? status,
         [FromQuery] string? search,
-        CancellationToken ct) =>
-        Ok(await service.GetShelfLocationsAsync(zoneCode, status, search, ct));
+        CancellationToken ct
+    ) => Ok(await service.GetShelfLocationsAsync(zoneCode, status, search, ct));
 
     [HttpPost("locations")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<WarehouseShelfLocationDto>> CreateLocation(
-        [FromBody] CreateShelfLocationRequest request, CancellationToken ct)
+        [FromBody] CreateShelfLocationRequest request,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -51,7 +53,10 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     [HttpPatch("locations/{id:guid}")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<WarehouseShelfLocationDto>> UpdateLocation(
-        Guid id, [FromBody] UpdateShelfLocationRequest request, CancellationToken ct)
+        Guid id,
+        [FromBody] UpdateShelfLocationRequest request,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -72,7 +77,9 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new ProblemDetails { Status = 409, Title = "This shelf location changed. Reload and try again." });
+            return Conflict(
+                new ProblemDetails { Status = 409, Title = "This shelf location changed. Reload and try again." }
+            );
         }
     }
 
@@ -82,7 +89,9 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
 
     [HttpPost("inventory/scan-add")]
     public async Task<ActionResult<WarehouseStockItemDto>> AddScannedProduct(
-        [FromBody] CreateScannedStockItemRequest request, CancellationToken ct)
+        [FromBody] CreateScannedStockItemRequest request,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -102,12 +111,22 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
 
     [HttpPatch("inventory/{sku}/stock")]
     public async Task<ActionResult<WarehouseStockItemDto>> UpdateStock(
-        string sku, [FromBody] UpdateWarehouseStockRequest request, CancellationToken ct)
+        string sku,
+        [FromBody] UpdateWarehouseStockRequest request,
+        CancellationToken ct
+    )
     {
         try
         {
-            return Ok(await service.UpdateStockAsync(sku, request, CurrentActorName(), ct,
-                staffOperation: !User.IsInRole("WarehouseManager")));
+            return Ok(
+                await service.UpdateStockAsync(
+                    sku,
+                    request,
+                    CurrentActorName(),
+                    ct,
+                    staffOperation: !User.IsInRole("WarehouseManager")
+                )
+            );
         }
         catch (WarehouseNotFoundException ex)
         {
@@ -124,7 +143,13 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new ProblemDetails { Status = 409, Title = "Stock record changed in another session. Reload and retry." });
+            return Conflict(
+                new ProblemDetails
+                {
+                    Status = 409,
+                    Title = "Stock record changed in another session. Reload and retry.",
+                }
+            );
         }
     }
 
@@ -142,7 +167,8 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> BootstrapBaseline(CancellationToken ct)
     {
-        if (!service.CanBootstrapLocally()) return Forbid();
+        if (!service.CanBootstrapLocally())
+            return Forbid();
         await service.EnsureBaselineSeededAsync(ct);
         return NoContent();
     }

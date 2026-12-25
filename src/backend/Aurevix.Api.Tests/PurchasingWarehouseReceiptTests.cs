@@ -1,8 +1,8 @@
-using Aurevix.Api.Modules.Admin.MasterData;
-using Aurevix.Api.Modules.Branch;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Aurevix.Api.Modules.Admin.MasterData;
+using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Orders.Contracts;
 using Aurevix.Api.Modules.Warehouse.Domain;
@@ -23,37 +23,50 @@ public sealed class PurchasingWarehouseReceiptTests
 
         var orderId = Guid.NewGuid();
         var receiptId = Guid.NewGuid();
-        await factory.MutateAsync(async (database, _) =>
-        {
-            database.PurchaseOrders.Add(new PurchaseOrder
+        await factory.MutateAsync(
+            async (database, _) =>
             {
-                Id = orderId,
-                Reference = "POD-RECEIPT-01",
-                SupplierId = "supplier-ext-1",
-                SupplierNameSnapshot = "Supplier snapshot",
-                WarehouseId = "warehouse-ext-1",
-                WarehouseNameSnapshot = "Warehouse snapshot",
-                CreatedByUserId = purchasingUser.Id,
-                CreatedAtUtc = DateTimeOffset.UtcNow,
-                UpdatedAtUtc = DateTimeOffset.UtcNow,
-            });
-            database.WarehouseGoodsReceipts.Add(new WarehouseGoodsReceipt
-            {
-                Id = receiptId,
-                ReceiptCode = "RCV-TEST-01",
-                PurchaseOrderId = orderId,
-                LinkedReference = "POD-RECEIPT-01",
-                SupplierName = "Warehouse recorded supplier",
-                ReceivedBy = "warehouse-staff",
-                Status = "Received",
-                ReceivedAtUtc = DateTimeOffset.UtcNow,
-                Lines = [new WarehouseGoodsReceiptLine
-                {
-                    Id = Guid.NewGuid(), Sku = "SKU-1", ProductName = "Rice", OrderedQty = 10, ReceivedQty = 9,
-                }],
-            });
-            await database.SaveChangesAsync();
-        });
+                database.PurchaseOrders.Add(
+                    new PurchaseOrder
+                    {
+                        Id = orderId,
+                        Reference = "POD-RECEIPT-01",
+                        SupplierId = "supplier-ext-1",
+                        SupplierNameSnapshot = "Supplier snapshot",
+                        WarehouseId = "warehouse-ext-1",
+                        WarehouseNameSnapshot = "Warehouse snapshot",
+                        CreatedByUserId = purchasingUser.Id,
+                        CreatedAtUtc = DateTimeOffset.UtcNow,
+                        UpdatedAtUtc = DateTimeOffset.UtcNow,
+                    }
+                );
+                database.WarehouseGoodsReceipts.Add(
+                    new WarehouseGoodsReceipt
+                    {
+                        Id = receiptId,
+                        ReceiptCode = "RCV-TEST-01",
+                        PurchaseOrderId = orderId,
+                        LinkedReference = "POD-RECEIPT-01",
+                        SupplierName = "Warehouse recorded supplier",
+                        ReceivedBy = "warehouse-staff",
+                        Status = "Received",
+                        ReceivedAtUtc = DateTimeOffset.UtcNow,
+                        Lines =
+                        [
+                            new WarehouseGoodsReceiptLine
+                            {
+                                Id = Guid.NewGuid(),
+                                Sku = "SKU-1",
+                                ProductName = "Rice",
+                                OrderedQty = 10,
+                                ReceivedQty = 9,
+                            },
+                        ],
+                    }
+                );
+                await database.SaveChangesAsync();
+            }
+        );
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -75,18 +88,25 @@ public sealed class PurchasingWarehouseReceiptTests
         using var anotherBuyer = factory.NewClient();
         var otherPurchasingUser = await factory.CreateUserAsync("PurchasingManager");
         await AuthenticateAsync(factory, anotherBuyer, otherPurchasingUser);
-        Assert.Empty(await anotherBuyer.GetFromJsonAsync<PurchasingWarehouseReceiptResponse[]>(
-            "/api/purchasing/purchase-orders/receipts") ?? []);
+        Assert.Empty(
+            await anotherBuyer.GetFromJsonAsync<PurchasingWarehouseReceiptResponse[]>(
+                "/api/purchasing/purchase-orders/receipts"
+            ) ?? []
+        );
 
         using var warehouseClient = factory.NewClient();
         var warehouseUser = await factory.CreateUserAsync("WarehouseStaff");
         await AuthenticateAsync(factory, warehouseClient, warehouseUser);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await warehouseClient.GetAsync("/api/purchasing/purchase-orders/receipts")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await warehouseClient.GetAsync("/api/purchasing/purchase-orders/receipts")).StatusCode
+        );
 
         using var anonymous = factory.NewClient();
-        Assert.Equal(HttpStatusCode.Unauthorized,
-            (await anonymous.GetAsync("/api/purchasing/purchase-orders/receipts")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await anonymous.GetAsync("/api/purchasing/purchase-orders/receipts")).StatusCode
+        );
     }
 
     [Fact]
@@ -107,62 +127,108 @@ public sealed class PurchasingWarehouseReceiptTests
             Assert.Equal(HttpStatusCode.MethodNotAllowed, (await buyer.PostAsync(root + path, null)).StatusCode);
         }
 
-        var site = new Location { Id = Guid.NewGuid(), Name = "Central", Code = "WH-01", Type = "Warehouse", Status = "Active" };
-        var branch = new Location { Id = Guid.NewGuid(), Name = "Branch A", NormalizedName = "BRANCH A", NormalizedCode = "BR-01", Code = "BR-01", Type = "Branch", Status = "Active" };
-        var zone = new WarehouseZone { Id = Guid.NewGuid(), WarehouseCode = site.Code, Code = "Z", NormalizedCode = "Z" };
+        var site = new Location
+        {
+            Id = Guid.NewGuid(),
+            Name = "Central",
+            Code = "WH-01",
+            Type = "Warehouse",
+            Status = "Active",
+        };
+        var branch = new Location
+        {
+            Id = Guid.NewGuid(),
+            Name = "Branch A",
+            NormalizedName = "BRANCH A",
+            NormalizedCode = "BR-01",
+            Code = "BR-01",
+            Type = "Branch",
+            Status = "Active",
+        };
+        var zone = new WarehouseZone
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = site.Code,
+            Code = "Z",
+            NormalizedCode = "Z",
+        };
         var product = new Product
         {
             Id = Guid.NewGuid(),
             Name = "Tea",
             Category = new Category { Id = Guid.NewGuid(), Name = "Food" },
-            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" }
+            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" },
         };
         var group = Guid.NewGuid();
-        await factory.MutateAsync(async (db, _) =>
-        {
-            db.AddRange(site, branch, zone, product);
-            foreach (var code in new[] { "TEA1", "TEA2" })
+        await factory.MutateAsync(
+            async (db, _) =>
             {
-                var item = code == "TEA1" ? product : new Product { Id = Guid.NewGuid(), Name = "Black tea", Category = product.Category, BaseUnit = product.BaseUnit };
-                if (item != product) db.Products.Add(item);
-                var sku = new ProductSku { Id = Guid.NewGuid(), ProductId = item.Id, Sku = code, NormalizedSku = code };
-                db.AddRange(sku, new WarehouseStockItem
+                db.AddRange(site, branch, zone, product);
+                foreach (var code in new[] { "TEA1", "TEA2" })
                 {
-                    Id = Guid.NewGuid(),
-                    WarehouseCode = site.Code,
-                    ZoneId = zone.Id,
-                    Sku = code,
-                    NormalizedSku = code,
-                    Name = item.Name,
-                    StockQty = 2,
-                    ReorderLevel = 2,
-                    IsQuarantined = code == "TEA2",
-                    MasterProductSkuId = sku.Id
-                }, new BranchEntry
-                {
-                    Id = Guid.NewGuid(),
-                    Kind = "Warehouse request",
-                    RequestGroupId = group,
-                    LocationId = branch.Id,
-                    DestinationId = site.Id,
-                    Status = "Pending",
-                    ActorId = user.Id,
-                    ProductSkuId = sku.Id,
-                    Quantity = 5,
-                    CreatedUtc = DateTime.UtcNow
-                });
+                    var item =
+                        code == "TEA1"
+                            ? product
+                            : new Product
+                            {
+                                Id = Guid.NewGuid(),
+                                Name = "Black tea",
+                                Category = product.Category,
+                                BaseUnit = product.BaseUnit,
+                            };
+                    if (item != product)
+                        db.Products.Add(item);
+                    var sku = new ProductSku
+                    {
+                        Id = Guid.NewGuid(),
+                        ProductId = item.Id,
+                        Sku = code,
+                        NormalizedSku = code,
+                    };
+                    db.AddRange(
+                        sku,
+                        new WarehouseStockItem
+                        {
+                            Id = Guid.NewGuid(),
+                            WarehouseCode = site.Code,
+                            ZoneId = zone.Id,
+                            Sku = code,
+                            NormalizedSku = code,
+                            Name = item.Name,
+                            StockQty = 2,
+                            ReorderLevel = 2,
+                            IsQuarantined = code == "TEA2",
+                            MasterProductSkuId = sku.Id,
+                        },
+                        new BranchEntry
+                        {
+                            Id = Guid.NewGuid(),
+                            Kind = "Warehouse request",
+                            RequestGroupId = group,
+                            LocationId = branch.Id,
+                            DestinationId = site.Id,
+                            Status = "Pending",
+                            ActorId = user.Id,
+                            ProductSkuId = sku.Id,
+                            Quantity = 5,
+                            CreatedUtc = DateTime.UtcNow,
+                        }
+                    );
+                }
+                db.WarehouseStockItems.Add(
+                    new WarehouseStockItem
+                    {
+                        Id = Guid.NewGuid(),
+                        WarehouseCode = site.Code,
+                        ZoneId = zone.Id,
+                        Sku = "OTHER",
+                        NormalizedSku = "OTHER",
+                        Name = "Unmapped",
+                    }
+                );
+                await db.SaveChangesAsync();
             }
-            db.WarehouseStockItems.Add(new WarehouseStockItem
-            {
-                Id = Guid.NewGuid(),
-                WarehouseCode = site.Code,
-                ZoneId = zone.Id,
-                Sku = "OTHER",
-                NormalizedSku = "OTHER",
-                Name = "Unmapped"
-            });
-            await db.SaveChangesAsync();
-        });
+        );
         var stock = await buyer.GetFromJsonAsync<StockPosition[]>(root + "stock-positions");
         Assert.Equal("Quarantined", stock!.Single(x => x.Sku == "TEA2").Status);
         Assert.Equal("Low Stock", stock!.Single(x => x.Sku == "TEA1").Status);
@@ -173,8 +239,11 @@ public sealed class PurchasingWarehouseReceiptTests
         Assert.Equal("Pending", request.Status);
     }
 
-    private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,
-        Aurevix.Api.Auth.ApplicationUser user)
+    private static async Task AuthenticateAsync(
+        AuthenticationFactory factory,
+        HttpClient client,
+        Aurevix.Api.Auth.ApplicationUser user
+    )
     {
         var login = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);

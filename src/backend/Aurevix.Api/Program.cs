@@ -1,27 +1,25 @@
-using Aurevix.Api.Modules.Supplier;
+using System.Security.Claims;
+using System.Text;
+using System.Threading.RateLimiting;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
-using Aurevix.Api.Modules.Warehouse;
-using Aurevix.Api.Modules.Warehouse.Kpi;
-using Aurevix.Api.Modules.Purchasing.Orders;
+using Aurevix.Api.Modules.Admin.Dashboard;
+using Aurevix.Api.Modules.Purchasing.Notifications;
 using Aurevix.Api.Modules.Purchasing.Opportunities;
+using Aurevix.Api.Modules.Purchasing.Orders;
 using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Quotations;
-using Aurevix.Api.Modules.Purchasing.Notifications;
-using Aurevix.Api.Modules.Admin.Dashboard;
-using Aurevix.Api.Shared.Email;
+using Aurevix.Api.Modules.Supplier;
+using Aurevix.Api.Modules.Warehouse;
+using Aurevix.Api.Modules.Warehouse.Kpi;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Aurevix.Api.Shared.Chat.Services;
-
+using Aurevix.Api.Shared.Email;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using System.Threading.RateLimiting;
-
-using System.Security.Claims;
-using System.Text;
 
 public partial class Program
 {
@@ -33,13 +31,14 @@ public partial class Program
         // 1. PostgreSQL Database Connection
         // ========================================
 
-        var branchSampleCommand = args.Contains("--seed-branch-sample-data") || args.Contains("--reset-branch-sample-data");
-        var connectionPurpose = branchSampleCommand ? DatabaseConnectionPurpose.Direct : DatabaseConnectionPurpose.Runtime;
+        var branchSampleCommand =
+            args.Contains("--seed-branch-sample-data") || args.Contains("--reset-branch-sample-data");
+        var connectionPurpose = branchSampleCommand
+            ? DatabaseConnectionPurpose.Direct
+            : DatabaseConnectionPurpose.Runtime;
         var connectionString = DatabaseConnectionSelector.Select(builder.Configuration, connectionPurpose);
 
-        builder.Services.AddDbContext<ApplicationDbContext>(
-            options => options.UseNpgsql(connectionString)
-        );
+        builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 
         // ========================================
         // 2. Data Protection
@@ -51,8 +50,8 @@ public partial class Program
         // 3. ASP.NET Core Identity
         // ========================================
 
-        builder.Services
-            .AddIdentityCore<ApplicationUser>(options =>
+        builder
+            .Services.AddIdentityCore<ApplicationUser>(options =>
             {
                 // Password requirements
                 options.Password.RequireDigit = true;
@@ -65,8 +64,7 @@ public partial class Program
                 options.User.RequireUniqueEmail = false;
 
                 // Account lockout
-                options.Lockout.DefaultLockoutTimeSpan =
-                    TimeSpan.FromMinutes(15);
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.AllowedForNewUsers = true;
@@ -102,76 +100,108 @@ public partial class Program
         // 5. JWT Authentication
         // ========================================
 
-        builder.Services
-            .AddAuthentication(
-                JwtBearerDefaults.AuthenticationScheme
-            )
+        builder
+            .Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
                 options.SaveToken = false;
                 options.IncludeErrorDetails = false;
-                options.TokenValidationParameters =
-                    new TokenValidationParameters
-                    {
-                        ValidateIssuer = true,
-                        ValidIssuer = jwt.Issuer,
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwt.Issuer,
 
-                        ValidateAudience = true,
-                        ValidAudience = jwt.Audience,
+                    ValidateAudience = true,
+                    ValidAudience = jwt.Audience,
 
-                        ValidateIssuerSigningKey = true,
-                        IssuerSigningKey =
-                            new SymmetricSecurityKey(
-                                Encoding.UTF8.GetBytes(jwt.Key)
-                            ),
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
 
-                        ValidateLifetime = true,
-                        RequireExpirationTime = true,
-                        RequireSignedTokens = true,
-                        ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
-                        ClockSkew = TimeSpan.FromMinutes(1),
+                    ValidateLifetime = true,
+                    RequireExpirationTime = true,
+                    RequireSignedTokens = true,
+                    ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+                    ClockSkew = TimeSpan.FromMinutes(1),
 
-                        RoleClaimType = ClaimTypes.Role,
-                        NameClaimType = ClaimTypes.Name
-                    };
+                    RoleClaimType = ClaimTypes.Role,
+                    NameClaimType = ClaimTypes.Name,
+                };
                 options.Events = new JwtBearerEvents
                 {
                     OnMessageReceived = context =>
                     {
-                        if (context.Request.Path == "/api/auth/branch-session" && HttpMethods.IsPost(context.Request.Method)
+                        if (
+                            context.Request.Path == "/api/auth/branch-session"
+                            && HttpMethods.IsPost(context.Request.Method)
                             && context.Request.Headers["X-Aurevix-Restore"] == "1"
                             && !context.Request.Headers.ContainsKey("Authorization")
-                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.BranchCookie, out var token))
+                            && context.Request.Cookies.TryGetValue(
+                                Aurevix.Api.Controllers.AuthController.BranchCookie,
+                                out var token
+                            )
+                        )
                             context.Token = token;
-                        else if (context.Request.Path == "/api/auth/warehouse-session" && HttpMethods.IsPost(context.Request.Method)
+                        else if (
+                            context.Request.Path == "/api/auth/warehouse-session"
+                            && HttpMethods.IsPost(context.Request.Method)
                             && context.Request.Headers["X-Aurevix-Restore"] == "1"
                             && !context.Request.Headers.ContainsKey("Authorization")
-                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.WarehouseCookie, out var whToken))
+                            && context.Request.Cookies.TryGetValue(
+                                Aurevix.Api.Controllers.AuthController.WarehouseCookie,
+                                out var whToken
+                            )
+                        )
                             context.Token = whToken;
-                        else if (context.Request.Path == "/api/auth/supplier-session" && HttpMethods.IsPost(context.Request.Method)
+                        else if (
+                            context.Request.Path == "/api/auth/supplier-session"
+                            && HttpMethods.IsPost(context.Request.Method)
                             && context.Request.Headers["X-Aurevix-Restore"] == "1"
                             && !context.Request.Headers.ContainsKey("Authorization")
-                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.SupplierCookie, out var supplierToken))
+                            && context.Request.Cookies.TryGetValue(
+                                Aurevix.Api.Controllers.AuthController.SupplierCookie,
+                                out var supplierToken
+                            )
+                        )
                             context.Token = supplierToken;
-                        else if (context.Request.Path == "/api/auth/purchasing-session" && HttpMethods.IsPost(context.Request.Method)
+                        else if (
+                            context.Request.Path == "/api/auth/purchasing-session"
+                            && HttpMethods.IsPost(context.Request.Method)
                             && context.Request.Headers["X-Aurevix-Restore"] == "1"
                             && !context.Request.Headers.ContainsKey("Authorization")
-                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.PurchasingCookie, out var purchasingToken))
+                            && context.Request.Cookies.TryGetValue(
+                                Aurevix.Api.Controllers.AuthController.PurchasingCookie,
+                                out var purchasingToken
+                            )
+                        )
                             context.Token = purchasingToken;
-                        else if (context.Request.Path == "/api/auth/admin-session" && HttpMethods.IsPost(context.Request.Method)
+                        else if (
+                            context.Request.Path == "/api/auth/admin-session"
+                            && HttpMethods.IsPost(context.Request.Method)
                             && context.Request.Headers["X-Aurevix-Restore"] == "1"
                             && !context.Request.Headers.ContainsKey("Authorization")
-                            && context.Request.Cookies.TryGetValue(Aurevix.Api.Controllers.AuthController.AdminCookie, out var adminToken))
+                            && context.Request.Cookies.TryGetValue(
+                                Aurevix.Api.Controllers.AuthController.AdminCookie,
+                                out var adminToken
+                            )
+                        )
                             context.Token = adminToken;
                         return Task.CompletedTask;
                     },
                     OnTokenValidated = async context =>
                     {
-                        var sessions = context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
-                        var allowSetup = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<AllowSetupAttribute>() != null;
-                        if (!await sessions.ValidateAsync(context.Principal!, context.HttpContext.RequestAborted, allowSetup))
+                        var sessions =
+                            context.HttpContext.RequestServices.GetRequiredService<AuthenticationSessionService>();
+                        var allowSetup =
+                            context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<AllowSetupAttribute>() != null;
+                        if (
+                            !await sessions.ValidateAsync(
+                                context.Principal!,
+                                context.HttpContext.RequestAborted,
+                                allowSetup
+                            )
+                        )
                             context.Fail("Invalid authentication session.");
-                    }
+                    },
                 };
             });
 
@@ -181,9 +211,12 @@ public partial class Program
 
         builder.Services.AddAuthorization(options =>
         {
-            options.AddPolicy(AuthenticationPolicies.AdminAccess, policy => policy
-                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
-                .RequireAuthenticatedUser().RequireRole("Admin"));
+            options.AddPolicy(AuthenticationPolicies.AdminAccess, policy =>
+                policy
+                    .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                    .RequireAuthenticatedUser()
+                    .RequireRole("Admin")
+            );
         });
 
         builder.Services.AddRateLimiter(options =>
@@ -191,28 +224,46 @@ public partial class Program
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(AuthenticationPolicies.LoginRateLimit, context =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
-                        AutoReplenishment = true
-                    }));
-            options.AddPolicy(AuthenticationPolicies.VerificationRateLimit, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 30, Window = TimeSpan.FromMinutes(5), QueueLimit = 0
-                    }));
-            options.AddPolicy(AuthenticationPolicies.PasswordChangeRateLimit, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0,
-                        AutoReplenishment = true
-                    }));
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    }
+                )
+            );
+            options.AddPolicy(AuthenticationPolicies.VerificationRateLimit, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0,
+                    }
+                )
+            );
+            options.AddPolicy(AuthenticationPolicies.PasswordChangeRateLimit, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? context.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(15),
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    }
+                )
+            );
             options.AddPolicy(AuthenticationPolicies.AuditReadRateLimit, context => AccountLimit(context, 120));
             options.AddPolicy(AuthenticationPolicies.ProfileUpdateRateLimit, context => AccountLimit(context, 30));
-            options.AddPolicy(AuthenticationPolicies.AdminMasterDataWriteRateLimit, context => AccountLimit(context, 60));
+            options.AddPolicy(AuthenticationPolicies.AdminMasterDataWriteRateLimit, context =>
+                AccountLimit(context, 60)
+            );
             options.AddPolicy(ChatRateLimitPolicy.Api, context => AccountLimit(context, 120));
             options.AddPolicy(ChatRateLimitPolicy.ContactSearch, context => AccountLimit(context, 30));
             static RateLimitPartition<string> AccountLimit(HttpContext context, int permits) =>
@@ -220,15 +271,21 @@ public partial class Program
                     context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
-                    });
+                        PermitLimit = permits,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    }
+                );
             options.OnRejected = async (context, cancellationToken) =>
             {
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                    context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(
-                        System.Globalization.CultureInfo.InvariantCulture);
+                    context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture);
                 await context.HttpContext.Response.WriteAsJsonAsync(
-                    new { message = "Too many requests. Please wait and try again." }, cancellationToken);
+                    new { message = "Too many requests. Please wait and try again." },
+                    cancellationToken
+                );
             };
         });
 
@@ -283,14 +340,22 @@ public partial class Program
         {
             if (args.Contains("--seed-branch-sample-data") && args.Contains("--reset-branch-sample-data"))
                 throw new InvalidOperationException("Choose either seed or reset, not both.");
-            var selectors = args.Select((value, index) => (value, index)).Where(x => x.value == "--branch-code").ToArray();
-            if (selectors.Length != 1 || selectors[0].index + 1 >= args.Length ||
-                args[selectors[0].index + 1].StartsWith("--", StringComparison.Ordinal))
-                throw new InvalidOperationException("Provide exactly one --branch-code BR-TEST-01|BR-TEST-02 selector.");
+            var selectors = args.Select((value, index) => (value, index))
+                .Where(x => x.value == "--branch-code")
+                .ToArray();
+            if (
+                selectors.Length != 1
+                || selectors[0].index + 1 >= args.Length
+                || args[selectors[0].index + 1].StartsWith("--", StringComparison.Ordinal)
+            )
+                throw new InvalidOperationException(
+                    "Provide exactly one --branch-code BR-TEST-01|BR-TEST-02 selector."
+                );
             var branchCode = args[selectors[0].index + 1];
             var dryRun = args.Contains("--dry-run");
             var reset = args.Contains("--reset-branch-sample-data");
-            if (!reset && dryRun) throw new InvalidOperationException("--dry-run is supported only with --reset-branch-sample-data.");
+            if (!reset && dryRun)
+                throw new InvalidOperationException("--dry-run is supported only with --reset-branch-sample-data.");
             if (reset && dryRun == args.Contains("--confirm-reset"))
                 throw new InvalidOperationException("Run reset with exactly one of --dry-run or --confirm-reset.");
             await Aurevix.Api.Modules.Branch.BranchSampleData.Run(app, reset, branchCode, dryRun, connectionString);
@@ -301,13 +366,11 @@ public partial class Program
         await RoleSeeder.SeedAsync(app.Services);
 
         // One-time Admin bootstrap - Development only
-        if (Environment.GetEnvironmentVariable(
-                "AUREVIX_SEED_ADMIN") == "1")
+        if (Environment.GetEnvironmentVariable("AUREVIX_SEED_ADMIN") == "1")
         {
             if (!app.Environment.IsDevelopment())
             {
-                throw new InvalidOperationException(
-                    "Admin bootstrap is allowed only in Development.");
+                throw new InvalidOperationException("Admin bootstrap is allowed only in Development.");
             }
 
             await AdminSeeder.SeedAsync(app.Services);
@@ -315,13 +378,11 @@ public partial class Program
         }
 
         // One-time development user creation
-        if (Environment.GetEnvironmentVariable(
-                "AUREVIX_SEED_USER") == "1")
+        if (Environment.GetEnvironmentVariable("AUREVIX_SEED_USER") == "1")
         {
             if (!app.Environment.IsDevelopment())
             {
-                throw new InvalidOperationException(
-                    "User bootstrap is allowed only in Development.");
+                throw new InvalidOperationException("User bootstrap is allowed only in Development.");
             }
 
             await DevUserSeeder.SeedAsync(app.Services);
@@ -329,13 +390,11 @@ public partial class Program
         }
 
         // Development-only password reset
-        if (Environment.GetEnvironmentVariable(
-                "AUREVIX_RESET_PASSWORD") == "1")
+        if (Environment.GetEnvironmentVariable("AUREVIX_RESET_PASSWORD") == "1")
         {
             if (!app.Environment.IsDevelopment())
             {
-                throw new InvalidOperationException(
-                    "Password reset bootstrap is Development only.");
+                throw new InvalidOperationException("Password reset bootstrap is Development only.");
             }
 
             await DevPasswordReset.ResetAsync(app.Services);
@@ -343,13 +402,11 @@ public partial class Program
         }
 
         // Development-only Admin password reset
-        if (Environment.GetEnvironmentVariable(
-                "AUREVIX_RESET_ADMIN_PASSWORD") == "1")
+        if (Environment.GetEnvironmentVariable("AUREVIX_RESET_ADMIN_PASSWORD") == "1")
         {
             if (!app.Environment.IsDevelopment())
             {
-                throw new InvalidOperationException(
-                    "Admin password reset bootstrap is allowed only in Development.");
+                throw new InvalidOperationException("Admin password reset bootstrap is allowed only in Development.");
             }
 
             await DevAdminPasswordReset.ResetAsync(app.Services);
@@ -357,13 +414,13 @@ public partial class Program
         }
 
         // Development-only existing non-Admin user password reset
-        if (Environment.GetEnvironmentVariable(
-                "AUREVIX_RESET_EXISTING_USER") == "1")
+        if (Environment.GetEnvironmentVariable("AUREVIX_RESET_EXISTING_USER") == "1")
         {
             if (!app.Environment.IsDevelopment())
             {
                 throw new InvalidOperationException(
-                    "Existing-user password reset bootstrap is allowed only in Development.");
+                    "Existing-user password reset bootstrap is allowed only in Development."
+                );
             }
 
             await DevExistingUserPasswordReset.ResetAsync(app.Services);
@@ -382,12 +439,14 @@ public partial class Program
 
         app.UseHttpsRedirection();
         app.UseRouting();
-        app.Use(async (context, next) =>
-        {
-            if (context.Request.Path.StartsWithSegments("/api/admin/audit-events"))
-                context.Response.Headers.CacheControl = "no-store";
-            await next(context);
-        });
+        app.Use(
+            async (context, next) =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api/admin/audit-events"))
+                    context.Response.Headers.CacheControl = "no-store";
+                await next(context);
+            }
+        );
 
         // JWT Authentication must run first
         app.UseAuthentication();

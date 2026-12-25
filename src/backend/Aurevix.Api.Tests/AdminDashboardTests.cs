@@ -24,41 +24,128 @@ public sealed class AdminDashboardTests
         using var client = factory.NewClient();
         Authenticate(client, (await factory.LoginAsync(client, admin)).AccessToken);
 
-        await factory.MutateAsync(async (database, users) =>
-        {
-            var stored = (await users.FindByIdAsync(inactiveUser.Id))!;
-            stored.IsActive = false;
-            await database.SaveChangesAsync();
+        await factory.MutateAsync(
+            async (database, users) =>
+            {
+                var stored = (await users.FindByIdAsync(inactiveUser.Id))!;
+                stored.IsActive = false;
+                await database.SaveChangesAsync();
 
-            // Keep only controlled event timestamps so login auditing does not obscure ordering assertions.
-            database.AuditEvents.RemoveRange(await database.AuditEvents.ToListAsync());
+                // Keep only controlled event timestamps so login auditing does not obscure ordering assertions.
+                database.AuditEvents.RemoveRange(await database.AuditEvents.ToListAsync());
 
-            var categoryId = Guid.NewGuid();
-            var unitId = Guid.NewGuid();
-            database.Categories.Add(new Category { Id = categoryId, Name = "Test category", NormalizedName = "TEST CATEGORY", Code = "A02TEST", NormalizedCode = "A02TEST" });
-            database.Units.Add(new Unit { Id = unitId, Name = "Test unit", NormalizedName = "TEST UNIT", Code = "A02U", NormalizedCode = "A02U" });
-            database.Products.Add(new Product { Id = Guid.NewGuid(), Name = "A02 test product", CategoryId = categoryId, BaseUnitId = unitId, Packaging = "Unit", Status = "Active" });
+                var categoryId = Guid.NewGuid();
+                var unitId = Guid.NewGuid();
+                database.Categories.Add(
+                    new Category
+                    {
+                        Id = categoryId,
+                        Name = "Test category",
+                        NormalizedName = "TEST CATEGORY",
+                        Code = "A02TEST",
+                        NormalizedCode = "A02TEST",
+                    }
+                );
+                database.Units.Add(
+                    new Unit
+                    {
+                        Id = unitId,
+                        Name = "Test unit",
+                        NormalizedName = "TEST UNIT",
+                        Code = "A02U",
+                        NormalizedCode = "A02U",
+                    }
+                );
+                database.Products.Add(
+                    new Product
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "A02 test product",
+                        CategoryId = categoryId,
+                        BaseUnitId = unitId,
+                        Packaging = "Unit",
+                        Status = "Active",
+                    }
+                );
 
-            AddLocation(database, "BR-A02-01", "Branch", "Active");
-            AddLocation(database, "BR-A02-02", "Branch", "Inactive");
-            AddLocation(database, "WH-A02-01", "Warehouse", "Active");
-            AddLocation(database, "WH-A02-02", "Warehouse", "Planned");
+                AddLocation(database, "BR-A02-01", "Branch", "Active");
+                AddLocation(database, "BR-A02-02", "Branch", "Inactive");
+                AddLocation(database, "WH-A02-01", "Warehouse", "Active");
+                AddLocation(database, "WH-A02-02", "Warehouse", "Planned");
 
-            var now = DateTimeOffset.UtcNow;
-            database.PurchaseOrders.AddRange(
-                CreateDraftOrder(admin.Id, "A02-PO-01", now),
-                CreateDraftOrder(admin.Id, "A02-PO-02", now));
+                var now = DateTimeOffset.UtcNow;
+                database.PurchaseOrders.AddRange(
+                    CreateDraftOrder(admin.Id, "A02-PO-01", now),
+                    CreateDraftOrder(admin.Id, "A02-PO-02", now)
+                );
 
-            var common = now.UtcDateTime.AddMinutes(-5);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000001"), common, "LoginSucceeded", "accounts", "succeeded", admin.Id);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000002"), common, "LoginSucceeded", "accounts", "succeeded", admin.Id);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000003"), now.UtcDateTime.AddMinutes(-4), "PasswordChanged", "accounts", "succeeded", admin.Id);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000004"), now.UtcDateTime.AddMinutes(-3), "ProfileUpdated", "accounts", "succeeded", admin.Id);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000005"), now.UtcDateTime.AddMinutes(-2), "InternalUserEmailExposed", "private-category", "private-outcome", admin.Id);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000006"), now.UtcDateTime.AddMinutes(-1), "LogoutSucceeded", "accounts", "succeeded", admin.Id);
-            AddAudit(database, Guid.Parse("00000000-0000-0000-0000-000000000007"), now.UtcDateTime, "EmailVerified", "accounts", "succeeded", admin.Id);
-            await database.SaveChangesAsync();
-        });
+                var common = now.UtcDateTime.AddMinutes(-5);
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000001"),
+                    common,
+                    "LoginSucceeded",
+                    "accounts",
+                    "succeeded",
+                    admin.Id
+                );
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000002"),
+                    common,
+                    "LoginSucceeded",
+                    "accounts",
+                    "succeeded",
+                    admin.Id
+                );
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000003"),
+                    now.UtcDateTime.AddMinutes(-4),
+                    "PasswordChanged",
+                    "accounts",
+                    "succeeded",
+                    admin.Id
+                );
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000004"),
+                    now.UtcDateTime.AddMinutes(-3),
+                    "ProfileUpdated",
+                    "accounts",
+                    "succeeded",
+                    admin.Id
+                );
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000005"),
+                    now.UtcDateTime.AddMinutes(-2),
+                    "InternalUserEmailExposed",
+                    "private-category",
+                    "private-outcome",
+                    admin.Id
+                );
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000006"),
+                    now.UtcDateTime.AddMinutes(-1),
+                    "LogoutSucceeded",
+                    "accounts",
+                    "succeeded",
+                    admin.Id
+                );
+                AddAudit(
+                    database,
+                    Guid.Parse("00000000-0000-0000-0000-000000000007"),
+                    now.UtcDateTime,
+                    "EmailVerified",
+                    "accounts",
+                    "succeeded",
+                    admin.Id
+                );
+                await database.SaveChangesAsync();
+            }
+        );
 
         long auditBefore;
         using (var database = new ApplicationDbContext(factory.DatabaseOptions))
@@ -112,14 +199,18 @@ public sealed class AdminDashboardTests
 
         var supplier = await factory.CreateUserAsync("Supplier");
         using var supplierClient = factory.NewClient();
-        supplierClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            (await factory.LoginAsync(supplierClient, supplier)).AccessToken);
+        supplierClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            (await factory.LoginAsync(supplierClient, supplier)).AccessToken
+        );
         Assert.Equal(HttpStatusCode.Forbidden, (await supplierClient.GetAsync("/api/admin/dashboard")).StatusCode);
 
         var admin = await factory.CreateUserAsync("Admin");
         using var adminClient = factory.NewClient();
-        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            (await factory.LoginAsync(adminClient, admin)).AccessToken);
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            (await factory.LoginAsync(adminClient, admin)).AccessToken
+        );
 
         long productsBefore;
         long locationsBefore;
@@ -164,25 +255,60 @@ public sealed class AdminDashboardTests
     }
 
     private static void AddLocation(ApplicationDbContext database, string code, string type, string status) =>
-        database.Locations.Add(new Location
+        database.Locations.Add(
+            new Location
+            {
+                Id = Guid.NewGuid(),
+                Code = code,
+                NormalizedCode = code,
+                Name = code,
+                NormalizedName = code,
+                Type = type,
+                Status = status,
+                Address = "",
+                Description = "",
+            }
+        );
+
+    private static PurchaseOrder CreateDraftOrder(string userId, string reference, DateTimeOffset now) =>
+        new()
         {
-            Id = Guid.NewGuid(), Code = code, NormalizedCode = code, Name = code, NormalizedName = code,
-            Type = type, Status = status, Address = "", Description = ""
-        });
+            Id = Guid.NewGuid(),
+            Reference = reference,
+            Status = PurchaseOrder.DraftStatus,
+            SupplierId = "test-supplier",
+            SupplierNameSnapshot = "Test supplier",
+            WarehouseId = "WH-A02-01",
+            WarehouseNameSnapshot = "Test warehouse",
+            CreatedByUserId = userId,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+        };
 
-    private static PurchaseOrder CreateDraftOrder(string userId, string reference, DateTimeOffset now) => new()
-    {
-        Id = Guid.NewGuid(), Reference = reference, Status = PurchaseOrder.DraftStatus,
-        SupplierId = "test-supplier", SupplierNameSnapshot = "Test supplier", WarehouseId = "WH-A02-01",
-        WarehouseNameSnapshot = "Test warehouse", CreatedByUserId = userId, CreatedAtUtc = now, UpdatedAtUtc = now
-    };
-
-    private static void AddAudit(ApplicationDbContext database, Guid id, DateTime occurredAtUtc, string code,
-        string category, string outcome, string actorUserId) => database.AuditEvents.Add(new AuditEvent
-    {
-        Id = id, OccurredAtUtc = DateTime.SpecifyKind(occurredAtUtc, DateTimeKind.Utc), Code = code,
-        Category = category, Outcome = outcome, ActorUserId = actorUserId, ActorDisplay = "privacy-marker",
-        ActorRoles = "Admin", TargetType = "account", TargetId = "private-target", CorrelationId = "a02-test",
-        ChangedFields = "private-change"
-    });
+    private static void AddAudit(
+        ApplicationDbContext database,
+        Guid id,
+        DateTime occurredAtUtc,
+        string code,
+        string category,
+        string outcome,
+        string actorUserId
+    ) =>
+        database.AuditEvents.Add(
+            new AuditEvent
+            {
+                Id = id,
+                OccurredAtUtc = DateTime.SpecifyKind(occurredAtUtc, DateTimeKind.Utc),
+                Code = code,
+                Category = category,
+                Outcome = outcome,
+                ActorUserId = actorUserId,
+                ActorDisplay = "privacy-marker",
+                ActorRoles = "Admin",
+                TargetType = "account",
+                TargetId = "private-target",
+                CorrelationId = "a02-test",
+                ChangedFields = "private-change",
+            }
+        );
 }

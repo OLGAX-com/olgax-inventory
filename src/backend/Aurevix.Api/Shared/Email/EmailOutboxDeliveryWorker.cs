@@ -6,7 +6,8 @@ namespace Aurevix.Api.Shared.Email;
 public sealed class EmailOutboxDeliveryWorker(
     IServiceScopeFactory scopeFactory,
     ILogger<EmailOutboxDeliveryWorker> logger,
-    TimeProvider clock) : BackgroundService
+    TimeProvider clock
+) : BackgroundService
 {
     public static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(15);
 
@@ -27,7 +28,8 @@ public sealed class EmailOutboxDeliveryWorker(
             await using var scope = scopeFactory.CreateAsyncScope();
             var delivery = scope.ServiceProvider.GetRequiredService<EmailOutboxDeliveryService>();
             var sent = await delivery.DispatchDueAsync(stoppingToken);
-            if (sent > 0) logger.LogInformation("Purchasing email outbox delivered {Count} message(s).", sent);
+            if (sent > 0)
+                logger.LogInformation("Purchasing email outbox delivered {Count} message(s).", sent);
         }
         // An unhandled exception in a background service stops the whole API, so a failed cycle is
         // logged and retried. Cancellation during shutdown is normal and must pass through.
@@ -36,7 +38,10 @@ public sealed class EmailOutboxDeliveryWorker(
             // Log only the error types: exception text can contain addresses or connection details.
             logger.LogError(
                 "Purchasing email outbox cycle failed ({ErrorType}, cause {CauseType}). Next attempt in {DelaySeconds} seconds.",
-                error.GetType().Name, error.GetBaseException().GetType().Name, PollingInterval.TotalSeconds);
+                error.GetType().Name,
+                error.GetBaseException().GetType().Name,
+                PollingInterval.TotalSeconds
+            );
         }
     }
 }

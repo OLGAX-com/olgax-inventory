@@ -1,13 +1,17 @@
 namespace Aurevix.Api.Modules.Purchasing.Orders;
 
 public sealed record SupplierChoice(string Id, string Name, bool IsActive);
+
 public sealed record WarehouseChoice(string Id, string Name, bool IsActive);
+
 public sealed record ProductChoice(string Id, string Code, string Name, string Unit, bool IsActive);
+
 public sealed record PurchasingReferenceChoices(
     IReadOnlyList<SupplierChoice> Suppliers,
     IReadOnlyList<WarehouseChoice> Warehouses,
     IReadOnlyList<ProductChoice> Products,
-    bool IsDevelopmentSample);
+    bool IsDevelopmentSample
+);
 
 public interface IPurchasingReferenceCatalog
 {
@@ -41,20 +45,26 @@ public sealed class DevelopmentPurchasingReferenceCatalog : IPurchasingReference
             new("prd-milk", "SKU-M06", "UHT Milk 1L", "carton", true),
             new("prd-soap", "SKU-S07", "Laundry Soap 120g", "bar", true),
             new("prd-flour", "SKU-F08", "Wheat Flour 1kg", "pack", true),
-        ], true);
+        ],
+        true
+    );
 
     public bool IsAvailable => true;
+
     public PurchasingReferenceChoices GetChoices() => choices;
+
     public bool TryGetSupplier(string id, out SupplierChoice value)
     {
         value = choices.Suppliers.FirstOrDefault(item => item.Id == id)!;
         return value is not null && value.IsActive;
     }
+
     public bool TryGetWarehouse(string id, out WarehouseChoice value)
     {
         value = choices.Warehouses.FirstOrDefault(item => item.Id == id)!;
         return value is not null && value.IsActive;
     }
+
     public bool TryGetProduct(string id, out ProductChoice value)
     {
         value = choices.Products.FirstOrDefault(item => item.Id == id)!;

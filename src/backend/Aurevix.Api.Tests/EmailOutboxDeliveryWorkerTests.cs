@@ -129,35 +129,42 @@ public sealed class EmailOutboxDeliveryWorkerTests
     // Only a safety net: a broken worker fails the test instead of blocking the test run.
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);
 
-    private static EmailOutboxDeliveryWorker NewWorker(AuthenticationFactory factory, TimeProvider clock,
-        ILogger<EmailOutboxDeliveryWorker> logger) =>
-        new(factory.Services.GetRequiredService<IServiceScopeFactory>(), logger, clock);
+    private static EmailOutboxDeliveryWorker NewWorker(
+        AuthenticationFactory factory,
+        TimeProvider clock,
+        ILogger<EmailOutboxDeliveryWorker> logger
+    ) => new(factory.Services.GetRequiredService<IServiceScopeFactory>(), logger, clock);
 
     private static async Task QueueEmailAsync(AuthenticationFactory factory)
     {
         var supplier = await factory.CreateUserAsync("Supplier");
-        await factory.MutateAsync(async (database, _) =>
-        {
-            var account = await database.Users.SingleAsync(user => user.Id == supplier.Id);
-            account.Email = $"{supplier.UserName}@example.test";
-            account.NormalizedEmail = account.Email.ToUpperInvariant();
-            account.EmailConfirmed = true;
-            database.SupplierProfiles.Add(new SupplierProfile { UserId = supplier.Id, Notifications = true });
-            var supplierEvent = new SupplierEvent
+        await factory.MutateAsync(
+            async (database, _) =>
             {
-                Id = Guid.NewGuid(),
-                SupplierId = supplier.Id,
-                Kind = "Purchase order",
-                Reference = "PO-WORKER-TEST",
-                Status = "Issued",
-                At = DateTimeOffset.UtcNow
-            };
-            database.SupplierEvents.Add(supplierEvent);
-            await database.SaveChangesAsync();
-            await new PurchasingEmailOutboxService(database, TimeProvider.System).EnqueueSupplierAsync(
-                supplierEvent, PurchasingEmailEventType.PurchaseOrderIssued, CancellationToken.None);
-            await database.SaveChangesAsync();
-        });
+                var account = await database.Users.SingleAsync(user => user.Id == supplier.Id);
+                account.Email = $"{supplier.UserName}@example.test";
+                account.NormalizedEmail = account.Email.ToUpperInvariant();
+                account.EmailConfirmed = true;
+                database.SupplierProfiles.Add(new SupplierProfile { UserId = supplier.Id, Notifications = true });
+                var supplierEvent = new SupplierEvent
+                {
+                    Id = Guid.NewGuid(),
+                    SupplierId = supplier.Id,
+                    Kind = "Purchase order",
+                    Reference = "PO-WORKER-TEST",
+                    Status = "Issued",
+                    At = DateTimeOffset.UtcNow,
+                };
+                database.SupplierEvents.Add(supplierEvent);
+                await database.SaveChangesAsync();
+                await new PurchasingEmailOutboxService(database, TimeProvider.System).EnqueueSupplierAsync(
+                    supplierEvent,
+                    PurchasingEmailEventType.PurchaseOrderIssued,
+                    CancellationToken.None
+                );
+                await database.SaveChangesAsync();
+            }
+        );
     }
 
     private static async Task<EmailOutboxStatus> DeliveryStatusAsync(AuthenticationFactory factory)
@@ -173,11 +180,17 @@ public sealed class EmailOutboxDeliveryWorkerTests
         public Task SendStarted => sendStarted.Task;
         public int SentCount { get; private set; }
 
-        public async Task SendAsync(string recipientEmail, string recipientName, string subject, string textBody,
-            CancellationToken cancellationToken)
+        public async Task SendAsync(
+            string recipientEmail,
+            string recipientName,
+            string subject,
+            string textBody,
+            CancellationToken cancellationToken
+        )
         {
             sendStarted.TrySetResult();
-            if (WaitUntilCancelled) await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (WaitUntilCancelled)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             SentCount++;
         }
     }
@@ -185,13 +198,22 @@ public sealed class EmailOutboxDeliveryWorkerTests
     private sealed class RecordingLogger : ILogger<EmailOutboxDeliveryWorker>
     {
         public List<string> Errors { get; } = [];
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
         public bool IsEnabled(LogLevel logLevel) => true;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
         {
-            if (logLevel >= LogLevel.Error) Errors.Add(formatter(state, exception) + exception);
+            if (logLevel >= LogLevel.Error)
+                Errors.Add(formatter(state, exception) + exception);
         }
     }
 
@@ -206,16 +228,19 @@ public sealed class EmailOutboxDeliveryWorkerTests
             return wait;
         }
 
-        public async Task<ManualWait> NextWaitAsync() =>
-            await waits.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
+        public async Task<ManualWait> NextWaitAsync() => await waits.Reader.ReadAsync().AsTask().WaitAsync(TestTimeout);
     }
 
     private sealed class ManualWait(TimeSpan duration, Action complete) : ITimer
     {
         public TimeSpan Duration { get; } = duration;
+
         public void Complete() => complete();
+
         public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
         public void Dispose() { }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

@@ -13,39 +13,72 @@ export function ManualSkuModal({
 }) {
   const { products, isRealMode } = useWarehouseStaff()
   const [query, setQuery] = useState(isRealMode ? '' : 'SKU-R25')
-  const matched = isRealMode ? identifyProduct(products, query) :
-    products.find(
-      (p) =>
-        p.sku.toLowerCase() === query.trim().toLowerCase() ||
-        p.barcode === query.trim() ||
-        p.name.toLowerCase().includes(query.trim().toLowerCase())
-    ) || products[0]
+  const matched = isRealMode
+    ? identifyProduct(products, query)
+    : products.find(
+        (p) =>
+          p.sku.toLowerCase() === query.trim().toLowerCase() ||
+          p.barcode === query.trim() ||
+          p.name.toLowerCase().includes(query.trim().toLowerCase()),
+      ) || products[0]
 
   return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '530px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Enter SKU / Barcode">
+    <div
+      className="ws-modal-scrim"
+      role="presentation"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className="ws-modal-card"
+        style={{ maxWidth: '530px', textAlign: 'left' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Enter SKU / Barcode"
+      >
         <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
           ×
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '8px' }}>
-          <div style={{ width: '42px', height: '42px', borderRadius: '11px', background: 'var(--ws-tint)', color: 'var(--ws-primary)', display: 'grid', placeItems: 'center', fontSize: '24px' }}>
+          <div
+            style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '11px',
+              background: 'var(--ws-tint)',
+              color: 'var(--ws-primary)',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: '24px',
+            }}
+          >
             ⌕
           </div>
           <div>
             <h2 style={{ margin: '0', fontSize: '20px' }}>Enter SKU / Barcode</h2>
-            <p style={{ margin: '0', fontSize: '12px', color: 'var(--ws-muted)' }}>Identify received or stored warehouse stock.</p>
+            <p style={{ margin: '0', fontSize: '12px', color: 'var(--ws-muted)' }}>
+              Identify received or stored warehouse stock.
+            </p>
           </div>
         </div>
 
         <div className="ws-modal-divider" style={{ margin: '16px 0' }} />
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
+          <label
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+              fontSize: '11px',
+              fontWeight: 600,
+              color: 'var(--ws-muted)',
+            }}
+          >
             SKU / BARCODE *
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-            placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
+              placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
               style={{
                 padding: '10px 14px',
                 borderRadius: '8px',
@@ -57,32 +90,71 @@ export function ManualSkuModal({
             />
           </label>
 
-          {isRealMode && query.trim() && !matched && <p role="status">Enter a unique exact SKU or barcode.</p>}
+          {isRealMode && query.trim() && !matched && (
+            <p role="status">Enter a unique exact SKU or barcode.</p>
+          )}
           {matched && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>MATCHED PRODUCT</span>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--ws-soft)', border: '1px solid var(--ws-border)', fontSize: '13px', fontWeight: 600 }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
+                  MATCHED PRODUCT
+                </span>
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'var(--ws-soft)',
+                    border: '1px solid var(--ws-border)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}
+                >
                   {matched.name}
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>CURRENT WAREHOUSE STOCK</span>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '8px', background: 'var(--ws-soft)', border: '1px solid var(--ws-border)' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
+                  CURRENT WAREHOUSE STOCK
+                </span>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'var(--ws-soft)',
+                    border: '1px solid var(--ws-border)',
+                  }}
+                >
                   <strong style={{ fontSize: '14px' }}>{matched.stock}</strong>
                   <span style={{ color: 'var(--ws-muted)', fontSize: '12px' }}>units</span>
                 </div>
               </div>
 
-              <div style={{ background: 'var(--ws-tint)', borderRadius: '8px', padding: '10px 14px', color: 'var(--ws-primary)', fontSize: '12px', fontWeight: 600 }}>
+              <div
+                style={{
+                  background: 'var(--ws-tint)',
+                  borderRadius: '8px',
+                  padding: '10px 14px',
+                  color: 'var(--ws-primary)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
                 ✓ &nbsp; {matched.sku} · {matched.name} · {matched.stock} units
               </div>
             </>
           )}
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-            <button type="button" className="ws-btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+            <button
+              type="button"
+              className="ws-btn-secondary"
+              style={{ flex: 1 }}
+              onClick={onClose}
+            >
               Cancel
             </button>
             <button
@@ -138,22 +210,47 @@ export function WarehouseConfirmModal({
   }, [onClose])
 
   const haloBg =
-    tone === 'red' ? '#fee2e2' : tone === 'amber' ? '#fef3c7' : tone === 'blue' ? '#dbeafe' : '#ecfdf5'
+    tone === 'red'
+      ? '#fee2e2'
+      : tone === 'amber'
+        ? '#fef3c7'
+        : tone === 'blue'
+          ? '#dbeafe'
+          : '#ecfdf5'
   const circleBg =
-    tone === 'red' ? '#dc2626' : tone === 'amber' ? '#d97706' : tone === 'blue' ? '#2563eb' : '#059669'
+    tone === 'red'
+      ? '#dc2626'
+      : tone === 'amber'
+        ? '#d97706'
+        : tone === 'blue'
+          ? '#2563eb'
+          : '#059669'
   const circleBorder =
-    tone === 'red' ? '#fca5a5' : tone === 'amber' ? '#fde68a' : tone === 'blue' ? '#bfdbfe' : '#a7f3d0'
+    tone === 'red'
+      ? '#fca5a5'
+      : tone === 'amber'
+        ? '#fde68a'
+        : tone === 'blue'
+          ? '#bfdbfe'
+          : '#a7f3d0'
   const symbol = tone === 'red' ? '!' : tone === 'amber' ? '!' : tone === 'blue' ? '→' : '✓'
 
   return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="ws-modal-scrim"
+      role="presentation"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
       <section className="ws-modal-card" role="dialog" aria-modal="true" aria-label={title}>
         <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
           ×
         </button>
 
         <div className="ws-success-halo" style={{ background: haloBg }}>
-          <div className="ws-success-circle" style={{ background: circleBg, borderColor: circleBorder }}>
+          <div
+            className="ws-success-circle"
+            style={{ background: circleBg, borderColor: circleBorder }}
+          >
             {symbol}
           </div>
         </div>
@@ -174,7 +271,12 @@ export function WarehouseConfirmModal({
           </div>
         )}
 
-        <button className="ws-btn-primary ws-btn-wide" type="button" onClick={onClose} style={{ minHeight: '46px', fontSize: '14px' }}>
+        <button
+          className="ws-btn-primary ws-btn-wide"
+          type="button"
+          onClick={onClose}
+          style={{ minHeight: '46px', fontSize: '14px' }}
+        >
           ← &nbsp; {backLabel}
         </button>
 
@@ -195,26 +297,116 @@ export function ZoneFilterModal({
   onClose: () => void
 }) {
   const { zones: recorded, isRealMode } = useWarehouseStaff()
-  const zones = isRealMode ? [
-    { id: 'All', name: 'All warehouse zones', desc: 'Display all storage locations', emoji: '', bins: '' },
-    ...recorded.map(z => ({ id: z.code, name: z.name, desc: z.description, emoji: z.emoji, bins: z.totalShelves + ' shelves' })),
-  ] : [
-    { id: 'All', name: 'All Warehouse Zones', desc: 'Display all storage locations and bins across 10 departments', emoji: '🏢', bins: '60 Bins' },
-    { id: 'Zone A', name: 'Zone A · Fruits & Vegetables', desc: 'Fresh Produce (Aisle 01–02)', emoji: '🍎', bins: '6 Bins' },
-    { id: 'Zone B', name: 'Zone B · Meat & Seafood', desc: 'Cold Storage (Aisle 03–04)', emoji: '🥩', bins: '6 Bins' },
-    { id: 'Zone C', name: 'Zone C · Grocery & Dry Products', desc: 'Dry Storage (Aisle 05–07)', emoji: '🌾', bins: '8 Bins' },
-    { id: 'Zone D', name: 'Zone D · Dairy & Chilled Products', desc: 'Chilled Storage (Aisle 08–09)', emoji: '🥛', bins: '6 Bins' },
-    { id: 'Zone E', name: 'Zone E · Frozen Products', desc: 'Freezer (-18°C) (Aisle 10)', emoji: '🧊', bins: '6 Bins' },
-    { id: 'Zone F', name: 'Zone F · Bakery & Prepared Food', desc: 'Bakery Storage (Aisle 11)', emoji: '🥖', bins: '6 Bins' },
-    { id: 'Zone G', name: 'Zone G · Beverages', desc: 'Dry / Chilled Beverages (Aisle 12–13)', emoji: '🧃', bins: '6 Bins' },
-    { id: 'Zone H', name: 'Zone H · Personal Care & Health', desc: 'General Storage (Aisle 14)', emoji: '🧴', bins: '6 Bins' },
-    { id: 'Zone I', name: 'Zone I · Household Products', desc: 'General Storage (Aisle 15)', emoji: '🧼', bins: '6 Bins' },
-    { id: 'Zone J', name: 'Zone J · Other Products', desc: 'General Storage (Aisle 16)', emoji: '📦', bins: '4 Bins' },
-  ]
+  const zones = isRealMode
+    ? [
+        {
+          id: 'All',
+          name: 'All warehouse zones',
+          desc: 'Display all storage locations',
+          emoji: '',
+          bins: '',
+        },
+        ...recorded.map((z) => ({
+          id: z.code,
+          name: z.name,
+          desc: z.description,
+          emoji: z.emoji,
+          bins: z.totalShelves + ' shelves',
+        })),
+      ]
+    : [
+        {
+          id: 'All',
+          name: 'All Warehouse Zones',
+          desc: 'Display all storage locations and bins across 10 departments',
+          emoji: '🏢',
+          bins: '60 Bins',
+        },
+        {
+          id: 'Zone A',
+          name: 'Zone A · Fruits & Vegetables',
+          desc: 'Fresh Produce (Aisle 01–02)',
+          emoji: '🍎',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone B',
+          name: 'Zone B · Meat & Seafood',
+          desc: 'Cold Storage (Aisle 03–04)',
+          emoji: '🥩',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone C',
+          name: 'Zone C · Grocery & Dry Products',
+          desc: 'Dry Storage (Aisle 05–07)',
+          emoji: '🌾',
+          bins: '8 Bins',
+        },
+        {
+          id: 'Zone D',
+          name: 'Zone D · Dairy & Chilled Products',
+          desc: 'Chilled Storage (Aisle 08–09)',
+          emoji: '🥛',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone E',
+          name: 'Zone E · Frozen Products',
+          desc: 'Freezer (-18°C) (Aisle 10)',
+          emoji: '🧊',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone F',
+          name: 'Zone F · Bakery & Prepared Food',
+          desc: 'Bakery Storage (Aisle 11)',
+          emoji: '🥖',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone G',
+          name: 'Zone G · Beverages',
+          desc: 'Dry / Chilled Beverages (Aisle 12–13)',
+          emoji: '🧃',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone H',
+          name: 'Zone H · Personal Care & Health',
+          desc: 'General Storage (Aisle 14)',
+          emoji: '🧴',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone I',
+          name: 'Zone I · Household Products',
+          desc: 'General Storage (Aisle 15)',
+          emoji: '🧼',
+          bins: '6 Bins',
+        },
+        {
+          id: 'Zone J',
+          name: 'Zone J · Other Products',
+          desc: 'General Storage (Aisle 16)',
+          emoji: '📦',
+          bins: '4 Bins',
+        },
+      ]
 
   return (
-    <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '580px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Select Warehouse Zone">
+    <div
+      className="ws-modal-scrim"
+      role="presentation"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        className="ws-modal-card"
+        style={{ maxWidth: '580px', textAlign: 'left' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Select Warehouse Zone"
+      >
         <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -263,7 +455,12 @@ export function ZoneFilterModal({
           })}
         </div>
 
-        <button type="button" className="ws-btn-secondary ws-btn-wide" style={{ marginTop: '16px' }} onClick={onClose}>
+        <button
+          type="button"
+          className="ws-btn-secondary ws-btn-wide"
+          style={{ marginTop: '16px' }}
+          onClick={onClose}
+        >
           Close
         </button>
       </div>

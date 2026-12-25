@@ -25,18 +25,25 @@ export function AppearanceOptions({
   disabled?: boolean
   className?: string
 }) {
-  return <div className={className} role="group" aria-label="Appearance">
-    {options.map(theme => <button
-      key={theme}
-      type="button"
-      className={`sp-appearance-option ${value === theme ? 'is-selected' : ''}`}
-      aria-pressed={value === theme}
-      disabled={disabled}
-      onClick={() => void onChange(theme)}
-    >
-      <span className={`sp-appearance-preview sp-appearance-preview--${theme}`}><span/><span/></span>
-      <strong>{themeLabel(theme)}</strong>
-      <small>{themeDescription(theme)}</small>
-    </button>)}
-  </div>
+  return (
+    <div className={className} role="group" aria-label="Appearance">
+      {options.map((theme) => (
+        <button
+          key={theme}
+          type="button"
+          className={`sp-appearance-option ${value === theme ? 'is-selected' : ''}`}
+          aria-pressed={value === theme}
+          disabled={disabled}
+          onClick={() => void onChange(theme)}
+        >
+          <span className={`sp-appearance-preview sp-appearance-preview--${theme}`}>
+            <span />
+            <span />
+          </span>
+          <strong>{themeLabel(theme)}</strong>
+          <small>{themeDescription(theme)}</small>
+        </button>
+      ))}
+    </div>
+  )
 }

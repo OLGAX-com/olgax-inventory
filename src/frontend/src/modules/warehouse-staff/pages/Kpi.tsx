@@ -37,9 +37,17 @@ const staffFocusCodes = new Set<KpiCode>([
 ])
 
 const statusPillMeta: Record<KpiStatus, { pillCls: string; label: string; barCls: string }> = {
-  target_achieved: { pillCls: 'ws-pill--green', label: 'Target Achieved', barCls: 'ws-kpi-fill--green' },
+  target_achieved: {
+    pillCls: 'ws-pill--green',
+    label: 'Target Achieved',
+    barCls: 'ws-kpi-fill--green',
+  },
   good: { pillCls: 'ws-pill--blue', label: 'Good', barCls: 'ws-kpi-fill--blue' },
-  needs_improvement: { pillCls: 'ws-pill--amber', label: 'Needs Improvement', barCls: 'ws-kpi-fill--orange' },
+  needs_improvement: {
+    pillCls: 'ws-pill--amber',
+    label: 'Needs Improvement',
+    barCls: 'ws-kpi-fill--orange',
+  },
   critical: { pillCls: 'ws-pill--red', label: 'Critical', barCls: 'ws-kpi-fill--red' },
   no_data: { pillCls: 'ws-pill--amber', label: 'No Data', barCls: 'ws-kpi-fill--muted' },
 }
@@ -81,7 +89,8 @@ export function Kpi({
   authToken?: string
   onExpired?: () => void
 }) {
-  const { profile, products, tasks, activities, exceptions, relocationTasks, isRealMode } = useWarehouseStaff()
+  const { profile, products, tasks, activities, exceptions, relocationTasks, isRealMode } =
+    useWarehouseStaff()
 
   const [tab, setTab] = useState<'scorecard' | 'analytics' | 'targets' | 'alerts'>('scorecard')
   const [scope, setScope] = useState<'shift_focus' | 'all_warehouse'>('shift_focus')
@@ -107,7 +116,15 @@ export function Kpi({
   const demo = useMemo(() => {
     if (isRealMode) return null
     const data = deriveStaffKpiInputs(products, tasks, activities, exceptions, relocationTasks)
-    return { inputs: data.inputs, dashboard: buildDemoDashboard(loadSavedKpiDefinitions(), data.inputs, filter, data.nearExpiryBatches) }
+    return {
+      inputs: data.inputs,
+      dashboard: buildDemoDashboard(
+        loadSavedKpiDefinitions(),
+        data.inputs,
+        filter,
+        data.nearExpiryBatches,
+      ),
+    }
   }, [isRealMode, products, tasks, activities, exceptions, relocationTasks, filter])
   const inputs = demo?.inputs
 
@@ -137,11 +154,18 @@ export function Kpi({
 
   useEffect(() => {
     if (!isRealMode) return
-    if (filter.preset === 'custom' && filter.customFrom && filter.customTo && filter.customFrom > filter.customTo) {
+    if (
+      filter.preset === 'custom' &&
+      filter.customFrom &&
+      filter.customTo &&
+      filter.customFrom > filter.customTo
+    ) {
       return
     }
     let cancelled = false
-    fetchRealKpiDashboard(authToken || '', filter, () => { if (!cancelled) onExpired?.() })
+    fetchRealKpiDashboard(authToken || '', filter, () => {
+      if (!cancelled) onExpired?.()
+    })
       .then((res) => {
         if (!cancelled) {
           if (res.mode !== 'real') throw new Error('Unexpected KPI data source.')
@@ -152,7 +176,9 @@ export function Kpi({
       })
       .catch((err) => {
         if (!cancelled) {
-          setRealError(err instanceof Error ? err.message : 'Unable to reach Warehouse KPI backend.')
+          setRealError(
+            err instanceof Error ? err.message : 'Unable to reach Warehouse KPI backend.',
+          )
           setResolvedKey(filterKey)
         }
       })
@@ -181,24 +207,45 @@ export function Kpi({
   }, [dashboard, scope, statusFilter, searchQuery])
 
   if (loading) return <p role="status">Loading warehouse KPIs…</p>
-  if (realError || !dashboard) return <div className="ws-info-box" role="alert">
-    {realError || 'No KPI data received.'}
-    <button className="ws-btn-secondary" onClick={() => { setResolvedKey(''); setFilter({ ...filter }) }}>Retry</button>
-  </div>
+  if (realError || !dashboard)
+    return (
+      <div className="ws-info-box" role="alert">
+        {realError || 'No KPI data received.'}
+        <button
+          className="ws-btn-secondary"
+          onClick={() => {
+            setResolvedKey('')
+            setFilter({ ...filter })
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    )
 
-  const availableReports = reportOptions.filter(report =>
-    !isRealMode || dashboard.trends.length > 0 || !['stock_movement', 'wastage_and_shrinkage'].includes(report.value))
+  const availableReports = reportOptions.filter(
+    (report) =>
+      !isRealMode ||
+      dashboard.trends.length > 0 ||
+      !['stock_movement', 'wastage_and_shrinkage'].includes(report.value),
+  )
   const cannotExport = isRealMode && (!dashboard.dataSourceAvailable || !visibleMetrics.length)
   const warehouseLabel = isRealMode ? dashboard.warehouseName : profile.facility
   const printReport = (type: KpiReportType) => {
     const opened = exportKpiReportPdf(type, visibleMetrics, dashboard.overallScore, warehouseLabel)
-    if (!opened) setExportNotice({ title: 'Print preview blocked', detail: 'Allow the print window and try again.' })
+    if (!opened)
+      setExportNotice({
+        title: 'Print preview blocked',
+        detail: 'Allow the print window and try again.',
+      })
   }
   const activeAlerts = dashboard.alerts.filter((al) => !acknowledgedIds.includes(al.id))
   const shiftMetrics = dashboard.metrics.filter((m) => staffFocusCodes.has(m.definition.code))
   const pickAccuracy = dashboard.metrics.find((m) => m.definition.code === 'picking_accuracy')
   const accuracyMetric = dashboard.metrics.find((m) => m.definition.code === 'inventory_accuracy')
-  const productivityMetric = dashboard.metrics.find((m) => m.definition.code === 'warehouse_productivity')
+  const productivityMetric = dashboard.metrics.find(
+    (m) => m.definition.code === 'warehouse_productivity',
+  )
 
   return (
     <>
@@ -206,7 +253,12 @@ export function Kpi({
         <WarehouseStaffTitle
           eyebrow="KPI PERFORMANCE"
           title="Warehouse Floor KPIs"
-          description={isRealMode ? dashboard.warehouseName + ' · ' + dashboard.generatedAt : 'Shift performance, scanning & picking accuracy, bin space utilization and wastage metrics for ' + profile.assignedZones}
+          description={
+            isRealMode
+              ? dashboard.warehouseName + ' · ' + dashboard.generatedAt
+              : 'Shift performance, scanning & picking accuracy, bin space utilization and wastage metrics for ' +
+                profile.assignedZones
+          }
         >
           <div className="ws-kpi-export-actions">
             <select
@@ -226,7 +278,13 @@ export function Kpi({
               className="ws-btn-secondary"
               disabled={cannotExport}
               onClick={() => {
-                exportKpiReportCsv(reportType, visibleMetrics, dashboard.trends, inputs, warehouseLabel)
+                exportKpiReportCsv(
+                  reportType,
+                  visibleMetrics,
+                  dashboard.trends,
+                  inputs,
+                  warehouseLabel,
+                )
                 setExportNotice({
                   title: 'Shift KPI CSV prepared',
                   detail: `${reportOptions.find((r) => r.value === reportType)?.label} download requested.`,
@@ -239,9 +297,7 @@ export function Kpi({
               type="button"
               className="ws-btn-primary"
               disabled={cannotExport}
-              onClick={() =>
-                printReport(reportType)
-              }
+              onClick={() => printReport(reportType)}
             >
               Export PDF
             </button>
@@ -252,7 +308,9 @@ export function Kpi({
       {/* Period & Scope Filters */}
       <div className="ws-kpi-filter-bar">
         <div className="ws-kpi-pill-group">
-          {(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'] as KpiPeriodPreset[]).map((p) => (
+          {(
+            ['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'] as KpiPeriodPreset[]
+          ).map((p) => (
             <button
               key={p}
               type="button"
@@ -303,7 +361,8 @@ export function Kpi({
           <div>
             <strong>Live Operational Sources Pending</strong>
             <p>
-              Missing sources ({dashboard.missingSources.join(', ')}). Unavailable values are shown as dashes.
+              Missing sources ({dashboard.missingSources.join(', ')}). Unavailable values are shown
+              as dashes.
             </p>
           </div>
         </div>
@@ -320,13 +379,19 @@ export function Kpi({
           },
           {
             title: 'Cycle Count Accuracy',
-            value: accuracyMetric ? formatKpiValue(accuracyMetric.currentValue, accuracyMetric.definition.unit) : '—',
-            caption: accuracyMetric ? 'Target ' + formatKpiValue(accuracyMetric.definition.targetValue, '%') : 'No target',
+            value: accuracyMetric
+              ? formatKpiValue(accuracyMetric.currentValue, accuracyMetric.definition.unit)
+              : '—',
+            caption: accuracyMetric
+              ? 'Target ' + formatKpiValue(accuracyMetric.definition.targetValue, '%')
+              : 'No target',
             accentColor: '#16a34a',
           },
           {
             title: 'Order Picking Accuracy',
-            value: pickAccuracy ? formatKpiValue(pickAccuracy.currentValue, pickAccuracy.definition.unit) : '—',
+            value: pickAccuracy
+              ? formatKpiValue(pickAccuracy.currentValue, pickAccuracy.definition.unit)
+              : '—',
             caption: `${tasks.filter((t) => t.status === 'Completed').length} of ${tasks.length} shift tasks completed`,
             accentColor: '#7c3aed',
           },
@@ -458,14 +523,16 @@ export function Kpi({
                     </div>
 
                     <div className="ws-kpi-delta-row">
-                      <span>Prev: {formatKpiValue(m.definition.previousValue, m.definition.unit)}</span>
+                      <span>
+                        Prev: {formatKpiValue(m.definition.previousValue, m.definition.unit)}
+                      </span>
                       <span
                         className={
                           m.deltaImproved === null
                             ? ''
                             : m.deltaImproved
-                            ? 'ws-kpi-delta-good'
-                            : 'ws-kpi-delta-bad'
+                              ? 'ws-kpi-delta-good'
+                              : 'ws-kpi-delta-bad'
                         }
                       >
                         {m.deltaValue === null
@@ -497,16 +564,25 @@ export function Kpi({
       )}
 
       {/* TAB 2: ANALYTICS & FLOOR CHARTS */}
-      {tab === 'analytics' && isRealMode && !dashboard.trends.length &&
-        <WarehouseStaffPanel title="Warehouse trends"><p>No historical trend series is available. See the KPI cards for current values.</p></WarehouseStaffPanel>}
+      {tab === 'analytics' && isRealMode && !dashboard.trends.length && (
+        <WarehouseStaffPanel title="Warehouse trends">
+          <p>No historical trend series is available. See the KPI cards for current values.</p>
+        </WarehouseStaffPanel>
+      )}
       {tab === 'analytics' && (!isRealMode || dashboard.trends.length > 0) && (
         <div className="ws-kpi-charts-grid">
-          <WarehouseStaffPanel title="1. Warehouse Performance Trend" description="Overall weighted KPI score across selected dates">
+          <WarehouseStaffPanel
+            title="1. Warehouse Performance Trend"
+            description="Overall weighted KPI score across selected dates"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-bar-well">
-                    <div className="ws-kpi-bar-colfill ws-kpi-bar--blue" style={{ height: `${pt.overallScore}%` }} />
+                    <div
+                      className="ws-kpi-bar-colfill ws-kpi-bar--blue"
+                      style={{ height: `${pt.overallScore}%` }}
+                    />
                   </div>
                   <strong>{pt.overallScore}%</strong>
                   <small>{pt.label}</small>
@@ -515,14 +591,18 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="2. Actual vs Target (Shift KPIs)" description="Progress toward daily & monthly targets">
+          <WarehouseStaffPanel
+            title="2. Actual vs Target (Shift KPIs)"
+            description="Progress toward daily & monthly targets"
+          >
             <div className="ws-kpi-horiz-list">
               {shiftMetrics.slice(0, 6).map((m) => (
                 <div key={m.definition.id} className="ws-kpi-horiz-item">
                   <div className="ws-kpi-horiz-head">
                     <span>{m.definition.name}</span>
                     <strong>
-                      {formatKpiValue(m.currentValue, m.definition.unit)} / {formatKpiValue(m.definition.targetValue, m.definition.unit)}
+                      {formatKpiValue(m.currentValue, m.definition.unit)} /{' '}
+                      {formatKpiValue(m.definition.targetValue, m.definition.unit)}
                     </strong>
                   </div>
                   <div className="ws-kpi-progress-track">
@@ -536,12 +616,18 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="3. Inventory Accuracy Trend" description="Cycle count verification vs ledger balance (%)">
+          <WarehouseStaffPanel
+            title="3. Inventory Accuracy Trend"
+            description="Cycle count verification vs ledger balance (%)"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-bar-well">
-                    <div className="ws-kpi-bar-colfill ws-kpi-bar--teal" style={{ height: `${pt.inventoryAccuracy}%` }} />
+                    <div
+                      className="ws-kpi-bar-colfill ws-kpi-bar--teal"
+                      style={{ height: `${pt.inventoryAccuracy}%` }}
+                    />
                   </div>
                   <strong>{pt.inventoryAccuracy}%</strong>
                   <small>{pt.label}</small>
@@ -550,19 +636,28 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="4. Inbound vs Dispatched Units" description="Floor put-away & outbound fulfillment volume">
+          <WarehouseStaffPanel
+            title="4. Inbound vs Dispatched Units"
+            description="Floor put-away & outbound fulfillment volume"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-pair-well">
                     <div
                       className="ws-kpi-bar-colfill ws-kpi-bar--blue"
-                      style={{ height: `${Math.min(100, Math.round((pt.receivedUnits / 2600) * 100))}%`, width: '10px' }}
+                      style={{
+                        height: `${Math.min(100, Math.round((pt.receivedUnits / 2600) * 100))}%`,
+                        width: '10px',
+                      }}
                       title={`Inbound: ${pt.receivedUnits}`}
                     />
                     <div
                       className="ws-kpi-bar-colfill ws-kpi-bar--green"
-                      style={{ height: `${Math.min(100, Math.round((pt.dispatchedUnits / 2600) * 100))}%`, width: '10px' }}
+                      style={{
+                        height: `${Math.min(100, Math.round((pt.dispatchedUnits / 2600) * 100))}%`,
+                        width: '10px',
+                      }}
                       title={`Dispatched: ${pt.dispatchedUnits}`}
                     />
                   </div>
@@ -573,20 +668,31 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="5. Wastage & Damaged Stock" description="LKR wastage impact recorded on the floor">
+          <WarehouseStaffPanel
+            title="5. Wastage & Damaged Stock"
+            description="LKR wastage impact recorded on the floor"
+          >
             <div className="ws-kpi-horiz-list">
               {dashboard.trends.map((pt) => {
-                const wastagePct = inputs ? (pt.wastageLkr / Math.max(1, inputs.totalHandledInventoryValueLkr)) * 100 : null
+                const wastagePct = inputs
+                  ? (pt.wastageLkr / Math.max(1, inputs.totalHandledInventoryValueLkr)) * 100
+                  : null
                 return (
                   <div key={pt.label} className="ws-kpi-horiz-item">
                     <div className="ws-kpi-horiz-head">
-                      <span>{pt.label}{wastagePct !== null && ' · ' + wastagePct.toFixed(2) + '% of handled stock'}</span>
+                      <span>
+                        {pt.label}
+                        {wastagePct !== null &&
+                          ' · ' + wastagePct.toFixed(2) + '% of handled stock'}
+                      </span>
                       <strong>{formatLkr(pt.wastageLkr)}</strong>
                     </div>
                     <div className="ws-kpi-progress-track">
                       <div
                         className="ws-kpi-progress-fill ws-kpi-fill--orange"
-                        style={{ width: `${Math.min(100, Math.round((pt.wastageLkr / 50000) * 100))}%` }}
+                        style={{
+                          width: `${Math.min(100, Math.round((pt.wastageLkr / 50000) * 100))}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -595,13 +701,19 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="6. Expired & Near-Expiry Shelf Monitor" description="Batch watch inside Cold & Dry bays">
+          <WarehouseStaffPanel
+            title="6. Expired & Near-Expiry Shelf Monitor"
+            description="Batch watch inside Cold & Dry bays"
+          >
             {isRealMode && !dashboard.dataSourceAvailable ? (
               <div className="ws-info-box">
                 <span>ℹ</span>
                 <div>
                   <strong>Batch Expiry Source Pending</strong>
-                  <p>Live shelf expiry batch telemetry will appear once inventory batch tables are connected.</p>
+                  <p>
+                    Live shelf expiry batch telemetry will appear once inventory batch tables are
+                    connected.
+                  </p>
                 </div>
               </div>
             ) : (
@@ -618,12 +730,12 @@ export function Kpi({
                   <tbody>
                     {expiryWatchItems.map((b) => (
                       <tr key={b.key}>
-                        <td><strong>{b.sku}</strong> · {b.name}</td>
+                        <td>
+                          <strong>{b.sku}</strong> · {b.name}
+                        </td>
                         <td>{b.batchCode}</td>
                         <td>
-                          <span className={`ws-pill ${b.tone}`}>
-                            {b.statusText}
-                          </span>
+                          <span className={`ws-pill ${b.tone}`}>{b.statusText}</span>
                         </td>
                         <td>{b.qty} units</td>
                       </tr>
@@ -634,12 +746,18 @@ export function Kpi({
             )}
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="7. Warehouse Space Utilization" description="Bay occupancy across active floor zones">
+          <WarehouseStaffPanel
+            title="7. Warehouse Space Utilization"
+            description="Bay occupancy across active floor zones"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-bar-well">
-                    <div className="ws-kpi-bar-colfill ws-kpi-bar--purple" style={{ height: `${pt.spaceUtilization}%` }} />
+                    <div
+                      className="ws-kpi-bar-colfill ws-kpi-bar--purple"
+                      style={{ height: `${pt.spaceUtilization}%` }}
+                    />
                   </div>
                   <strong>{pt.spaceUtilization}%</strong>
                   <small>{pt.label}</small>
@@ -648,12 +766,18 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="8. Supplier Delivery SLA Trend" description="Receiving docks on-time PO arrivals">
+          <WarehouseStaffPanel
+            title="8. Supplier Delivery SLA Trend"
+            description="Receiving docks on-time PO arrivals"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-bar-well">
-                    <div className="ws-kpi-bar-colfill ws-kpi-bar--green" style={{ height: `${pt.supplierOnTime}%` }} />
+                    <div
+                      className="ws-kpi-bar-colfill ws-kpi-bar--green"
+                      style={{ height: `${pt.supplierOnTime}%` }}
+                    />
                   </div>
                   <strong>{pt.supplierOnTime}%</strong>
                   <small>{pt.label}</small>
@@ -662,12 +786,18 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="9. Order Fulfillment Trend" description="Orders picked & packed completely">
+          <WarehouseStaffPanel
+            title="9. Order Fulfillment Trend"
+            description="Orders picked & packed completely"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-bar-well">
-                    <div className="ws-kpi-bar-colfill ws-kpi-bar--blue" style={{ height: `${pt.orderFulfillment}%` }} />
+                    <div
+                      className="ws-kpi-bar-colfill ws-kpi-bar--blue"
+                      style={{ height: `${pt.orderFulfillment}%` }}
+                    />
                   </div>
                   <strong>{pt.orderFulfillment}%</strong>
                   <small>{pt.label}</small>
@@ -676,14 +806,19 @@ export function Kpi({
             </div>
           </WarehouseStaffPanel>
 
-          <WarehouseStaffPanel title="10. Shift Productivity Trend" description="Processed orders per labor hour">
+          <WarehouseStaffPanel
+            title="10. Shift Productivity Trend"
+            description="Processed orders per labor hour"
+          >
             <div className="ws-kpi-bars-row">
               {dashboard.trends.map((pt) => (
                 <div key={pt.label} className="ws-kpi-bar-col">
                   <div className="ws-kpi-bar-well">
                     <div
                       className="ws-kpi-bar-colfill ws-kpi-bar--teal"
-                      style={{ height: `${Math.min(100, Math.round((pt.productivity / 25) * 100))}%` }}
+                      style={{
+                        height: `${Math.min(100, Math.round((pt.productivity / 25) * 100))}%`,
+                      }}
                     />
                   </div>
                   <strong>{pt.productivity}</strong>
@@ -722,7 +857,9 @@ export function Kpi({
                       <div className="ws-kpi-table-sub">{m.definition.formulaText}</div>
                     </td>
                     <td>{m.definition.category}</td>
-                    <td><strong>{formatKpiValue(m.definition.targetValue, m.definition.unit)}</strong></td>
+                    <td>
+                      <strong>{formatKpiValue(m.definition.targetValue, m.definition.unit)}</strong>
+                    </td>
                     <td>{formatKpiValue(m.definition.thresholds.good, m.definition.unit)}</td>
                     <td>{formatKpiValue(m.definition.thresholds.warning, m.definition.unit)}</td>
                     <td>{m.definition.weight}%</td>
@@ -742,7 +879,8 @@ export function Kpi({
             <div>
               <strong>Role-Based Target Governance</strong>
               <p>
-                Warehouse Staff monitor real-time floor targets and alerts. Target edits, weights, and KPI creation require Warehouse Manager or Administrator privileges.
+                Warehouse Staff monitor real-time floor targets and alerts. Target edits, weights,
+                and KPI creation require Warehouse Manager or Administrator privileges.
               </p>
             </div>
           </div>
@@ -756,7 +894,7 @@ export function Kpi({
             title="Smart Operational Alerts"
             description="Triggered automatically when shelf accuracy, expiry, space, wastage, or dispatch thresholds drift."
             extra={
-            !isRealMode && activeAlerts.length > 0 ? (
+              !isRealMode && activeAlerts.length > 0 ? (
                 <button
                   type="button"
                   className="ws-btn-secondary ws-kpi-xs-btn"
@@ -772,7 +910,11 @@ export function Kpi({
                 <span>✓</span>
                 <div>
                   <strong>No Active Shift Alerts</strong>
-              <p>{isRealMode ? 'No KPI alerts returned.' : 'All monitored warehouse thresholds are currently clear or acknowledged.'}</p>
+                  <p>
+                    {isRealMode
+                      ? 'No KPI alerts returned.'
+                      : 'All monitored warehouse thresholds are currently clear or acknowledged.'}
+                  </p>
                 </div>
               </div>
             ) : (
@@ -782,7 +924,9 @@ export function Kpi({
                   return (
                     <div key={al.id} className="ws-kpi-alert-card">
                       <div className="ws-kpi-alert-top">
-                        <span className={`ws-pill ${al.severity === 'critical' ? 'ws-pill--red' : 'ws-pill--amber'}`}>
+                        <span
+                          className={`ws-pill ${al.severity === 'critical' ? 'ws-pill--red' : 'ws-pill--amber'}`}
+                        >
                           {al.severity === 'critical' ? 'Critical Breach' : 'Threshold Warning'}
                         </span>
                         <small>{al.triggeredAt}</small>
@@ -790,13 +934,15 @@ export function Kpi({
                       <strong>{al.title}</strong>
                       <p>{al.detail}</p>
                       <div className="ws-kpi-alert-actions">
-                    {!isRealMode && <button
-                          type="button"
-                          className="ws-btn-secondary ws-kpi-xs-btn"
-                          onClick={() => setAcknowledgedIds((prev) => [...prev, al.id])}
-                        >
-                          Acknowledge
-                    </button>}
+                        {!isRealMode && (
+                          <button
+                            type="button"
+                            className="ws-btn-secondary ws-kpi-xs-btn"
+                            onClick={() => setAcknowledgedIds((prev) => [...prev, al.id])}
+                          >
+                            Acknowledge
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="ws-btn-primary ws-kpi-xs-btn"
@@ -821,7 +967,9 @@ export function Kpi({
                 <div key={rep.value} className="ws-kpi-report-row">
                   <div>
                     <strong>{rep.label}</strong>
-                    <small>{profile.facility} · {profile.shift}</small>
+                    <small>
+                      {profile.facility} · {profile.shift}
+                    </small>
                   </div>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button
@@ -829,7 +977,13 @@ export function Kpi({
                       className="ws-btn-secondary ws-kpi-xs-btn"
                       disabled={cannotExport}
                       onClick={() =>
-                        exportKpiReportCsv(rep.value, visibleMetrics, dashboard.trends, inputs, warehouseLabel)
+                        exportKpiReportCsv(
+                          rep.value,
+                          visibleMetrics,
+                          dashboard.trends,
+                          inputs,
+                          warehouseLabel,
+                        )
                       }
                     >
                       CSV
@@ -838,9 +992,7 @@ export function Kpi({
                       type="button"
                       className="ws-btn-primary ws-kpi-xs-btn"
                       disabled={cannotExport}
-                      onClick={() =>
-                        printReport(rep.value)
-                      }
+                      onClick={() => printReport(rep.value)}
                     >
                       PDF
                     </button>
@@ -863,19 +1015,35 @@ export function Kpi({
             <>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Current Value</span>
-                <strong>{formatKpiValue(selectedMetric.currentValue, selectedMetric.definition.unit)}</strong>
+                <strong>
+                  {formatKpiValue(selectedMetric.currentValue, selectedMetric.definition.unit)}
+                </strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Configured Target</span>
-                <strong>{formatKpiValue(selectedMetric.definition.targetValue, selectedMetric.definition.unit)}</strong>
+                <strong>
+                  {formatKpiValue(
+                    selectedMetric.definition.targetValue,
+                    selectedMetric.definition.unit,
+                  )}
+                </strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Previous Period</span>
-                <strong>{formatKpiValue(selectedMetric.definition.previousValue, selectedMetric.definition.unit)}</strong>
+                <strong>
+                  {formatKpiValue(
+                    selectedMetric.definition.previousValue,
+                    selectedMetric.definition.unit,
+                  )}
+                </strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Achievement %</span>
-                <strong>{selectedMetric.achievementPct === null ? '—' : `${selectedMetric.achievementPct.toFixed(1)}%`}</strong>
+                <strong>
+                  {selectedMetric.achievementPct === null
+                    ? '—'
+                    : `${selectedMetric.achievementPct.toFixed(1)}%`}
+                </strong>
               </div>
               <div className="ws-modal-item-row">
                 <span style={{ color: 'var(--ws-muted)' }}>Assigned Zone</span>

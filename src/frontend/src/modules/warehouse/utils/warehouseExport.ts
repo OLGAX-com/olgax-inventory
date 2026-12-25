@@ -5,7 +5,7 @@
 export function downloadWarehouseCsv(
   filename: string,
   headers: string[],
-  rows: Array<Array<string | number | boolean | null | undefined>>
+  rows: Array<Array<string | number | boolean | null | undefined>>,
 ): void {
   const escapeCell = (raw: string | number | boolean | null | undefined) => {
     const str = raw === null || raw === undefined ? '' : String(raw)
@@ -52,7 +52,7 @@ export function openPrintableWarehouseReport(params: {
       <div class="card">
         <div class="label">${escapeHtml(m.label)}</div>
         <div class="val">${escapeHtml(m.value)}</div>
-      </div>`
+      </div>`,
     )
     .join('')
 

@@ -4,10 +4,7 @@ import { WarehouseIcon } from '../components/WarehouseIcons'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { useWarehouse, type WarehousePage } from '../data/warehouseStore'
 import { deriveManagerKpiInputs } from '../kpi/kpiDataAdapters'
-import {
-  formatKpiValue,
-  formatLkr,
-} from '../kpi/kpiCalculator'
+import { formatKpiValue, formatLkr } from '../kpi/kpiCalculator'
 import {
   buildDemoDashboard,
   exportKpiReportCsv,
@@ -54,9 +51,20 @@ export function KpiPage({
   authToken?: string
   onExpired?: () => void
 }) {
-  const { products, requests, adjustments, zones, exceptions, kpiRevisionRequests, createKpiRevisionRequest, isRealMode } = useWarehouse()
+  const {
+    products,
+    requests,
+    adjustments,
+    zones,
+    exceptions,
+    kpiRevisionRequests,
+    createKpiRevisionRequest,
+    isRealMode,
+  } = useWarehouse()
 
-  const [activeTab, setActiveTab] = useState<'scorecard' | 'analytics' | 'targets' | 'alerts'>('scorecard')
+  const [activeTab, setActiveTab] = useState<'scorecard' | 'analytics' | 'targets' | 'alerts'>(
+    'scorecard',
+  )
   const [selectedDepartment, setSelectedDepartment] = useState<'All' | string>('All')
   const [filter, setFilter] = useState<KpiDateFilter>({
     preset: 'monthly',
@@ -69,11 +77,15 @@ export function KpiPage({
   const [searchQuery, setSearchQuery] = useState('')
   const [reportType, setReportType] = useState<KpiReportType>('warehouse_kpi_performance')
 
-  const [definitions] = useState<KpiDefinition[]>(() => isRealMode ? [] : loadSavedKpiDefinitions())
+  const [definitions] = useState<KpiDefinition[]>(() =>
+    isRealMode ? [] : loadSavedKpiDefinitions(),
+  )
   const [acknowledgedIds, setAcknowledgedIds] = useState<string[]>([])
   const [editingKpi, setEditingKpi] = useState<KpiDefinition | null>(null)
   const [revisionTargetInput, setRevisionTargetInput] = useState('')
-  const [revisionReason, setRevisionReason] = useState(isRealMode ? '' : 'Operational adjustment after recent warehouse audit cycle.')
+  const [revisionReason, setRevisionReason] = useState(
+    isRealMode ? '' : 'Operational adjustment after recent warehouse audit cycle.',
+  )
   const [submittingRevision, setSubmittingRevision] = useState(false)
   const openRevision = (definition: KpiDefinition) => {
     if (isRealMode) {
@@ -82,8 +94,11 @@ export function KpiPage({
     }
     setEditingKpi(definition)
   }
-  const validRevision = revisionReason.trim() && revisionTargetInput.trim() &&
-    Number.isFinite(Number(revisionTargetInput)) && Number(revisionTargetInput) >= 0 &&
+  const validRevision =
+    revisionReason.trim() &&
+    revisionTargetInput.trim() &&
+    Number.isFinite(Number(revisionTargetInput)) &&
+    Number(revisionTargetInput) >= 0 &&
     (editingKpi?.unit !== '%' || Number(revisionTargetInput) <= 100)
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
 
@@ -106,16 +121,22 @@ export function KpiPage({
       return deriveManagerKpiInputs(products, requests, adjustments, zones, exceptions)
     }
     const deptProducts = products.filter(
-      (p) => p.zone === selectedZone.code || p.category === selectedZone.category
+      (p) => p.zone === selectedZone.code || p.category === selectedZone.category,
     )
     const activeProducts = deptProducts.length > 0 ? deptProducts : products
     const deptAdjustments = adjustments.filter(
       (a) =>
         a.location.toLowerCase().includes(selectedZone.code.toLowerCase()) ||
-        a.location.toLowerCase().includes(selectedZone.name.split('·')[0].trim().toLowerCase())
+        a.location.toLowerCase().includes(selectedZone.name.split('·')[0].trim().toLowerCase()),
     )
     const deptExceptions = exceptions.filter((e) => e.zone === selectedZone.code)
-    return deriveManagerKpiInputs(activeProducts, requests, deptAdjustments, [selectedZone], deptExceptions)
+    return deriveManagerKpiInputs(
+      activeProducts,
+      requests,
+      deptAdjustments,
+      [selectedZone],
+      deptExceptions,
+    )
   }, [isRealMode, selectedZone, products, requests, adjustments, zones, exceptions])
 
   useEffect(() => {
@@ -124,11 +145,18 @@ export function KpiPage({
 
   useEffect(() => {
     if (!isRealMode) return
-    if (filter.preset === 'custom' && filter.customFrom && filter.customTo && filter.customFrom > filter.customTo) {
+    if (
+      filter.preset === 'custom' &&
+      filter.customFrom &&
+      filter.customTo &&
+      filter.customFrom > filter.customTo
+    ) {
       return
     }
     let cancelled = false
-    fetchRealKpiDashboard(authToken || '', filter, () => { if (!cancelled) onExpired?.() })
+    fetchRealKpiDashboard(authToken || '', filter, () => {
+      if (!cancelled) onExpired?.()
+    })
       .then((res) => {
         if (!cancelled) {
           setRealData(res)
@@ -138,7 +166,9 @@ export function KpiPage({
       })
       .catch((err) => {
         if (!cancelled) {
-          setRealError(err instanceof Error ? err.message : 'Unable to load KPI data from backend API.')
+          setRealError(
+            err instanceof Error ? err.message : 'Unable to load KPI data from backend API.',
+          )
           setResolvedKey(filterKey)
         }
       })
@@ -148,9 +178,13 @@ export function KpiPage({
   }, [authToken, filter, filterKey, isRealMode, onExpired])
 
   const inputs = demo?.inputs
-  const dashboard = useMemo(() => demo
-    ? buildDemoDashboard(definitions, demo.inputs, filter, demo.nearExpiryBatches)
-    : realData, [demo, realData, definitions, filter])
+  const dashboard = useMemo(
+    () =>
+      demo
+        ? buildDemoDashboard(definitions, demo.inputs, filter, demo.nearExpiryBatches)
+        : realData,
+    [demo, realData, definitions, filter],
+  )
 
   const filteredMetrics = useMemo(() => {
     return (dashboard?.metrics ?? []).filter((m) => {
@@ -166,24 +200,41 @@ export function KpiPage({
     })
   }, [dashboard, categoryFilter, statusFilter, searchQuery])
 
-  if (loading) return <p className="wm-notice-strip" role="status">Loading warehouse KPIs…</p>
-  if (!dashboard || realError) return <div className="wm-notice-strip" role="alert">
-    {realError || 'Warehouse KPIs are unavailable.'}
-    <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button>
-  </div>
-  const availableReports = !isRealMode || dashboard.trends.length > 0
-    ? reportOptions
-    : reportOptions.filter(option => !['stock_movement', 'wastage_and_shrinkage'].includes(option.value))
+  if (loading)
+    return (
+      <p className="wm-notice-strip" role="status">
+        Loading warehouse KPIs…
+      </p>
+    )
+  if (!dashboard || realError)
+    return (
+      <div className="wm-notice-strip" role="alert">
+        {realError || 'Warehouse KPIs are unavailable.'}
+        <button type="button" onClick={() => setRetry((n) => n + 1)}>
+          Retry
+        </button>
+      </div>
+    )
+  const availableReports =
+    !isRealMode || dashboard.trends.length > 0
+      ? reportOptions
+      : reportOptions.filter(
+          (option) => !['stock_movement', 'wastage_and_shrinkage'].includes(option.value),
+        )
   const activeAlerts = dashboard.alerts.filter((a) => !acknowledgedIds.includes(a.id))
   const achievedCount = dashboard.metrics.filter((m) => m.status === 'target_achieved').length
   const attentionCount = dashboard.metrics.filter(
-    (m) => m.status === 'needs_improvement' || m.status === 'critical'
+    (m) => m.status === 'needs_improvement' || m.status === 'critical',
   ).length
 
-
-
   const handleExportCsv = () => {
-    exportKpiReportCsv(reportType, dashboard.metrics, dashboard.trends, inputs, dashboard.warehouseName)
+    exportKpiReportCsv(
+      reportType,
+      dashboard.metrics,
+      dashboard.trends,
+      inputs,
+      dashboard.warehouseName,
+    )
     setNotice({
       title: 'KPI CSV Report Downloaded',
       desc: `Exported ${reportOptions.find((r) => r.value === reportType)?.label} CSV for ${dashboard.warehouseName}.`,
@@ -191,7 +242,12 @@ export function KpiPage({
   }
 
   const handleExportPdf = () => {
-    const ok = exportKpiReportPdf(reportType, dashboard.metrics, dashboard.overallScore, dashboard.warehouseName)
+    const ok = exportKpiReportPdf(
+      reportType,
+      dashboard.metrics,
+      dashboard.overallScore,
+      dashboard.warehouseName,
+    )
     if (!ok) {
       setNotice({
         title: 'Pop-up Blocked for Print/PDF',
@@ -219,7 +275,8 @@ export function KpiPage({
         <div>
           <h2>Warehouse KPIs</h2>
           <p>
-            Track warehouse accuracy, fulfillment, wastage, supplier SLA, space utilization and weighted target achievement.
+            Track warehouse accuracy, fulfillment, wastage, supplier SLA, space utilization and
+            weighted target achievement.
           </p>
         </div>
 
@@ -251,7 +308,9 @@ export function KpiPage({
       <section className="wm-card" style={{ padding: '16px 20px' }}>
         <div className="wm-kpi-filter-row">
           <div className="wm-pill-tabs">
-            {(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'] as KpiPeriodPreset[]).map((p) => (
+            {(
+              ['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'] as KpiPeriodPreset[]
+            ).map((p) => (
               <button
                 key={p}
                 type="button"
@@ -287,7 +346,11 @@ export function KpiPage({
             )}
 
             {isRealMode && (
-              <button type="button" className="wm-btn wm-btn--outline wm-btn--sm" onClick={() => setRetry(n => n + 1)}>
+              <button
+                type="button"
+                className="wm-btn wm-btn--outline wm-btn--sm"
+                onClick={() => setRetry((n) => n + 1)}
+              >
                 Refresh KPIs
               </button>
             )}
@@ -311,7 +374,10 @@ export function KpiPage({
             >
               <WarehouseIcon name="home" size={15} />
               <span>Central Warehouse (WH_001)</span>
-              <span className="wm-status-pill wm-status-pill--approved" style={{ fontSize: '11px', padding: '2px 8px' }}>
+              <span
+                className="wm-status-pill wm-status-pill--approved"
+                style={{ fontSize: '11px', padding: '2px 8px' }}
+              >
                 Single Facility Scope
               </span>
             </div>
@@ -319,16 +385,38 @@ export function KpiPage({
         </div>
 
         {/* Department-wise KPI Performance Filter (10 Departments + All) */}
-        <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--wm-border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+        <div
+          style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--wm-border)' }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '10px',
+              flexWrap: 'wrap',
+              gap: '8px',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <WarehouseIcon name="filter" size={14} className="wm-td-muted" />
-              <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--wm-text)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: 'var(--wm-text)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                }}
+              >
                 Department-wise KPI Evaluation
               </span>
             </div>
             <span style={{ fontSize: '12px', color: 'var(--wm-muted)' }}>
-              {zones.length > 0 ? `${zones.length} Warehouse Departments` : '10 Warehouse Departments'} · Filter KPIs individually or across entire warehouse
+              {zones.length > 0
+                ? `${zones.length} Warehouse Departments`
+                : '10 Warehouse Departments'}{' '}
+              · Filter KPIs individually or across entire warehouse
             </span>
           </div>
 
@@ -358,8 +446,13 @@ export function KpiPage({
                 <div className="wm-dept-active-main">
                   <span className="wm-dept-zone-badge">{selectedZone.code}</span>
                   <div className="wm-dept-active-copy">
-                    <strong>{selectedZone.emoji ? `${selectedZone.emoji} ` : ''}{selectedZone.name} — Department Performance Scorecard</strong>
-                    <small>{selectedZone.description} · Category: {selectedZone.category}</small>
+                    <strong>
+                      {selectedZone.emoji ? `${selectedZone.emoji} ` : ''}
+                      {selectedZone.name} — Department Performance Scorecard
+                    </strong>
+                    <small>
+                      {selectedZone.description} · Category: {selectedZone.category}
+                    </small>
                   </div>
                 </div>
                 <span
@@ -367,8 +460,8 @@ export function KpiPage({
                     selectedZone.status === 'Critical'
                       ? 'wm-status-pill--error'
                       : selectedZone.status === 'Near Capacity'
-                      ? 'wm-status-pill--warning'
-                      : 'wm-status-pill--active'
+                        ? 'wm-status-pill--warning'
+                        : 'wm-status-pill--active'
                   }`}
                 >
                   {selectedZone.status}
@@ -378,7 +471,8 @@ export function KpiPage({
                 <div className="wm-dept-stat-item">
                   <span>Capacity</span>
                   <strong>
-                    {selectedZone.occupiedPallets} / {selectedZone.totalCapacity} pallets ({selectedZone.capacityPercent}%)
+                    {selectedZone.occupiedPallets} / {selectedZone.totalCapacity} pallets (
+                    {selectedZone.capacityPercent}%)
                   </strong>
                 </div>
                 <div className="wm-dept-stat-item">
@@ -402,7 +496,8 @@ export function KpiPage({
         <div className="wm-notice-strip wm-notice-strip--blue">
           <WarehouseIcon name="alert" size={16} />
           <span>
-            Live operational sources pending integration ({dashboard.missingSources.join(', ')}). Production KPI values are not fabricated.
+            Live operational sources pending integration ({dashboard.missingSources.join(', ')}).
+            Production KPI values are not fabricated.
           </span>
         </div>
       )}
@@ -412,7 +507,9 @@ export function KpiPage({
         <div className="wm-metric-card wm-metric-card--blue">
           <div className="wm-metric-head">
             <span className="wm-metric-title">
-              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} Department Score` : 'Overall Warehouse Score'}
+              {selectedZone
+                ? `${selectedZone.name.split('·')[0].trim()} Department Score`
+                : 'Overall Warehouse Score'}
             </span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue">
               <WarehouseIcon name="kpi" size={22} />
@@ -441,7 +538,9 @@ export function KpiPage({
             <span className="wm-metric-val">{String(achievedCount).padStart(2, '0')}</span>
           </div>
           <span className="wm-metric-foot">
-            {selectedZone ? `${selectedZone.code} metrics meeting benchmark target` : 'KPIs meeting or exceeding configured target'}
+            {selectedZone
+              ? `${selectedZone.code} metrics meeting benchmark target`
+              : 'KPIs meeting or exceeding configured target'}
           </span>
         </div>
 
@@ -456,7 +555,9 @@ export function KpiPage({
             <span className="wm-metric-val">{String(attentionCount).padStart(2, '0')}</span>
           </div>
           <span className="wm-metric-foot">
-            {selectedZone ? `${selectedZone.code} metrics requiring improvement` : 'Orange or Critical status requiring action'}
+            {selectedZone
+              ? `${selectedZone.code} metrics requiring improvement`
+              : 'Orange or Critical status requiring action'}
           </span>
         </div>
 
@@ -516,7 +617,9 @@ export function KpiPage({
           <div className="wm-card-head" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>
-                {selectedZone ? `${selectedZone.name} — KPI Performance Cards` : 'Warehouse KPI Performance Cards'}
+                {selectedZone
+                  ? `${selectedZone.name} — KPI Performance Cards`
+                  : 'Warehouse KPI Performance Cards'}
               </h3>
               <p>
                 {selectedZone
@@ -602,13 +705,19 @@ export function KpiPage({
         <section className="wm-card">
           <h3>Current target achievement</h3>
           <p>Historical comparisons require dated KPI snapshots.</p>
-          {dashboard.metrics.filter(metric => metric.achievementPct !== null).map(metric =>
-            <div key={metric.definition.code} className="wm-callout-row">
-              <span>{metric.definition.name}</span>
-              <progress max="100" value={metric.achievementPct ?? 0} aria-label={metric.definition.name} />
-              <strong>{metric.achievementPct?.toFixed(1)}%</strong>
-            </div>
-          )}
+          {dashboard.metrics
+            .filter((metric) => metric.achievementPct !== null)
+            .map((metric) => (
+              <div key={metric.definition.code} className="wm-callout-row">
+                <span>{metric.definition.name}</span>
+                <progress
+                  max="100"
+                  value={metric.achievementPct ?? 0}
+                  aria-label={metric.definition.name}
+                />
+                <strong>{metric.achievementPct?.toFixed(1)}%</strong>
+              </div>
+            ))}
         </section>
       )}
       {activeTab === 'analytics' && !isRealMode && inputs && (
@@ -617,7 +726,9 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>1. Warehouse Performance Trends</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  1. Warehouse Performance Trends
+                </h3>
                 <p>Weighted KPI score vs 92% benchmark across selected period</p>
               </div>
               <span className="wm-context-pill">Score vs Target</span>
@@ -643,7 +754,9 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>2. Actual vs Target Performance</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  2. Actual vs Target Performance
+                </h3>
                 <p>Achievement % across core warehouse KPIs</p>
               </div>
             </div>
@@ -655,7 +768,8 @@ export function KpiPage({
                     <div className="wm-category-bar-head">
                       <span>{m.definition.name}</span>
                       <span>
-                        {formatKpiValue(m.currentValue, m.definition.unit)} / {formatKpiValue(m.definition.targetValue, m.definition.unit)}
+                        {formatKpiValue(m.currentValue, m.definition.unit)} /{' '}
+                        {formatKpiValue(m.definition.targetValue, m.definition.unit)}
                       </span>
                     </div>
                     <div className="wm-progress-bar">
@@ -708,12 +822,16 @@ export function KpiPage({
                   <div className="wm-bar-pair" style={{ height: '150px' }}>
                     <div
                       className="wm-bar-seg wm-bar-seg--received"
-                      style={{ height: `${Math.min(145, Math.round((pt.receivedUnits / 2600) * 145))}px` }}
+                      style={{
+                        height: `${Math.min(145, Math.round((pt.receivedUnits / 2600) * 145))}px`,
+                      }}
                       title={`Received: ${pt.receivedUnits}`}
                     />
                     <div
                       className="wm-bar-seg wm-bar-seg--issued"
-                      style={{ height: `${Math.min(145, Math.round((pt.dispatchedUnits / 2600) * 145))}px` }}
+                      style={{
+                        height: `${Math.min(145, Math.round((pt.dispatchedUnits / 2600) * 145))}px`,
+                      }}
                       title={`Dispatched: ${pt.dispatchedUnits}`}
                     />
                   </div>
@@ -727,11 +845,16 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>5. Wastage & Damaged Stock Analysis</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  5. Wastage & Damaged Stock Analysis
+                </h3>
                 <p>Monetary impact in LKR across reporting intervals</p>
               </div>
               <span className="wm-kpi-badge wm-kpi-badge--orange">
-                {formatLkr(inputs?.wastedInventoryValueLkr ?? dashboard.trends.reduce((s, t) => s + t.wastageLkr, 0))}
+                {formatLkr(
+                  inputs?.wastedInventoryValueLkr ??
+                    dashboard.trends.reduce((s, t) => s + t.wastageLkr, 0),
+                )}
               </span>
             </div>
             <div className="wm-category-bar-list">
@@ -744,7 +867,9 @@ export function KpiPage({
                   <div className="wm-progress-bar">
                     <div
                       className="wm-progress-fill wm-progress-fill--needs_improvement"
-                      style={{ width: `${Math.min(100, Math.round((pt.wastageLkr / 50000) * 100))}%` }}
+                      style={{
+                        width: `${Math.min(100, Math.round((pt.wastageLkr / 50000) * 100))}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -756,11 +881,16 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>6. Expired & Near-Expiry Analysis</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  6. Expired & Near-Expiry Analysis
+                </h3>
                 <p>At-risk perishable stock & FEFO exposure (LKR)</p>
               </div>
               <span className="wm-kpi-badge wm-kpi-badge--red">
-                {formatLkr(inputs?.expiredInventoryValueLkr ?? dashboard.trends.reduce((s, t) => s + t.expiredLkr, 0))}
+                {formatLkr(
+                  inputs?.expiredInventoryValueLkr ??
+                    dashboard.trends.reduce((s, t) => s + t.expiredLkr, 0),
+                )}
               </span>
             </div>
             <div className="wm-category-bar-list">
@@ -773,7 +903,9 @@ export function KpiPage({
                   <div className="wm-progress-bar">
                     <div
                       className="wm-progress-fill wm-progress-fill--critical"
-                      style={{ width: `${Math.min(100, Math.round((pt.expiredLkr / 35000) * 100))}%` }}
+                      style={{
+                        width: `${Math.min(100, Math.round((pt.expiredLkr / 35000) * 100))}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -785,7 +917,9 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>7. Warehouse Capacity Utilization</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  7. Warehouse Capacity Utilization
+                </h3>
                 <p>Live pallet occupancy across storage zones</p>
               </div>
             </div>
@@ -794,7 +928,9 @@ export function KpiPage({
                 <div key={z.id} className="wm-category-bar-item">
                   <div className="wm-category-bar-head">
                     <span>{z.name}</span>
-                    <strong>{z.occupiedPallets}/{z.totalCapacity} ({z.capacityPercent}%)</strong>
+                    <strong>
+                      {z.occupiedPallets}/{z.totalCapacity} ({z.capacityPercent}%)
+                    </strong>
                   </div>
                   <div className="wm-progress-bar">
                     <div
@@ -802,8 +938,8 @@ export function KpiPage({
                         z.capacityPercent >= 90
                           ? 'wm-progress-fill--critical'
                           : z.capacityPercent >= 80
-                          ? 'wm-progress-fill--needs_improvement'
-                          : 'wm-progress-fill--target_achieved'
+                            ? 'wm-progress-fill--needs_improvement'
+                            : 'wm-progress-fill--target_achieved'
                       }`}
                       style={{ width: `${z.capacityPercent}%` }}
                     />
@@ -817,7 +953,9 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>8. Supplier Delivery Performance</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  8. Supplier Delivery Performance
+                </h3>
                 <p>On-time supplier arrival rate vs 92% SLA</p>
               </div>
             </div>
@@ -841,7 +979,9 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>9. Order Fulfillment Performance</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  9. Order Fulfillment Performance
+                </h3>
                 <p>Branch replenishment orders fulfilled cleanly (%)</p>
               </div>
             </div>
@@ -865,7 +1005,9 @@ export function KpiPage({
           <section className="wm-card">
             <div className="wm-card-head">
               <div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>10. Warehouse Productivity Trends</h3>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>
+                  10. Warehouse Productivity Trends
+                </h3>
                 <p>Orders processed per labor hour (orders/hr)</p>
               </div>
             </div>
@@ -875,7 +1017,9 @@ export function KpiPage({
                   <div className="wm-kpi-bar-track">
                     <div
                       className="wm-kpi-bar-fill wm-kpi-bar-fill--purple"
-                      style={{ height: `${Math.min(100, Math.round((pt.productivity / 22) * 100))}%` }}
+                      style={{
+                        height: `${Math.min(100, Math.round((pt.productivity / 22) * 100))}%`,
+                      }}
                     />
                   </div>
                   <strong>{pt.productivity}</strong>
@@ -892,14 +1036,24 @@ export function KpiPage({
         <section className="wm-card">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>KPI Target & Benchmark Audit Specifications</h3>
+              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>
+                KPI Target & Benchmark Audit Specifications
+              </h3>
               <p>
-                KPI target benchmarks, threshold boundaries, and scoring weights are governed strictly by Central Operations Admin / Audit compliance. Warehouse Managers have view-only audit visibility.
+                KPI target benchmarks, threshold boundaries, and scoring weights are governed
+                strictly by Central Operations Admin / Audit compliance. Warehouse Managers have
+                view-only audit visibility.
               </p>
             </div>
             <div
               className="wm-status-pill wm-status-pill--warning"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '6px 12px' }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '12px',
+                padding: '6px 12px',
+              }}
             >
               <WarehouseIcon name="shield" size={13} />
               <span>Admin / Audit Benchmark Governance</span>
@@ -931,17 +1085,34 @@ export function KpiPage({
                         <small className="wm-d-block wm-td-muted">{m.definition.formulaText}</small>
                       </td>
                       <td className="wm-td-muted">Central Warehouse (WH_001)</td>
-                      <td><strong>{formatKpiValue(m.currentValue, m.definition.unit)}</strong></td>
-                      <td><strong style={{ color: '#16a34a' }}>{formatKpiValue(m.definition.targetValue, m.definition.unit)}</strong></td>
-                      <td className="wm-td-muted">
-                        {m.definition.thresholds.good} / {m.definition.thresholds.warning} {m.definition.unit}
+                      <td>
+                        <strong>{formatKpiValue(m.currentValue, m.definition.unit)}</strong>
                       </td>
-                      <td><strong>{m.definition.weight}%</strong></td>
+                      <td>
+                        <strong style={{ color: '#16a34a' }}>
+                          {formatKpiValue(m.definition.targetValue, m.definition.unit)}
+                        </strong>
+                      </td>
+                      <td className="wm-td-muted">
+                        {m.definition.thresholds.good} / {m.definition.thresholds.warning}{' '}
+                        {m.definition.unit}
+                      </td>
+                      <td>
+                        <strong>{m.definition.weight}%</strong>
+                      </td>
                       <td>
                         <span className={`wm-kpi-badge ${badge.cls}`}>{badge.label}</span>
                       </td>
                       <td>
-                        <span className="wm-status-pill wm-status-pill--approved" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px' }}>
+                        <span
+                          className="wm-status-pill wm-status-pill--approved"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '11px',
+                          }}
+                        >
                           <WarehouseIcon name="shield" size={10} />
                           Active · Locked
                         </span>
@@ -985,9 +1156,16 @@ export function KpiPage({
             </div>
 
             {activeAlerts.length === 0 ? (
-              <div className="wm-inline-review-card" style={{ textAlign: 'center', padding: '28px' }}>
+              <div
+                className="wm-inline-review-card"
+                style={{ textAlign: 'center', padding: '28px' }}
+              >
                 <strong>All Warehouse KPI Alerts Cleared</strong>
-                <span className="wm-td-muted">{isRealMode ? 'No KPI alerts provided by the service.' : 'No unacknowledged KPI threshold breaches right now.'}</span>
+                <span className="wm-td-muted">
+                  {isRealMode
+                    ? 'No KPI alerts provided by the service.'
+                    : 'No unacknowledged KPI threshold breaches right now.'}
+                </span>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1004,12 +1182,15 @@ export function KpiPage({
                       <small className="wm-td-muted">{al.triggeredAt}</small>
                     </div>
                     <strong style={{ fontSize: '13.5px' }}>{al.title}</strong>
-                    <p className="wm-td-muted" style={{ fontSize: '12px' }}>{al.detail}</p>
+                    <p className="wm-td-muted" style={{ fontSize: '12px' }}>
+                      {al.detail}
+                    </p>
                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                       <button
                         type="button"
                         className="wm-btn wm-btn--outline wm-btn--xs"
-                        disabled={isRealMode} onClick={() => setAcknowledgedIds((prev) => [...prev, al.id])}
+                        disabled={isRealMode}
+                        onClick={() => setAcknowledgedIds((prev) => [...prev, al.id])}
                       >
                         Acknowledge
                       </button>
@@ -1030,14 +1211,20 @@ export function KpiPage({
           <section className="wm-card">
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Downloadable KPI Reports</h3>
-              <p>Export executive PDF or raw CSV files across available warehouse KPI report domains.</p>
+              <p>
+                Export executive PDF or raw CSV files across available warehouse KPI report domains.
+              </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {availableReports.map((rep) => (
                 <div
                   key={rep.value}
                   className="wm-inline-review-card"
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
                 >
                   <div>
                     <strong style={{ fontSize: '13px' }}>{rep.label}</strong>
@@ -1048,7 +1235,13 @@ export function KpiPage({
                       type="button"
                       className="wm-btn wm-btn--outline wm-btn--xs"
                       onClick={() =>
-                        exportKpiReportCsv(rep.value, dashboard.metrics, dashboard.trends, inputs, dashboard.warehouseName)
+                        exportKpiReportCsv(
+                          rep.value,
+                          dashboard.metrics,
+                          dashboard.trends,
+                          inputs,
+                          dashboard.warehouseName,
+                        )
                       }
                     >
                       CSV
@@ -1057,7 +1250,12 @@ export function KpiPage({
                       type="button"
                       className="wm-btn wm-btn--primary wm-btn--xs"
                       onClick={() =>
-                        exportKpiReportPdf(rep.value, dashboard.metrics, dashboard.overallScore, dashboard.warehouseName)
+                        exportKpiReportPdf(
+                          rep.value,
+                          dashboard.metrics,
+                          dashboard.overallScore,
+                          dashboard.warehouseName,
+                        )
                       }
                     >
                       PDF
@@ -1078,85 +1276,176 @@ export function KpiPage({
           onMouseDown={(e) => e.target === e.currentTarget && setEditingKpi(null)}
         >
           <div className="wm-modal-card" style={{ maxWidth: '580px' }}>
-            <button type="button" className="wm-modal-close" onClick={() => setEditingKpi(null)}>×</button>
+            <button type="button" className="wm-modal-close" onClick={() => setEditingKpi(null)}>
+              ×
+            </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-              <span className="wm-dept-zone-badge" style={{ background: '#2563eb' }}>{editingKpi.category}</span>
-              <span className="wm-status-pill wm-status-pill--warning" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span className="wm-dept-zone-badge" style={{ background: '#2563eb' }}>
+                {editingKpi.category}
+              </span>
+              <span
+                className="wm-status-pill wm-status-pill--warning"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
                 <WarehouseIcon name="shield" size={12} />
                 Admin Audit Benchmark 🔒
               </span>
             </div>
 
             <h2 style={{ marginBottom: '4px' }}>{editingKpi.name}</h2>
-            <p className="wm-modal-sub" style={{ marginBottom: '16px' }}>{editingKpi.description}</p>
+            <p className="wm-modal-sub" style={{ marginBottom: '16px' }}>
+              {editingKpi.description}
+            </p>
 
-            <div className="wm-notice-strip wm-notice-strip--blue" style={{ marginBottom: '20px', padding: '10px 14px' }}>
+            <div
+              className="wm-notice-strip wm-notice-strip--blue"
+              style={{ marginBottom: '20px', padding: '10px 14px' }}
+            >
               <WarehouseIcon name="alert" size={16} />
               <span style={{ fontSize: '13px' }}>
-                <strong>Audit Compliance Policy:</strong> KPI targets, score weighting, and threshold boundaries can only be edited by authorized <strong>Central Operations Admin / Audit</strong>. Warehouse Managers have view-only audit visibility.
+                <strong>Audit Compliance Policy:</strong> KPI targets, score weighting, and
+                threshold boundaries can only be edited by authorized{' '}
+                <strong>Central Operations Admin / Audit</strong>. Warehouse Managers have view-only
+                audit visibility.
               </span>
             </div>
 
             <div className="wm-form-grid-2" style={{ gap: '16px', marginBottom: '16px' }}>
               <div className="wm-field">
-                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>AUDIT TARGET BENCHMARK</label>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontWeight: 700, fontSize: '16px', color: '#16a34a' }}>
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                  AUDIT TARGET BENCHMARK
+                </label>
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))',
+                    border: '1px solid var(--wm-border)',
+                    fontWeight: 700,
+                    fontSize: '16px',
+                    color: '#16a34a',
+                  }}
+                >
                   {formatKpiValue(editingKpi.targetValue, editingKpi.unit)}
                 </div>
               </div>
 
               <div className="wm-field">
-                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>SCORE WEIGHTING</label>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontWeight: 700, fontSize: '16px' }}>
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                  SCORE WEIGHTING
+                </label>
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))',
+                    border: '1px solid var(--wm-border)',
+                    fontWeight: 700,
+                    fontSize: '16px',
+                  }}
+                >
                   {editingKpi.weight}% of Total Score
                 </div>
               </div>
 
               <div className="wm-field">
-                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>GOOD THRESHOLD (BLUE)</label>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontWeight: 600, fontSize: '14px', color: '#2563eb' }}>
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                  GOOD THRESHOLD (BLUE)
+                </label>
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))',
+                    border: '1px solid var(--wm-border)',
+                    fontWeight: 600,
+                    fontSize: '14px',
+                    color: '#2563eb',
+                  }}
+                >
                   ≥ {formatKpiValue(editingKpi.thresholds.good, editingKpi.unit)}
                 </div>
               </div>
 
               <div className="wm-field">
-                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>WARNING THRESHOLD (ORANGE)</label>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontWeight: 600, fontSize: '14px', color: '#d97706' }}>
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                  WARNING THRESHOLD (ORANGE)
+                </label>
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))',
+                    border: '1px solid var(--wm-border)',
+                    fontWeight: 600,
+                    fontSize: '14px',
+                    color: '#d97706',
+                  }}
+                >
                   &lt; {formatKpiValue(editingKpi.thresholds.warning, editingKpi.unit)}
                 </div>
               </div>
             </div>
 
             <div className="wm-field" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>CALCULATION FORMULA</label>
-              <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontFamily: 'monospace', fontSize: '13px' }}>
+              <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                CALCULATION FORMULA
+              </label>
+              <div
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))',
+                  border: '1px solid var(--wm-border)',
+                  fontFamily: 'monospace',
+                  fontSize: '13px',
+                }}
+              >
                 {editingKpi.formulaText}
               </div>
             </div>
 
             <div className="wm-field" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>ASSIGNED FACILITY</label>
-              <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))', border: '1px solid var(--wm-border)', fontSize: '13px' }}>
+              <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                ASSIGNED FACILITY
+              </label>
+              <div
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: 'var(--wm-bg-muted, rgba(0,0,0,0.03))',
+                  border: '1px solid var(--wm-border)',
+                  fontSize: '13px',
+                }}
+              >
                 Central Warehouse (WH_001) · Single Warehouse Scope
               </div>
             </div>
 
             <div className="wm-form-grid-2" style={{ gap: '12px', marginBottom: '16px' }}>
               <div className="wm-field">
-                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>PROPOSED NEW TARGET ({editingKpi.unit})</label>
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                  PROPOSED NEW TARGET ({editingKpi.unit})
+                </label>
                 <input
                   type="number"
                   step="0.01"
                   min={isRealMode ? 0 : undefined}
                   max={isRealMode && editingKpi.unit === '%' ? 100 : undefined}
                   className="wm-input"
-                  value={isRealMode ? revisionTargetInput : revisionTargetInput || String(editingKpi.targetValue)}
+                  value={
+                    isRealMode
+                      ? revisionTargetInput
+                      : revisionTargetInput || String(editingKpi.targetValue)
+                  }
                   onChange={(e) => setRevisionTargetInput(e.target.value)}
                 />
               </div>
               <div className="wm-field">
-                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>AUDIT JUSTIFICATION</label>
+                <label style={{ fontSize: '12px', color: 'var(--wm-muted)', fontWeight: 600 }}>
+                  AUDIT JUSTIFICATION
+                </label>
                 <input
                   type="text"
                   className="wm-input"
@@ -1171,7 +1460,9 @@ export function KpiPage({
               <div className="wm-notice-strip" style={{ marginBottom: '16px' }}>
                 <WarehouseIcon name="shield" size={14} />
                 <span style={{ fontSize: '12.5px' }}>
-                  Latest submitted audit request: target {kpiRevisionRequests.find((r) => r.kpiCode === editingKpi.code)?.requestedTarget} ({kpiRevisionRequests.find((r) => r.kpiCode === editingKpi.code)?.status}).
+                  Latest submitted audit request: target{' '}
+                  {kpiRevisionRequests.find((r) => r.kpiCode === editingKpi.code)?.requestedTarget}{' '}
+                  ({kpiRevisionRequests.find((r) => r.kpiCode === editingKpi.code)?.status}).
                 </span>
               </div>
             )}
@@ -1188,8 +1479,12 @@ export function KpiPage({
                     kpiCode: editingKpi.code,
                     kpiName: editingKpi.name,
                     currentTarget: editingKpi.targetValue,
-                    requestedTarget: Number.isFinite(requested) ? requested : editingKpi.targetValue,
-                    reason: isRealMode ? revisionReason.trim() : revisionReason.trim() || 'Operational target review.',
+                    requestedTarget: Number.isFinite(requested)
+                      ? requested
+                      : editingKpi.targetValue,
+                    reason: isRealMode
+                      ? revisionReason.trim()
+                      : revisionReason.trim() || 'Operational target review.',
                   })
                     .then(() => {
                       setNotice({
@@ -1202,7 +1497,10 @@ export function KpiPage({
                     .catch((err: unknown) => {
                       setNotice({
                         title: 'Revision Request Failed',
-                        desc: err instanceof Error ? err.message : 'Unable to submit target revision request.',
+                        desc:
+                          err instanceof Error
+                            ? err.message
+                            : 'Unable to submit target revision request.',
                       })
                     })
                     .finally(() => setSubmittingRevision(false))
@@ -1235,13 +1533,7 @@ export function KpiPage({
   )
 }
 
-function KpiCardItem({
-  metric,
-  onEdit,
-}: {
-  metric: KpiComputedMetric
-  onEdit: () => void
-}) {
+function KpiCardItem({ metric, onEdit }: { metric: KpiComputedMetric; onEdit: () => void }) {
   const { definition, currentValue, achievementPct, deltaValue, deltaImproved, status } = metric
   const badge = statusBadgeMap[status]
   const barWidth = Math.min(100, Math.max(0, achievementPct ?? 0))
@@ -1279,18 +1571,17 @@ function KpiCardItem({
       </div>
 
       <div className="wm-progress-bar">
-        <div className={`wm-progress-fill wm-progress-fill--${status}`} style={{ width: `${barWidth}%` }} />
+        <div
+          className={`wm-progress-fill wm-progress-fill--${status}`}
+          style={{ width: `${barWidth}%` }}
+        />
       </div>
 
       <div className="wm-kpi-meta-split">
         <span>Prev: {formatKpiValue(definition.previousValue, definition.unit)}</span>
         <span
           className={
-            deltaImproved === null
-              ? 'wm-td-muted'
-              : deltaImproved
-              ? 'wm-text-green'
-              : 'wm-text-red'
+            deltaImproved === null ? 'wm-td-muted' : deltaImproved ? 'wm-text-green' : 'wm-text-red'
           }
           style={{ fontWeight: 600 }}
         >
@@ -1306,7 +1597,12 @@ function KpiCardItem({
 
       <div className="wm-kpi-card-foot">
         <small className="wm-td-muted">Updated: {definition.lastUpdated}</small>
-        <button type="button" className="wm-link-btn" onClick={onEdit} title="Benchmark governed by Operations Audit">
+        <button
+          type="button"
+          className="wm-link-btn"
+          onClick={onEdit}
+          title="Benchmark governed by Operations Audit"
+        >
           Audit Target 🔒
         </button>
       </div>

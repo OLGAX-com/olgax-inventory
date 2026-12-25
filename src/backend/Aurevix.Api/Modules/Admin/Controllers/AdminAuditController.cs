@@ -14,14 +14,29 @@ namespace Aurevix.Api.Controllers;
 public sealed class AdminAuditController(AuditEventQuery events) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<AuditPage>> List([FromQuery] AuditListRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<AuditPage>> List(
+        [FromQuery] AuditListRequest request,
+        CancellationToken cancellationToken
+    )
     {
-        if (!AuditEventQuery.SupportedPeriod(request.Period) || !AuditEventQuery.SupportedCategory(request.Category)
-            || request.Search?.Any(char.IsControl) == true)
+        if (
+            !AuditEventQuery.SupportedPeriod(request.Period)
+            || !AuditEventQuery.SupportedCategory(request.Category)
+            || request.Search?.Any(char.IsControl) == true
+        )
             return BadRequest(new { message = "Unsupported audit filters." });
 
-        return Ok(await events.ListAsync(request.Period, request.Category, request.Search, request.Page,
-            request.PageSize, request.AsOfUtc, cancellationToken));
+        return Ok(
+            await events.ListAsync(
+                request.Period,
+                request.Category,
+                request.Search,
+                request.Page,
+                request.PageSize,
+                request.AsOfUtc,
+                cancellationToken
+            )
+        );
     }
 
     [HttpGet("{id:guid}")]
@@ -36,10 +51,13 @@ public sealed class AuditListRequest
 {
     public string Period { get; set; } = "7";
     public string? Category { get; set; }
+
     [StringLength(200)]
     public string? Search { get; set; }
+
     [Range(1, 1000)]
     public int Page { get; set; } = 1;
+
     [Range(1, 50)]
     public int PageSize { get; set; } = 5;
     public DateTimeOffset? AsOfUtc { get; set; }

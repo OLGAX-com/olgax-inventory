@@ -3,6 +3,4 @@ using Xunit;
 namespace Aurevix.Api.Tests;
 
 [CollectionDefinition("PasswordResetEnvironment", DisableParallelization = true)]
-public sealed class PasswordResetEnvironmentCollection
-{
-}
+public sealed class PasswordResetEnvironmentCollection { }

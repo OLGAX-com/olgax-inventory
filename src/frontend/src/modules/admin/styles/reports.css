@@ -1,123 +1,595 @@
 /* A10 only; shared Admin themes, form controls and dialog focus management. */
-body:has(.av-admin-access--reports) { min-width: 0; }
-.av-admin-access--reports { --report-teal: #08948b; --report-grid: #e2e8f0; --report-warning: #d97706; }
-.av-admin-access--reports.av-dashboard-layout--dark { --report-teal: #38b6a4; --report-grid: #435570; --report-warning: #f5b74f; }
-.av-admin-access .av-report-content { padding: 30px 28px 28px 34px; }
-.av-report-content:focus { outline: none; }
-.av-admin-access--reports .av-access-title-row > div > p { font-size: 14px; line-height: 1.3; }
-.av-admin-access--reports .av-report-audit { min-width: 275px; min-height: 37px; justify-content: center; border-radius: 8px; font-size: 12px; }
-.av-admin-access--reports .av-report-banner { display: flex; align-items: center; gap: 13px; min-height: 39px; margin-top: 23px; padding: 10px 12px; border-radius: 10px; background: var(--dashboard-tint); color: var(--dashboard-copy); font-size: 12px; }
-.av-admin-access--reports .av-report-filters { min-height: 116px; padding: 17px 21px; margin-top: 26px; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
-.av-admin-access--reports .av-report-filters h2 { font-size: 18px; font-weight: 600; line-height: 1.3; }
-.av-admin-access--reports .av-report-filter-controls { display: grid; grid-template-columns: minmax(0, 321px) minmax(0, 330px) minmax(162px, 1fr); align-items: center; gap: 25px; margin-top: 16px; }
-.av-admin-access--reports .av-report-filter { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 39px; padding: 10px 13px; border: 0; border-radius: 10px; background: var(--dashboard-subtle); color: var(--dashboard-text); font-size: 12px; text-align: left; overflow-wrap: anywhere; }
-.av-admin-access--reports .av-report-filter span { margin-left: 0; }
-.av-admin-access--reports .av-report-export { width: 162px; min-height: 41px; justify-self: end; }
-.av-admin-access--reports button:disabled { cursor: default; }
-.av-admin-access--reports .av-report-filter:disabled, .av-admin-access--reports .av-report-export:disabled { opacity: .65; }
-.av-admin-access--reports .av-report-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px; margin-top: 29px; }
-.av-admin-access--reports .av-report-kpis .av-summary-card { min-height: 132px; padding: 19px; }
-.av-admin-access--reports .av-report-kpis .av-summary-card h2 { max-width: none; min-height: 16px; font-size: 12px; }
-.av-admin-access--reports .av-report-kpis .av-summary-card > .av-dashboard-icon-tile { display: none; }
-.av-admin-access--reports .av-report-kpis .av-summary-card > strong { margin-top: 16px; font-size: 29px; }
-.av-admin-access--reports .av-report-kpis .av-summary-card > p { margin-top: 7px; font-size: 11px; }
-.av-admin-access--reports .av-report-charts { display: grid; grid-template-columns: minmax(0, 691fr) minmax(0, 395fr); gap: 22px; margin-top: 22px; }
-.av-admin-access--reports .av-report-charts .av-dashboard-panel { min-height: 405px; padding: 20px 22px 14px; border-radius: 15px; }
-.av-admin-access--reports .av-report-charts .av-dashboard-panel-heading p { margin-top: 7px; }
-.av-admin-access--reports .av-report-legend { display: grid; grid-template-columns: minmax(75px, 1fr) 119px 120px; align-items: center; padding-right: 48px; margin-top: 18px; height: 18px; font-size: 11px; }
-.av-admin-access--reports .av-report-legend > :first-child { margin-right: auto; align-self: flex-end; color: var(--dashboard-muted); }
-.av-admin-access--reports .av-report-legend > :nth-child(2) { color: var(--report-teal); }
-.av-admin-access--reports .av-report-legend > :last-child { color: var(--dashboard-primary); }
-.av-admin-access--reports .av-report-plot { position: relative; height: 220px; margin: 19px 0 0 38px; }
-.av-admin-access--reports .av-report-grid-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--report-grid); }
-.av-admin-access--reports .av-report-grid-line > span { position: absolute; top: -8px; left: -38px; width: 34px; color: var(--dashboard-muted); font-size: 10px; }
-.av-admin-access--reports .av-report-bar-groups { position: absolute; inset: 0 18px; display: grid; }
-.av-admin-access--reports .av-report-bar-group { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 8px; height: 100%; min-width: 0; }
-.av-admin-access--reports .av-report-bar { width: clamp(8px, calc((100% - 16px) / 2), 39px); max-width: 39px; border-radius: 4px 4px 0 0; }
-.av-admin-access--reports .av-report-bar--in { background: var(--report-teal); }
-.av-admin-access--reports .av-report-bar--out { background: var(--dashboard-primary); }
-.av-admin-access--reports .av-report-bar-group > span { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; color: var(--dashboard-muted); font-size: 11px; }
-.av-admin-access--reports .av-report-chart-note { margin-top: 32px; color: var(--dashboard-muted); font-size: 10px; line-height: 1.5; }
-.av-admin-access--reports .av-report-charts .av-report-low-stock { padding: 19px 18px 14px; }
-.av-admin-access--reports .av-report-low-stock-list { display: grid; gap: 29px; margin-top: 40px; }
-.av-admin-access--reports .av-report-low-stock .av-summary-meter-label { font-size: 12px; margin-bottom: 9px; }
-.av-admin-access--reports .av-report-low-stock .av-summary-meter-label > span:last-child { font-size: 11px; color: var(--dashboard-text); font-weight: 600; }
-.av-admin-access--reports .av-report-low-stock .av-summary-meter-track { height: 8px; }
-.av-admin-access--reports .av-report-low-stock .av-summary-meter-track > span { background: var(--report-teal); }
-.av-admin-access--reports .av-report-low-stock .av-summary-meter--warning .av-summary-meter-track > span { background: var(--report-warning); }
-.av-admin-access--reports .av-report-low-stock .av-report-chart-note { margin-top: 34px; }
-.av-admin-access--reports .av-report-scope { margin-top: 14px; color: var(--dashboard-muted); font-size: 10px; line-height: 1.7; }
-.av-admin-access--reports .av-report-empty { margin-top: 22px; padding: 22px; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); }
-.av-admin-access--reports .av-report-empty h2 { font-size: 19px; }
-.av-admin-access--reports .av-report-empty p { margin: 12px 0; color: var(--dashboard-copy); line-height: 1.6; }
-.av-admin-access--reports .av-report-options { position: fixed; width: min(350px, calc(100vw - 32px)); margin: 0; padding: 16px; border-radius: 14px; }
-.av-admin-access--reports .av-report-options--locations { width: min(365px, calc(100vw - 32px)); }
-.av-admin-access--reports .av-report-options--formats { width: min(385px, calc(100vw - 32px)); padding: 17px; }
-.av-admin-access--reports .av-report-options::backdrop { background: #06132c25; }
-.av-admin-access--reports .av-report-options > header h2 { font-size: 18px; }
-.av-admin-access--reports .av-report-options > header p { font-size: 11px; color: var(--dashboard-muted); }
-.av-admin-access--reports .av-report-option-list { display: grid; gap: 6px; margin-top: 15px; }
-.av-admin-access--reports .av-report-option-list > button { min-height: 42px; width: 100%; padding: 12px 13px; border: 0; border-radius: 8px; background: var(--access-field); color: var(--dashboard-text); text-align: left; font-size: 12px; overflow-wrap: anywhere; }
-.av-admin-access--reports .av-report-option-list > button[aria-pressed=true] { background: var(--access-blue-bg); color: var(--dashboard-primary); }
-.av-admin-access--reports .av-report-options > p { margin-top: 13px; color: var(--dashboard-muted); font-size: 10px; line-height: 1.6; }
-.av-admin-access--reports .av-report-option-close:focus { position: static; width: auto; height: auto; margin: 8px 0 0; padding: 6px; clip: auto; clip-path: none; overflow: visible; white-space: normal; border: 1px solid var(--dashboard-border); background: var(--dashboard-subtle); color: var(--dashboard-text); }
-.av-admin-access--reports .av-report-options--locations .av-report-option-list > button { min-height: 40px; padding-block: 11px; }
-.av-admin-access--reports .av-report-options--formats > header h2 { font-size: 19px; }
-.av-admin-access--reports .av-report-options--formats > header p { margin-top: 12px; font-size: 12px; }
-.av-admin-access--reports .av-report-options--formats .av-report-option-list { margin-top: 19px; gap: 7px; }
-.av-admin-access--reports .av-report-options--formats .av-report-option-list > button { min-height: 55px; padding: 7px 11px; border: 1px solid var(--dashboard-border); }
-.av-admin-access--reports .av-report-option-list strong { display: block; color: var(--dashboard-primary); font-size: 14px; font-weight: 600; }
-.av-admin-access--reports .av-report-option-list small { display: block; margin-top: 4px; color: var(--dashboard-muted); font-size: 10px; }
-.av-admin-access--reports .av-report-options--formats > p { margin-top: 19px; font-size: 11px; }
-.av-admin-access--reports .av-report-custom { width: min(470px, calc(100vw - 32px)); padding: 19px 21px 4px; border-radius: 14px; }
-.av-admin-access--reports .av-report-custom > header h2 { font-size: 21px; }
-.av-admin-access--reports .av-report-custom > form { margin-top: 29px; gap: 10px; }
-.av-admin-access--reports .av-report-custom .av-access-field input { min-height: 45px; border-radius: 8px; }
-.av-admin-access--reports .av-report-custom .av-access-field label { margin-bottom: 8px; font-weight: 500; }
-.av-admin-access--reports .av-report-custom form > p { color: var(--dashboard-muted); font-size: 11px; line-height: 1.5; }
-.av-admin-access--reports .av-report-custom .av-access-dialog-actions { padding-top: 0; grid-template-columns: 190fr 220fr; }
-.av-admin-access--reports .av-report-custom .av-access-dialog-actions > button { min-height: 39px; border-radius: 8px; justify-content: center; }
-.av-admin-access--reports .av-report-export-preview { width: min(405px, calc(100vw - 32px)); min-height: 273px; padding: 18px 20px 12px; border-radius: 14px; }
-.av-admin-access--reports .av-report-export-preview > header h2 { font-size: 20px; }
-.av-admin-access--reports .av-report-export-preview > header p { margin-top: 13px; color: var(--dashboard-muted); }
-.av-admin-access--reports .av-report-export-preview > ul { display: grid; gap: 14px; margin: 33px 0 0; padding-left: 15px; font-size: 12px; line-height: 1.6; }
-.av-admin-access--reports .av-report-export-preview > .av-access-primary { min-height: 39px; border-radius: 8px; justify-content: center; }
-.av-admin-access--reports .av-report-export-status-link { margin: 4px 0 7px; padding: 0; border: 0; background: transparent; color: var(--dashboard-primary); text-align: right; font-size: 12px; line-height: 1.5; }
-.av-admin-access--reports .av-report-preview-data { margin-top: 12px; font-size: 11px; line-height: 1.7; }
-.av-admin-access--reports .av-report-preview-data summary { cursor: pointer; color: var(--dashboard-primary); }
-.av-admin-access--reports .av-report-preview-data p { margin-top: 10px; color: var(--dashboard-copy); }
-.av-admin-access--reports .av-report-preview-data dl > div { display: flex; justify-content: space-between; gap: 12px; }
-.av-admin-access--reports .av-report-preview-data dd { margin: 0; font-weight: 600; }
-.av-admin-access--reports .av-report-preview-table { max-width: 100%; overflow: auto; margin-top: 10px; }
-.av-admin-access--reports .av-report-preview-table table { width: 100%; min-width: 660px; border-collapse: collapse; text-align: left; }
-.av-admin-access--reports .av-report-preview-table th, .av-admin-access--reports .av-report-preview-table td { padding: 6px; border: 1px solid var(--dashboard-border); }
-.av-admin-access--reports .av-report-export-status { position: relative; width: min(510px, calc(100vw - 32px)); min-height: 320px; padding: 92px 22px 28px; border-radius: 19px; }
-.av-admin-access--reports .av-report-export-status > header h2 { font-size: 21px; }
-.av-admin-access--reports .av-report-export-state-label { position: absolute; top: 21px; left: 21px; display: flex; align-items: flex-start; gap: 16px; color: var(--dashboard-warning); }
-.av-admin-access--reports .av-report-export-state-label > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: var(--dashboard-warning-tint); font-size: 25px; font-weight: 600; }
-.av-admin-access--reports .av-report-export-state-label > strong { padding-top: 5px; font-size: 11px; font-weight: 600; }
-.av-admin-access--reports .av-report-export-status > p { margin-top: 20px; color: var(--dashboard-copy); font-size: 13px; line-height: 1.5; }
-.av-admin-access--reports .av-report-export-status > p + p { margin-top: 6px; font-size: 11px; }
-.av-admin-access--reports .av-report-export-status > button { margin-top: auto; min-height: 46px; }
+body:has(.av-admin-access--reports) {
+  min-width: 0;
+}
+.av-admin-access--reports {
+  --report-teal: #08948b;
+  --report-grid: #e2e8f0;
+  --report-warning: #d97706;
+}
+.av-admin-access--reports.av-dashboard-layout--dark {
+  --report-teal: #38b6a4;
+  --report-grid: #435570;
+  --report-warning: #f5b74f;
+}
+.av-admin-access .av-report-content {
+  padding: 30px 28px 28px 34px;
+}
+.av-report-content:focus {
+  outline: none;
+}
+.av-admin-access--reports .av-access-title-row > div > p {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.av-admin-access--reports .av-report-audit {
+  min-width: 275px;
+  min-height: 37px;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.av-admin-access--reports .av-report-banner {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 39px;
+  margin-top: 23px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--dashboard-tint);
+  color: var(--dashboard-copy);
+  font-size: 12px;
+}
+.av-admin-access--reports .av-report-filters {
+  min-height: 116px;
+  padding: 17px 21px;
+  margin-top: 26px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 15px;
+  background: var(--dashboard-card);
+  box-shadow: var(--dashboard-shadow);
+}
+.av-admin-access--reports .av-report-filters h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.av-admin-access--reports .av-report-filter-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 321px) minmax(0, 330px) minmax(162px, 1fr);
+  align-items: center;
+  gap: 25px;
+  margin-top: 16px;
+}
+.av-admin-access--reports .av-report-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 39px;
+  padding: 10px 13px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dashboard-subtle);
+  color: var(--dashboard-text);
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.av-admin-access--reports .av-report-filter span {
+  margin-left: 0;
+}
+.av-admin-access--reports .av-report-export {
+  width: 162px;
+  min-height: 41px;
+  justify-self: end;
+}
+.av-admin-access--reports button:disabled {
+  cursor: default;
+}
+.av-admin-access--reports .av-report-filter:disabled,
+.av-admin-access--reports .av-report-export:disabled {
+  opacity: 0.65;
+}
+.av-admin-access--reports .av-report-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 21px;
+  margin-top: 29px;
+}
+.av-admin-access--reports .av-report-kpis .av-summary-card {
+  min-height: 132px;
+  padding: 19px;
+}
+.av-admin-access--reports .av-report-kpis .av-summary-card h2 {
+  max-width: none;
+  min-height: 16px;
+  font-size: 12px;
+}
+.av-admin-access--reports .av-report-kpis .av-summary-card > .av-dashboard-icon-tile {
+  display: none;
+}
+.av-admin-access--reports .av-report-kpis .av-summary-card > strong {
+  margin-top: 16px;
+  font-size: 29px;
+}
+.av-admin-access--reports .av-report-kpis .av-summary-card > p {
+  margin-top: 7px;
+  font-size: 11px;
+}
+.av-admin-access--reports .av-report-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 691fr) minmax(0, 395fr);
+  gap: 22px;
+  margin-top: 22px;
+}
+.av-admin-access--reports .av-report-charts .av-dashboard-panel {
+  min-height: 405px;
+  padding: 20px 22px 14px;
+  border-radius: 15px;
+}
+.av-admin-access--reports .av-report-charts .av-dashboard-panel-heading p {
+  margin-top: 7px;
+}
+.av-admin-access--reports .av-report-legend {
+  display: grid;
+  grid-template-columns: minmax(75px, 1fr) 119px 120px;
+  align-items: center;
+  padding-right: 48px;
+  margin-top: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+.av-admin-access--reports .av-report-legend > :first-child {
+  margin-right: auto;
+  align-self: flex-end;
+  color: var(--dashboard-muted);
+}
+.av-admin-access--reports .av-report-legend > :nth-child(2) {
+  color: var(--report-teal);
+}
+.av-admin-access--reports .av-report-legend > :last-child {
+  color: var(--dashboard-primary);
+}
+.av-admin-access--reports .av-report-plot {
+  position: relative;
+  height: 220px;
+  margin: 19px 0 0 38px;
+}
+.av-admin-access--reports .av-report-grid-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--report-grid);
+}
+.av-admin-access--reports .av-report-grid-line > span {
+  position: absolute;
+  top: -8px;
+  left: -38px;
+  width: 34px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+}
+.av-admin-access--reports .av-report-bar-groups {
+  position: absolute;
+  inset: 0 18px;
+  display: grid;
+}
+.av-admin-access--reports .av-report-bar-group {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+}
+.av-admin-access--reports .av-report-bar {
+  width: clamp(8px, calc((100% - 16px) / 2), 39px);
+  max-width: 39px;
+  border-radius: 4px 4px 0 0;
+}
+.av-admin-access--reports .av-report-bar--in {
+  background: var(--report-teal);
+}
+.av-admin-access--reports .av-report-bar--out {
+  background: var(--dashboard-primary);
+}
+.av-admin-access--reports .av-report-bar-group > span {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--dashboard-muted);
+  font-size: 11px;
+}
+.av-admin-access--reports .av-report-chart-note {
+  margin-top: 32px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.av-admin-access--reports .av-report-charts .av-report-low-stock {
+  padding: 19px 18px 14px;
+}
+.av-admin-access--reports .av-report-low-stock-list {
+  display: grid;
+  gap: 29px;
+  margin-top: 40px;
+}
+.av-admin-access--reports .av-report-low-stock .av-summary-meter-label {
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+.av-admin-access--reports .av-report-low-stock .av-summary-meter-label > span:last-child {
+  font-size: 11px;
+  color: var(--dashboard-text);
+  font-weight: 600;
+}
+.av-admin-access--reports .av-report-low-stock .av-summary-meter-track {
+  height: 8px;
+}
+.av-admin-access--reports .av-report-low-stock .av-summary-meter-track > span {
+  background: var(--report-teal);
+}
+.av-admin-access--reports
+  .av-report-low-stock
+  .av-summary-meter--warning
+  .av-summary-meter-track
+  > span {
+  background: var(--report-warning);
+}
+.av-admin-access--reports .av-report-low-stock .av-report-chart-note {
+  margin-top: 34px;
+}
+.av-admin-access--reports .av-report-scope {
+  margin-top: 14px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.av-admin-access--reports .av-report-empty {
+  margin-top: 22px;
+  padding: 22px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 15px;
+  background: var(--dashboard-card);
+}
+.av-admin-access--reports .av-report-empty h2 {
+  font-size: 19px;
+}
+.av-admin-access--reports .av-report-empty p {
+  margin: 12px 0;
+  color: var(--dashboard-copy);
+  line-height: 1.6;
+}
+.av-admin-access--reports .av-report-options {
+  position: fixed;
+  width: min(350px, calc(100vw - 32px));
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+}
+.av-admin-access--reports .av-report-options--locations {
+  width: min(365px, calc(100vw - 32px));
+}
+.av-admin-access--reports .av-report-options--formats {
+  width: min(385px, calc(100vw - 32px));
+  padding: 17px;
+}
+.av-admin-access--reports .av-report-options::backdrop {
+  background: #06132c25;
+}
+.av-admin-access--reports .av-report-options > header h2 {
+  font-size: 18px;
+}
+.av-admin-access--reports .av-report-options > header p {
+  font-size: 11px;
+  color: var(--dashboard-muted);
+}
+.av-admin-access--reports .av-report-option-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 15px;
+}
+.av-admin-access--reports .av-report-option-list > button {
+  min-height: 42px;
+  width: 100%;
+  padding: 12px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--access-field);
+  color: var(--dashboard-text);
+  text-align: left;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.av-admin-access--reports .av-report-option-list > button[aria-pressed='true'] {
+  background: var(--access-blue-bg);
+  color: var(--dashboard-primary);
+}
+.av-admin-access--reports .av-report-options > p {
+  margin-top: 13px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.av-admin-access--reports .av-report-option-close:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 8px 0 0;
+  padding: 6px;
+  clip: auto;
+  clip-path: none;
+  overflow: visible;
+  white-space: normal;
+  border: 1px solid var(--dashboard-border);
+  background: var(--dashboard-subtle);
+  color: var(--dashboard-text);
+}
+.av-admin-access--reports .av-report-options--locations .av-report-option-list > button {
+  min-height: 40px;
+  padding-block: 11px;
+}
+.av-admin-access--reports .av-report-options--formats > header h2 {
+  font-size: 19px;
+}
+.av-admin-access--reports .av-report-options--formats > header p {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.av-admin-access--reports .av-report-options--formats .av-report-option-list {
+  margin-top: 19px;
+  gap: 7px;
+}
+.av-admin-access--reports .av-report-options--formats .av-report-option-list > button {
+  min-height: 55px;
+  padding: 7px 11px;
+  border: 1px solid var(--dashboard-border);
+}
+.av-admin-access--reports .av-report-option-list strong {
+  display: block;
+  color: var(--dashboard-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.av-admin-access--reports .av-report-option-list small {
+  display: block;
+  margin-top: 4px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+}
+.av-admin-access--reports .av-report-options--formats > p {
+  margin-top: 19px;
+  font-size: 11px;
+}
+.av-admin-access--reports .av-report-custom {
+  width: min(470px, calc(100vw - 32px));
+  padding: 19px 21px 4px;
+  border-radius: 14px;
+}
+.av-admin-access--reports .av-report-custom > header h2 {
+  font-size: 21px;
+}
+.av-admin-access--reports .av-report-custom > form {
+  margin-top: 29px;
+  gap: 10px;
+}
+.av-admin-access--reports .av-report-custom .av-access-field input {
+  min-height: 45px;
+  border-radius: 8px;
+}
+.av-admin-access--reports .av-report-custom .av-access-field label {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.av-admin-access--reports .av-report-custom form > p {
+  color: var(--dashboard-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.av-admin-access--reports .av-report-custom .av-access-dialog-actions {
+  padding-top: 0;
+  grid-template-columns: 190fr 220fr;
+}
+.av-admin-access--reports .av-report-custom .av-access-dialog-actions > button {
+  min-height: 39px;
+  border-radius: 8px;
+  justify-content: center;
+}
+.av-admin-access--reports .av-report-export-preview {
+  width: min(405px, calc(100vw - 32px));
+  min-height: 273px;
+  padding: 18px 20px 12px;
+  border-radius: 14px;
+}
+.av-admin-access--reports .av-report-export-preview > header h2 {
+  font-size: 20px;
+}
+.av-admin-access--reports .av-report-export-preview > header p {
+  margin-top: 13px;
+  color: var(--dashboard-muted);
+}
+.av-admin-access--reports .av-report-export-preview > ul {
+  display: grid;
+  gap: 14px;
+  margin: 33px 0 0;
+  padding-left: 15px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.av-admin-access--reports .av-report-export-preview > .av-access-primary {
+  min-height: 39px;
+  border-radius: 8px;
+  justify-content: center;
+}
+.av-admin-access--reports .av-report-export-status-link {
+  margin: 4px 0 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dashboard-primary);
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.av-admin-access--reports .av-report-preview-data {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.av-admin-access--reports .av-report-preview-data summary {
+  cursor: pointer;
+  color: var(--dashboard-primary);
+}
+.av-admin-access--reports .av-report-preview-data p {
+  margin-top: 10px;
+  color: var(--dashboard-copy);
+}
+.av-admin-access--reports .av-report-preview-data dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.av-admin-access--reports .av-report-preview-data dd {
+  margin: 0;
+  font-weight: 600;
+}
+.av-admin-access--reports .av-report-preview-table {
+  max-width: 100%;
+  overflow: auto;
+  margin-top: 10px;
+}
+.av-admin-access--reports .av-report-preview-table table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.av-admin-access--reports .av-report-preview-table th,
+.av-admin-access--reports .av-report-preview-table td {
+  padding: 6px;
+  border: 1px solid var(--dashboard-border);
+}
+.av-admin-access--reports .av-report-export-status {
+  position: relative;
+  width: min(510px, calc(100vw - 32px));
+  min-height: 320px;
+  padding: 92px 22px 28px;
+  border-radius: 19px;
+}
+.av-admin-access--reports .av-report-export-status > header h2 {
+  font-size: 21px;
+}
+.av-admin-access--reports .av-report-export-state-label {
+  position: absolute;
+  top: 21px;
+  left: 21px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  color: var(--dashboard-warning);
+}
+.av-admin-access--reports .av-report-export-state-label > span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: var(--dashboard-warning-tint);
+  font-size: 25px;
+  font-weight: 600;
+}
+.av-admin-access--reports .av-report-export-state-label > strong {
+  padding-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.av-admin-access--reports .av-report-export-status > p {
+  margin-top: 20px;
+  color: var(--dashboard-copy);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.av-admin-access--reports .av-report-export-status > p + p {
+  margin-top: 6px;
+  font-size: 11px;
+}
+.av-admin-access--reports .av-report-export-status > button {
+  margin-top: auto;
+  min-height: 46px;
+}
 @media (max-width: 1200px) {
-  .av-admin-access--reports .av-report-filter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .av-admin-access--reports .av-report-export { grid-column: 2; }
-  .av-admin-access--reports .av-report-charts { grid-template-columns: minmax(0, 1fr); }
-  .av-admin-access--reports .av-report-low-stock-list { gap: 29px; }
+  .av-admin-access--reports .av-report-filter-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .av-admin-access--reports .av-report-export {
+    grid-column: 2;
+  }
+  .av-admin-access--reports .av-report-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .av-admin-access--reports .av-report-low-stock-list {
+    gap: 29px;
+  }
 }
 @media (max-width: 600px) {
-  .av-admin-access .av-report-content { padding: 24px 16px 32px; }
-  .av-admin-access--reports .av-access-eyebrow-row, .av-admin-access--reports .av-access-title-row { flex-direction: column; align-items: flex-start; gap: 12px; }
-  .av-admin-access--reports .av-access-title-row h1 { font-size: 25px; margin-top: 12px; }
-  .av-admin-access--reports .av-access-heading-actions { margin: 0; width: 100%; }
-  .av-admin-access--reports .av-report-audit { min-width: 0; width: 100%; }
-  .av-admin-access--reports .av-report-kpis, .av-admin-access--reports .av-report-filter-controls { grid-template-columns: minmax(0, 1fr); }
-  .av-admin-access--reports .av-report-export { grid-column: auto; width: 100%; }
-  .av-admin-access--reports .av-report-filters { padding: 17px; }
-  .av-admin-access--reports .av-report-charts .av-dashboard-panel { padding-inline: 16px; }
-  .av-admin-access--reports .av-report-legend { grid-template-columns: minmax(0, 1fr) auto auto; padding-right: 0; gap: 8px; font-size: 10px; }
-  .av-admin-access--reports .av-report-legend > :last-child { margin-right: 0; }
-  .av-admin-access--reports .av-report-bar-groups { inset-inline: 5px; }
-  .av-admin-access--reports .av-report-bar-group { gap: 4px; }
-  .av-admin-access--reports .av-report-bar-group > span { font-size: 9px; }
+  .av-admin-access .av-report-content {
+    padding: 24px 16px 32px;
+  }
+  .av-admin-access--reports .av-access-eyebrow-row,
+  .av-admin-access--reports .av-access-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .av-admin-access--reports .av-access-title-row h1 {
+    font-size: 25px;
+    margin-top: 12px;
+  }
+  .av-admin-access--reports .av-access-heading-actions {
+    margin: 0;
+    width: 100%;
+  }
+  .av-admin-access--reports .av-report-audit {
+    min-width: 0;
+    width: 100%;
+  }
+  .av-admin-access--reports .av-report-kpis,
+  .av-admin-access--reports .av-report-filter-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .av-admin-access--reports .av-report-export {
+    grid-column: auto;
+    width: 100%;
+  }
+  .av-admin-access--reports .av-report-filters {
+    padding: 17px;
+  }
+  .av-admin-access--reports .av-report-charts .av-dashboard-panel {
+    padding-inline: 16px;
+  }
+  .av-admin-access--reports .av-report-legend {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding-right: 0;
+    gap: 8px;
+    font-size: 10px;
+  }
+  .av-admin-access--reports .av-report-legend > :last-child {
+    margin-right: 0;
+  }
+  .av-admin-access--reports .av-report-bar-groups {
+    inset-inline: 5px;
+  }
+  .av-admin-access--reports .av-report-bar-group {
+    gap: 4px;
+  }
+  .av-admin-access--reports .av-report-bar-group > span {
+    font-size: 9px;
+  }
 }

@@ -4,27 +4,39 @@ import {
   type WarehouseSopFinding,
   type WarehouseStaffPage,
 } from '../data/warehouseStaffStore'
-import {
-  WarehouseStaffPanel,
-} from '../components/WarehouseStaffChrome'
+import { WarehouseStaffPanel } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 
 export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => void }) {
   void onNavigate
-  const { sopScorecards, sopFindings, sopChecklist, submitSopEvidence, acknowledgeSopFinding, toggleSopChecklist, isRealMode, profile, zones } = useWarehouseStaff()
-  const verified = sopFindings.filter(f => f.status === 'Verified correction')
-  const warnings = sopFindings.filter(f => f.status === 'Warning' || f.status === 'Critical')
-  const pending = sopFindings.filter(f => f.status === 'Awaiting admin review')
-  const actionable = sopFindings.find(f => ['Assigned', 'Critical', 'Warning'].includes(f.status))
+  const {
+    sopScorecards,
+    sopFindings,
+    sopChecklist,
+    submitSopEvidence,
+    acknowledgeSopFinding,
+    toggleSopChecklist,
+    isRealMode,
+    profile,
+    zones,
+  } = useWarehouseStaff()
+  const verified = sopFindings.filter((f) => f.status === 'Verified correction')
+  const warnings = sopFindings.filter((f) => f.status === 'Warning' || f.status === 'Critical')
+  const pending = sopFindings.filter((f) => f.status === 'Awaiting admin review')
+  const actionable = sopFindings.find((f) => ['Assigned', 'Critical', 'Warning'].includes(f.status))
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'deductions' | 'improvements' | 'warnings'>('overview')
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'deductions' | 'improvements' | 'warnings'
+  >('overview')
   const [searchQuery, setSearchQuery] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
 
   // Modals
-  const [selectedFindingForEvidence, setSelectedFindingForEvidence] = useState<WarehouseSopFinding | null>(null)
-  const [selectedFindingForReview, setSelectedFindingForReview] = useState<WarehouseSopFinding | null>(null)
+  const [selectedFindingForEvidence, setSelectedFindingForEvidence] =
+    useState<WarehouseSopFinding | null>(null)
+  const [selectedFindingForReview, setSelectedFindingForReview] =
+    useState<WarehouseSopFinding | null>(null)
   const [checklistOpen, setChecklistOpen] = useState(false)
   const [evidenceText, setEvidenceText] = useState('')
   const [evidencePhotoAttached, setEvidencePhotoAttached] = useState(true)
@@ -37,7 +49,7 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
   // Metrics
   const openActionsCount = useMemo(
     () => sopFindings.filter((f) => f.status === 'Assigned' || f.status === 'Critical').length,
-    [sopFindings]
+    [sopFindings],
   )
   const awaitingReviewCount = pending.length
   const warningsCount = warnings.length
@@ -64,13 +76,19 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
 
   const handleOpenEvidence = (finding: WarehouseSopFinding) => {
     setSelectedFindingForEvidence(finding)
-    setEvidenceText(isRealMode ? '' : finding.evidenceNote || 'Rectified on ' + finding.zone + '. Proper containment carried out.')
+    setEvidenceText(
+      isRealMode
+        ? ''
+        : finding.evidenceNote ||
+            'Rectified on ' + finding.zone + '. Proper containment carried out.',
+    )
     setEvidencePhotoAttached(true)
   }
 
   const handleSubmitEvidence = async () => {
     if (!selectedFindingForEvidence || !evidenceText.trim()) return
-    if (await submitSopEvidence(selectedFindingForEvidence.id, evidenceText.trim()) === false) return
+    if ((await submitSopEvidence(selectedFindingForEvidence.id, evidenceText.trim())) === false)
+      return
     const findingName = selectedFindingForEvidence.title
     setSelectedFindingForEvidence(null)
     setSuccessModal({
@@ -118,19 +136,31 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       {/* 3. Audit Context Card */}
       <div className="ws-sop-context-card">
         <div className="ws-sop-context-head">
-          <strong>{isRealMode ? (profile.facility || 'Warehouse') : 'SOP-WH-019 · Admin audit · 18 Nov 2026'}</strong>
-          <span className="ws-sop-context-tag">{isRealMode ? 'WAREHOUSE RECORDS' : 'EXAMPLE AUDIT DATA'}</span>
+          <strong>
+            {isRealMode
+              ? profile.facility || 'Warehouse'
+              : 'SOP-WH-019 · Admin audit · 18 Nov 2026'}
+          </strong>
+          <span className="ws-sop-context-tag">
+            {isRealMode ? 'WAREHOUSE RECORDS' : 'EXAMPLE AUDIT DATA'}
+          </span>
         </div>
         <p>
-          {isRealMode ? sopScorecards.length + ' departments · ' + zones.length + ' zones' : 'Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department'}
+          {isRealMode
+            ? sopScorecards.length + ' departments · ' + zones.length + ' zones'
+            : 'Central Warehouse · 4 departments · 10 zones · Example rubric: 25 marks per department'}
         </p>
       </div>
 
       {/* 4. Metric Cards */}
       <div className="ws-sop-metrics-grid">
         <div className="ws-sop-metric-card">
-          <span className="ws-sop-metric-label">{isRealMode ? 'Department scorecards' : 'Warehouse SOP score'}</span>
-          <strong className="ws-sop-metric-val ws-sop-metric-val--primary">{isRealMode ? sopScorecards.length : '80 / 100'}</strong>
+          <span className="ws-sop-metric-label">
+            {isRealMode ? 'Department scorecards' : 'Warehouse SOP score'}
+          </span>
+          <strong className="ws-sop-metric-val ws-sop-metric-val--primary">
+            {isRealMode ? sopScorecards.length : '80 / 100'}
+          </strong>
           <span className="ws-sop-metric-sub">Read only</span>
         </div>
         <div className="ws-sop-metric-card">
@@ -150,7 +180,9 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
           <strong className="ws-sop-metric-val ws-sop-metric-val--error">
             {String(warningsCount).padStart(2, '0')}
           </strong>
-          <span className="ws-sop-metric-sub">{isRealMode ? 'Critical findings and warnings' : '2 critical · 1 warning'}</span>
+          <span className="ws-sop-metric-sub">
+            {isRealMode ? 'Critical findings and warnings' : '2 critical · 1 warning'}
+          </span>
         </div>
       </div>
 
@@ -220,8 +252,8 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                       card.status.includes('Critical')
                         ? 'ws-sop-scorecard-badge--error'
                         : card.status.includes('Improving')
-                        ? 'ws-sop-scorecard-badge--success'
-                        : 'ws-sop-scorecard-badge--warning'
+                          ? 'ws-sop-scorecard-badge--success'
+                          : 'ws-sop-scorecard-badge--warning'
                     }`}
                   >
                     {card.status}
@@ -229,8 +261,15 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                 </div>
 
                 <div className="ws-sop-scorecard-score-box">
-                  <div className="ws-sop-scorecard-score">{card.score}{card.maxScore && ' / ' + card.maxScore}</div>
-                  {isRealMode && <small>{card.deductions} deducted · {card.restored} restored</small>}
+                  <div className="ws-sop-scorecard-score">
+                    {card.score}
+                    {card.maxScore && ' / ' + card.maxScore}
+                  </div>
+                  {isRealMode && (
+                    <small>
+                      {card.deductions} deducted · {card.restored} restored
+                    </small>
+                  )}
                   <div className="ws-sop-scorecard-movement">{card.movement}</div>
                 </div>
 
@@ -248,7 +287,11 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
           {/* Priority action register */}
           <WarehouseStaffPanel
             title={'My assigned corrective actions (' + (isRealMode ? sopFindings.length : 5) + ')'}
-            description={isRealMode ? profile.displayName + ' · Evidence requires review.' : 'Kapila Gamage · Shift actions. Evidence submission does not restore marks until admin verification.'}
+            description={
+              isRealMode
+                ? profile.displayName + ' · Evidence requires review.'
+                : 'Kapila Gamage · Shift actions. Evidence submission does not restore marks until admin verification.'
+            }
           >
             <div className="ws-sop-table-wrap">
               <div className="ws-sop-table-header">
@@ -280,10 +323,10 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           finding.status === 'Critical'
                             ? 'ws-sop-status-pill--critical'
                             : finding.status === 'Awaiting admin review'
-                            ? 'ws-sop-status-pill--review'
-                            : finding.status === 'Warning'
-                            ? 'ws-sop-status-pill--warning'
-                            : 'ws-sop-status-pill--assigned'
+                              ? 'ws-sop-status-pill--review'
+                              : finding.status === 'Warning'
+                                ? 'ws-sop-status-pill--warning'
+                                : 'ws-sop-status-pill--assigned'
                         }`}
                       >
                         {finding.status}
@@ -307,7 +350,15 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           View submission →
                         </button>
                       ) : (
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '8px',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            flexWrap: 'wrap',
+                          }}
+                        >
                           {(finding.status === 'Critical' || finding.status === 'Warning') && (
                             <button
                               type="button"
@@ -340,35 +391,56 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               <ol>
                 <li>Acknowledge the assigned finding.</li>
                 <li>Contain unsafe or expired stock immediately.</li>
-                <li>{isRealMode ? 'Describe the corrective action in your evidence note.' : 'Correct the issue and attach clear evidence photos.'}</li>
+                <li>
+                  {isRealMode
+                    ? 'Describe the corrective action in your evidence note.'
+                    : 'Correct the issue and attach clear evidence photos.'}
+                </li>
                 <li>Submit for manager follow-up and admin verification.</li>
               </ol>
             </div>
             <div className="ws-sop-followup-card">
               <h4>Your pending review</h4>
-              {isRealMode ? (pending.length ? pending.map(f => <p key={f.id}>{f.title} · {f.evidenceSubmittedAt}</p>) : <p>No pending reviews.</p>) : <>
-              <p>
-                <strong>Freezer-log correction · Zone E</strong>
-              </p>
-              <p>Evidence submitted: 18 Nov, 16:40</p>
-              <p>
-                Status: <span className="ws-sop-status-tag">Awaiting admin verification</span>
-              </p>
-              <small>Score impact: No restoration until admin audits</small>
-              </>}
+              {isRealMode ? (
+                pending.length ? (
+                  pending.map((f) => (
+                    <p key={f.id}>
+                      {f.title} · {f.evidenceSubmittedAt}
+                    </p>
+                  ))
+                ) : (
+                  <p>No pending reviews.</p>
+                )
+              ) : (
+                <>
+                  <p>
+                    <strong>Freezer-log correction · Zone E</strong>
+                  </p>
+                  <p>Evidence submitted: 18 Nov, 16:40</p>
+                  <p>
+                    Status: <span className="ws-sop-status-tag">Awaiting admin verification</span>
+                  </p>
+                  <small>Score impact: No restoration until admin audits</small>
+                </>
+              )}
             </div>
           </div>
 
           {/* Authority warning */}
           <div className="ws-sop-authority-box">
-            <strong>{isRealMode ? 'Score changes require review' : 'Score changes are admin-controlled'}</strong>
+            <strong>
+              {isRealMode ? 'Score changes require review' : 'Score changes are admin-controlled'}
+            </strong>
             <p>
-              You can acknowledge a finding, carry out a correction and submit evidence. Staff cannot modify scores.
+              You can acknowledge a finding, carry out a correction and submit evidence. Staff
+              cannot modify scores.
             </p>
-            {!isRealMode && <small>
-              Example score: 100 base − 25 deducted + 5 verified restoration = 80 / 100. Warnings do
-              not create a second deduction.
-            </small>}
+            {!isRealMode && (
+              <small>
+                Example score: 100 base − 25 deducted + 5 verified restoration = 80 / 100. Warnings
+                do not create a second deduction.
+              </small>
+            )}
           </div>
         </div>
       )}
@@ -399,12 +471,18 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                 aria-label="Filter by department"
               >
                 <option value="All">All departments ▾</option>
-                  {isRealMode ? [...new Set(sopFindings.map(f => f.department))].map(dept => <option key={dept}>{dept}</option>) : <>
-                <option value="Vegetable & Fresh Foods">Vegetable & Fresh Foods</option>
-                <option value="Dry department">Dry department</option>
-                <option value="Meat & Seafood">Meat & Seafood</option>
-                <option value="Hot Kitchen">Hot Kitchen</option>
-                  </>}
+                {isRealMode ? (
+                  [...new Set(sopFindings.map((f) => f.department))].map((dept) => (
+                    <option key={dept}>{dept}</option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Vegetable & Fresh Foods">Vegetable & Fresh Foods</option>
+                    <option value="Dry department">Dry department</option>
+                    <option value="Meat & Seafood">Meat & Seafood</option>
+                    <option value="Hot Kitchen">Hot Kitchen</option>
+                  </>
+                )}
               </select>
 
               <select
@@ -453,12 +531,12 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           finding.status === 'Critical'
                             ? 'ws-sop-status-pill--critical'
                             : finding.status === 'Verified correction'
-                            ? 'ws-sop-status-pill--verified'
-                            : finding.status === 'Awaiting admin review'
-                            ? 'ws-sop-status-pill--review'
-                            : finding.status === 'Warning'
-                            ? 'ws-sop-status-pill--warning'
-                            : 'ws-sop-status-pill--assigned'
+                              ? 'ws-sop-status-pill--verified'
+                              : finding.status === 'Awaiting admin review'
+                                ? 'ws-sop-status-pill--review'
+                                : finding.status === 'Warning'
+                                  ? 'ws-sop-status-pill--warning'
+                                  : 'ws-sop-status-pill--assigned'
                         }`}
                       >
                         {finding.status}
@@ -482,7 +560,15 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                           View submission →
                         </button>
                       ) : (
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: '8px',
+                            alignItems: 'center',
+                            justifyContent: 'flex-end',
+                            flexWrap: 'wrap',
+                          }}
+                        >
                           {(finding.status === 'Critical' || finding.status === 'Warning') && (
                             <button
                               type="button"
@@ -513,55 +599,77 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
       {activeTab === 'improvements' && (
         <div className="ws-sop-improvements-content ws-fade-in">
           <WarehouseStaffPanel
-            title={isRealMode ? 'Verified corrections' : 'Verified restorations & recovered marks (+5 pts)'}
+            title={
+              isRealMode
+                ? 'Verified corrections'
+                : 'Verified restorations & recovered marks (+5 pts)'
+            }
             description="Marks restored after corrective evidence was audited and verified by central operations."
           >
             <div className="ws-sop-improvements-list">
-              {isRealMode ? (verified.length ? verified.map(f =>
-                <div key={f.id} className="ws-sop-improvement-card">
-                  <h4>{f.title}</h4><p>{f.department} · {f.zone}</p><p>{f.evidenceNote}</p>
-                  <button className="ws-btn ws-btn--outline" onClick={() => setSelectedFindingForReview(f)}>View verification</button>
-                </div>) : <p>No verified corrections.</p>) : <>
-              <div className="ws-sop-improvement-card">
-                <div className="ws-sop-improvement-top">
-                  <div>
-                    <span className="ws-sop-points ws-sop-points--plus">+4 marks restored</span>
-                    <h4>Bulk produce bins not clean (SOP-01)</h4>
-                    <p>Department: Vegetable & Fresh Foods · Zone A</p>
+              {isRealMode ? (
+                verified.length ? (
+                  verified.map((f) => (
+                    <div key={f.id} className="ws-sop-improvement-card">
+                      <h4>{f.title}</h4>
+                      <p>
+                        {f.department} · {f.zone}
+                      </p>
+                      <p>{f.evidenceNote}</p>
+                      <button
+                        className="ws-btn ws-btn--outline"
+                        onClick={() => setSelectedFindingForReview(f)}
+                      >
+                        View verification
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p>No verified corrections.</p>
+                )
+              ) : (
+                <>
+                  <div className="ws-sop-improvement-card">
+                    <div className="ws-sop-improvement-top">
+                      <div>
+                        <span className="ws-sop-points ws-sop-points--plus">+4 marks restored</span>
+                        <h4>Bulk produce bins not clean (SOP-01)</h4>
+                        <p>Department: Vegetable & Fresh Foods · Zone A</p>
+                      </div>
+                      <span className="ws-sop-status-pill ws-sop-status-pill--verified">
+                        Verified by Admin
+                      </span>
+                    </div>
+                    <div className="ws-sop-improvement-body">
+                      <p>
+                        <strong>Corrective Action:</strong> All produce crates were pressure-washed
+                        with food-grade disinfectant, completely dried, and re-lined.
+                      </p>
+                      <small>Verified on 17 Nov, 11:20 by Central Auditor K. Perera</small>
+                    </div>
                   </div>
-                  <span className="ws-sop-status-pill ws-sop-status-pill--verified">
-                    Verified by Admin
-                  </span>
-                </div>
-                <div className="ws-sop-improvement-body">
-                  <p>
-                    <strong>Corrective Action:</strong> All produce crates were pressure-washed with
-                    food-grade disinfectant, completely dried, and re-lined.
-                  </p>
-                  <small>Verified on 17 Nov, 11:20 by Central Auditor K. Perera</small>
-                </div>
-              </div>
 
-              <div className="ws-sop-improvement-card">
-                <div className="ws-sop-improvement-top">
-                  <div>
-                    <span className="ws-sop-points ws-sop-points--plus">+2 marks restored</span>
-                    <h4>Date labels missing on stock (SOP-03)</h4>
-                    <p>Department: Dry department · Zone C</p>
+                  <div className="ws-sop-improvement-card">
+                    <div className="ws-sop-improvement-top">
+                      <div>
+                        <span className="ws-sop-points ws-sop-points--plus">+2 marks restored</span>
+                        <h4>Date labels missing on stock (SOP-03)</h4>
+                        <p>Department: Dry department · Zone C</p>
+                      </div>
+                      <span className="ws-sop-status-pill ws-sop-status-pill--verified">
+                        Verified by Admin
+                      </span>
+                    </div>
+                    <div className="ws-sop-improvement-body">
+                      <p>
+                        <strong>Corrective Action:</strong> 40 cartons verified with printed thermal
+                        date tags with batch numbers clearly visible.
+                      </p>
+                      <small>Verified on 17 Nov, 14:15 by Central Auditor K. Perera</small>
+                    </div>
                   </div>
-                  <span className="ws-sop-status-pill ws-sop-status-pill--verified">
-                    Verified by Admin
-                  </span>
-                </div>
-                <div className="ws-sop-improvement-body">
-                  <p>
-                    <strong>Corrective Action:</strong> 40 cartons verified with printed thermal
-                    date tags with batch numbers clearly visible.
-                  </p>
-                  <small>Verified on 17 Nov, 14:15 by Central Auditor K. Perera</small>
-                </div>
-              </div>
-              </>}
+                </>
+              )}
             </div>
           </WarehouseStaffPanel>
         </div>
@@ -574,88 +682,113 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
             description="Review warnings and record the corrective action taken."
           >
             <div className="ws-sop-warnings-list">
-              {isRealMode ? (warnings.length ? warnings.map(f =>
-                <div key={f.id} className="ws-sop-warning-card">
-                  <strong>{f.status} · {f.title}</strong>
-                  <p>{f.department} · {f.zone}</p><p>{f.containmentAction}</p>
-                  <button className="ws-btn ws-btn--outline" onClick={() => void acknowledgeSopFinding(f.id)}>Acknowledge</button>
-                  <button className="ws-btn ws-btn--primary" onClick={() => handleOpenEvidence(f)}>Submit evidence</button>
-                </div>) : <p>No active warnings.</p>) : <>
-              <div className="ws-sop-warning-card ws-sop-warning-card--critical">
-                <div className="ws-sop-warning-head">
-                  <span className="ws-sop-warning-badge ws-sop-warning-badge--critical">
-                    Critical Warning
-                  </span>
-                  <strong>SOP-02 · Expired produce in bulk bin</strong>
-                </div>
-                <p>
-                  Found expired batch in Bin A-04. Immediate quarantine required within 2 hours of
-                  audit notice.
-                </p>
-                <div className="ws-sop-warning-foot">
-                  <span>Department: Vegetable & Fresh Foods (Zone A)</span>
-                  <button
-                    type="button"
-                    className="ws-btn ws-btn--primary ws-btn--sm"
-                    onClick={() => {
-                      const f = sopFindings.find((item) => item.reference.includes('SOP-02'))
-                      if (f) handleOpenEvidence(f)
-                    }}
-                  >
-                    Resolve Warning →
-                  </button>
-                </div>
-              </div>
+              {isRealMode ? (
+                warnings.length ? (
+                  warnings.map((f) => (
+                    <div key={f.id} className="ws-sop-warning-card">
+                      <strong>
+                        {f.status} · {f.title}
+                      </strong>
+                      <p>
+                        {f.department} · {f.zone}
+                      </p>
+                      <p>{f.containmentAction}</p>
+                      <button
+                        className="ws-btn ws-btn--outline"
+                        onClick={() => void acknowledgeSopFinding(f.id)}
+                      >
+                        Acknowledge
+                      </button>
+                      <button
+                        className="ws-btn ws-btn--primary"
+                        onClick={() => handleOpenEvidence(f)}
+                      >
+                        Submit evidence
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p>No active warnings.</p>
+                )
+              ) : (
+                <>
+                  <div className="ws-sop-warning-card ws-sop-warning-card--critical">
+                    <div className="ws-sop-warning-head">
+                      <span className="ws-sop-warning-badge ws-sop-warning-badge--critical">
+                        Critical Warning
+                      </span>
+                      <strong>SOP-02 · Expired produce in bulk bin</strong>
+                    </div>
+                    <p>
+                      Found expired batch in Bin A-04. Immediate quarantine required within 2 hours
+                      of audit notice.
+                    </p>
+                    <div className="ws-sop-warning-foot">
+                      <span>Department: Vegetable & Fresh Foods (Zone A)</span>
+                      <button
+                        type="button"
+                        className="ws-btn ws-btn--primary ws-btn--sm"
+                        onClick={() => {
+                          const f = sopFindings.find((item) => item.reference.includes('SOP-02'))
+                          if (f) handleOpenEvidence(f)
+                        }}
+                      >
+                        Resolve Warning →
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="ws-sop-warning-card ws-sop-warning-card--critical">
-                <div className="ws-sop-warning-head">
-                  <span className="ws-sop-warning-badge ws-sop-warning-badge--critical">
-                    Critical Warning
-                  </span>
-                  <strong>SOP-05 · Raw seafood leakage risk</strong>
-                </div>
-                <p>
-                  Drip tray in Zone B Meat chiller missing overflow lining. Risk of cross-contamination.
-                </p>
-                <div className="ws-sop-warning-foot">
-                  <span>Department: Meat & Seafood (Zone B)</span>
-                  <button
-                    type="button"
-                    className="ws-btn ws-btn--primary ws-btn--sm"
-                    onClick={() => {
-                      const f = sopFindings.find((item) => item.reference.includes('SOP-05'))
-                      if (f) handleOpenEvidence(f)
-                    }}
-                  >
-                    Resolve Warning →
-                  </button>
-                </div>
-              </div>
+                  <div className="ws-sop-warning-card ws-sop-warning-card--critical">
+                    <div className="ws-sop-warning-head">
+                      <span className="ws-sop-warning-badge ws-sop-warning-badge--critical">
+                        Critical Warning
+                      </span>
+                      <strong>SOP-05 · Raw seafood leakage risk</strong>
+                    </div>
+                    <p>
+                      Drip tray in Zone B Meat chiller missing overflow lining. Risk of
+                      cross-contamination.
+                    </p>
+                    <div className="ws-sop-warning-foot">
+                      <span>Department: Meat & Seafood (Zone B)</span>
+                      <button
+                        type="button"
+                        className="ws-btn ws-btn--primary ws-btn--sm"
+                        onClick={() => {
+                          const f = sopFindings.find((item) => item.reference.includes('SOP-05'))
+                          if (f) handleOpenEvidence(f)
+                        }}
+                      >
+                        Resolve Warning →
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="ws-sop-warning-card">
-                <div className="ws-sop-warning-head">
-                  <span className="ws-sop-warning-badge">Hygiene Warning</span>
-                  <strong>SOP-07 · Handwashing check not recorded</strong>
-                </div>
-                <p>
-                  Shift log missing morning entry for hot kitchen staff entrance. Supervisor sign-off
-                  mandatory.
-                </p>
-                <div className="ws-sop-warning-foot">
-                  <span>Department: Hot Kitchen (Zone F)</span>
-                  <button
-                    type="button"
-                    className="ws-btn ws-btn--outline ws-btn--sm"
-                    onClick={() => {
-                      const f = sopFindings.find((item) => item.reference.includes('SOP-07'))
-                      if (f) handleOpenEvidence(f)
-                    }}
-                  >
-                    Sign Shift Log →
-                  </button>
-                </div>
-              </div>
-              </>}
+                  <div className="ws-sop-warning-card">
+                    <div className="ws-sop-warning-head">
+                      <span className="ws-sop-warning-badge">Hygiene Warning</span>
+                      <strong>SOP-07 · Handwashing check not recorded</strong>
+                    </div>
+                    <p>
+                      Shift log missing morning entry for hot kitchen staff entrance. Supervisor
+                      sign-off mandatory.
+                    </p>
+                    <div className="ws-sop-warning-foot">
+                      <span>Department: Hot Kitchen (Zone F)</span>
+                      <button
+                        type="button"
+                        className="ws-btn ws-btn--outline ws-btn--sm"
+                        onClick={() => {
+                          const f = sopFindings.find((item) => item.reference.includes('SOP-07'))
+                          if (f) handleOpenEvidence(f)
+                        }}
+                      >
+                        Sign Shift Log →
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </WarehouseStaffPanel>
         </div>
@@ -680,8 +813,9 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
             <div className="ws-modal-icon-badge">📋</div>
             <h2>Submit SOP Corrective Evidence</h2>
             <p className="ws-modal-subtext">
-              Document containment action taken for <strong>{selectedFindingForEvidence.title}</strong>{' '}
-              ({selectedFindingForEvidence.reference}).
+              Document containment action taken for{' '}
+              <strong>{selectedFindingForEvidence.title}</strong> (
+              {selectedFindingForEvidence.reference}).
             </p>
 
             <div className="ws-sop-modal-detail-box">
@@ -716,16 +850,18 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               </label>
             </div>
 
-            {!isRealMode && <div className="ws-sop-form-group">
-              <label className="ws-sop-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={evidencePhotoAttached}
-                  onChange={(e) => setEvidencePhotoAttached(e.target.checked)}
-                />
-                <span>Attach photo proof (verified from mobile handheld camera)</span>
-              </label>
-            </div>}
+            {!isRealMode && (
+              <div className="ws-sop-form-group">
+                <label className="ws-sop-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={evidencePhotoAttached}
+                    onChange={(e) => setEvidencePhotoAttached(e.target.checked)}
+                  />
+                  <span>Attach photo proof (verified from mobile handheld camera)</span>
+                </label>
+              </div>
+            )}
 
             <div className="ws-modal-btn-row">
               <button
@@ -783,11 +919,13 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
               </div>
               <div>
                 <strong>Submitted At:</strong>{' '}
-                {selectedFindingForReview.evidenceSubmittedAt || (isRealMode ? '—' : '18 Nov, 16:40')}
+                {selectedFindingForReview.evidenceSubmittedAt ||
+                  (isRealMode ? '—' : '18 Nov, 16:40')}
               </div>
               <div>
                 <strong>Evidence Note:</strong>{' '}
-                {selectedFindingForReview.evidenceNote || (isRealMode ? '—' : 'Action performed as per standard operating protocol.')}
+                {selectedFindingForReview.evidenceNote ||
+                  (isRealMode ? '—' : 'Action performed as per standard operating protocol.')}
               </div>
             </div>
 
@@ -834,7 +972,9 @@ export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => vo
                     <input
                       type="checkbox"
                       checked={item.isChecked}
-                      onChange={() => { void toggleSopChecklist(item.code) }}
+                      onChange={() => {
+                        void toggleSopChecklist(item.code)
+                      }}
                     />
                     <div>
                       <strong>{item.title}</strong>

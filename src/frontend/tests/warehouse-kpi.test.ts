@@ -43,7 +43,9 @@ const sampleInputs: KpiOperationalInputs = {
   expiredInventoryValueLkr: 15_000,
 }
 
-const makeDef = (partial: Partial<KpiDefinition> & Pick<KpiDefinition, 'code' | 'direction' | 'targetValue'>): KpiDefinition => ({
+const makeDef = (
+  partial: Partial<KpiDefinition> & Pick<KpiDefinition, 'code' | 'direction' | 'targetValue'>,
+): KpiDefinition => ({
   id: `test-${partial.code}`,
   name: partial.code,
   description: 'Test KPI',
@@ -97,7 +99,11 @@ test('zero denominators return null currentValue and no_data status instead of N
   assert.equal(calculateRawKpiValue('warehouse_productivity', zeroInputs), null)
   assert.equal(calculateRawKpiValue('shrinkage_rate', zeroInputs), null)
 
-  const def = makeDef({ code: 'inventory_accuracy', direction: 'higher_is_better', targetValue: 99 })
+  const def = makeDef({
+    code: 'inventory_accuracy',
+    direction: 'higher_is_better',
+    targetValue: 99,
+  })
   const computed = computeKpiMetric(def, zeroInputs)
   assert.equal(computed.currentValue, null)
   assert.equal(computed.status, 'no_data')
@@ -118,12 +124,23 @@ test('lower_is_better KPIs invert status thresholds correctly', () => {
 
 test('weighted overall score ignores inactive KPIs and smart alerts trigger on expiry batches', () => {
   const m1 = computeKpiMetric(
-    makeDef({ code: 'inventory_accuracy', direction: 'higher_is_better', targetValue: 99, weight: 50 }),
-    sampleInputs
+    makeDef({
+      code: 'inventory_accuracy',
+      direction: 'higher_is_better',
+      targetValue: 99,
+      weight: 50,
+    }),
+    sampleInputs,
   )
   const m2 = computeKpiMetric(
-    makeDef({ code: 'wastage_rate', direction: 'lower_is_better', targetValue: 1.0, weight: 50, active: false }),
-    sampleInputs
+    makeDef({
+      code: 'wastage_rate',
+      direction: 'lower_is_better',
+      targetValue: 1.0,
+      weight: 50,
+      active: false,
+    }),
+    sampleInputs,
   )
   const score = computeOverallScore([m1, m2])
   assert.equal(score, 100)

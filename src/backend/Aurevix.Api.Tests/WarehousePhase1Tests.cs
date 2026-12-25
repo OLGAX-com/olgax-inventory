@@ -37,26 +37,32 @@ public sealed class WarehousePhase1Tests
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
 
         // Staff cannot create manager-only shelf locations
-        var staffCreateShelf = await staffClient.PostAsJsonAsync("/api/warehouse/locations", new CreateShelfLocationRequest
-        {
-            LocationCode = "C-R09-S01",
-            ZoneCode = "ZONE-C",
-            Rack = "09",
-            Shelf = "01",
-            AssignedStaff = "Kapila Gamage",
-        });
+        var staffCreateShelf = await staffClient.PostAsJsonAsync(
+            "/api/warehouse/locations",
+            new CreateShelfLocationRequest
+            {
+                LocationCode = "C-R09-S01",
+                ZoneCode = "ZONE-C",
+                Rack = "09",
+                Shelf = "01",
+                AssignedStaff = "Kapila Gamage",
+            }
+        );
         Assert.Equal(HttpStatusCode.Forbidden, staffCreateShelf.StatusCode);
 
         // Manager creates a new shelf location
-        var managerCreateShelf = await managerClient.PostAsJsonAsync("/api/warehouse/locations", new CreateShelfLocationRequest
-        {
-            LocationCode = "C-R09-S01",
-            ZoneCode = "ZONE-C",
-            Rack = "09",
-            Shelf = "01",
-            Bin = "Bin C91",
-            AssignedStaff = "Kapila Gamage",
-        });
+        var managerCreateShelf = await managerClient.PostAsJsonAsync(
+            "/api/warehouse/locations",
+            new CreateShelfLocationRequest
+            {
+                LocationCode = "C-R09-S01",
+                ZoneCode = "ZONE-C",
+                Rack = "09",
+                Shelf = "01",
+                Bin = "Bin C91",
+                AssignedStaff = "Kapila Gamage",
+            }
+        );
         Assert.Equal(HttpStatusCode.Created, managerCreateShelf.StatusCode);
         var createdShelf = await managerCreateShelf.Content.ReadFromJsonAsync<WarehouseShelfLocationDto>();
         Assert.NotNull(createdShelf);
@@ -64,23 +70,29 @@ public sealed class WarehousePhase1Tests
         Assert.Equal("Available", createdShelf.Status);
 
         // Duplicate shelf location returns 409 Conflict
-        var duplicateShelf = await managerClient.PostAsJsonAsync("/api/warehouse/locations", new CreateShelfLocationRequest
-        {
-            LocationCode = "C-R09-S01",
-            ZoneCode = "ZONE-C",
-            Rack = "09",
-            Shelf = "01",
-            AssignedStaff = "Kapila Gamage",
-        });
+        var duplicateShelf = await managerClient.PostAsJsonAsync(
+            "/api/warehouse/locations",
+            new CreateShelfLocationRequest
+            {
+                LocationCode = "C-R09-S01",
+                ZoneCode = "ZONE-C",
+                Rack = "09",
+                Shelf = "01",
+                AssignedStaff = "Kapila Gamage",
+            }
+        );
         Assert.Equal(HttpStatusCode.Conflict, duplicateShelf.StatusCode);
 
         // Staff updates SKU-BCT stock (from 0 -> 15 and moves to Bin C91)
-        var staffUpdate = await staffClient.PatchAsJsonAsync("/api/warehouse/inventory/SKU-BCT/stock", new UpdateWarehouseStockRequest
-        {
-            StockQty = 15,
-            Bin = "Bin C91",
-            Reason = "Inbound receipt scan",
-        });
+        var staffUpdate = await staffClient.PatchAsJsonAsync(
+            "/api/warehouse/inventory/SKU-BCT/stock",
+            new UpdateWarehouseStockRequest
+            {
+                StockQty = 15,
+                Bin = "Bin C91",
+                Reason = "Inbound receipt scan",
+            }
+        );
         Assert.Equal(HttpStatusCode.OK, staffUpdate.StatusCode);
         var updatedItem = await staffUpdate.Content.ReadFromJsonAsync<WarehouseStockItemDto>();
         Assert.NotNull(updatedItem);
@@ -97,19 +109,21 @@ public sealed class WarehousePhase1Tests
         Assert.Equal("Low Stock", managerBct.ManagerStatus);
         var managerShelf = managerOverview.ShelfLocations.Single(s => s.LocationCode == "C-R09-S01");
         Assert.Equal("Occupied", managerShelf.Status);
-        Assert.Contains(managerOverview.RecentLogs, l => l.Reference == "SKU-BCT" && l.Detail.Contains("Inbound receipt scan"));
+        Assert.Contains(managerOverview.RecentLogs, l =>
+            l.Reference == "SKU-BCT" && l.Detail.Contains("Inbound receipt scan")
+        );
     }
 
     private static async Task AuthenticateAsync(
         AuthenticationFactory factory,
         HttpClient client,
-        Aurevix.Api.Auth.ApplicationUser user)
+        Aurevix.Api.Auth.ApplicationUser user
+    )
     {
-        var login = await client.PostAsJsonAsync("/api/auth/login", new
-        {
-            username = user.UserName,
-            password = factory.Password,
-        });
+        var login = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { username = user.UserName, password = factory.Password }
+        );
         login.EnsureSuccessStatusCode();
         var body = await login.Content.ReadFromJsonAsync<LoginReply>();
         Assert.NotNull(body);

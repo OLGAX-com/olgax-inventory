@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
-using Aurevix.Api.Modules.Warehouse.Domain;
 using Aurevix.Api.Modules.Supplier;
+using Aurevix.Api.Modules.Warehouse.Domain;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +31,14 @@ public sealed class PurchasingBrowserTests
         var buyer = await factory.CreateUserAsync("PurchasingManager");
         var supplier = await factory.CreateUserAsync("Supplier");
         var branchUser = await factory.CreateUserAsync("BranchManager");
-        var site = new Location { Id = Guid.NewGuid(), Name = "Central", Code = "WH-01", Type = "Warehouse", Status = "Active" };
+        var site = new Location
+        {
+            Id = Guid.NewGuid(),
+            Name = "Central",
+            Code = "WH-01",
+            Type = "Warehouse",
+            Status = "Active",
+        };
         var branch = new Location
         {
             Id = Guid.NewGuid(),
@@ -40,56 +47,82 @@ public sealed class PurchasingBrowserTests
             NormalizedCode = "BR-01",
             Code = "BR-01",
             Type = "Branch",
-            Status = "Active"
+            Status = "Active",
         };
-        var zone = new WarehouseZone { Id = Guid.NewGuid(), WarehouseCode = site.Code, Code = "Z", NormalizedCode = "Z" };
+        var zone = new WarehouseZone
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = site.Code,
+            Code = "Z",
+            NormalizedCode = "Z",
+        };
         var product = new Product
         {
             Id = Guid.NewGuid(),
             Name = "Tea",
             Category = new Category { Id = Guid.NewGuid(), Name = "Food" },
-            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" }
+            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" },
         };
-        var sku = new ProductSku { Id = Guid.NewGuid(), ProductId = product.Id, Sku = "TEA", NormalizedSku = "TEA" };
-        await factory.MutateAsync(async (db, _) =>
+        var sku = new ProductSku
         {
-            db.AddRange(site, branch, zone, product, sku, new WarehouseStockItem
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            Sku = "TEA",
+            NormalizedSku = "TEA",
+        };
+        await factory.MutateAsync(
+            async (db, _) =>
             {
-                Id = Guid.NewGuid(),
-                WarehouseCode = site.Code,
-                ZoneId = zone.Id,
-                Sku = sku.Sku,
-                NormalizedSku = sku.Sku,
-                Name = product.Name,
-                StockQty = 2,
-                ReorderLevel = 5,
-                MasterProductSkuId = sku.Id
-            }, new SupplierOffer
-            {
-                SupplierId = supplier.Id,
-                ProductSkuId = sku.Id,
-                UnitPrice = 10m,
-                AvailableQuantity = 12m,
-                CurrencyCode = "LKR",
-                Status = "Active",
-                CreatedAtUtc = DateTimeOffset.UtcNow,
-                UpdatedAtUtc = DateTimeOffset.UtcNow
-            }, new BranchEntry
-            {
-                Id = Guid.NewGuid(),
-                Kind = "Warehouse request",
-                RequestGroupId = Guid.NewGuid(),
-                LocationId = branch.Id,
-                DestinationId = site.Id,
-                Status = "Pending",
-                ActorId = branchUser.Id,
-                ProductSkuId = sku.Id,
-                Quantity = 5,
-                CreatedUtc = DateTime.UtcNow
-            });
-            await db.SaveChangesAsync();
-        });
-        var url = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+                db.AddRange(
+                    site,
+                    branch,
+                    zone,
+                    product,
+                    sku,
+                    new WarehouseStockItem
+                    {
+                        Id = Guid.NewGuid(),
+                        WarehouseCode = site.Code,
+                        ZoneId = zone.Id,
+                        Sku = sku.Sku,
+                        NormalizedSku = sku.Sku,
+                        Name = product.Name,
+                        StockQty = 2,
+                        ReorderLevel = 5,
+                        MasterProductSkuId = sku.Id,
+                    },
+                    new SupplierOffer
+                    {
+                        SupplierId = supplier.Id,
+                        ProductSkuId = sku.Id,
+                        UnitPrice = 10m,
+                        AvailableQuantity = 12m,
+                        CurrencyCode = "LKR",
+                        Status = "Active",
+                        CreatedAtUtc = DateTimeOffset.UtcNow,
+                        UpdatedAtUtc = DateTimeOffset.UtcNow,
+                    },
+                    new BranchEntry
+                    {
+                        Id = Guid.NewGuid(),
+                        Kind = "Warehouse request",
+                        RequestGroupId = Guid.NewGuid(),
+                        LocationId = branch.Id,
+                        DestinationId = site.Id,
+                        Status = "Pending",
+                        ActorId = branchUser.Id,
+                        ProductSkuId = sku.Id,
+                        Quantity = 5,
+                        CreatedUtc = DateTime.UtcNow,
+                    }
+                );
+                await db.SaveChangesAsync();
+            }
+        );
+        var url = factory
+            .Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()!
+            .Addresses.Single();
         var start = new ProcessStartInfo("node", "tests/purchasing-flows.browser.mjs")
         {
             WorkingDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../frontend")),

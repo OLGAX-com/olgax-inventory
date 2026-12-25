@@ -5,8 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Aurevix.Api.Modules.Purchasing.Orders;
 
 public sealed class PurchaseOrderNotFoundException : Exception { }
+
 public sealed class PurchaseOrderNotDraftException : Exception { }
+
 public sealed class PurchaseOrderActorNotFoundException : Exception { }
+
 public sealed class PurchasingReferenceUnavailableException : Exception { }
 
 /// <summary>
@@ -16,21 +19,30 @@ public sealed class PurchasingReferenceUnavailableException : Exception { }
 public sealed class PurchaseOrderService(
     ApplicationDbContext database,
     IPurchasingReferenceCatalog references,
-    TimeProvider clock)
+    TimeProvider clock
+)
 {
     public PurchasingReferenceChoices GetChoices()
     {
-        if (!references.IsAvailable) throw new PurchasingReferenceUnavailableException();
+        if (!references.IsAvailable)
+            throw new PurchasingReferenceUnavailableException();
         return references.GetChoices();
     }
 
-    public async Task<IReadOnlyList<PurchaseOrderResponse>> GetDraftsAsync(string userId,
-        CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PurchaseOrderResponse>> GetDraftsAsync(
+        string userId,
+        CancellationToken cancellationToken
+    )
     {
         // A supplier order exists after a draft is issued. From then on it is no longer an editable draft.
-        var orders = await database.PurchaseOrders.AsNoTracking().Include(order => order.Lines)
-            .Where(order => order.CreatedByUserId == userId && order.Status == PurchaseOrder.DraftStatus &&
-                !database.SupplierOrders.Any(supplierOrder => supplierOrder.PurchaseOrderId == order.Id))
+        var orders = await database
+            .PurchaseOrders.AsNoTracking()
+            .Include(order => order.Lines)
+            .Where(order =>
+                order.CreatedByUserId == userId
+                && order.Status == PurchaseOrder.DraftStatus
+                && !database.SupplierOrders.Any(supplierOrder => supplierOrder.PurchaseOrderId == order.Id)
+            )
             .ToListAsync(cancellationToken);
         return orders.Select(ToResponse).ToArray();
     }
@@ -43,14 +55,22 @@ public sealed class PurchaseOrderService(
     }
 
     public async Task<IReadOnlyList<PurchaseOrderRevisionResponse>> GetDraftHistoryAsync(
-        Guid id, string userId, CancellationToken cancellationToken)
+        Guid id,
+        string userId,
+        CancellationToken cancellationToken
+    )
     {
-        var ownedDraftExists = await database.PurchaseOrders.AsNoTracking()
-            .AnyAsync(order => order.Id == id && order.CreatedByUserId == userId &&
-                order.Status == PurchaseOrder.DraftStatus, cancellationToken);
-        if (!ownedDraftExists) throw new PurchaseOrderNotFoundException();
+        var ownedDraftExists = await database
+            .PurchaseOrders.AsNoTracking()
+            .AnyAsync(
+                order => order.Id == id && order.CreatedByUserId == userId && order.Status == PurchaseOrder.DraftStatus,
+                cancellationToken
+            );
+        if (!ownedDraftExists)
+            throw new PurchaseOrderNotFoundException();
 
-        var revisions = await database.PurchaseOrderRevisions.AsNoTracking()
+        var revisions = await database
+            .PurchaseOrderRevisions.AsNoTracking()
             .Include(revision => revision.Lines)
             .Where(revision => revision.PurchaseOrderId == id)
             .OrderBy(revision => revision.Revision)
@@ -67,8 +87,11 @@ public sealed class PurchaseOrderService(
         return responses;
     }
 
-    public async Task<PurchaseOrderResponse> CreateDraftAsync(string userId, DraftPurchaseOrderRequest request,
-        CancellationToken cancellationToken)
+    public async Task<PurchaseOrderResponse> CreateDraftAsync(
+        string userId,
+        DraftPurchaseOrderRequest request,
+        CancellationToken cancellationToken
+    )
     {
         var draft = ValidateRequest(request);
         var now = clock.GetUtcNow().ToUniversalTime();
@@ -83,7 +106,7 @@ public sealed class PurchaseOrderService(
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             Revision = 1,
-            Lines = CreateLines(orderId, draft.Lines)
+            Lines = CreateLines(orderId, draft.Lines),
         };
         CopyDetails(draft, request.ExpectedDeliveryDate, order);
 
@@ -96,8 +119,13 @@ public sealed class PurchaseOrderService(
         return ToResponse(order);
     }
 
-    public async Task<PurchaseOrderResponse> UpdateDraftAsync(Guid id, string userId, int revision,
-        DraftPurchaseOrderRequest request, CancellationToken cancellationToken)
+    public async Task<PurchaseOrderResponse> UpdateDraftAsync(
+        Guid id,
+        string userId,
+        int revision,
+        DraftPurchaseOrderRequest request,
+        CancellationToken cancellationToken
+    )
     {
         var draft = ValidateRequest(request);
         var order = await FindOwnedAsync(id, userId, cancellationToken);
@@ -130,32 +158,43 @@ public sealed class PurchaseOrderService(
 
     private ValidatedDraft ValidateRequest(DraftPurchaseOrderRequest request)
     {
-        if (!references.IsAvailable) throw new PurchasingReferenceUnavailableException();
+        if (!references.IsAvailable)
+            throw new PurchasingReferenceUnavailableException();
         return PurchaseOrderValidator.Validate(request, references, BusinessCalendar.Today(clock));
     }
 
     // Another manager's draft gives the same "not found" result as a missing one, so its existence is not revealed.
     private async Task<PurchaseOrder> FindOwnedAsync(Guid id, string userId, CancellationToken cancellationToken)
     {
-        var order = await database.PurchaseOrders.Include(item => item.Lines)
+        var order = await database
+            .PurchaseOrders.Include(item => item.Lines)
             .FirstOrDefaultAsync(item => item.Id == id && item.CreatedByUserId == userId, cancellationToken);
         return order ?? throw new PurchaseOrderNotFoundException();
     }
 
     private async Task EnsureEditableDraftAsync(PurchaseOrder order, CancellationToken cancellationToken)
     {
-        if (order.Status != PurchaseOrder.DraftStatus) throw new PurchaseOrderNotDraftException();
+        if (order.Status != PurchaseOrder.DraftStatus)
+            throw new PurchaseOrderNotDraftException();
         await EnsureNotIssuedAsync(order.Id, cancellationToken);
     }
 
     private async Task EnsureNotIssuedAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (await database.SupplierOrders.AnyAsync(supplierOrder => supplierOrder.PurchaseOrderId == id, cancellationToken))
+        if (
+            await database.SupplierOrders.AnyAsync(
+                supplierOrder => supplierOrder.PurchaseOrderId == id,
+                cancellationToken
+            )
+        )
             throw new PurchaseOrderNotDraftException();
     }
 
     private async Task<string> GetActorUsernameAsync(string userId, CancellationToken cancellationToken) =>
-        await database.Users.AsNoTracking().Where(user => user.Id == userId).Select(user => user.UserName)
+        await database
+            .Users.AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => user.UserName)
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new PurchaseOrderActorNotFoundException();
 
@@ -171,37 +210,42 @@ public sealed class PurchaseOrderService(
     }
 
     private static List<PurchaseOrderLine> CreateLines(Guid orderId, IReadOnlyList<ValidatedDraftLine> lines) =>
-        lines.Select(line => new PurchaseOrderLine
-        {
-            Id = Guid.NewGuid(),
-            PurchaseOrderId = orderId,
-            ProductId = line.Product.Id,
-            ProductCodeSnapshot = line.Product.Code,
-            ProductNameSnapshot = line.Product.Name,
-            UnitSnapshot = line.Product.Unit,
-            Quantity = line.Quantity
-        }).ToList();
+        lines
+            .Select(line => new PurchaseOrderLine
+            {
+                Id = Guid.NewGuid(),
+                PurchaseOrderId = orderId,
+                ProductId = line.Product.Id,
+                ProductCodeSnapshot = line.Product.Code,
+                ProductNameSnapshot = line.Product.Name,
+                UnitSnapshot = line.Product.Unit,
+                Quantity = line.Quantity,
+            })
+            .ToList();
 
-    private static PurchaseOrderResponse ToResponse(PurchaseOrder order) => new()
-    {
-        Id = order.Id,
-        Reference = order.Reference,
-        Status = order.Status,
-        Supplier = new(order.SupplierId, order.SupplierNameSnapshot, true),
-        Warehouse = new(order.WarehouseId, order.WarehouseNameSnapshot, true),
-        ExpectedDeliveryDate = order.ExpectedDeliveryDate,
-        Notes = order.Notes,
-        CreatedAtUtc = order.CreatedAtUtc,
-        UpdatedAtUtc = order.UpdatedAtUtc,
-        Revision = order.Revision,
-        Lines = order.Lines.Select(line => new PurchaseOrderLineResponse
+    private static PurchaseOrderResponse ToResponse(PurchaseOrder order) =>
+        new()
         {
-            Id = line.Id,
-            ProductId = line.ProductId,
-            ProductCode = line.ProductCodeSnapshot,
-            ProductName = line.ProductNameSnapshot,
-            Unit = line.UnitSnapshot,
-            Quantity = line.Quantity
-        }).ToArray()
-    };
+            Id = order.Id,
+            Reference = order.Reference,
+            Status = order.Status,
+            Supplier = new(order.SupplierId, order.SupplierNameSnapshot, true),
+            Warehouse = new(order.WarehouseId, order.WarehouseNameSnapshot, true),
+            ExpectedDeliveryDate = order.ExpectedDeliveryDate,
+            Notes = order.Notes,
+            CreatedAtUtc = order.CreatedAtUtc,
+            UpdatedAtUtc = order.UpdatedAtUtc,
+            Revision = order.Revision,
+            Lines = order
+                .Lines.Select(line => new PurchaseOrderLineResponse
+                {
+                    Id = line.Id,
+                    ProductId = line.ProductId,
+                    ProductCode = line.ProductCodeSnapshot,
+                    ProductName = line.ProductNameSnapshot,
+                    Unit = line.UnitSnapshot,
+                    Quantity = line.Quantity,
+                })
+                .ToArray(),
+        };
 }

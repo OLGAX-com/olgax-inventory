@@ -1,13 +1,14 @@
+using System.ComponentModel.DataAnnotations;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Microsoft.EntityFrameworkCore;
-using System.ComponentModel.DataAnnotations;
 
 namespace Aurevix.Api.Modules.Branch;
 
 public sealed class BranchMember
 {
-    [Key] public string UserId { get; set; } = "";
+    [Key]
+    public string UserId { get; set; } = "";
     public ApplicationUser User { get; set; } = null!;
     public Guid LocationId { get; set; }
     public Location Location { get; set; } = null!;
@@ -23,7 +24,9 @@ public sealed class BranchStock
     public ProductSku ProductSku { get; set; } = null!;
     public int Quantity { get; set; }
     public int Threshold { get; set; }
-    [ConcurrencyCheck] public Guid Version { get; set; }
+
+    [ConcurrencyCheck]
+    public Guid Version { get; set; }
 }
 
 public sealed class BranchEntry
@@ -33,14 +36,22 @@ public sealed class BranchEntry
     public string ActorId { get; set; } = "";
     public string? RecipientId { get; set; }
     public Guid? ProductSkuId { get; set; }
-    [MaxLength(32)] public string Kind { get; set; } = "";
-    [MaxLength(24), ConcurrencyCheck] public string Status { get; set; } = "";
-    [MaxLength(1000)] public string Note { get; set; } = "";
+
+    [MaxLength(32)]
+    public string Kind { get; set; } = "";
+
+    [MaxLength(24), ConcurrencyCheck]
+    public string Status { get; set; } = "";
+
+    [MaxLength(1000)]
+    public string Note { get; set; } = "";
     public int Quantity { get; set; }
     public DateTime CreatedUtc { get; set; }
     public Guid? RequestGroupId { get; set; }
     public Guid? DestinationId { get; set; }
-    [MaxLength(10)] public string? Priority { get; set; }
+
+    [MaxLength(10)]
+    public string? Priority { get; set; }
     public string? ReviewedById { get; set; }
     public DateTime? ReviewedUtc { get; set; }
 }
@@ -53,19 +64,27 @@ internal static class BranchModel
         model.Entity<BranchMember>().HasOne(x => x.User).WithOne().HasForeignKey<BranchMember>(x => x.UserId);
         var employment = model.Entity<BranchManagerEmployment>();
         employment.HasOne<BranchMember>().WithOne().HasForeignKey<BranchManagerEmployment>(x => x.UserId);
-        employment.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        employment
+            .HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.WarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
         employment.ToTable("BranchManagerEmployment", table =>
         {
             table.HasCheckConstraint("CK_BranchManagerEmployment_Experience", "\"ExperienceMonths\" >= 0");
-            table.HasCheckConstraint("CK_BranchManagerEmployment_Salary",
-                "(\"MonthlySalary\" IS NULL AND \"SalaryCurrency\" IS NULL) OR " +
-                "(\"MonthlySalary\" IS NOT NULL AND \"MonthlySalary\" >= 0 AND \"SalaryCurrency\" IS NOT NULL AND length(\"SalaryCurrency\") = 3)");
+            table.HasCheckConstraint(
+                "CK_BranchManagerEmployment_Salary",
+                "(\"MonthlySalary\" IS NULL AND \"SalaryCurrency\" IS NULL) OR "
+                    + "(\"MonthlySalary\" IS NOT NULL AND \"MonthlySalary\" >= 0 AND \"SalaryCurrency\" IS NOT NULL AND length(\"SalaryCurrency\") = 3)"
+            );
         });
         var stock = model.Entity<BranchStock>();
         stock.HasKey(x => new { x.LocationId, x.ProductSkuId });
         stock.HasOne<Location>().WithMany().HasForeignKey(x => x.LocationId).OnDelete(DeleteBehavior.Restrict);
         stock.HasOne(x => x.ProductSku).WithMany().OnDelete(DeleteBehavior.Restrict);
-        stock.ToTable("BranchStocks", t => t.HasCheckConstraint("CK_BranchStock_Quantity", "\"Quantity\" >= 0 AND \"Threshold\" >= 0"));
+        stock.ToTable("BranchStocks", t =>
+            t.HasCheckConstraint("CK_BranchStock_Quantity", "\"Quantity\" >= 0 AND \"Threshold\" >= 0")
+        );
         var entry = model.Entity<BranchEntry>();
         entry.HasOne<Location>().WithMany().HasForeignKey(x => x.DestinationId).OnDelete(DeleteBehavior.Restrict);
         entry.HasIndex(x => new { x.LocationId, x.CreatedUtc });

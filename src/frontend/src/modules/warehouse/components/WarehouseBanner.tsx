@@ -21,7 +21,9 @@ export function WarehouseBanner() {
         <div className="wm-facility-head-row">
           <div className="wm-facility-title-line">
             <h1 className="wm-facility-name">{profile.facility || 'Central Warehouse'}</h1>
-            <span className="wm-facility-active-pill">{isRealMode ? 'Real mode' : 'Demo mode'}</span>
+            <span className="wm-facility-active-pill">
+              {isRealMode ? 'Real mode' : 'Demo mode'}
+            </span>
           </div>
           <span className="wm-facility-id">Warehouse ID: {profile.facilityCode || 'WH_001'}</span>
         </div>
@@ -53,7 +55,9 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Warehouse Manager</span>
-              <span className="wm-stat-value">{isRealMode ? (profile.displayName || 'Warehouse Manager') : 'Sahiru Sheyan'}</span>
+              <span className="wm-stat-value">
+                {isRealMode ? profile.displayName || 'Warehouse Manager' : 'Sahiru Sheyan'}
+              </span>
             </div>
           </div>
 
@@ -63,7 +67,9 @@ export function WarehouseBanner() {
             </div>
             <div className="wm-stat-copy">
               <span className="wm-stat-label">Total Staff</span>
-              <span className="wm-stat-value">{staff.length > 0 ? `${staff.length} members` : '30 members'}</span>
+              <span className="wm-stat-value">
+                {staff.length > 0 ? `${staff.length} members` : '30 members'}
+              </span>
             </div>
           </div>
 

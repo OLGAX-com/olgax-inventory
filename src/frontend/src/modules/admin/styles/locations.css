@@ -1,124 +1,609 @@
 /* A06 only. Reuses the existing Admin layout, field, dialog and theme tokens. */
 /* Allow the layout viewport to shrink when a classic scrollbar is present at 320px. */
-body:has(.av-admin-access--branches) { min-width: 0; }
-.av-admin-access .av-location-content { padding: 30px 28px 84px 34px; }
-.av-location-content:focus { outline: none; }
-.av-admin-access--branches { --location-node: #f1f5f9; --location-line: #dbe4f0; --location-planned-bg: #fff1da; --location-planned: #a4670a; --location-count-bg: #e1f6ed; --location-count: #087a61; --location-danger: #b91c1c; --location-danger-bg: #fee2e2; }
-.av-admin-access--branches.av-dashboard-layout--dark { --location-node: #334155; --location-line: #435570; --location-planned-bg: #5a4225; --location-planned: #f6cd82; --location-count-bg: #16493e; --location-count: #80e2c6; --location-danger: #f87171; --location-danger-bg: #502d35; }
-.av-admin-access--branches .av-location-structure, .av-admin-access--branches .av-location-directory { min-width: 0; border: 1px solid var(--dashboard-border); border-radius: 15px; background: var(--dashboard-card); box-shadow: var(--dashboard-shadow); }
-.av-admin-access--branches .av-location-structure { margin-top: 40px; min-height: 167px; padding: 24px 21px 22px; }
-.av-admin-access--branches .av-location-structure-heading { display: flex; align-items: flex-start; gap: 23px; }
-.av-admin-access--branches .av-location-structure-heading h2 { font-size: 19px; line-height: 1.3; font-weight: 600; }
-.av-admin-access--branches .av-location-structure-heading p { margin-top: 15px; font-size: 13px; line-height: 1.5; color: var(--dashboard-copy); }
-.av-admin-access--branches .av-location-hierarchy { display: flex; align-items: flex-start; gap: 24px; margin-top: 15px; }
-.av-admin-access--branches .av-location-organization { position: relative; flex: 0 0 202px; min-height: 45px; padding: 7px 12px; border-radius: 8px; color: var(--dashboard-primary); background: var(--access-blue-bg); }
-.av-admin-access--branches .av-location-organization::after { content: ''; position: absolute; top: 21px; left: 100%; height: 2px; width: 24px; background: var(--location-line); }
-.av-admin-access--branches .av-location-hierarchy ul { display: flex; flex: 1; flex-wrap: wrap; gap: 14px; min-width: 0; list-style: none; padding: 0; margin: 0; }
-.av-admin-access--branches .av-location-hierarchy li { flex: 1 1 160px; min-width: 0; }
-.av-admin-access--branches .av-location-node { min-height: 45px; padding: 6px 10px; border: 1px solid var(--location-line); border-radius: 8px; background: var(--location-node); }
-.av-admin-access--branches .av-location-node strong, .av-admin-access--branches .av-location-organization strong { display: block; font-size: 11px; line-height: 17px; font-weight: 600; overflow-wrap: anywhere; }
-.av-admin-access--branches .av-location-organization strong { font-size: 12px; }
-.av-admin-access--branches .av-location-node span, .av-admin-access--branches .av-location-organization span { display: block; margin-top: 1px; color: var(--dashboard-muted); font-size: 10px; line-height: 13px; }
-.av-admin-access--branches .av-location-hierarchy li > ul { margin-top: 8px; padding-left: 12px; border-left: 2px solid var(--location-line); }
-.av-admin-access--branches .av-location-directories { display: grid; grid-template-columns: minmax(0, 532fr) minmax(0, 555fr); gap: 21px; margin-top: 22px; }
-.av-admin-access--branches .av-location-directory { min-height: 512px; padding: 22px 17px 30px; }
-.av-admin-access--branches .av-location-directory > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
-.av-admin-access--branches .av-location-directory h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
-.av-admin-access--branches .av-location-count { flex: none; min-width: 144px; padding: 7px 14px; border-radius: 14px; background: var(--location-count-bg); color: var(--location-count); text-align: center; font-size: 11px; line-height: 14px; }
-.av-admin-access--branches .av-location-warehouses .av-location-count { min-width: 168px; }
-.av-admin-access--branches .av-location-list, .av-admin-access--branches .av-location-planned ul { display: grid; gap: 33px; padding: 0; list-style: none; }
-.av-admin-access--branches .av-location-list { margin: 54px 0 0; }
-.av-admin-access--branches .av-location-row { display: flex; align-items: center; gap: 11px; min-height: 65px; padding: 10px 8px 10px 11px; border-radius: 10px; background: var(--dashboard-subtle); }
-.av-admin-access--branches.av-dashboard-layout--dark .av-location-row { background: transparent; }
-.av-admin-access--branches .av-location-icon-tile { display: flex; flex: none; align-items: center; justify-content: center; width: 39px; height: 39px; border-radius: 10px; background: var(--dashboard-tint); }
-.av-admin-access--branches .av-location-row-copy { min-width: 0; flex: 1; }
-.av-admin-access--branches .av-location-row-copy strong { display: block; font-size: 12px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.av-admin-access--branches .av-location-row-copy p { margin-top: 9px; color: var(--dashboard-copy); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
-.av-admin-access--branches .av-location-badge { flex: none; min-width: 77px; padding: 6px 9px; border-radius: 13px; text-align: center; font-size: 11px; line-height: 14px; font-weight: 500; }
-.av-admin-access--branches .av-location-badge--active { background: var(--dashboard-teal-tint); color: var(--access-success); }
-.av-admin-access--branches .av-location-badge--storage { background: var(--access-blue-bg); color: var(--dashboard-primary); }
-.av-admin-access--branches .av-location-badge--planned { background: var(--location-planned-bg); color: var(--location-planned); }
-.av-admin-access--branches .av-location-warehouses .av-location-badge { min-width: 91px; }
-.av-admin-access--branches .av-location-trigger { flex: none; width: 29px; height: 30px; margin-left: 21px; padding: 0; border: 0; border-radius: 7px; background: var(--access-blue-bg); color: var(--dashboard-primary); font-size: 20px; line-height: 1; }
-.av-admin-access--branches .av-location-planned { margin: 48px 5px 0; }
-.av-admin-access--branches .av-location-planned h3 { padding-bottom: 14px; border-bottom: 1px solid var(--location-line); color: var(--dashboard-muted); font-size: 11px; font-weight: 500; }
-.av-admin-access--branches .av-location-planned ul { margin: 14px -5px 0; }
-.av-admin-access--branches .av-location-planned > p { font-size: 12px; margin-top: 14px; color: var(--dashboard-muted); }
-.av-admin-access--branches .av-location-form { min-height: min(699px, calc(100dvh - 32px)); }
-.av-admin-access--branches .av-location-form > form { margin-top: 29px; }
-.av-admin-access--branches .av-location-fields { display: grid; gap: 26px; }
-.av-admin-access--branches .av-location-fields select:has(option[value=""]:checked) { color: var(--dashboard-muted); }
-.av-admin-access--branches .av-location-fields > :last-child { margin-top: -10px; }
-.av-admin-access--branches .av-location-status { min-width: 0; margin: 15px 0 0; padding: 14px 12px 12px; border: 0; border-radius: 12px; background: var(--dashboard-subtle); }
-.av-admin-access--branches.av-dashboard-layout--dark .av-location-status { background: var(--location-node); }
-.av-admin-access--branches .av-location-status legend { float: left; width: 100%; margin-bottom: 10px; padding: 0; font-size: 13px; font-weight: 500; }
-.av-admin-access--branches .av-location-status > div { clear: both; display: flex; flex-wrap: wrap; gap: 12px; }
-.av-admin-access--branches .av-location-status label { position: relative; display: flex; align-items: center; gap: 10px; width: 155px; min-height: 31px; padding: 7px 11px; border: 1px solid var(--location-line); border-radius: 9px; font-size: 12px; cursor: pointer; }
-.av-admin-access--branches .av-location-status label.is-selected { background: var(--access-blue-bg); color: var(--dashboard-primary); border-color: var(--dashboard-primary); }
-.av-admin-access--branches .av-location-status input { position: absolute; width: 12px; height: 12px; opacity: 0; }
-.av-admin-access--branches .av-location-status label:has(input:focus-visible) { outline: 3px solid var(--dashboard-primary); outline-offset: 3px; }
-.av-admin-access--branches .av-location-status label:has(input:disabled) { opacity: .65; cursor: default; }
-.av-admin-access--branches .av-location-status p { margin-top: 15px; color: var(--dashboard-muted); font-size: 11px; line-height: 1.5; }
-.av-admin-access--branches .av-location-form .av-access-dialog-actions { padding-top: 14px; }
-.av-admin-access--branches .av-location-menu { position: fixed; margin: 0; width: min(285px, calc(100vw - 32px)); min-height: 348px; padding: 16px 15px 12px; }
-.av-admin-access--branches .av-location-menu::backdrop { background: #06132c25; }
-.av-admin-access--branches .av-location-menu > header h2 { font-size: 15px; line-height: 20px; padding-right: 30px; }
-.av-admin-access--branches .av-location-menu-close { position: absolute; right: 13px; top: 10px; width: 29px; height: 29px; border: 0; border-radius: 7px; background: var(--dashboard-subtle); color: var(--dashboard-muted); font-size: 20px; }
-.av-admin-access--branches .av-location-menu-list { display: grid; gap: 5px; margin-top: 20px; }
-.av-admin-access--branches .av-location-menu-list > button { width: 100%; min-height: 42px; padding: 12px; border: 0; border-radius: 8px; background: transparent; color: var(--dashboard-text); text-align: left; font-size: 12px; }
-.av-admin-access--branches .av-location-menu-list > button:nth-child(even) { background: var(--dashboard-subtle); }
-.av-admin-access--branches .av-location-menu-list > button.av-location-danger { color: var(--location-danger); }
-.av-admin-access--branches .av-location-menu > p { margin-top: auto; padding-top: 20px; font-size: 10px; color: var(--dashboard-muted); }
-.av-admin-access--branches .av-location-details { width: min(520px, calc(100vw - 32px)); }
-.av-admin-access--branches .av-location-details dl { margin: 20px 0; }
-.av-admin-access--branches .av-location-details dl > div { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; padding: 12px; border-bottom: 1px solid var(--dashboard-border); font-size: 13px; line-height: 1.5; }
-.av-admin-access--branches .av-location-details dt { color: var(--dashboard-muted); }
-.av-admin-access--branches .av-location-details dd { margin: 0; overflow-wrap: anywhere; }
-.av-admin-access--branches .av-location-details h3 { font-size: 14px; font-weight: 600; }
-.av-admin-access--branches .av-location-details li, .av-admin-access--branches .av-location-details p { font-size: 12px; line-height: 1.7; color: var(--dashboard-copy); }
-.av-admin-access--branches .av-location-details > button { margin-top: 22px; justify-content: center; }
-.av-admin-access--branches .av-location-unavailable { margin-top: 22px; padding: 16px; border-radius: 10px; background: var(--dashboard-subtle); }
-.av-admin-access--branches .av-location-unavailable p { margin-top: 12px; }
-.av-admin-access--branches .av-location-deactivation { width: min(410px, calc(100vw - 32px)); min-height: 226px; padding: 20px 21px 10px; }
-.av-admin-access--branches .av-location-deactivation > header h2 { font-size: 20px; }
-.av-admin-access--branches .av-location-deactivate-copy { margin-top: 18px; font-size: 12px; line-height: 22px; color: var(--dashboard-muted); }
-.av-admin-access--branches .av-location-deactivation .av-access-dialog-actions { grid-template-columns: 1fr 1.07fr; gap: 14px; margin-top: 28px; }
-.av-admin-access--branches .av-location-deactivation .av-access-dialog-actions > button { justify-content: center; min-height: 41px; padding: 10px; border: 0; border-radius: 8px; font-size: 12px; font-weight: 600; }
-.av-admin-access--branches .av-location-review-button { background: var(--location-danger-bg); color: var(--location-danger); }
-.av-admin-access--branches .av-location-review-note { margin-top: 10px; color: var(--dashboard-muted); font-size: 10px; line-height: 1.5; }
-.av-admin-access--branches .av-location-review { margin-top: 16px; font-size: 12px; line-height: 1.7; }
-.av-admin-access--branches .av-location-review ul { list-style: none; margin: 0 0 14px; padding: 0; }
-.av-admin-access--branches .av-location-review li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--dashboard-border); }
+body:has(.av-admin-access--branches) {
+  min-width: 0;
+}
+.av-admin-access .av-location-content {
+  padding: 30px 28px 84px 34px;
+}
+.av-location-content:focus {
+  outline: none;
+}
+.av-admin-access--branches {
+  --location-node: #f1f5f9;
+  --location-line: #dbe4f0;
+  --location-planned-bg: #fff1da;
+  --location-planned: #a4670a;
+  --location-count-bg: #e1f6ed;
+  --location-count: #087a61;
+  --location-danger: #b91c1c;
+  --location-danger-bg: #fee2e2;
+}
+.av-admin-access--branches.av-dashboard-layout--dark {
+  --location-node: #334155;
+  --location-line: #435570;
+  --location-planned-bg: #5a4225;
+  --location-planned: #f6cd82;
+  --location-count-bg: #16493e;
+  --location-count: #80e2c6;
+  --location-danger: #f87171;
+  --location-danger-bg: #502d35;
+}
+.av-admin-access--branches .av-location-structure,
+.av-admin-access--branches .av-location-directory {
+  min-width: 0;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 15px;
+  background: var(--dashboard-card);
+  box-shadow: var(--dashboard-shadow);
+}
+.av-admin-access--branches .av-location-structure {
+  margin-top: 40px;
+  min-height: 167px;
+  padding: 24px 21px 22px;
+}
+.av-admin-access--branches .av-location-structure-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 23px;
+}
+.av-admin-access--branches .av-location-structure-heading h2 {
+  font-size: 19px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.av-admin-access--branches .av-location-structure-heading p {
+  margin-top: 15px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dashboard-copy);
+}
+.av-admin-access--branches .av-location-hierarchy {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 15px;
+}
+.av-admin-access--branches .av-location-organization {
+  position: relative;
+  flex: 0 0 202px;
+  min-height: 45px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: var(--dashboard-primary);
+  background: var(--access-blue-bg);
+}
+.av-admin-access--branches .av-location-organization::after {
+  content: '';
+  position: absolute;
+  top: 21px;
+  left: 100%;
+  height: 2px;
+  width: 24px;
+  background: var(--location-line);
+}
+.av-admin-access--branches .av-location-hierarchy ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.av-admin-access--branches .av-location-hierarchy li {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.av-admin-access--branches .av-location-node {
+  min-height: 45px;
+  padding: 6px 10px;
+  border: 1px solid var(--location-line);
+  border-radius: 8px;
+  background: var(--location-node);
+}
+.av-admin-access--branches .av-location-node strong,
+.av-admin-access--branches .av-location-organization strong {
+  display: block;
+  font-size: 11px;
+  line-height: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.av-admin-access--branches .av-location-organization strong {
+  font-size: 12px;
+}
+.av-admin-access--branches .av-location-node span,
+.av-admin-access--branches .av-location-organization span {
+  display: block;
+  margin-top: 1px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+  line-height: 13px;
+}
+.av-admin-access--branches .av-location-hierarchy li > ul {
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 2px solid var(--location-line);
+}
+.av-admin-access--branches .av-location-directories {
+  display: grid;
+  grid-template-columns: minmax(0, 532fr) minmax(0, 555fr);
+  gap: 21px;
+  margin-top: 22px;
+}
+.av-admin-access--branches .av-location-directory {
+  min-height: 512px;
+  padding: 22px 17px 30px;
+}
+.av-admin-access--branches .av-location-directory > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+.av-admin-access--branches .av-location-directory h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.av-admin-access--branches .av-location-count {
+  flex: none;
+  min-width: 144px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: var(--location-count-bg);
+  color: var(--location-count);
+  text-align: center;
+  font-size: 11px;
+  line-height: 14px;
+}
+.av-admin-access--branches .av-location-warehouses .av-location-count {
+  min-width: 168px;
+}
+.av-admin-access--branches .av-location-list,
+.av-admin-access--branches .av-location-planned ul {
+  display: grid;
+  gap: 33px;
+  padding: 0;
+  list-style: none;
+}
+.av-admin-access--branches .av-location-list {
+  margin: 54px 0 0;
+}
+.av-admin-access--branches .av-location-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 65px;
+  padding: 10px 8px 10px 11px;
+  border-radius: 10px;
+  background: var(--dashboard-subtle);
+}
+.av-admin-access--branches.av-dashboard-layout--dark .av-location-row {
+  background: transparent;
+}
+.av-admin-access--branches .av-location-icon-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
+  background: var(--dashboard-tint);
+}
+.av-admin-access--branches .av-location-row-copy {
+  min-width: 0;
+  flex: 1;
+}
+.av-admin-access--branches .av-location-row-copy strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.av-admin-access--branches .av-location-row-copy p {
+  margin-top: 9px;
+  color: var(--dashboard-copy);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.av-admin-access--branches .av-location-badge {
+  flex: none;
+  min-width: 77px;
+  padding: 6px 9px;
+  border-radius: 13px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+}
+.av-admin-access--branches .av-location-badge--active {
+  background: var(--dashboard-teal-tint);
+  color: var(--access-success);
+}
+.av-admin-access--branches .av-location-badge--storage {
+  background: var(--access-blue-bg);
+  color: var(--dashboard-primary);
+}
+.av-admin-access--branches .av-location-badge--planned {
+  background: var(--location-planned-bg);
+  color: var(--location-planned);
+}
+.av-admin-access--branches .av-location-warehouses .av-location-badge {
+  min-width: 91px;
+}
+.av-admin-access--branches .av-location-trigger {
+  flex: none;
+  width: 29px;
+  height: 30px;
+  margin-left: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--access-blue-bg);
+  color: var(--dashboard-primary);
+  font-size: 20px;
+  line-height: 1;
+}
+.av-admin-access--branches .av-location-planned {
+  margin: 48px 5px 0;
+}
+.av-admin-access--branches .av-location-planned h3 {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--location-line);
+  color: var(--dashboard-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.av-admin-access--branches .av-location-planned ul {
+  margin: 14px -5px 0;
+}
+.av-admin-access--branches .av-location-planned > p {
+  font-size: 12px;
+  margin-top: 14px;
+  color: var(--dashboard-muted);
+}
+.av-admin-access--branches .av-location-form {
+  min-height: min(699px, calc(100dvh - 32px));
+}
+.av-admin-access--branches .av-location-form > form {
+  margin-top: 29px;
+}
+.av-admin-access--branches .av-location-fields {
+  display: grid;
+  gap: 26px;
+}
+.av-admin-access--branches .av-location-fields select:has(option[value='']:checked) {
+  color: var(--dashboard-muted);
+}
+.av-admin-access--branches .av-location-fields > :last-child {
+  margin-top: -10px;
+}
+.av-admin-access--branches .av-location-status {
+  min-width: 0;
+  margin: 15px 0 0;
+  padding: 14px 12px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--dashboard-subtle);
+}
+.av-admin-access--branches.av-dashboard-layout--dark .av-location-status {
+  background: var(--location-node);
+}
+.av-admin-access--branches .av-location-status legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.av-admin-access--branches .av-location-status > div {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.av-admin-access--branches .av-location-status label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 155px;
+  min-height: 31px;
+  padding: 7px 11px;
+  border: 1px solid var(--location-line);
+  border-radius: 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.av-admin-access--branches .av-location-status label.is-selected {
+  background: var(--access-blue-bg);
+  color: var(--dashboard-primary);
+  border-color: var(--dashboard-primary);
+}
+.av-admin-access--branches .av-location-status input {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+}
+.av-admin-access--branches .av-location-status label:has(input:focus-visible) {
+  outline: 3px solid var(--dashboard-primary);
+  outline-offset: 3px;
+}
+.av-admin-access--branches .av-location-status label:has(input:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+.av-admin-access--branches .av-location-status p {
+  margin-top: 15px;
+  color: var(--dashboard-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.av-admin-access--branches .av-location-form .av-access-dialog-actions {
+  padding-top: 14px;
+}
+.av-admin-access--branches .av-location-menu {
+  position: fixed;
+  margin: 0;
+  width: min(285px, calc(100vw - 32px));
+  min-height: 348px;
+  padding: 16px 15px 12px;
+}
+.av-admin-access--branches .av-location-menu::backdrop {
+  background: #06132c25;
+}
+.av-admin-access--branches .av-location-menu > header h2 {
+  font-size: 15px;
+  line-height: 20px;
+  padding-right: 30px;
+}
+.av-admin-access--branches .av-location-menu-close {
+  position: absolute;
+  right: 13px;
+  top: 10px;
+  width: 29px;
+  height: 29px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--dashboard-subtle);
+  color: var(--dashboard-muted);
+  font-size: 20px;
+}
+.av-admin-access--branches .av-location-menu-list {
+  display: grid;
+  gap: 5px;
+  margin-top: 20px;
+}
+.av-admin-access--branches .av-location-menu-list > button {
+  width: 100%;
+  min-height: 42px;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dashboard-text);
+  text-align: left;
+  font-size: 12px;
+}
+.av-admin-access--branches .av-location-menu-list > button:nth-child(even) {
+  background: var(--dashboard-subtle);
+}
+.av-admin-access--branches .av-location-menu-list > button.av-location-danger {
+  color: var(--location-danger);
+}
+.av-admin-access--branches .av-location-menu > p {
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 10px;
+  color: var(--dashboard-muted);
+}
+.av-admin-access--branches .av-location-details {
+  width: min(520px, calc(100vw - 32px));
+}
+.av-admin-access--branches .av-location-details dl {
+  margin: 20px 0;
+}
+.av-admin-access--branches .av-location-details dl > div {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--dashboard-border);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.av-admin-access--branches .av-location-details dt {
+  color: var(--dashboard-muted);
+}
+.av-admin-access--branches .av-location-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.av-admin-access--branches .av-location-details h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.av-admin-access--branches .av-location-details li,
+.av-admin-access--branches .av-location-details p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--dashboard-copy);
+}
+.av-admin-access--branches .av-location-details > button {
+  margin-top: 22px;
+  justify-content: center;
+}
+.av-admin-access--branches .av-location-unavailable {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--dashboard-subtle);
+}
+.av-admin-access--branches .av-location-unavailable p {
+  margin-top: 12px;
+}
+.av-admin-access--branches .av-location-deactivation {
+  width: min(410px, calc(100vw - 32px));
+  min-height: 226px;
+  padding: 20px 21px 10px;
+}
+.av-admin-access--branches .av-location-deactivation > header h2 {
+  font-size: 20px;
+}
+.av-admin-access--branches .av-location-deactivate-copy {
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--dashboard-muted);
+}
+.av-admin-access--branches .av-location-deactivation .av-access-dialog-actions {
+  grid-template-columns: 1fr 1.07fr;
+  gap: 14px;
+  margin-top: 28px;
+}
+.av-admin-access--branches .av-location-deactivation .av-access-dialog-actions > button {
+  justify-content: center;
+  min-height: 41px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.av-admin-access--branches .av-location-review-button {
+  background: var(--location-danger-bg);
+  color: var(--location-danger);
+}
+.av-admin-access--branches .av-location-review-note {
+  margin-top: 10px;
+  color: var(--dashboard-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.av-admin-access--branches .av-location-review {
+  margin-top: 16px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.av-admin-access--branches .av-location-review ul {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.av-admin-access--branches .av-location-review li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--dashboard-border);
+}
 @media (min-width: 1201px) {
   /* The supplied desktop frame summarizes storage within its parent node. */
-  .av-admin-access--branches .av-location-hierarchy li > ul { display: none; }
+  .av-admin-access--branches .av-location-hierarchy li > ul {
+    display: none;
+  }
 }
 @media (max-width: 1200px) {
-  .av-admin-access--branches .av-location-hierarchy { flex-direction: column; gap: 14px; }
-  .av-admin-access--branches .av-location-organization { flex-basis: auto; width: 202px; }
-  .av-admin-access--branches .av-location-organization::after { display: none; }
-  .av-admin-access--branches .av-location-hierarchy > ul { width: 100%; }
-  .av-admin-access--branches .av-location-directories { grid-template-columns: minmax(0, 1fr); }
-  .av-admin-access--branches .av-location-directory { min-height: 350px; }
-  .av-admin-access--branches .av-location-list { margin-top: 30px; gap: 20px; }
+  .av-admin-access--branches .av-location-hierarchy {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .av-admin-access--branches .av-location-organization {
+    flex-basis: auto;
+    width: 202px;
+  }
+  .av-admin-access--branches .av-location-organization::after {
+    display: none;
+  }
+  .av-admin-access--branches .av-location-hierarchy > ul {
+    width: 100%;
+  }
+  .av-admin-access--branches .av-location-directories {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .av-admin-access--branches .av-location-directory {
+    min-height: 350px;
+  }
+  .av-admin-access--branches .av-location-list {
+    margin-top: 30px;
+    gap: 20px;
+  }
 }
 @media (max-width: 600px) {
-  .av-admin-access .av-location-content { padding: 24px 16px 40px; }
-  .av-admin-access--branches .av-access-eyebrow-row, .av-admin-access--branches .av-access-title-row { align-items: flex-start; flex-direction: column; gap: 12px; }
-  .av-admin-access--branches .av-access-title-row h1 { margin-top: 12px; font-size: 25px; }
-  .av-admin-access--branches .av-access-heading-actions { margin: 0; width: 100%; }
-  .av-admin-access--branches .av-access-heading-actions > button { width: 100%; }
-  .av-admin-access--branches .av-location-structure { margin-top: 24px; padding: 20px 16px; }
-  .av-admin-access--branches .av-location-structure-heading { gap: 14px; }
-  .av-admin-access--branches .av-location-structure-heading h2 { font-size: 17px; }
-  .av-admin-access--branches .av-location-directory { padding: 20px 12px; }
-  .av-admin-access--branches .av-location-directory > header { flex-wrap: wrap; }
-  .av-admin-access--branches .av-location-directory h2 { font-size: 18px; }
-  .av-admin-access--branches .av-location-row { display: grid; grid-template-columns: 39px minmax(0, 1fr) 29px; gap: 8px 10px; }
-  .av-admin-access--branches .av-location-row-copy p { margin-top: 5px; }
-  .av-admin-access--branches .av-location-badge { grid-row: 2; grid-column: 2; justify-self: start; }
-  .av-admin-access--branches .av-location-trigger { grid-row: 1 / 3; grid-column: 3; margin: 0; }
-  .av-admin-access--branches .av-location-planned { margin-top: 30px; }
-  .av-admin-access--branches .av-location-wide-break { display: none; }
-  .av-admin-access--branches .av-location-status label { width: auto; flex: 1; }
+  .av-admin-access .av-location-content {
+    padding: 24px 16px 40px;
+  }
+  .av-admin-access--branches .av-access-eyebrow-row,
+  .av-admin-access--branches .av-access-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .av-admin-access--branches .av-access-title-row h1 {
+    margin-top: 12px;
+    font-size: 25px;
+  }
+  .av-admin-access--branches .av-access-heading-actions {
+    margin: 0;
+    width: 100%;
+  }
+  .av-admin-access--branches .av-access-heading-actions > button {
+    width: 100%;
+  }
+  .av-admin-access--branches .av-location-structure {
+    margin-top: 24px;
+    padding: 20px 16px;
+  }
+  .av-admin-access--branches .av-location-structure-heading {
+    gap: 14px;
+  }
+  .av-admin-access--branches .av-location-structure-heading h2 {
+    font-size: 17px;
+  }
+  .av-admin-access--branches .av-location-directory {
+    padding: 20px 12px;
+  }
+  .av-admin-access--branches .av-location-directory > header {
+    flex-wrap: wrap;
+  }
+  .av-admin-access--branches .av-location-directory h2 {
+    font-size: 18px;
+  }
+  .av-admin-access--branches .av-location-row {
+    display: grid;
+    grid-template-columns: 39px minmax(0, 1fr) 29px;
+    gap: 8px 10px;
+  }
+  .av-admin-access--branches .av-location-row-copy p {
+    margin-top: 5px;
+  }
+  .av-admin-access--branches .av-location-badge {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+  }
+  .av-admin-access--branches .av-location-trigger {
+    grid-row: 1 / 3;
+    grid-column: 3;
+    margin: 0;
+  }
+  .av-admin-access--branches .av-location-planned {
+    margin-top: 30px;
+  }
+  .av-admin-access--branches .av-location-wide-break {
+    display: none;
+  }
+  .av-admin-access--branches .av-location-status label {
+    width: auto;
+    flex: 1;
+  }
 }

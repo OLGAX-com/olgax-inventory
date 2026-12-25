@@ -14,12 +14,14 @@ public sealed class SupplierDirectory(ApplicationDbContext db)
         where r.Name == role && u.IsActive && u.AccountSetup == AccountSetupState.Complete
         select u;
 
-    public IQueryable<SupplierChoice> Suppliers => Users("Supplier").Select(u =>
-        new SupplierChoice(u.Id, u.UserName!, true));
+    public IQueryable<SupplierChoice> Suppliers =>
+        Users("Supplier").Select(u => new SupplierChoice(u.Id, u.UserName!, true));
 
-    public IQueryable<WarehouseChoice> Warehouses => db.Locations.AsNoTracking()
-        .Where(l => l.Type == "Warehouse" && l.Status == "Active")
-        .Select(l => new WarehouseChoice(l.Id.ToString().ToLower(), l.Name, true));
+    public IQueryable<WarehouseChoice> Warehouses =>
+        db
+            .Locations.AsNoTracking()
+            .Where(l => l.Type == "Warehouse" && l.Status == "Active")
+            .Select(l => new WarehouseChoice(l.Id.ToString().ToLower(), l.Name, true));
 
     public IQueryable<ProductChoice> Products =>
         from sku in db.ProductSkus.AsNoTracking()
@@ -28,13 +30,16 @@ public sealed class SupplierDirectory(ApplicationDbContext db)
         select new ProductChoice(sku.Id.ToString().ToLower(), sku.Sku, p.Name, p.BaseUnit.Name, true);
 }
 
-public sealed class SupplierPurchasingCatalog(SupplierDirectory directory, IHostEnvironment environment) : IPurchasingReferenceCatalog
+public sealed class SupplierPurchasingCatalog(SupplierDirectory directory, IHostEnvironment environment)
+    : IPurchasingReferenceCatalog
 {
     private PurchasingReferenceChoices? choices;
     public bool IsAvailable => true;
+
     public PurchasingReferenceChoices GetChoices()
     {
-        if (choices is not null) return choices;
+        if (choices is not null)
+            return choices;
         if (!environment.IsEnvironment("Testing"))
             return choices = new([.. directory.Suppliers], [.. directory.Warehouses], [.. directory.Products], false);
 
@@ -42,13 +47,17 @@ public sealed class SupplierPurchasingCatalog(SupplierDirectory directory, IHost
         return choices = new(
             [.. directory.Suppliers, .. pilot.Suppliers],
             [.. directory.Warehouses, .. pilot.Warehouses],
-            [.. directory.Products, .. pilot.Products], true);
+            [.. directory.Products, .. pilot.Products],
+            true
+        );
     }
 
     public bool TryGetSupplier(string id, out SupplierChoice value) =>
         (value = GetChoices().Suppliers.FirstOrDefault(x => x.Id == id)!) != null;
+
     public bool TryGetWarehouse(string id, out WarehouseChoice value) =>
         (value = GetChoices().Warehouses.FirstOrDefault(x => x.Id == id)!) != null;
+
     public bool TryGetProduct(string id, out ProductChoice value) =>
         (value = GetChoices().Products.FirstOrDefault(x => x.Id == id)!) != null;
 }

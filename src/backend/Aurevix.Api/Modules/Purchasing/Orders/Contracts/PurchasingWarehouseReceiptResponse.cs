@@ -9,10 +9,12 @@ public sealed record PurchasingWarehouseReceiptResponse(
     string Status,
     DateTimeOffset ReceivedAtUtc,
     string ReceivedBy,
-    IReadOnlyList<PurchasingWarehouseReceiptLineResponse> Lines);
+    IReadOnlyList<PurchasingWarehouseReceiptLineResponse> Lines
+);
 
 public sealed record PurchasingWarehouseReceiptLineResponse(
     string Sku,
     string ProductName,
     int OrderedQuantity,
-    int ReceivedQuantity);
+    int ReceivedQuantity
+);

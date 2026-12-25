@@ -1,5 +1,11 @@
 import type { RealSession } from '../../../services/auth'
-import type { SupplierOffer, SupplierOfferPage, SupplierOfferProduct, SupplierOfferRevision, Workspace } from '../types/portal'
+import type {
+  SupplierOffer,
+  SupplierOfferPage,
+  SupplierOfferProduct,
+  SupplierOfferRevision,
+  Workspace,
+} from '../types/portal'
 
 export function supplierApi(session: RealSession, buyer = false) {
   if (
@@ -11,7 +17,8 @@ export function supplierApi(session: RealSession, buyer = false) {
     throw new Error('Invalid portal session.')
   const base = buyer ? '/api/purchasing/supplier-portal' : '/api/supplier'
   const requireSupplierOfferAccess = () => {
-    if (buyer) throw new Error('Supplier offer operations are unavailable in the Purchasing workspace.')
+    if (buyer)
+      throw new Error('Supplier offer operations are unavailable in the Purchasing workspace.')
   }
   async function request(path: string, body?: object, signal?: AbortSignal, method?: string) {
     const response = await fetch(path, {
@@ -40,7 +47,9 @@ export function supplierApi(session: RealSession, buyer = false) {
   }
   return {
     load: async (signal?: AbortSignal): Promise<Workspace> => {
-      const data = await (await request(base + (buyer ? '' : '/workspace'), undefined, signal)).json()
+      const data = await (
+        await request(base + (buyer ? '' : '/workspace'), undefined, signal)
+      ).json()
       if (
         !data?.profile?.username ||
         data.profile.username !== session.user.username ||
@@ -53,39 +62,73 @@ export function supplierApi(session: RealSession, buyer = false) {
     save: (path: string, body: object) => request(base + '/' + path, body),
     loadOfferProducts: async (signal?: AbortSignal): Promise<SupplierOfferProduct[]> => {
       requireSupplierOfferAccess()
-      return (await (await request('/api/supplier/offers/products', undefined, signal)).json())
+      return await (await request('/api/supplier/offers/products', undefined, signal)).json()
     },
-    loadOffers: async (page = 1, pageSize = 100, signal?: AbortSignal): Promise<SupplierOfferPage> => {
+    loadOffers: async (
+      page = 1,
+      pageSize = 100,
+      signal?: AbortSignal,
+    ): Promise<SupplierOfferPage> => {
       requireSupplierOfferAccess()
-      return (await (await request(`/api/supplier/offers?page=${page}&pageSize=${pageSize}`, undefined, signal)).json())
+      return await (
+        await request(`/api/supplier/offers?page=${page}&pageSize=${pageSize}`, undefined, signal)
+      ).json()
     },
     loadAllOffers: async (signal?: AbortSignal): Promise<SupplierOffer[]> => {
       requireSupplierOfferAccess()
-      const first = await (await request('/api/supplier/offers?page=1&pageSize=100', undefined, signal)).json() as SupplierOfferPage
+      const first = (await (
+        await request('/api/supplier/offers?page=1&pageSize=100', undefined, signal)
+      ).json()) as SupplierOfferPage
       const pageCount = Math.ceil(first.total / first.pageSize)
-      const remaining = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, async (_, index) => {
-        const page = index + 2
-        return await (await request(`/api/supplier/offers?page=${page}&pageSize=${first.pageSize}`, undefined, signal)).json() as SupplierOfferPage
-      }))
+      const remaining = await Promise.all(
+        Array.from({ length: Math.max(0, pageCount - 1) }, async (_, index) => {
+          const page = index + 2
+          return (await (
+            await request(
+              `/api/supplier/offers?page=${page}&pageSize=${first.pageSize}`,
+              undefined,
+              signal,
+            )
+          ).json()) as SupplierOfferPage
+        }),
+      )
       const seen = new Set<string>()
-      return [...first.items, ...remaining.flatMap(result => result.items)].filter(offer => {
+      return [...first.items, ...remaining.flatMap((result) => result.items)].filter((offer) => {
         if (seen.has(offer.id)) return false
         seen.add(offer.id)
         return true
       })
     },
-    saveOffer: async (input: { productSkuId: string; unitPrice: number; availableQuantity: number | null; validUntilUtc: string | null }, offer?: SupplierOffer): Promise<SupplierOffer> => {
+    saveOffer: async (
+      input: {
+        productSkuId: string
+        unitPrice: number
+        availableQuantity: number | null
+        validUntilUtc: string | null
+      },
+      offer?: SupplierOffer,
+    ): Promise<SupplierOffer> => {
       requireSupplierOfferAccess()
-      return (await (await request(offer ? `/api/supplier/offers/${encodeURIComponent(offer.id)}` : '/api/supplier/offers',
-        offer ? { ...input, version: offer.version } : input, undefined, offer ? 'PUT' : 'POST')).json())
+      return await (
+        await request(
+          offer ? `/api/supplier/offers/${encodeURIComponent(offer.id)}` : '/api/supplier/offers',
+          offer ? { ...input, version: offer.version } : input,
+          undefined,
+          offer ? 'PUT' : 'POST',
+        )
+      ).json()
     },
     withdrawOffer: async (offer: SupplierOffer): Promise<SupplierOffer> => {
       requireSupplierOfferAccess()
-      return (await (await request(`/api/supplier/offers/${encodeURIComponent(offer.id)}/withdraw`, { version: offer.version })).json())
+      return await (
+        await request(`/api/supplier/offers/${encodeURIComponent(offer.id)}/withdraw`, {
+          version: offer.version,
+        })
+      ).json()
     },
     offerHistory: async (id: string): Promise<SupplierOfferRevision[]> => {
       requireSupplierOfferAccess()
-      return (await (await request(`/api/supplier/offers/${encodeURIComponent(id)}/history`)).json())
+      return await (await request(`/api/supplier/offers/${encodeURIComponent(id)}/history`)).json()
     },
     password: (currentPassword: string, newPassword: string) =>
       request('/api/auth/change-password', { currentPassword, newPassword }),

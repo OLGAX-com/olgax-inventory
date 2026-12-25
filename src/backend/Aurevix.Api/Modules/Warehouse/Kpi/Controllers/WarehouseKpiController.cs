@@ -9,7 +9,8 @@ namespace Aurevix.Api.Modules.Warehouse.Kpi;
 [Authorize(Roles = "Admin,WarehouseManager,WarehouseStaff")]
 public sealed class WarehouseKpiController(
     WarehouseKpiCalculationService kpiService,
-    WarehouseLiveKpiService liveKpiService) : ControllerBase
+    WarehouseLiveKpiService liveKpiService
+) : ControllerBase
 {
     /// <summary>
     /// Returns live computed Warehouse KPI dashboard from PostgreSQL warehouse tables.
@@ -20,9 +21,11 @@ public sealed class WarehouseKpiController(
         [FromQuery] string? preset = null,
         [FromQuery] string? from = null,
         [FromQuery] string? to = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (warehouseId != "WH_001") return BadRequest(new { message = "Unknown warehouse." });
+        if (warehouseId != "WH_001")
+            return BadRequest(new { message = "Unknown warehouse." });
 
         DateOnly? fromDate = null;
         DateOnly? toDate = null;

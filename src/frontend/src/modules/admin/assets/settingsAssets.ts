@@ -1,5 +1,9 @@
 // Exact A04 static exports; shared chrome and Save arrow reuse existing maps.
-const local = (file: string, width: number, height = width) => ({ src: `/figma-assets/admin/settings/${file}.svg`, width, height })
+const local = (file: string, width: number, height = width) => ({
+  src: `/figma-assets/admin/settings/${file}.svg`,
+  width,
+  height,
+})
 export const adminSettingsAssets = {
   settingsActive: { light: local('bad16', 19), dark: local('9c3c0', 19) },
   appearanceLight: { light: local('d54f8', 17), dark: local('0c989', 17) },

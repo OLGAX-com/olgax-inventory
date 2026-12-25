@@ -9,8 +9,13 @@ namespace Aurevix.Api.Modules.Purchasing.Orders;
 public static class PurchaseOrderRevisionMapper
 {
     /// <summary>Copies every value, so later edits to the draft cannot change its history.</summary>
-    public static PurchaseOrderRevision CreateRevision(PurchaseOrder order, string userId, string username,
-        DateTimeOffset changedAtUtc) => new()
+    public static PurchaseOrderRevision CreateRevision(
+        PurchaseOrder order,
+        string userId,
+        string username,
+        DateTimeOffset changedAtUtc
+    ) =>
+        new()
         {
             Id = Guid.NewGuid(),
             PurchaseOrderId = order.Id,
@@ -28,20 +33,27 @@ public static class PurchaseOrderRevisionMapper
             ChangedByUserId = userId,
             ChangedByUsernameSnapshot = username,
             ChangedAtUtc = changedAtUtc,
-            Lines = order.Lines.Select((line, index) => new PurchaseOrderRevisionLine
-            {
-                Id = Guid.NewGuid(),
-                LineNumber = index + 1,
-                ProductId = line.ProductId,
-                ProductCodeSnapshot = line.ProductCodeSnapshot,
-                ProductNameSnapshot = line.ProductNameSnapshot,
-                UnitSnapshot = line.UnitSnapshot,
-                Quantity = line.Quantity,
-            }).ToList(),
+            Lines = order
+                .Lines.Select(
+                    (line, index) =>
+                        new PurchaseOrderRevisionLine
+                        {
+                            Id = Guid.NewGuid(),
+                            LineNumber = index + 1,
+                            ProductId = line.ProductId,
+                            ProductCodeSnapshot = line.ProductCodeSnapshot,
+                            ProductNameSnapshot = line.ProductNameSnapshot,
+                            UnitSnapshot = line.UnitSnapshot,
+                            Quantity = line.Quantity,
+                        }
+                )
+                .ToList(),
         };
 
-    public static PurchaseOrderRevisionResponse ToRevisionResponse(PurchaseOrderRevision revision,
-        PurchaseOrderRevision? previous)
+    public static PurchaseOrderRevisionResponse ToRevisionResponse(
+        PurchaseOrderRevision revision,
+        PurchaseOrderRevision? previous
+    )
     {
         var changes = DescribeChanges(revision, previous);
         return new PurchaseOrderRevisionResponse
@@ -61,15 +73,18 @@ public static class PurchaseOrderRevisionMapper
             ChangedByUsername = revision.ChangedByUsernameSnapshot,
             ChangedAtUtc = revision.ChangedAtUtc,
             Changes = changes,
-            Lines = revision.Lines.OrderBy(line => line.LineNumber).Select(line => new PurchaseOrderRevisionLineResponse
-            {
-                LineNumber = line.LineNumber,
-                ProductId = line.ProductId,
-                ProductCode = line.ProductCodeSnapshot,
-                ProductName = line.ProductNameSnapshot,
-                Unit = line.UnitSnapshot,
-                Quantity = line.Quantity,
-            }).ToArray(),
+            Lines = revision
+                .Lines.OrderBy(line => line.LineNumber)
+                .Select(line => new PurchaseOrderRevisionLineResponse
+                {
+                    LineNumber = line.LineNumber,
+                    ProductId = line.ProductId,
+                    ProductCode = line.ProductCodeSnapshot,
+                    ProductName = line.ProductNameSnapshot,
+                    Unit = line.UnitSnapshot,
+                    Quantity = line.Quantity,
+                })
+                .ToArray(),
         };
     }
 
@@ -77,12 +92,20 @@ public static class PurchaseOrderRevisionMapper
     public static IReadOnlyList<string> DescribeChanges(PurchaseOrderRevision current, PurchaseOrderRevision? previous)
     {
         if (previous is null)
-            return [current.Revision == 1 ? "Draft created" : "First captured revision; earlier revisions were not recorded"];
+            return
+            [
+                current.Revision == 1
+                    ? "Draft created"
+                    : "First captured revision; earlier revisions were not recorded",
+            ];
 
         var changes = new List<string>();
         if (current.SupplierId != previous.SupplierId || current.SupplierNameSnapshot != previous.SupplierNameSnapshot)
             changes.Add("Supplier changed");
-        if (current.WarehouseId != previous.WarehouseId || current.WarehouseNameSnapshot != previous.WarehouseNameSnapshot)
+        if (
+            current.WarehouseId != previous.WarehouseId
+            || current.WarehouseNameSnapshot != previous.WarehouseNameSnapshot
+        )
             changes.Add("Destination warehouse changed");
         if (current.ExpectedDeliveryDate != previous.ExpectedDeliveryDate)
             changes.Add("Expected delivery date changed");
@@ -93,12 +116,23 @@ public static class PurchaseOrderRevisionMapper
         return changes.Count == 0 ? ["Draft saved; no tracked field differences"] : changes;
     }
 
-    private static bool SameLines(IReadOnlyCollection<PurchaseOrderRevisionLine> left,
-        IReadOnlyCollection<PurchaseOrderRevisionLine> right) =>
-        left.OrderBy(line => line.LineNumber).Select(LineSignature)
+    private static bool SameLines(
+        IReadOnlyCollection<PurchaseOrderRevisionLine> left,
+        IReadOnlyCollection<PurchaseOrderRevisionLine> right
+    ) =>
+        left.OrderBy(line => line.LineNumber)
+            .Select(LineSignature)
             .SequenceEqual(right.OrderBy(line => line.LineNumber).Select(LineSignature));
 
     private static (int Number, string ProductId, string Code, string Name, string Unit, int Quantity) LineSignature(
-        PurchaseOrderRevisionLine line) =>
-        (line.LineNumber, line.ProductId, line.ProductCodeSnapshot, line.ProductNameSnapshot, line.UnitSnapshot, line.Quantity);
+        PurchaseOrderRevisionLine line
+    ) =>
+        (
+            line.LineNumber,
+            line.ProductId,
+            line.ProductCodeSnapshot,
+            line.ProductNameSnapshot,
+            line.UnitSnapshot,
+            line.Quantity
+        );
 }

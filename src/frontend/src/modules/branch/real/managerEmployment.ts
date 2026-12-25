@@ -13,7 +13,10 @@ export type ManagerEmployment = {
   accountStatus: string
 }
 
-export async function getManagerEmployment(session: RealSession, signal: AbortSignal): Promise<ManagerEmployment> {
+export async function getManagerEmployment(
+  session: RealSession,
+  signal: AbortSignal,
+): Promise<ManagerEmployment> {
   const response = await fetch('/api/branch/me/employment', {
     headers: { Authorization: 'Bearer ' + session.accessToken },
     cache: 'no-store',
@@ -31,21 +34,31 @@ function experience(months: number | null) {
   return [
     years > 0 && `${years} ${years === 1 ? 'year' : 'years'}`,
     (remainder > 0 || years === 0) && `${remainder} ${remainder === 1 ? 'month' : 'months'}`,
-  ].filter(Boolean).join(', ')
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 export function employmentFields(details: ManagerEmployment) {
   const { joinedDate, monthlySalary, salaryCurrency } = details
   // Keep PostgreSQL decimal precision through display, including amounts above JS safe integer cents.
-  const salary = monthlySalary !== null && salaryCurrency
-    ? salaryCurrency + ' ' + monthlySalary.replace(/\B(?=(\d{3})+(?:\.|$))/g, ',')
-    : null
+  const salary =
+    monthlySalary !== null && salaryCurrency
+      ? salaryCurrency + ' ' + monthlySalary.replace(/\B(?=(\d{3})+(?:\.|$))/g, ',')
+      : null
   const fields: [string, string | null][] = [
     ['Job role', details.jobRole.replace(/([a-z])([A-Z])/g, '$1 $2')],
     ['Warehouse', details.warehouse || 'Not assigned'],
-    ['Joined date', joinedDate && new Intl.DateTimeFormat('en-GB', {
-      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-    }).format(new Date(joinedDate + 'T00:00:00Z'))],
+    [
+      'Joined date',
+      joinedDate &&
+        new Intl.DateTimeFormat('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(joinedDate + 'T00:00:00Z')),
+    ],
     ['Experience', experience(details.experienceMonths)],
     ['Employment type', details.employmentType],
     ['Employee ID', details.employeeId],

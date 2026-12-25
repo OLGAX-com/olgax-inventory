@@ -14,8 +14,10 @@ public sealed class PurchaseOrderRevisionMapperTests
     [Fact]
     public void Saving_without_changes_is_described_as_no_differences()
     {
-        Assert.Equal(["Draft saved; no tracked field differences"],
-            PurchaseOrderRevisionMapper.DescribeChanges(Revision(2), Revision(1)));
+        Assert.Equal(
+            ["Draft saved; no tracked field differences"],
+            PurchaseOrderRevisionMapper.DescribeChanges(Revision(2), Revision(1))
+        );
     }
 
     [Fact]
@@ -33,7 +35,7 @@ public sealed class PurchaseOrderRevisionMapperTests
     {
         var order = new PurchaseOrder
         {
-            Lines = [new PurchaseOrderLine { ProductNameSnapshot = "Coffee 1kg", Quantity = 5 }]
+            Lines = [new PurchaseOrderLine { ProductNameSnapshot = "Coffee 1kg", Quantity = 5 }],
         };
         var history = PurchaseOrderRevisionMapper.CreateRevision(order, "user-1", "buyer", DateTimeOffset.UnixEpoch);
 
@@ -42,12 +44,21 @@ public sealed class PurchaseOrderRevisionMapperTests
         Assert.Equal("Coffee 1kg", Assert.Single(history.Lines).ProductNameSnapshot);
     }
 
-    private static PurchaseOrderRevision Revision(int number, string? notes = null, int quantity = 10) => new()
-    {
-        Revision = number,
-        SupplierId = "sup-01",
-        WarehouseId = "wh-01",
-        Notes = notes,
-        Lines = [new PurchaseOrderRevisionLine { LineNumber = 1, ProductId = "prd-1", Quantity = quantity }]
-    };
+    private static PurchaseOrderRevision Revision(int number, string? notes = null, int quantity = 10) =>
+        new()
+        {
+            Revision = number,
+            SupplierId = "sup-01",
+            WarehouseId = "wh-01",
+            Notes = notes,
+            Lines =
+            [
+                new PurchaseOrderRevisionLine
+                {
+                    LineNumber = 1,
+                    ProductId = "prd-1",
+                    Quantity = quantity,
+                },
+            ],
+        };
 }

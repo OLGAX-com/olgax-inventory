@@ -36,28 +36,41 @@ public sealed class BranchManagerEmploymentTests
 
         var branch = Site("BR-A", "Branch");
         var warehouse = Site("WH-A", "Warehouse");
-        await factory.MutateAsync(async (db, _) =>
-        {
-            db.Locations.AddRange(branch, warehouse);
-            foreach (var user in new[] { owner, other, staffUser })
-                db.BranchMembers.Add(new BranchMember { UserId = user.Id, Location = branch });
-            await db.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (db, _) =>
+            {
+                db.Locations.AddRange(branch, warehouse);
+                foreach (var user in new[] { owner, other, staffUser })
+                    db.BranchMembers.Add(new BranchMember { UserId = user.Id, Location = branch });
+                await db.SaveChangesAsync();
+            }
+        );
 
         // Adding BranchMembers is an authorization-scope change and revokes existing sessions.
         await Authenticate(factory, manager, owner);
         await Authenticate(factory, colleague, other);
         await Authenticate(factory, staff, staffUser);
         Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync(Endpoint)).StatusCode);
-        await factory.MutateAsync(async (db, _) =>
-        {
-            db.Set<BranchManagerEmployment>().Add(new() {
-                UserId = owner.Id, WarehouseId = warehouse.Id, JoinedDate = new(2021, 4, 2),
-                ExperienceMonths = 63, EmployeeId = "PRIVATE-EMP-7", EmploymentType = "Permanent",
-                MonthlySalary = 123456.78m, SalaryCurrency = "LKR"
-            });
-            await db.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (db, _) =>
+            {
+                db.Set<BranchManagerEmployment>()
+                    .Add(
+                        new()
+                        {
+                            UserId = owner.Id,
+                            WarehouseId = warehouse.Id,
+                            JoinedDate = new(2021, 4, 2),
+                            ExperienceMonths = 63,
+                            EmployeeId = "PRIVATE-EMP-7",
+                            EmploymentType = "Permanent",
+                            MonthlySalary = 123456.78m,
+                            SalaryCurrency = "LKR",
+                        }
+                    );
+                await db.SaveChangesAsync();
+            }
+        );
 
         var response = await manager.GetAsync(Endpoint);
         response.EnsureSuccessStatusCode();
@@ -74,18 +87,52 @@ public sealed class BranchManagerEmploymentTests
         Assert.Equal("Active", original.GetProperty("accountStatus").GetString());
 
         var self = await colleague.GetFromJsonAsync<JsonElement>(Endpoint + "?userId=" + owner.Id);
-        foreach (var field in new[] { "warehouse", "joinedDate", "experienceMonths", "employmentType", "employeeId", "monthlySalary", "salaryCurrency" })
+        foreach (
+            var field in new[]
+            {
+                "warehouse",
+                "joinedDate",
+                "experienceMonths",
+                "employmentType",
+                "employeeId",
+                "monthlySalary",
+                "salaryCurrency",
+            }
+        )
             Assert.Equal(JsonValueKind.Null, self.GetProperty(field).ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await colleague.GetAsync(Endpoint + "/" + owner.Id)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(Endpoint)).StatusCode);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await manager.PutAsJsonAsync(Endpoint, new { monthlySalary = 1 })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.MethodNotAllowed,
+            (await manager.PutAsJsonAsync(Endpoint, new { monthlySalary = 1 })).StatusCode
+        );
 
-        (await manager.PutAsJsonAsync("/api/branch/personal-details", new {
-            firstName = "Updated", middleName = "", lastName = "Manager", displayName = "Updated Manager",
-            dob = (string?)null, nic = "", gender = "", hometown = "", age = "", email = "manager@example.invalid",
-            phone = "", address = "", city = "", province = "", photo = "",
-            monthlySalary = 1, employeeId = "UNAUTHORIZED", warehouseId = branch.Id
-        })).EnsureSuccessStatusCode();
+        (
+            await manager.PutAsJsonAsync(
+                "/api/branch/personal-details",
+                new
+                {
+                    firstName = "Updated",
+                    middleName = "",
+                    lastName = "Manager",
+                    displayName = "Updated Manager",
+                    dob = (string?)null,
+                    nic = "",
+                    gender = "",
+                    hometown = "",
+                    age = "",
+                    email = "manager@example.invalid",
+                    phone = "",
+                    address = "",
+                    city = "",
+                    province = "",
+                    photo = "",
+                    monthlySalary = 1,
+                    employeeId = "UNAUTHORIZED",
+                    warehouseId = branch.Id,
+                }
+            )
+        ).EnsureSuccessStatusCode();
         var personal = await manager.GetFromJsonAsync<JsonElement>("/api/branch/personal-details");
         Assert.Equal("Updated Manager", personal.GetProperty("displayName").GetString());
         Assert.False(personal.GetProperty("details").TryGetProperty("monthlySalary", out _));
@@ -96,28 +143,42 @@ public sealed class BranchManagerEmploymentTests
         Assert.DoesNotContain("monthlySalary", workspace);
 
         var parentWarehouse = Site("WH-PARENT", "Warehouse");
-        await factory.MutateAsync(async (db, _) =>
-        {
-            var attached = await db.Locations.FindAsync(branch.Id);
-            attached!.Parent = parentWarehouse;
-            db.Locations.Add(parentWarehouse);
-            await db.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (db, _) =>
+            {
+                var attached = await db.Locations.FindAsync(branch.Id);
+                attached!.Parent = parentWarehouse;
+                db.Locations.Add(parentWarehouse);
+                await db.SaveChangesAsync();
+            }
+        );
         var fallback = await colleague.GetFromJsonAsync<JsonElement>(Endpoint);
         Assert.Equal(parentWarehouse.Name, fallback.GetProperty("warehouse").GetString());
-        Assert.Equal(warehouse.Name, (await manager.GetFromJsonAsync<JsonElement>(Endpoint)).GetProperty("warehouse").GetString());
-        await factory.MutateAsync(async (db, _) =>
-        {
-            var user = await db.Users.FindAsync(owner.Id);
-            user!.IsActive = false;
-            await db.SaveChangesAsync();
-        });
+        Assert.Equal(
+            warehouse.Name,
+            (await manager.GetFromJsonAsync<JsonElement>(Endpoint)).GetProperty("warehouse").GetString()
+        );
+        await factory.MutateAsync(
+            async (db, _) =>
+            {
+                var user = await db.Users.FindAsync(owner.Id);
+                user!.IsActive = false;
+                await db.SaveChangesAsync();
+            }
+        );
         Assert.Equal(HttpStatusCode.Unauthorized, (await manager.GetAsync(Endpoint)).StatusCode);
     }
 
-    private static Location Site(string code, string type) => new() {
-        Code = code, NormalizedCode = code, Name = code, NormalizedName = code, Type = type, Status = "Active"
-    };
+    private static Location Site(string code, string type) =>
+        new()
+        {
+            Code = code,
+            NormalizedCode = code,
+            Name = code,
+            NormalizedName = code,
+            Type = type,
+            Status = "Active",
+        };
 
     private static async Task Authenticate(AuthenticationFactory factory, HttpClient client, ApplicationUser user)
     {

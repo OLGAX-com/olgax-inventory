@@ -6,7 +6,12 @@ export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' 
   const name = { key: 'name', label: 'Display name', value: p.name, required: true }
   const phone = { key: 'phone', label: 'Mobile number', value: p.phone, type: 'tel' as const }
   const company = { key: 'company', label: 'Business / company', value: p.company }
-  const email = { key: 'email', label: 'Registered email', value: p.email || 'Not provided', readOnly: true }
+  const email = {
+    key: 'email',
+    label: 'Registered email',
+    value: p.email || 'Not provided',
+    readOnly: true,
+  }
   const username = { key: 'username', label: 'Username', value: p.username, readOnly: true }
   const save = (v: Record<string, string>) =>
     portal.profile({ name: v.name, phone: v.phone, company: v.company })
@@ -56,7 +61,8 @@ export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' 
               enabled: p.notifications,
             },
           ],
-          onChange: (_, enabled) => portal.profile({ notifications: enabled }).catch(() => undefined),
+          onChange: (_, enabled) =>
+            portal.profile({ notifications: enabled }).catch(() => undefined),
         },
         password: { supported: true, changePassword: portal.password, signsOut: true },
       }}

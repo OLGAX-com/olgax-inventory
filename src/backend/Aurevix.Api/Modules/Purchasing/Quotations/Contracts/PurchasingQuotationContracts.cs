@@ -42,7 +42,11 @@ public sealed class PurchasingQuotationLineRequest
     [Required, StringLength(PurchasingQuotationLimits.MaximumCodeLength, MinimumLength = 1)]
     public string UnitSnapshot { get; init; } = string.Empty;
 
-    [Range(typeof(decimal), PurchasingQuotationLimits.MinimumQuantityText, PurchasingQuotationLimits.MaximumQuantityText)]
+    [Range(
+        typeof(decimal),
+        PurchasingQuotationLimits.MinimumQuantityText,
+        PurchasingQuotationLimits.MaximumQuantityText
+    )]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal QuotedQuantity { get; init; }
 
@@ -80,10 +84,13 @@ public sealed class PurchasingQuotationLineResponse
     public string ProductCodeSnapshot { get; init; } = string.Empty;
     public string ProductNameSnapshot { get; init; } = string.Empty;
     public string UnitSnapshot { get; init; } = string.Empty;
+
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
     public decimal QuotedQuantity { get; init; }
+
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
     public decimal UnitPrice { get; init; }
+
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
     public decimal? AvailableQuantity { get; init; }
 }

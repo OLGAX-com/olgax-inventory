@@ -33,7 +33,12 @@ export type AdminDashboardData = {
   todayMovements: AdminDashboardMetric
   stockFlowChangePercent: AdminDashboardMetric
   movementSamples: AdminDashboardListMetric<number>
-  topSellers: AdminDashboardListMetric<{ id: string; name: string; sku: string; percentage: number }>
+  topSellers: AdminDashboardListMetric<{
+    id: string
+    name: string
+    sku: string
+    percentage: number
+  }>
   activity: AdminDashboardActivity[]
   activityCoverage: 'complete' | 'partial'
   activityNote: string
@@ -43,8 +48,17 @@ export interface AdminDashboardService {
   getDashboard(signal?: AbortSignal): Promise<AdminDashboardData>
 }
 
-export type AdminDashboardApiMetric = { available: boolean; value: number | null; note: string | null }
-export type AdminDashboardApiListMetric<T> = { available: boolean; value: T[] | null; note: string | null; scale?: number | null }
+export type AdminDashboardApiMetric = {
+  available: boolean
+  value: number | null
+  note: string | null
+}
+export type AdminDashboardApiListMetric<T> = {
+  available: boolean
+  value: T[] | null
+  note: string | null
+  scale?: number | null
+}
 export type AdminDashboardApiResponse = {
   generatedAtUtc: string
   totalProducts: AdminDashboardApiMetric
@@ -58,7 +72,13 @@ export type AdminDashboardApiResponse = {
   stockFlowChangePercent: AdminDashboardApiMetric
   movementSamples: AdminDashboardApiListMetric<number>
   topSellers: AdminDashboardApiListMetric<{ name: string; sku: string; percentage: number }>
-  recentActivity: { id: string; title: string; category: string; outcome: string; occurredAtUtc: string }[]
+  recentActivity: {
+    id: string
+    title: string
+    category: string
+    outcome: string
+    occurredAtUtc: string
+  }[]
   recentActivityCoverage: 'complete' | 'partial'
   recentActivityNote: string
 }

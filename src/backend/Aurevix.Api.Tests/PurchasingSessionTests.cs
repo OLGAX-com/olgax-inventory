@@ -19,12 +19,15 @@ public sealed class PurchasingSessionTests
         using var client = factory.NewClient();
         var buyer = await factory.CreateUserAsync("PurchasingManager");
 
-        using var response = await client.PostAsJsonAsync("/api/auth/login",
-            new { username = buyer.UserName, password = factory.Password });
+        using var response = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { username = buyer.UserName, password = factory.Password }
+        );
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"),
-            value => value.StartsWith(CookieName + "=", StringComparison.Ordinal));
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith(CookieName + "=", StringComparison.Ordinal)
+        );
         Assert.Contains("; path=" + RestorePath, cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("; secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("; httponly", cookie, StringComparison.OrdinalIgnoreCase);
@@ -66,11 +69,15 @@ public sealed class PurchasingSessionTests
         using var factory = new AuthenticationFactory();
         using var client = factory.NewClient();
         await factory.LoginAsync(client, await factory.CreateUserAsync("PurchasingManager"));
-        await factory.MutateAsync(async (database, _) =>
-        {
-            (await database.AuthenticationSessions.SingleAsync()).ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(-1);
-            await database.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (database, _) =>
+            {
+                (await database.AuthenticationSessions.SingleAsync()).ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(
+                    -1
+                );
+                await database.SaveChangesAsync();
+            }
+        );
 
         using var response = await RestoreAsync(client);
 
@@ -83,11 +90,13 @@ public sealed class PurchasingSessionTests
         using var factory = new AuthenticationFactory();
         using var client = factory.NewClient();
         await factory.LoginAsync(client, await factory.CreateUserAsync("PurchasingManager"));
-        await factory.MutateAsync(async (database, _) =>
-        {
-            (await database.AuthenticationSessions.SingleAsync()).RevokedAtUtc = DateTimeOffset.UtcNow;
-            await database.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (database, _) =>
+            {
+                (await database.AuthenticationSessions.SingleAsync()).RevokedAtUtc = DateTimeOffset.UtcNow;
+                await database.SaveChangesAsync();
+            }
+        );
 
         using var response = await RestoreAsync(client);
 
@@ -106,8 +115,9 @@ public sealed class PurchasingSessionTests
         using var logoutResponse = await client.SendAsync(logout);
 
         Assert.Equal(HttpStatusCode.NoContent, logoutResponse.StatusCode);
-        Assert.Contains(logoutResponse.Headers.GetValues("Set-Cookie"),
-            value => value.StartsWith(CookieName + "=;", StringComparison.Ordinal));
+        Assert.Contains(logoutResponse.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith(CookieName + "=;", StringComparison.Ordinal)
+        );
         using var afterLogout = await RestoreAsync(client);
         Assert.Equal(HttpStatusCode.Unauthorized, afterLogout.StatusCode);
         using var attacker = factory.NewClient();
@@ -124,14 +134,17 @@ public sealed class PurchasingSessionTests
 
         using var change = new HttpRequestMessage(HttpMethod.Post, "/api/auth/change-password")
         {
-            Content = JsonContent.Create(new { currentPassword = factory.Password, newPassword = factory.Password + "Z1!" })
+            Content = JsonContent.Create(
+                new { currentPassword = factory.Password, newPassword = factory.Password + "Z1!" }
+            ),
         };
         change.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
         using var response = await client.SendAsync(change);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Contains(response.Headers.GetValues("Set-Cookie"),
-            value => value.StartsWith(CookieName + "=;", StringComparison.Ordinal));
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), value =>
+            value.StartsWith(CookieName + "=;", StringComparison.Ordinal)
+        );
     }
 
     [Theory]
@@ -163,22 +176,29 @@ public sealed class PurchasingSessionTests
         using var factory = new AuthenticationFactory();
         using var client = factory.NewClient();
         var user = await factory.CreateUserAsync(role);
-        using var login = await client.PostAsJsonAsync("/api/auth/login",
-            new { username = user.UserName, password = factory.Password });
+        using var login = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { username = user.UserName, password = factory.Password }
+        );
 
         Assert.DoesNotContain(login.Headers.GetValues("Set-Cookie"), value =>
             value.StartsWith(CookieName + "=", StringComparison.Ordinal)
-            && !value.StartsWith(CookieName + "=;", StringComparison.Ordinal));
+            && !value.StartsWith(CookieName + "=;", StringComparison.Ordinal)
+        );
         using var response = await RestoreAsync(client, $"/api/auth/{area}-session");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static async Task<HttpResponseMessage> RestoreAsync(HttpClient client, string path = RestorePath,
-        string? cookie = null)
+    private static async Task<HttpResponseMessage> RestoreAsync(
+        HttpClient client,
+        string path = RestorePath,
+        string? cookie = null
+    )
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
         request.Headers.Add("X-Aurevix-Restore", "1");
-        if (cookie is not null) request.Headers.TryAddWithoutValidation("Cookie", cookie);
+        if (cookie is not null)
+            request.Headers.TryAddWithoutValidation("Cookie", cookie);
         return await client.SendAsync(request);
     }
 }

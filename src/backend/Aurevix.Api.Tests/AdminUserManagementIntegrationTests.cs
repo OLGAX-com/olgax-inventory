@@ -19,7 +19,17 @@ public sealed class AdminUserManagementIntegrationTests
         using var anonymous = factory.NewClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/admin/users")).StatusCode);
 
-        foreach (var role in new[] { "BranchManager", "BranchStaff", "PurchasingManager", "WarehouseManager", "WarehouseStaff", "Supplier" })
+        foreach (
+            var role in new[]
+            {
+                "BranchManager",
+                "BranchStaff",
+                "PurchasingManager",
+                "WarehouseManager",
+                "WarehouseStaff",
+                "Supplier",
+            }
+        )
         {
             using var client = factory.NewClient();
             var user = await factory.CreateUserAsync(role);
@@ -32,8 +42,13 @@ public sealed class AdminUserManagementIntegrationTests
         var roles = await adminClient.GetFromJsonAsync<JsonElement>("/api/admin/users/roles");
         Assert.Equal(7, roles.GetArrayLength());
         Assert.All(roles.EnumerateArray(), role => Assert.True(role.TryGetProperty("assignable", out _)));
-        Assert.False(roles.EnumerateArray().Single(role => role.GetProperty("name").GetString() == "Admin")
-            .GetProperty("assignable").GetBoolean());
+        Assert.False(
+            roles
+                .EnumerateArray()
+                .Single(role => role.GetProperty("name").GetString() == "Admin")
+                .GetProperty("assignable")
+                .GetBoolean()
+        );
     }
 
     [Fact]
@@ -45,12 +60,20 @@ public sealed class AdminUserManagementIntegrationTests
         var branch = await CreateLocationAsync(client, "Branch", null);
         var username = "phase2-branch-" + Guid.NewGuid().ToString("N");
 
-        var response = await client.PostAsJsonAsync("/api/admin/users", new
-        {
-            fullName = "Phase Two Branch User", username, workEmail = username + "@example.test",
-            role = "BranchStaff", accountStatus = "Active", locationId = branch,
-            temporaryPassword = factory.Password, confirmTemporaryPassword = factory.Password
-        });
+        var response = await client.PostAsJsonAsync(
+            "/api/admin/users",
+            new
+            {
+                fullName = "Phase Two Branch User",
+                username,
+                workEmail = username + "@example.test",
+                role = "BranchStaff",
+                accountStatus = "Active",
+                locationId = branch,
+                temporaryPassword = factory.Password,
+                confirmTemporaryPassword = factory.Password,
+            }
+        );
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var account = (await response.Content.ReadFromJsonAsync<UserReply>())!;
@@ -58,8 +81,13 @@ public sealed class AdminUserManagementIntegrationTests
         Assert.Equal(branch, account.LocationId);
         Assert.True(account.SetupRequired);
         await using var database = new ApplicationDbContext(factory.DatabaseOptions);
-        Assert.Equal(AccountSetupState.PasswordRequired, (await database.Users.SingleAsync(item => item.Id == account.Id)).AccountSetup);
-        Assert.True(await database.BranchMembers.AnyAsync(item => item.UserId == account.Id && item.LocationId == branch));
+        Assert.Equal(
+            AccountSetupState.PasswordRequired,
+            (await database.Users.SingleAsync(item => item.Id == account.Id)).AccountSetup
+        );
+        Assert.True(
+            await database.BranchMembers.AnyAsync(item => item.UserId == account.Id && item.LocationId == branch)
+        );
         Assert.False(await database.UserLocationAssignments.AnyAsync(item => item.UserId == account.Id));
     }
 
@@ -73,46 +101,72 @@ public sealed class AdminUserManagementIntegrationTests
         var branch = await CreateLocationAsync(admin, "Branch", null);
         var nextBranch = await CreateLocationAsync(admin, "Branch", null);
         var warehouse = await CreateLocationAsync(admin, "Warehouse", null);
-        await factory.MutateAsync(async (database, _) =>
-        {
-            database.BranchMembers.Add(new BranchMember { UserId = target.Id, LocationId = branch });
-            var account = await database.Users.SingleAsync(item => item.Id == target.Id);
-            account.FullName = "Phase Two Assignment User";
-            account.Email = "phase2-" + Guid.NewGuid().ToString("N") + "@example.test";
-            account.NormalizedEmail = account.Email.ToUpperInvariant();
-            await database.SaveChangesAsync();
-        });
+        await factory.MutateAsync(
+            async (database, _) =>
+            {
+                database.BranchMembers.Add(new BranchMember { UserId = target.Id, LocationId = branch });
+                var account = await database.Users.SingleAsync(item => item.Id == target.Id);
+                account.FullName = "Phase Two Assignment User";
+                account.Email = "phase2-" + Guid.NewGuid().ToString("N") + "@example.test";
+                account.NormalizedEmail = account.Email.ToUpperInvariant();
+                await database.SaveChangesAsync();
+            }
+        );
 
         using var targetClient = factory.NewClient();
         await SignInAsync(factory, targetClient, target);
         var current = (await admin.GetFromJsonAsync<UserReply>($"/api/admin/users/{target.Id}"))!;
-        var locationUpdate = await admin.PutAsJsonAsync($"/api/admin/users/{target.Id}", new
-        {
-            fullName = current.FullName, workEmail = current.WorkEmail, phoneNumber = current.PhoneNumber,
-            role = "BranchStaff", accountStatus = "Active", locationId = nextBranch,
-            expectedConcurrencyStamp = current.ConcurrencyStamp
-        });
-        Assert.True(locationUpdate.StatusCode == HttpStatusCode.OK,
-            $"{locationUpdate.StatusCode}: {await locationUpdate.Content.ReadAsStringAsync()}");
+        var locationUpdate = await admin.PutAsJsonAsync(
+            $"/api/admin/users/{target.Id}",
+            new
+            {
+                fullName = current.FullName,
+                workEmail = current.WorkEmail,
+                phoneNumber = current.PhoneNumber,
+                role = "BranchStaff",
+                accountStatus = "Active",
+                locationId = nextBranch,
+                expectedConcurrencyStamp = current.ConcurrencyStamp,
+            }
+        );
+        Assert.True(
+            locationUpdate.StatusCode == HttpStatusCode.OK,
+            $"{locationUpdate.StatusCode}: {await locationUpdate.Content.ReadAsStringAsync()}"
+        );
         Assert.Equal(HttpStatusCode.Unauthorized, (await targetClient.GetAsync("/api/auth/me")).StatusCode);
         var afterLocation = (await locationUpdate.Content.ReadFromJsonAsync<UserReply>())!;
         var newSession = await factory.LoginAsync(targetClient, target);
-        targetClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newSession.AccessToken);
+        targetClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            newSession.AccessToken
+        );
 
-        var response = await admin.PutAsJsonAsync($"/api/admin/users/{target.Id}", new
-        {
-            fullName = afterLocation.FullName, workEmail = afterLocation.WorkEmail, phoneNumber = afterLocation.PhoneNumber,
-            role = "WarehouseStaff", accountStatus = "Active", locationId = warehouse,
-            expectedConcurrencyStamp = afterLocation.ConcurrencyStamp
-        });
+        var response = await admin.PutAsJsonAsync(
+            $"/api/admin/users/{target.Id}",
+            new
+            {
+                fullName = afterLocation.FullName,
+                workEmail = afterLocation.WorkEmail,
+                phoneNumber = afterLocation.PhoneNumber,
+                role = "WarehouseStaff",
+                accountStatus = "Active",
+                locationId = warehouse,
+                expectedConcurrencyStamp = afterLocation.ConcurrencyStamp,
+            }
+        );
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await targetClient.GetAsync("/api/auth/me")).StatusCode);
         var updated = (await response.Content.ReadFromJsonAsync<UserReply>())!;
         Assert.Equal(warehouse, updated.LocationId);
         await using var verify = new ApplicationDbContext(factory.DatabaseOptions);
-        Assert.True(await verify.BranchMembers.AnyAsync(item => item.UserId == target.Id && item.LocationId == nextBranch));
-        Assert.Equal(warehouse, (await verify.UserLocationAssignments.SingleAsync(item => item.UserId == target.Id)).LocationId);
+        Assert.True(
+            await verify.BranchMembers.AnyAsync(item => item.UserId == target.Id && item.LocationId == nextBranch)
+        );
+        Assert.Equal(
+            warehouse,
+            (await verify.UserLocationAssignments.SingleAsync(item => item.UserId == target.Id)).LocationId
+        );
     }
 
     [Fact]
@@ -123,29 +177,46 @@ public sealed class AdminUserManagementIntegrationTests
         await SignInAsync(factory, admin, await factory.CreateUserAsync());
         var roles = await admin.GetFromJsonAsync<JsonElement>("/api/admin/users/roles");
         var role = roles.EnumerateArray().Single(item => item.GetProperty("name").GetString() == "BranchStaff");
-        var permissions = role.GetProperty("permissions").EnumerateArray().Select(item => new
-        {
-            key = item.GetProperty("key").GetString(),
-            level = item.GetProperty("key").GetString() == "purchaseOrders" ? "Create & View" : (string?)null,
-            revision = item.GetProperty("revision").GetInt32()
-        }).ToArray();
+        var permissions = role.GetProperty("permissions")
+            .EnumerateArray()
+            .Select(item => new
+            {
+                key = item.GetProperty("key").GetString(),
+                level = item.GetProperty("key").GetString() == "purchaseOrders" ? "Create & View" : (string?)null,
+                revision = item.GetProperty("revision").GetInt32(),
+            })
+            .ToArray();
 
         var saved = await admin.PutAsJsonAsync("/api/admin/users/roles/BranchStaff/permissions", new { permissions });
         Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync(
-            "/api/admin/users/roles/BranchStaff/permissions", new { permissions })).StatusCode);
-        var accessEvents = await admin.GetFromJsonAsync<AuditPage>("/api/admin/audit-events?category=access&period=all");
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (
+                await admin.PutAsJsonAsync("/api/admin/users/roles/BranchStaff/permissions", new { permissions })
+            ).StatusCode
+        );
+        var accessEvents = await admin.GetFromJsonAsync<AuditPage>(
+            "/api/admin/audit-events?category=access&period=all"
+        );
         var settingsEvent = Assert.Single(accessEvents!.Items);
         Assert.Equal("AdminRolePermissionsChanged", settingsEvent.Code);
         Assert.Equal("Role permission settings changed", settingsEvent.Title);
-        var settingsDetails = await admin.GetFromJsonAsync<AuditEventDetails>($"/api/admin/audit-events/{settingsEvent.Id}");
+        var settingsDetails = await admin.GetFromJsonAsync<AuditEventDetails>(
+            $"/api/admin/audit-events/{settingsEvent.Id}"
+        );
         Assert.Equal(new[] { "permissions" }, settingsDetails!.ChangedFields);
 
         using var branchClient = factory.NewClient();
         await SignInAsync(factory, branchClient, await factory.CreateUserAsync("BranchStaff"));
         Assert.Equal(HttpStatusCode.Forbidden, (await branchClient.GetAsync("/api/admin/users")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await branchClient.GetAsync("/api/purchasing/purchase-orders/drafts")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await branchClient.GetAsync("/api/warehouse/kpi/dashboard")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await branchClient.GetAsync("/api/purchasing/purchase-orders/drafts")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await branchClient.GetAsync("/api/warehouse/kpi/dashboard")).StatusCode
+        );
     }
 
     [PostgresFact]
@@ -159,19 +230,33 @@ public sealed class AdminUserManagementIntegrationTests
         using var targetClient = factory.NewClient();
         await SignInAsync(factory, targetClient, target);
         var current = (await admin.GetFromJsonAsync<UserReply>($"/api/admin/users/{target.Id}"))!;
-        var update = await admin.PutAsJsonAsync($"/api/admin/users/{target.Id}", new
-        {
-            fullName = "PG Phase Two User", workEmail = "pg-phase2-" + Guid.NewGuid().ToString("N") + "@example.test", role = "WarehouseStaff", accountStatus = "Active",
-            locationId = warehouse, expectedConcurrencyStamp = current.ConcurrencyStamp
-        });
+        var update = await admin.PutAsJsonAsync(
+            $"/api/admin/users/{target.Id}",
+            new
+            {
+                fullName = "PG Phase Two User",
+                workEmail = "pg-phase2-" + Guid.NewGuid().ToString("N") + "@example.test",
+                role = "WarehouseStaff",
+                accountStatus = "Active",
+                locationId = warehouse,
+                expectedConcurrencyStamp = current.ConcurrencyStamp,
+            }
+        );
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await targetClient.GetAsync("/api/auth/me")).StatusCode);
         await using var database = new ApplicationDbContext(factory.DatabaseOptions);
-        Assert.Equal(warehouse, (await database.UserLocationAssignments.SingleAsync(item => item.UserId == target.Id)).LocationId);
+        Assert.Equal(
+            warehouse,
+            (await database.UserLocationAssignments.SingleAsync(item => item.UserId == target.Id)).LocationId
+        );
         Assert.False(database.Database.HasPendingModelChanges());
     }
 
-    private static async Task SignInAsync(AuthenticationFactory factory, HttpClient client, Aurevix.Api.Auth.ApplicationUser user)
+    private static async Task SignInAsync(
+        AuthenticationFactory factory,
+        HttpClient client,
+        Aurevix.Api.Auth.ApplicationUser user
+    )
     {
         var login = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
@@ -179,16 +264,32 @@ public sealed class AdminUserManagementIntegrationTests
 
     private static async Task<Guid> CreateLocationAsync(HttpClient client, string type, Guid? parentId)
     {
-        var response = await client.PostAsJsonAsync("/api/admin/locations", new
-        {
-            name = "Phase Two " + type + " " + Guid.NewGuid().ToString("N"), type,
-            status = "Active", code = "", parentId, address = "", description = ""
-        });
+        var response = await client.PostAsJsonAsync(
+            "/api/admin/locations",
+            new
+            {
+                name = "Phase Two " + type + " " + Guid.NewGuid().ToString("N"),
+                type,
+                status = "Active",
+                code = "",
+                parentId,
+                address = "",
+                description = "",
+            }
+        );
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
         return body!.RootElement.GetProperty("id").GetGuid();
     }
 
-    private sealed record UserReply(string Id, string FullName, string WorkEmail, string Role, Guid? LocationId,
-        string? PhoneNumber, string ConcurrencyStamp, bool SetupRequired);
+    private sealed record UserReply(
+        string Id,
+        string FullName,
+        string WorkEmail,
+        string Role,
+        Guid? LocationId,
+        string? PhoneNumber,
+        string ConcurrencyStamp,
+        bool SetupRequired
+    );
 }

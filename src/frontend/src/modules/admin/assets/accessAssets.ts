@@ -1,7 +1,15 @@
 // Exact visible SVG layers from 33:558 / 33:699 and 30:314 / 30:476.
 // Shared Light assets reuse the dashboard's existing local exports.
-const local = (file: string, width: number) => ({ src: `/figma-assets/admin/access/${file}.svg`, width, height: width })
-const shared = (file: string, width: number) => ({ src: `/figma-assets/admin/${file}.svg`, width, height: width })
+const local = (file: string, width: number) => ({
+  src: `/figma-assets/admin/access/${file}.svg`,
+  width,
+  height: width,
+})
+const shared = (file: string, width: number) => ({
+  src: `/figma-assets/admin/${file}.svg`,
+  width,
+  height: width,
+})
 export const adminAccessAssets = {
   dashboardInactive: { light: local('34b54', 19), dark: local('b8486', 19) },
   usersActive: { light: local('5a297', 19), dark: local('599db', 19) },

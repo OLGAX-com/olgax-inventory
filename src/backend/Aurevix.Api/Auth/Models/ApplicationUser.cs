@@ -1,9 +1,14 @@
-using Microsoft.AspNetCore.Identity;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
 
 namespace Aurevix.Api.Auth;
 
-public enum AccountSetupState { Complete = 0, PasswordRequired = 1, EmailRequired = 2 }
+public enum AccountSetupState
+{
+    Complete = 0,
+    PasswordRequired = 1,
+    EmailRequired = 2,
+}
 
 public class ApplicationUser : IdentityUser
 {

@@ -34,24 +34,47 @@ public sealed class FrameworkUpgradeTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
-        Assert.Equal(canRead ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
-            (await client.GetAsync("/api/warehouse/kpi/dashboard")).StatusCode);
-        Assert.Equal(canRead ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
-            (await client.GetAsync("/api/warehouse/kpi/targets")).StatusCode);
-        Assert.Equal(role == "Admin" ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden,
-            (await client.GetAsync("/api/admin/access")).StatusCode);
+        Assert.Equal(
+            canRead ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
+            (await client.GetAsync("/api/warehouse/kpi/dashboard")).StatusCode
+        );
+        Assert.Equal(
+            canRead ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
+            (await client.GetAsync("/api/warehouse/kpi/targets")).StatusCode
+        );
+        Assert.Equal(
+            role == "Admin" ? HttpStatusCode.NoContent : HttpStatusCode.Forbidden,
+            (await client.GetAsync("/api/admin/access")).StatusCode
+        );
         var request = new
         {
-            Code = "TEST", Name = "Temporary KPI", Description = "Isolated HTTP check",
-            Category = "Operations", Unit = "%", Direction = "higher_is_better", FormulaText = "test",
-            TargetValue = 90, GoodThreshold = 90, WarningThreshold = 80, Weight = 5, WarehouseId = "WH_001"
+            Code = "TEST",
+            Name = "Temporary KPI",
+            Description = "Isolated HTTP check",
+            Category = "Operations",
+            Unit = "%",
+            Direction = "higher_is_better",
+            FormulaText = "test",
+            TargetValue = 90,
+            GoodThreshold = 90,
+            WarningThreshold = 80,
+            Weight = 5,
+            WarehouseId = "WH_001",
         };
-        Assert.Equal(canWrite ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
-            (await client.PostAsJsonAsync("/api/warehouse/kpi/targets", request)).StatusCode);
+        Assert.Equal(
+            canWrite ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync("/api/warehouse/kpi/targets", request)).StatusCode
+        );
         var definitions = factory.Services.GetRequiredService<WarehouseKpiCalculationService>().GetDefinitions();
-        Assert.Equal(canWrite ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
-            (await client.PatchAsJsonAsync($"/api/warehouse/kpi/targets/{definitions.First().Id}/status",
-                new { Active = false })).StatusCode);
+        Assert.Equal(
+            canWrite ? HttpStatusCode.OK : HttpStatusCode.Forbidden,
+            (
+                await client.PatchAsJsonAsync(
+                    $"/api/warehouse/kpi/targets/{definitions.First().Id}/status",
+                    new { Active = false }
+                )
+            ).StatusCode
+        );
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/warehouse/kpi/dashboard")).StatusCode);
         Assert.StartsWith(".NET 10.", RuntimeInformation.FrameworkDescription);
@@ -89,7 +112,7 @@ public sealed class FrameworkUpgradeTests
         var addresses = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
         return new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
-            BaseAddress = new Uri(addresses.Addresses.Single())
+            BaseAddress = new Uri(addresses.Addresses.Single()),
         };
     }
 }

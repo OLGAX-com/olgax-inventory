@@ -1,5 +1,9 @@
 // Exact visible A06 Figma SVG layers, with native root dimensions.
-const local = (file: string, width: number) => ({ src: `/figma-assets/admin/locations/${file}.svg`, width, height: width })
+const local = (file: string, width: number) => ({
+  src: `/figma-assets/admin/locations/${file}.svg`,
+  width,
+  height: width,
+})
 export const adminLocationAssets = {
   locationStructure: { light: local('b52b5', 27), dark: local('229a0', 27) },
   locationBranch: { light: local('b7cdf', 19), dark: local('20c72', 19) },

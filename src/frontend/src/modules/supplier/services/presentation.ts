@@ -11,14 +11,22 @@ export const dateLabel = (value: string | null) =>
       })
 export const match = (query: string, ...fields: unknown[]) =>
   fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
-export function filterSupplierOffers(offers: SupplierOffer[], query: string, status: 'All' | 'Active' | 'Withdrawn' | 'Expired') {
+export function filterSupplierOffers(
+  offers: SupplierOffer[],
+  query: string,
+  status: 'All' | 'Active' | 'Withdrawn' | 'Expired',
+) {
   const normalized = query.trim().toLocaleLowerCase()
-  return offers.filter(offer => {
-    const matchesSearch = !normalized || offer.productName.toLocaleLowerCase().includes(normalized) || offer.sku.toLocaleLowerCase().includes(normalized)
-    const matchesStatus = status === 'All'
-      || status === 'Expired' && offer.status === 'Active' && offer.isExpired
-      || status === 'Active' && offer.status === 'Active' && !offer.isExpired
-      || status === 'Withdrawn' && offer.status === 'Withdrawn'
+  return offers.filter((offer) => {
+    const matchesSearch =
+      !normalized ||
+      offer.productName.toLocaleLowerCase().includes(normalized) ||
+      offer.sku.toLocaleLowerCase().includes(normalized)
+    const matchesStatus =
+      status === 'All' ||
+      (status === 'Expired' && offer.status === 'Active' && offer.isExpired) ||
+      (status === 'Active' && offer.status === 'Active' && !offer.isExpired) ||
+      (status === 'Withdrawn' && offer.status === 'Withdrawn')
     return matchesSearch && matchesStatus
   })
 }
@@ -32,7 +40,9 @@ export const formatCount = (value: number) => String(value).padStart(2, '0')
 export function dashboard(data: Workspace, search: string) {
   const awaiting = data.orders.filter((o) => o.response === 'Awaiting reply').length
   const open = data.orders.filter((o) => !o.received && o.response !== 'Unable to fulfil').length
-  const proposals = data.proposals.filter((p) => ['Pending review', 'Revision asked'].includes(p.status)).length
+  const proposals = data.proposals.filter((p) =>
+    ['Pending review', 'Revision asked'].includes(p.status),
+  ).length
   const deliveries = data.orders.filter((o) => o.shipment || o.receipts.length).length
   const orders = data.orders.filter((o) =>
     match(search, o.reference, product(o), o.warehouse, stage(o), ...o.lines.map((l) => l.sku)),
@@ -41,19 +51,19 @@ export function dashboard(data: Workspace, search: string) {
     awaiting,
     open,
     proposals,
-    opportunities: (data.opportunities ?? []).filter(item => match(search, item.reference, item.productName, item.sku)),
+    opportunities: (data.opportunities ?? []).filter((item) =>
+      match(search, item.reference, item.productName, item.sku),
+    ),
     deliveries,
-    recent: orders
-      .slice(0, 4)
-      .map((o) => ({
-        id: o.reference,
-        desc: o.warehouse,
-        item: product(o),
-        qty: quantity(o) + ' units',
-        date: dateLabel(o.due),
-        status: stage(o),
-        tone: o.received || o.response === 'Accepted' ? 'green' : 'amber',
-      })),
+    recent: orders.slice(0, 4).map((o) => ({
+      id: o.reference,
+      desc: o.warehouse,
+      item: product(o),
+      qty: quantity(o) + ' units',
+      date: dateLabel(o.due),
+      status: stage(o),
+      tone: o.received || o.response === 'Accepted' ? 'green' : 'amber',
+    })),
     pipeline: orders
       .filter((o) => o.shipment || o.receipts.length || o.invoicedAt)
       .slice(0, 4)

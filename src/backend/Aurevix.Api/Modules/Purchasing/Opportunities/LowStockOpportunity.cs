@@ -21,17 +21,36 @@ public sealed class LowStockOpportunity
 }
 
 public sealed record LowStockOpportunityView(
-    Guid Id, string Reference, Guid ProductSkuId, Guid? VariantId, string Sku,
-    string ProductName, string UnitName, string PurchasingManagerId,
-    string SupplierId, string SupplierName, int RequiredQuantity,
-    DateTimeOffset CreatedAtUtc, string Status, int Version);
+    Guid Id,
+    string Reference,
+    Guid ProductSkuId,
+    Guid? VariantId,
+    string Sku,
+    string ProductName,
+    string UnitName,
+    string PurchasingManagerId,
+    string SupplierId,
+    string SupplierName,
+    int RequiredQuantity,
+    DateTimeOffset CreatedAtUtc,
+    string Status,
+    int Version
+);
 
 public sealed record LowStockSupplierChoice(string SupplierId, string SupplierName);
 
 public sealed record SupplierLowStockOpportunityView(
-    Guid Id, string Reference, Guid ProductSkuId, Guid? VariantId, string Sku,
-    string ProductName, string UnitName, int RequiredQuantity,
-    DateTimeOffset CreatedAtUtc, string Status);
+    Guid Id,
+    string Reference,
+    Guid ProductSkuId,
+    Guid? VariantId,
+    string Sku,
+    string ProductName,
+    string UnitName,
+    int RequiredQuantity,
+    DateTimeOffset CreatedAtUtc,
+    string Status
+);
 
 public sealed record ShareLowStockOpportunityInput(Guid ProductSkuId, string SupplierId, int RequiredQuantity);
 
@@ -46,15 +65,33 @@ internal static class LowStockOpportunityModel
         opportunity.Property(x => x.Status).HasMaxLength(16).IsRequired();
         opportunity.Property(x => x.Version).IsConcurrencyToken();
         opportunity.HasIndex(x => x.Reference).IsUnique();
-        opportunity.HasIndex(x => new { x.ProductSkuId, x.SupplierId }).IsUnique()
-            .HasFilter("\"Status\" = 'Active'");
-        opportunity.HasIndex(x => new { x.PurchasingManagerId, x.Status, x.CreatedAtUtc });
-        opportunity.HasIndex(x => new { x.SupplierId, x.Status, x.CreatedAtUtc });
-        opportunity.HasOne(x => x.ProductSku).WithMany().HasForeignKey(x => x.ProductSkuId)
+        opportunity.HasIndex(x => new { x.ProductSkuId, x.SupplierId }).IsUnique().HasFilter("\"Status\" = 'Active'");
+        opportunity.HasIndex(x => new
+        {
+            x.PurchasingManagerId,
+            x.Status,
+            x.CreatedAtUtc,
+        });
+        opportunity.HasIndex(x => new
+        {
+            x.SupplierId,
+            x.Status,
+            x.CreatedAtUtc,
+        });
+        opportunity
+            .HasOne(x => x.ProductSku)
+            .WithMany()
+            .HasForeignKey(x => x.ProductSkuId)
             .OnDelete(DeleteBehavior.Restrict);
-        opportunity.HasOne(x => x.PurchasingManager).WithMany().HasForeignKey(x => x.PurchasingManagerId)
+        opportunity
+            .HasOne(x => x.PurchasingManager)
+            .WithMany()
+            .HasForeignKey(x => x.PurchasingManagerId)
             .OnDelete(DeleteBehavior.Restrict);
-        opportunity.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierId)
+        opportunity
+            .HasOne(x => x.Supplier)
+            .WithMany()
+            .HasForeignKey(x => x.SupplierId)
             .OnDelete(DeleteBehavior.Restrict);
         opportunity.ToTable(table =>
         {

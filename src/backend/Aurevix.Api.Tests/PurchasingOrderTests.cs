@@ -35,7 +35,8 @@ public sealed class PurchasingOrderTests
         Assert.Equal(1, created.Revision);
 
         var initialHistory = await client.GetFromJsonAsync<PurchaseOrderRevisionResponse[]>(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions");
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions"
+        );
         Assert.NotNull(initialHistory);
         var initialRevision = Assert.Single(initialHistory);
         Assert.Equal(1, initialRevision.Revision);
@@ -63,13 +64,16 @@ public sealed class PurchasingOrderTests
         Assert.Equal(created.Id, list[0].Id);
 
         var fetched = await client.GetFromJsonAsync<PurchaseOrderResponse>(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}");
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}"
+        );
         Assert.NotNull(fetched);
         Assert.Equal(created.Id, fetched.Id);
 
         var update = Request(quantity: 18, notes: "Updated draft note");
         var updateResponse = await client.PutAsJsonAsync(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision={created.Revision}", update);
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision={created.Revision}",
+            update
+        );
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
         var updated = await updateResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>();
         Assert.NotNull(updated);
@@ -78,7 +82,8 @@ public sealed class PurchasingOrderTests
         Assert.Equal("Updated draft note", updated.Notes);
 
         var updatedHistory = await client.GetFromJsonAsync<PurchaseOrderRevisionResponse[]>(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions");
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions"
+        );
         Assert.NotNull(updatedHistory);
         Assert.Equal(2, updatedHistory.Length);
         Assert.Equal(12, Assert.Single(updatedHistory[0].Lines).Quantity);
@@ -87,39 +92,57 @@ public sealed class PurchasingOrderTests
         Assert.Equal(user.UserName, updatedHistory[1].ChangedByUsername);
         Assert.Equal(DateTimeKind.Utc, updatedHistory[1].ChangedAtUtc.UtcDateTime.Kind);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
-        {
-            var snapshot = await database.PurchaseOrderRevisions.SingleAsync(item =>
-                item.PurchaseOrderId == created.Id && item.Revision == 1);
-            snapshot.Notes = "attempted historical rewrite";
-            await database.SaveChangesAsync();
-        }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.MutateAsync(
+                async (database, _) =>
+                {
+                    var snapshot = await database.PurchaseOrderRevisions.SingleAsync(item =>
+                        item.PurchaseOrderId == created.Id && item.Revision == 1
+                    );
+                    snapshot.Notes = "attempted historical rewrite";
+                    await database.SaveChangesAsync();
+                }
+            )
+        );
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
-        {
-            var snapshot = await database.PurchaseOrderRevisions.SingleAsync(item =>
-                item.PurchaseOrderId == created.Id && item.Revision == 1);
-            database.PurchaseOrderRevisions.Remove(snapshot);
-            await database.SaveChangesAsync();
-        }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.MutateAsync(
+                async (database, _) =>
+                {
+                    var snapshot = await database.PurchaseOrderRevisions.SingleAsync(item =>
+                        item.PurchaseOrderId == created.Id && item.Revision == 1
+                    );
+                    database.PurchaseOrderRevisions.Remove(snapshot);
+                    await database.SaveChangesAsync();
+                }
+            )
+        );
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
-        {
-            var line = await database.PurchaseOrderRevisionLines.SingleAsync(item =>
-                item.RevisionSnapshot!.PurchaseOrderId == created.Id && item.LineNumber == 1);
-            database.PurchaseOrderRevisionLines.Remove(line);
-            await database.SaveChangesAsync();
-        }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.MutateAsync(
+                async (database, _) =>
+                {
+                    var line = await database.PurchaseOrderRevisionLines.SingleAsync(item =>
+                        item.RevisionSnapshot!.PurchaseOrderId == created.Id && item.LineNumber == 1
+                    );
+                    database.PurchaseOrderRevisionLines.Remove(line);
+                    await database.SaveChangesAsync();
+                }
+            )
+        );
 
-        await factory.MutateAsync(async (database, _) =>
-        {
-            var stored = await database.PurchaseOrders.Include(order => order.Lines)
-                .SingleOrDefaultAsync(order => order.Id == created.Id);
-            Assert.NotNull(stored);
-            Assert.Equal(user.Id, stored.CreatedByUserId);
-            Assert.Equal("Draft", stored.Status);
-            Assert.Equal(18, Assert.Single(stored.Lines).Quantity);
-        });
+        await factory.MutateAsync(
+            async (database, _) =>
+            {
+                var stored = await database
+                    .PurchaseOrders.Include(order => order.Lines)
+                    .SingleOrDefaultAsync(order => order.Id == created.Id);
+                Assert.NotNull(stored);
+                Assert.Equal(user.Id, stored.CreatedByUserId);
+                Assert.Equal("Draft", stored.Status);
+                Assert.Equal(18, Assert.Single(stored.Lines).Quantity);
+            }
+        );
     }
 
     [Fact]
@@ -136,18 +159,31 @@ public sealed class PurchasingOrderTests
         using var otherBuyer = factory.NewClient();
         var otherUser = await factory.CreateUserAsync("PurchasingManager");
         await AuthenticateAsync(factory, otherBuyer, otherUser);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherBuyer.GetAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherBuyer.PutAsJsonAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=1", Request())).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherBuyer.GetAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await otherBuyer.GetAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (
+                await otherBuyer.PutAsJsonAsync(
+                    $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=1",
+                    Request()
+                )
+            ).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await otherBuyer.GetAsync($"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions")).StatusCode
+        );
 
         using var warehouseClient = factory.NewClient();
         var warehouseUser = await factory.CreateUserAsync("WarehouseManager");
         await AuthenticateAsync(factory, warehouseClient, warehouseUser);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await warehouseClient.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request())).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await warehouseClient.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request())).StatusCode
+        );
     }
 
     [Fact]
@@ -161,28 +197,37 @@ public sealed class PurchasingOrderTests
         var createResponse = await client.PostAsJsonAsync("/api/purchasing/purchase-orders/drafts", Request());
         var created = (await createResponse.Content.ReadFromJsonAsync<PurchaseOrderResponse>())!;
         var missingRevisionResponse = await client.PutAsJsonAsync(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=0", Request());
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=0",
+            Request()
+        );
         Assert.Equal(HttpStatusCode.BadRequest, missingRevisionResponse.StatusCode);
         var outdatedResponse = await client.PutAsJsonAsync(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=7", Request());
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}?revision=7",
+            Request()
+        );
         Assert.Equal(HttpStatusCode.Conflict, outdatedResponse.StatusCode);
         var history = await client.GetFromJsonAsync<PurchaseOrderRevisionResponse[]>(
-            $"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions");
+            $"/api/purchasing/purchase-orders/drafts/{created.Id}/revisions"
+        );
         Assert.NotNull(history);
         Assert.Single(history);
     }
 
-    private static DraftPurchaseOrderRequest Request(int quantity = 12, string? notes = "Pilot draft") => new()
-    {
-        SupplierId = "sup-01",
-        WarehouseId = "wh-kelaniya",
-        ExpectedDeliveryDate = FutureDeliveryDate,
-        Notes = notes,
-        Lines = [new DraftPurchaseOrderLineRequest { ProductId = "prd-coffee", Quantity = quantity }]
-    };
+    private static DraftPurchaseOrderRequest Request(int quantity = 12, string? notes = "Pilot draft") =>
+        new()
+        {
+            SupplierId = "sup-01",
+            WarehouseId = "wh-kelaniya",
+            ExpectedDeliveryDate = FutureDeliveryDate,
+            Notes = notes,
+            Lines = [new DraftPurchaseOrderLineRequest { ProductId = "prd-coffee", Quantity = quantity }],
+        };
 
-    private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,
-        Aurevix.Api.Auth.ApplicationUser user)
+    private static async Task AuthenticateAsync(
+        AuthenticationFactory factory,
+        HttpClient client,
+        Aurevix.Api.Auth.ApplicationUser user
+    )
     {
         var login = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);

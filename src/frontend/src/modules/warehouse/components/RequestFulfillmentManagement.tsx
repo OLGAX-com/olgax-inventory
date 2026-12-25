@@ -1,15 +1,13 @@
 import { useState, useMemo } from 'react'
 import { WarehouseIcon } from './WarehouseIcons'
-import {
-  useWarehouse,
-  type PickingTask,
-  type WarehouseStaffMember,
-} from '../data/warehouseStore'
+import { useWarehouse, type PickingTask, type WarehouseStaffMember } from '../data/warehouseStore'
 
 export function RequestFulfillmentManagement() {
   const {
-    requests, isRealMode,
-    staff, assignableStaff = [],
+    requests,
+    isRealMode,
+    staff,
+    assignableStaff = [],
     pickingTasks,
     approveBranchRequest,
     createPickingList,
@@ -38,7 +36,7 @@ export function RequestFulfillmentManagement() {
   const [scannedBarcode, setScannedBarcode] = useState('')
   const [scanQty, setScanQty] = useState<number>(0)
   const [scanMessage, setScanMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(
-    null
+    null,
   )
 
   const [discrepancyTask, setDiscrepancyTask] = useState<PickingTask | null>(null)
@@ -62,25 +60,27 @@ export function RequestFulfillmentManagement() {
       t.status === 'Picked' ||
       t.status === 'Packing' ||
       t.status === 'Packed' ||
-      t.status === 'Discrepancy'
+      t.status === 'Discrepancy',
   ).length
   const readyDispatchCount = pickingTasks.filter((t) => t.status === 'Ready for Dispatch').length
   const completedCount = pickingTasks.filter((t) => t.status === 'Completed').length
 
   // Departments list for filter
-  const departments = isRealMode ? ['All', ...new Set(pickingTasks.map(t => t.department).filter(Boolean))] : [
-    'All',
-    'Zone A · Fruits & Vegetables',
-    'Zone B · Meat & Seafood',
-    'Zone C · Grocery & Dry Products',
-    'Zone D · Dairy & Chilled Products',
-    'Zone E · Frozen Products',
-    'Zone F · Bakery & Prepared Food',
-    'Zone G · Beverages',
-    'Zone H · Personal Care & Health',
-    'Zone I · Household Products',
-    'Zone J · Other Products',
-  ]
+  const departments = isRealMode
+    ? ['All', ...new Set(pickingTasks.map((t) => t.department).filter(Boolean))]
+    : [
+        'All',
+        'Zone A · Fruits & Vegetables',
+        'Zone B · Meat & Seafood',
+        'Zone C · Grocery & Dry Products',
+        'Zone D · Dairy & Chilled Products',
+        'Zone E · Frozen Products',
+        'Zone F · Bakery & Prepared Food',
+        'Zone G · Beverages',
+        'Zone H · Personal Care & Health',
+        'Zone I · Household Products',
+        'Zone J · Other Products',
+      ]
 
   // Filtered picking tasks
   const filteredTasks = useMemo(() => {
@@ -102,8 +102,12 @@ export function RequestFulfillmentManagement() {
       }
 
       // Department filter
-      if (departmentFilter !== 'All' && (isRealMode
-        ? task.department !== departmentFilter : !task.department.includes(departmentFilter.slice(0, 6)))) {
+      if (
+        departmentFilter !== 'All' &&
+        (isRealMode
+          ? task.department !== departmentFilter
+          : !task.department.includes(departmentFilter.slice(0, 6)))
+      ) {
         return false
       }
 
@@ -156,7 +160,10 @@ export function RequestFulfillmentManagement() {
 
     // FEFO check & expiration check
     const isExpired = isRealMode
-      ? Boolean(scanningTask.expiryDate && scanningTask.expiryDate < new Date().toISOString().slice(0, 10))
+      ? Boolean(
+          scanningTask.expiryDate &&
+          scanningTask.expiryDate < new Date().toISOString().slice(0, 10),
+        )
       : new Date(scanningTask.expiryDate).getTime() < Date.now()
     if (isExpired) {
       setScanMessage({
@@ -185,9 +192,10 @@ export function RequestFulfillmentManagement() {
       alert('Please enter a valid picked quantity.')
       return
     }
-    if (await confirmPickedQty(scanningTask.id, scanningTask.pickedQty + scanQty) === false) return
+    if ((await confirmPickedQty(scanningTask.id, scanningTask.pickedQty + scanQty)) === false)
+      return
     setActionSuccessNotice(
-      `Confirmed picking of ${scanQty} units of ${scanningTask.productName} for ${scanningTask.id}.`
+      `Confirmed picking of ${scanQty} units of ${scanningTask.productName} for ${scanningTask.id}.`,
     )
     setScanningTask(null)
   }
@@ -196,9 +204,9 @@ export function RequestFulfillmentManagement() {
   const handleReportDiscrepancySubmit = async () => {
     if (!discrepancyTask) return
     const fullNote = `${discrepancyReason} (${discrepancySeverity} severity): ${discrepancyNote.trim() || 'Variance detected during picking inspection.'}`
-    if (await reportPickingDiscrepancy(discrepancyTask.id, fullNote) === false) return
+    if ((await reportPickingDiscrepancy(discrepancyTask.id, fullNote)) === false) return
     setActionSuccessNotice(
-      `Discrepancy reported for ${discrepancyTask.productName} (${discrepancyTask.id}). Flagged for quality inspection.`
+      `Discrepancy reported for ${discrepancyTask.productName} (${discrepancyTask.id}). Flagged for quality inspection.`,
     )
     setDiscrepancyTask(null)
     setDiscrepancyNote('')
@@ -207,7 +215,7 @@ export function RequestFulfillmentManagement() {
   // Assign staff handler
   const handleAssignStaffSubmit = async () => {
     if (!assigningTask || !selectedStaffName) return
-    if (await assignPickingStaff(assigningTask.id, selectedStaffName) === false) return
+    if ((await assignPickingStaff(assigningTask.id, selectedStaffName)) === false) return
     setActionSuccessNotice(`Assigned ${selectedStaffName} to ${assigningTask.id}.`)
     setAssigningTask(null)
     setSelectedStaffName('')
@@ -267,9 +275,7 @@ export function RequestFulfillmentManagement() {
           onClick={() => setActiveTab('dispatch')}
         >
           <span>Ready for Dispatch</span>
-          <span className="wm-tab-count-badge wm-tab-count-badge--amber">
-            {readyDispatchCount}
-          </span>
+          <span className="wm-tab-count-badge wm-tab-count-badge--amber">{readyDispatchCount}</span>
         </button>
 
         <button
@@ -343,7 +349,9 @@ export function RequestFulfillmentManagement() {
                       </td>
                       <td>
                         <strong>{req.items.map((i) => `${i.name} (${i.qty})`).join(', ')}</strong>
-                        <small className="wm-d-block wm-td-muted">{req.totalUnits} units total</small>
+                        <small className="wm-d-block wm-td-muted">
+                          {req.totalUnits} units total
+                        </small>
                       </td>
                       <td>
                         <span
@@ -358,16 +366,18 @@ export function RequestFulfillmentManagement() {
                       </td>
                       <td>{req.destinationBay}</td>
                       <td>
-                        <span className="wm-fefo-badge wm-fefo-badge--ok">{isRealMode ? 'Pending review' : 'Available in Staging'}</span>
+                        <span className="wm-fefo-badge wm-fefo-badge--ok">
+                          {isRealMode ? 'Pending review' : 'Available in Staging'}
+                        </span>
                       </td>
                       <td>
                         <button
                           type="button"
                           className="wm-btn wm-btn--primary wm-btn--xs"
                           onClick={async () => {
-                            if (await approveBranchRequest(req.id) === false) return
+                            if ((await approveBranchRequest(req.id)) === false) return
                             setActionSuccessNotice(
-                              `Approved ${req.id} for ${req.branchName} and created picking list tasks.`
+                              `Approved ${req.id} for ${req.branchName} and created picking list tasks.`,
                             )
                           }}
                         >
@@ -461,9 +471,9 @@ export function RequestFulfillmentManagement() {
                               type="button"
                               className="wm-btn wm-btn--primary wm-btn--xs"
                               onClick={async () => {
-                                if (await createPickingList(req.id) === false) return
+                                if ((await createPickingList(req.id)) === false) return
                                 setActionSuccessNotice(
-                                  `Created Picking List for ${req.id}. Released to warehouse floor.`
+                                  `Created Picking List for ${req.id}. Released to warehouse floor.`,
                                 )
                                 setActiveTab('picking')
                               }}
@@ -589,11 +599,14 @@ export function RequestFulfillmentManagement() {
                         <button
                           type="button"
                           className="wm-staff-chip-btn"
-                          onClick={() => { setSelectedStaffName(''); setAssigningTask(task) }}
+                          onClick={() => {
+                            setSelectedStaffName('')
+                            setAssigningTask(task)
+                          }}
                           title="Click to reassign staff"
                         >
                           <WarehouseIcon name="user" size={13} />
-                        <span>{task.assignedStaff || 'Assign staff'}</span>
+                          <span>{task.assignedStaff || 'Assign staff'}</span>
                         </button>
                       </td>
                       <td>
@@ -619,12 +632,12 @@ export function RequestFulfillmentManagement() {
                             task.status === 'Packed'
                               ? 'wm-status-pill--approved'
                               : task.status === 'Picked'
-                              ? 'wm-status-pill--blue'
-                              : task.status === 'In Progress'
-                              ? 'wm-status-pill--pending'
-                              : task.status === 'Discrepancy'
-                              ? 'wm-status-pill--error'
-                              : 'wm-status-pill--neutral'
+                                ? 'wm-status-pill--blue'
+                                : task.status === 'In Progress'
+                                  ? 'wm-status-pill--pending'
+                                  : task.status === 'Discrepancy'
+                                    ? 'wm-status-pill--error'
+                                    : 'wm-status-pill--neutral'
                           }`}
                         >
                           <span className="wm-status-dot" />
@@ -693,9 +706,9 @@ export function RequestFulfillmentManagement() {
                               type="button"
                               className="wm-btn wm-btn--primary wm-btn--xs"
                               onClick={async () => {
-                                if (await completePackingTask(task.id) === false) return
+                                if ((await completePackingTask(task.id)) === false) return
                                 setActionSuccessNotice(
-                                  `Packing completed for ${task.productName} (${task.id}). Slip generated.`
+                                  `Packing completed for ${task.productName} (${task.id}). Slip generated.`,
                                 )
                               }}
                             >
@@ -717,9 +730,9 @@ export function RequestFulfillmentManagement() {
                                 type="button"
                                 className="wm-btn wm-btn--primary wm-btn--xs"
                                 onClick={async () => {
-                                  if (await markReadyForDispatch(task.id) === false) return
+                                  if ((await markReadyForDispatch(task.id)) === false) return
                                   setActionSuccessNotice(
-                                    `Marked ${task.id} as Ready for Dispatch to ${task.branchName}.`
+                                    `Marked ${task.id} as Ready for Dispatch to ${task.branchName}.`,
                                   )
                                 }}
                               >
@@ -733,9 +746,9 @@ export function RequestFulfillmentManagement() {
                               type="button"
                               className="wm-btn wm-btn--outline wm-btn--xs"
                               onClick={async () => {
-                                if (await startPickingTask(task.id) === false) return
+                                if ((await startPickingTask(task.id)) === false) return
                                 setActionSuccessNotice(
-                                  `Cleared discrepancy hold for ${task.id}. Resumed picking.`
+                                  `Cleared discrepancy hold for ${task.id}. Resumed picking.`,
                                 )
                               }}
                             >
@@ -760,8 +773,8 @@ export function RequestFulfillmentManagement() {
             <div>
               <strong>Staged Packages in Central Warehouse Dispatch Bays</strong>
               <p>
-                Parcels packed with verified packing slips, staged at outbound bays awaiting delivery
-                truck departure.
+                Parcels packed with verified packing slips, staged at outbound bays awaiting
+                delivery truck departure.
               </p>
             </div>
           </div>
@@ -811,7 +824,11 @@ export function RequestFulfillmentManagement() {
                         </span>
                       </td>
                       <td>
-                        <strong>{isRealMode ? requests.find(r => r.id === task.requestId)?.destinationBay || '—' : 'Dispatch Bay 02'}</strong>
+                        <strong>
+                          {isRealMode
+                            ? requests.find((r) => r.id === task.requestId)?.destinationBay || '—'
+                            : 'Dispatch Bay 02'}
+                        </strong>
                         <small className="wm-d-block wm-td-muted">Truck Route #04</small>
                       </td>
                       <td>
@@ -828,9 +845,9 @@ export function RequestFulfillmentManagement() {
                             type="button"
                             className="wm-btn wm-btn--primary wm-btn--xs"
                             onClick={async () => {
-                              if (await completeFulfillmentTask(task.id) === false) return
+                              if ((await completeFulfillmentTask(task.id)) === false) return
                               setActionSuccessNotice(
-                                `Dispatched ${task.id} on delivery truck to ${task.branchName}.`
+                                `Dispatched ${task.id} on delivery truck to ${task.branchName}.`,
                               )
                             }}
                           >
@@ -854,8 +871,8 @@ export function RequestFulfillmentManagement() {
             <div>
               <strong>Fulfilled & Completed Branch Shipments</strong>
               <p>
-                Successfully picked, packed, dispatched and acknowledged branch transfers with signed
-                slips.
+                Successfully picked, packed, dispatched and acknowledged branch transfers with
+                signed slips.
               </p>
             </div>
           </div>
@@ -928,11 +945,7 @@ export function RequestFulfillmentManagement() {
           onMouseDown={(e) => e.target === e.currentTarget && setScanningTask(null)}
         >
           <div className="wm-modal-card wm-modal-card--md wm-scanner-modal">
-            <button
-              type="button"
-              className="wm-modal-close"
-              onClick={() => setScanningTask(null)}
-            >
+            <button type="button" className="wm-modal-close" onClick={() => setScanningTask(null)}>
               ×
             </button>
 
@@ -949,12 +962,16 @@ export function RequestFulfillmentManagement() {
             </div>
 
             {/* Simulated Optical Viewfinder */}
-            {isRealMode ? <p>Use a keyboard scanner or enter the barcode printed on the item.</p> : <div className="wm-scanner-viewfinder">
-              <div className="wm-scanner-laser-line" />
-              <div className="wm-scanner-target-corners" />
-              <WarehouseIcon name="barcode" size={48} className="wm-scanner-watermark" />
-              <span className="wm-scanner-hint-text">Position barcode within scanner frame</span>
-            </div>}
+            {isRealMode ? (
+              <p>Use a keyboard scanner or enter the barcode printed on the item.</p>
+            ) : (
+              <div className="wm-scanner-viewfinder">
+                <div className="wm-scanner-laser-line" />
+                <div className="wm-scanner-target-corners" />
+                <WarehouseIcon name="barcode" size={48} className="wm-scanner-watermark" />
+                <span className="wm-scanner-hint-text">Position barcode within scanner frame</span>
+              </div>
+            )}
 
             {/* Product & FEFO Rule Card */}
             <div className="wm-scanner-info-card">
@@ -998,7 +1015,10 @@ export function RequestFulfillmentManagement() {
                   className="wm-input"
                   placeholder="Enter or scan barcode…"
                   value={scannedBarcode}
-                  onChange={(e) => { setScannedBarcode(e.target.value); setScanMessage(null) }}
+                  onChange={(e) => {
+                    setScannedBarcode(e.target.value)
+                    setScanMessage(null)
+                  }}
                 />
                 <button
                   type="button"
@@ -1011,9 +1031,7 @@ export function RequestFulfillmentManagement() {
             </div>
 
             {scanMessage && (
-              <div
-                className={`wm-scanner-alert wm-scanner-alert--${scanMessage.tone} wm-fade-in`}
-              >
+              <div className={`wm-scanner-alert wm-scanner-alert--${scanMessage.tone} wm-fade-in`}>
                 {scanMessage.text}
               </div>
             )}
@@ -1046,7 +1064,11 @@ export function RequestFulfillmentManagement() {
                 type="button"
                 className="wm-btn wm-btn--primary"
                 onClick={handleConfirmScan}
-                disabled={!scannedBarcode || scannedBarcode !== scanningTask.barcode || (isRealMode && scanMessage?.tone !== 'green')}
+                disabled={
+                  !scannedBarcode ||
+                  scannedBarcode !== scanningTask.barcode ||
+                  (isRealMode && scanMessage?.tone !== 'green')
+                }
               >
                 Confirm & Pick Units
               </button>
@@ -1072,13 +1094,17 @@ export function RequestFulfillmentManagement() {
             </button>
 
             <div className="wm-modal-title-row">
-              <div className="wm-modal-icon-badge" style={{ background: '#fee2e2', color: '#ef4444' }}>
+              <div
+                className="wm-modal-icon-badge"
+                style={{ background: '#fee2e2', color: '#ef4444' }}
+              >
                 <WarehouseIcon name="alert" size={22} />
               </div>
               <div>
                 <h2>Report Picking Discrepancy</h2>
                 <p className="wm-modal-sub">
-                  Item: {discrepancyTask.productName} ({discrepancyTask.sku}) · {discrepancyTask.storageLocation}
+                  Item: {discrepancyTask.productName} ({discrepancyTask.sku}) ·{' '}
+                  {discrepancyTask.storageLocation}
                 </p>
               </div>
             </div>
@@ -1090,11 +1116,19 @@ export function RequestFulfillmentManagement() {
                 value={discrepancyReason}
                 onChange={(e) => setDiscrepancyReason(e.target.value)}
               >
-                <option value="Damaged in storage bin">Damaged in storage bin (Carton punctured/crushed)</option>
-                <option value="Missing / Insufficient physical count">Missing / Insufficient physical count</option>
+                <option value="Damaged in storage bin">
+                  Damaged in storage bin (Carton punctured/crushed)
+                </option>
+                <option value="Missing / Insufficient physical count">
+                  Missing / Insufficient physical count
+                </option>
                 <option value="Broken seal or packaging leak">Broken seal or packaging leak</option>
-                <option value="Expired or near-expiry batch found">Expired or near-expiry batch found in bin</option>
-                <option value="Barcode unreadable or label missing">Barcode unreadable or label missing</option>
+                <option value="Expired or near-expiry batch found">
+                  Expired or near-expiry batch found in bin
+                </option>
+                <option value="Barcode unreadable or label missing">
+                  Barcode unreadable or label missing
+                </option>
               </select>
             </div>
 
@@ -1153,11 +1187,7 @@ export function RequestFulfillmentManagement() {
           onMouseDown={(e) => e.target === e.currentTarget && setAssigningTask(null)}
         >
           <div className="wm-modal-card wm-modal-card--md">
-            <button
-              type="button"
-              className="wm-modal-close"
-              onClick={() => setAssigningTask(null)}
-            >
+            <button type="button" className="wm-modal-close" onClick={() => setAssigningTask(null)}>
               ×
             </button>
 
@@ -1168,13 +1198,17 @@ export function RequestFulfillmentManagement() {
               <div>
                 <h2>Assign Warehouse Staff Member</h2>
                 <p className="wm-modal-sub">
-                  Task: {assigningTask.id} · {assigningTask.productName} ({assigningTask.department})
+                  Task: {assigningTask.id} · {assigningTask.productName} ({assigningTask.department}
+                  )
                 </p>
               </div>
             </div>
 
             <div className="wm-form-group">
-              <label htmlFor="pick-owner">Select warehouse staff ({isRealMode ? assignableStaff.length : staff.length} members)</label>
+              <label htmlFor="pick-owner">
+                Select warehouse staff ({isRealMode ? assignableStaff.length : staff.length}{' '}
+                members)
+              </label>
               <select
                 id="pick-owner"
                 className="wm-select"
@@ -1182,17 +1216,22 @@ export function RequestFulfillmentManagement() {
                 onChange={(e) => setSelectedStaffName(e.target.value)}
               >
                 <option value="">-- Choose Staff Member --</option>
-                {isRealMode ? assignableStaff.map(member => (
-                  <option key={member.username} value={'@' + member.username}>
-                    {member.displayName} (@{member.username})
-                  </option>
-                )) : staff.map((member: WarehouseStaffMember) => (
-                  <option key={member.id} value={member.name}>
-                    {member.name} ({member.role} · {member.zone} · {member.shift} · {member.status})
-                  </option>
-                ))}
+                {isRealMode
+                  ? assignableStaff.map((member) => (
+                      <option key={member.username} value={'@' + member.username}>
+                        {member.displayName} (@{member.username})
+                      </option>
+                    ))
+                  : staff.map((member: WarehouseStaffMember) => (
+                      <option key={member.id} value={member.name}>
+                        {member.name} ({member.role} · {member.zone} · {member.shift} ·{' '}
+                        {member.status})
+                      </option>
+                    ))}
               </select>
-              {isRealMode && !assignableStaff.length && <p>No eligible staff. Check account setup and warehouse assignment.</p>}
+              {isRealMode && !assignableStaff.length && (
+                <p>No eligible staff. Check account setup and warehouse assignment.</p>
+              )}
             </div>
 
             <div className="wm-modal-actions">
@@ -1207,7 +1246,11 @@ export function RequestFulfillmentManagement() {
                 type="button"
                 className="wm-btn wm-btn--primary"
                 onClick={handleAssignStaffSubmit}
-                disabled={!selectedStaffName || (isRealMode && !assignableStaff.some(member => '@' + member.username === selectedStaffName))}
+                disabled={
+                  !selectedStaffName ||
+                  (isRealMode &&
+                    !assignableStaff.some((member) => '@' + member.username === selectedStaffName))
+                }
               >
                 Confirm Assignment
               </button>
@@ -1237,7 +1280,11 @@ export function RequestFulfillmentManagement() {
               <div className="wm-slip-header">
                 <div>
                   <h2>AUREVIX LOGISTICS & WAREHOUSING</h2>
-                  <small>{isRealMode ? 'CENTRAL WAREHOUSE (WH_001)' : 'CENTRAL WAREHOUSE FACILITY (WH_001) · WELLAWATHTHA, COLOMBO'}</small>
+                  <small>
+                    {isRealMode
+                      ? 'CENTRAL WAREHOUSE (WH_001)'
+                      : 'CENTRAL WAREHOUSE FACILITY (WH_001) · WELLAWATHTHA, COLOMBO'}
+                  </small>
                 </div>
                 <div className="wm-slip-meta">
                   <strong className="wm-slip-id">
@@ -1253,7 +1300,11 @@ export function RequestFulfillmentManagement() {
                   <strong>
                     {packingSlipTask.branchCode} — {packingSlipTask.branchName}
                   </strong>
-                  <span>{isRealMode ? requests.find(r => r.id === packingSlipTask.requestId)?.destinationBay : 'Staging Bay: Dispatch Bay 02 · Route #04'}</span>
+                  <span>
+                    {isRealMode
+                      ? requests.find((r) => r.id === packingSlipTask.requestId)?.destinationBay
+                      : 'Staging Bay: Dispatch Bay 02 · Route #04'}
+                  </span>
                 </div>
                 <div>
                   <span className="wm-slip-label">REQUISITION REF:</span>
@@ -1286,7 +1337,10 @@ export function RequestFulfillmentManagement() {
                     </td>
                     <td>{packingSlipTask.sku}</td>
                     <td>{packingSlipTask.batchNumber}</td>
-                    <td>{packingSlipTask.expiryDate || '—'}{!isRealMode && ' (FEFO ✓)'}</td>
+                    <td>
+                      {packingSlipTask.expiryDate || '—'}
+                      {!isRealMode && ' (FEFO ✓)'}
+                    </td>
                     <td>{packingSlipTask.storageLocation}</td>
                     <td>
                       <strong>{packingSlipTask.approvedQty} Units</strong>
@@ -1296,19 +1350,30 @@ export function RequestFulfillmentManagement() {
               </table>
 
               <div className="wm-slip-foot">
-                {!isRealMode && <div className="wm-slip-qr-box">
-                  <WarehouseIcon name="qr" size={54} />
-                  <small>Scan for Digital Consignment Trail</small>
-                </div>}
+                {!isRealMode && (
+                  <div className="wm-slip-qr-box">
+                    <WarehouseIcon name="qr" size={54} />
+                    <small>Scan for Digital Consignment Trail</small>
+                  </div>
+                )}
                 <div className="wm-slip-signatures">
                   <div className="wm-slip-sig-line">
-                    <span>{isRealMode ? 'Assigned to' : 'Picked by'}: {packingSlipTask.assignedStaff || '—'}</span>
+                    <span>
+                      {isRealMode ? 'Assigned to' : 'Picked by'}:{' '}
+                      {packingSlipTask.assignedStaff || '—'}
+                    </span>
                   </div>
                   <div className="wm-slip-sig-line">
-                    <span>{isRealMode ? 'Packing signature' : 'Packed by: Nimal Perera (Quality Lead)'}</span>
+                    <span>
+                      {isRealMode ? 'Packing signature' : 'Packed by: Nimal Perera (Quality Lead)'}
+                    </span>
                   </div>
                   <div className="wm-slip-sig-line">
-                    <span>{isRealMode ? 'Authorization signature' : 'Authorized by: Sahiru Sheyan (Warehouse Manager)'}</span>
+                    <span>
+                      {isRealMode
+                        ? 'Authorization signature'
+                        : 'Authorized by: Sahiru Sheyan (Warehouse Manager)'}
+                    </span>
                   </div>
                 </div>
               </div>

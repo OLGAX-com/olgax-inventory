@@ -28,7 +28,8 @@ public sealed class PurchasingQuotationTests
         Assert.Equal(1, created.Revision);
 
         var firstHistory = await client.GetFromJsonAsync<PurchasingQuotationHistoryResponse[]>(
-            $"/api/purchasing/quotations/{created.Id}/history");
+            $"/api/purchasing/quotations/{created.Id}/history"
+        );
         Assert.NotNull(firstHistory);
         var first = Assert.Single(firstHistory);
         Assert.Equal(user.UserName, first.ChangedByUsername);
@@ -37,34 +38,50 @@ public sealed class PurchasingQuotationTests
         Assert.Equal(DateTimeKind.Utc, first.ChangedAtUtc.UtcDateTime.Kind);
 
         var updateResponse = await client.PutAsJsonAsync(
-            $"/api/purchasing/quotations/{created.Id}?revision={created.Revision}", Request(unitPrice: 124.1250m, available: 8m));
+            $"/api/purchasing/quotations/{created.Id}?revision={created.Revision}",
+            Request(unitPrice: 124.1250m, available: 8m)
+        );
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
         var updated = (await updateResponse.Content.ReadFromJsonAsync<PurchasingQuotationResponse>())!;
         Assert.Equal(2, updated.Revision);
         Assert.Equal(124.1250m, Assert.Single(updated.Lines).UnitPrice);
 
         var history = await client.GetFromJsonAsync<PurchasingQuotationHistoryResponse[]>(
-            $"/api/purchasing/quotations/{created.Id}/history");
+            $"/api/purchasing/quotations/{created.Id}/history"
+        );
         Assert.NotNull(history);
         Assert.Equal(2, history.Length);
         Assert.Equal(123.4567m, Assert.Single(history[0].Lines).UnitPrice);
         Assert.Equal(124.1250m, Assert.Single(history[1].Lines).UnitPrice);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
-        {
-            var item = await database.PurchasingQuotationHistory.SingleAsync(row => row.PurchasingQuotationId == created.Id && row.Revision == 1);
-            item.Notes = "rewrite historical capture";
-            await database.SaveChangesAsync();
-        }));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => factory.MutateAsync(async (database, _) =>
-        {
-            var line = await database.PurchasingQuotationHistoryLines.SingleAsync(row =>
-                row.History!.PurchasingQuotationId == created.Id && row.History.Revision == 1);
-            database.PurchasingQuotationHistoryLines.Remove(line);
-            await database.SaveChangesAsync();
-        }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.MutateAsync(
+                async (database, _) =>
+                {
+                    var item = await database.PurchasingQuotationHistory.SingleAsync(row =>
+                        row.PurchasingQuotationId == created.Id && row.Revision == 1
+                    );
+                    item.Notes = "rewrite historical capture";
+                    await database.SaveChangesAsync();
+                }
+            )
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.MutateAsync(
+                async (database, _) =>
+                {
+                    var line = await database.PurchasingQuotationHistoryLines.SingleAsync(row =>
+                        row.History!.PurchasingQuotationId == created.Id && row.History.Revision == 1
+                    );
+                    database.PurchasingQuotationHistoryLines.Remove(line);
+                    await database.SaveChangesAsync();
+                }
+            )
+        );
 
-        var listed = await client.GetFromJsonAsync<PurchasingQuotationResponse[]>("/api/purchasing/quotations?currency=lkr&search=rice");
+        var listed = await client.GetFromJsonAsync<PurchasingQuotationResponse[]>(
+            "/api/purchasing/quotations?currency=lkr&search=rice"
+        );
         Assert.NotNull(listed);
         Assert.Single(listed);
         Assert.Equal(created.Id, listed[0].Id);
@@ -72,10 +89,14 @@ public sealed class PurchasingQuotationTests
         using var otherBuyer = factory.NewClient();
         var otherUser = await factory.CreateUserAsync("PurchasingManager");
         await AuthenticateAsync(factory, otherBuyer, otherUser);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherBuyer.GetAsync($"/api/purchasing/quotations/{created.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await otherBuyer.GetAsync($"/api/purchasing/quotations/{created.Id}/history")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await otherBuyer.GetAsync($"/api/purchasing/quotations/{created.Id}")).StatusCode
+        );
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await otherBuyer.GetAsync($"/api/purchasing/quotations/{created.Id}/history")).StatusCode
+        );
     }
 
     [Fact]
@@ -87,22 +108,35 @@ public sealed class PurchasingQuotationTests
         await AuthenticateAsync(factory, client, user);
 
         var badDates = withDates(Request(), new DateOnly(2027, 2, 1), new DateOnly(2027, 1, 1));
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await client.PostAsJsonAsync("/api/purchasing/quotations", badDates)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/purchasing/quotations", badDates)).StatusCode
+        );
 
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await client.PostAsJsonAsync("/api/purchasing/quotations", Request(unitPrice: -0.01m))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/purchasing/quotations", Request(unitPrice: -0.01m))).StatusCode
+        );
 
         var duplicateLines = withLineCount(2);
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await client.PostAsJsonAsync("/api/purchasing/quotations", duplicateLines)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync("/api/purchasing/quotations", duplicateLines)).StatusCode
+        );
 
-        var created = (await (await client.PostAsJsonAsync("/api/purchasing/quotations", Request()))
-            .Content.ReadFromJsonAsync<PurchasingQuotationResponse>())!;
-        var stale = await client.PutAsJsonAsync($"/api/purchasing/quotations/{created.Id}?revision=4", Request(unitPrice: 125m));
+        var created = (
+            await (
+                await client.PostAsJsonAsync("/api/purchasing/quotations", Request())
+            ).Content.ReadFromJsonAsync<PurchasingQuotationResponse>()
+        )!;
+        var stale = await client.PutAsJsonAsync(
+            $"/api/purchasing/quotations/{created.Id}?revision=4",
+            Request(unitPrice: 125m)
+        );
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var afterStaleUpdate = await client.GetFromJsonAsync<PurchasingQuotationHistoryResponse[]>(
-            $"/api/purchasing/quotations/{created.Id}/history");
+            $"/api/purchasing/quotations/{created.Id}/history"
+        );
         Assert.NotNull(afterStaleUpdate);
         Assert.Single(afterStaleUpdate);
     }
@@ -114,10 +148,11 @@ public sealed class PurchasingQuotationTests
         using var client = factory.NewClient();
         var user = await factory.CreateUserAsync("WarehouseManager");
         await AuthenticateAsync(factory, client, user);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await client.GetAsync("/api/purchasing/quotations")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
-            (await client.PostAsJsonAsync("/api/purchasing/quotations", Request())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/purchasing/quotations")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync("/api/purchasing/quotations", Request())).StatusCode
+        );
     }
 
     [Fact]
@@ -159,51 +194,62 @@ public sealed class PurchasingQuotationTests
         Assert.Equal(["SKU-RICE-01", "SKU-TEA-02"], created.Lines.Select(line => line.ProductCodeSnapshot));
 
         var reloaded = await client.GetFromJsonAsync<PurchasingQuotationResponse>(
-            $"/api/purchasing/quotations/{created.Id}");
+            $"/api/purchasing/quotations/{created.Id}"
+        );
         Assert.NotNull(reloaded);
         Assert.Equal(2, reloaded.Lines.Count);
         Assert.Equal(456.7890m, reloaded.Lines[1].UnitPrice);
 
         var history = await client.GetFromJsonAsync<PurchasingQuotationHistoryResponse[]>(
-            $"/api/purchasing/quotations/{created.Id}/history");
+            $"/api/purchasing/quotations/{created.Id}/history"
+        );
         Assert.NotNull(history);
         Assert.Equal(2, Assert.Single(history).Lines.Count);
     }
 
-    private static PurchasingQuotationRequest Request(decimal unitPrice = 123.4567m, decimal? available = 11.250m) => new()
-    {
-        SupplierExternalId = "SUP-EXT-104",
-        SupplierNameSnapshot = "Supplier name as printed on quote",
-        ExternalQuotationReference = "Q-2026-88",
-        QuotationDate = new DateOnly(2026, 12, 3),
-        ValidFrom = new DateOnly(2026, 12, 3),
-        ValidUntil = new DateOnly(2026, 12, 20),
-        CurrencyCode = "lkr",
-        Notes = "Captured from an externally received document.",
-        Lines = [new PurchasingQuotationLineRequest
+    private static PurchasingQuotationRequest Request(decimal unitPrice = 123.4567m, decimal? available = 11.250m) =>
+        new()
         {
-            ProductExternalId = "PROD-EXT-RICE",
-            ProductCodeSnapshot = "SKU-RICE-01",
-            ProductNameSnapshot = "Rice as described on quote",
-            UnitSnapshot = "bag",
-            QuotedQuantity = 25m,
-            UnitPrice = unitPrice,
-            AvailableQuantity = available,
-        }],
-    };
+            SupplierExternalId = "SUP-EXT-104",
+            SupplierNameSnapshot = "Supplier name as printed on quote",
+            ExternalQuotationReference = "Q-2026-88",
+            QuotationDate = new DateOnly(2026, 12, 3),
+            ValidFrom = new DateOnly(2026, 12, 3),
+            ValidUntil = new DateOnly(2026, 12, 20),
+            CurrencyCode = "lkr",
+            Notes = "Captured from an externally received document.",
+            Lines =
+            [
+                new PurchasingQuotationLineRequest
+                {
+                    ProductExternalId = "PROD-EXT-RICE",
+                    ProductCodeSnapshot = "SKU-RICE-01",
+                    ProductNameSnapshot = "Rice as described on quote",
+                    UnitSnapshot = "bag",
+                    QuotedQuantity = 25m,
+                    UnitPrice = unitPrice,
+                    AvailableQuantity = available,
+                },
+            ],
+        };
 
-    private static PurchasingQuotationRequest withDates(PurchasingQuotationRequest source, DateOnly validFrom, DateOnly validUntil) => new()
-    {
-        SupplierExternalId = source.SupplierExternalId,
-        SupplierNameSnapshot = source.SupplierNameSnapshot,
-        ExternalQuotationReference = source.ExternalQuotationReference,
-        QuotationDate = source.QuotationDate,
-        ValidFrom = validFrom,
-        ValidUntil = validUntil,
-        CurrencyCode = source.CurrencyCode,
-        Notes = source.Notes,
-        Lines = source.Lines,
-    };
+    private static PurchasingQuotationRequest withDates(
+        PurchasingQuotationRequest source,
+        DateOnly validFrom,
+        DateOnly validUntil
+    ) =>
+        new()
+        {
+            SupplierExternalId = source.SupplierExternalId,
+            SupplierNameSnapshot = source.SupplierNameSnapshot,
+            ExternalQuotationReference = source.ExternalQuotationReference,
+            QuotationDate = source.QuotationDate,
+            ValidFrom = validFrom,
+            ValidUntil = validUntil,
+            CurrencyCode = source.CurrencyCode,
+            Notes = source.Notes,
+            Lines = source.Lines,
+        };
 
     private static PurchasingQuotationRequest withLineCount(int count)
     {
@@ -222,8 +268,11 @@ public sealed class PurchasingQuotationTests
         };
     }
 
-    private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,
-        Aurevix.Api.Auth.ApplicationUser user)
+    private static async Task AuthenticateAsync(
+        AuthenticationFactory factory,
+        HttpClient client,
+        Aurevix.Api.Auth.ApplicationUser user
+    )
     {
         var login = await factory.LoginAsync(client, user);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
