@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { DashboardData, PurchaseOrderSummary, Theme } from '../types/types'
 import { formatLkr } from '../utils/dashboard'
 import { FigmaIcon } from './FigmaIcon'
-import { useCompactLayout } from '../utils/useCompactLayout'
+import { useCompactLayout } from '../hooks/useCompactLayout'
 
 export function PurchaseOrderList({ orders, data, theme, onOpen }: { orders: PurchaseOrderSummary[]; data: DashboardData; theme: Theme; onOpen?: (id: string) => void }) {
   const pageSize = useCompactLayout() ? 2 : 4

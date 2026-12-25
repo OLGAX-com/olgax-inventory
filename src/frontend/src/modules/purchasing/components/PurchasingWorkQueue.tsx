@@ -1,6 +1,6 @@
 import type { PurchasingRoute, QueueFilter } from '../types/domain'
 import { useState } from 'react'
-import { useCompactLayout } from '../utils/useCompactLayout'
+import { useCompactLayout } from '../hooks/useCompactLayout'
 import type { DashboardData } from '../types/types'
 import { getDashboardCounts } from '../utils/dashboard'
 
