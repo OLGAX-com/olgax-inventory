@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Aurevix.Api.Data;
+using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Purchasing.Preferences.Contracts;
 using Xunit;
 
@@ -86,6 +88,32 @@ public sealed class PurchasingPreferencesTests
         await AuthenticateAsync(factory, unauthorized, warehouseUser);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await unauthorized.GetAsync("/api/purchasing/preferences")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(30, true)]
+    [InlineData(90, true)]
+    [InlineData(180, true)]
+    [InlineData(365, true)]
+    [InlineData(31, false)]
+    public async Task Report_period_must_be_one_of_the_offered_options(int days, bool accepted)
+    {
+        using var factory = new AuthenticationFactory();
+        var user = await factory.CreateUserAsync("PurchasingManager");
+        await using var database = new ApplicationDbContext(factory.DatabaseOptions);
+        var service = new PurchasingPreferenceService(database, TimeProvider.System);
+        var request = new PurchasingPreferenceRequest { DefaultReportPeriodDays = days };
+
+        if (accepted)
+        {
+            var saved = await service.SaveAsync(user.Id, request, CancellationToken.None);
+            Assert.Equal(days, saved.DefaultReportPeriodDays);
+            return;
+        }
+
+        var error = await Assert.ThrowsAsync<PurchasingPreferenceValidationException>(
+            () => service.SaveAsync(user.Id, request, CancellationToken.None));
+        Assert.Equal("Choose 30, 90, 180, or 365 days.", Assert.Single(error.Errors["defaultReportPeriodDays"]));
     }
 
     private static async Task AuthenticateAsync(AuthenticationFactory factory, HttpClient client,

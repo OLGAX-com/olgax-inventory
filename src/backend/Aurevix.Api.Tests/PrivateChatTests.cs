@@ -290,6 +290,25 @@ public sealed class PrivateChatTests
         Assert.Equal(alice.UserName, warehouseConversation!.ContactId);
     }
 
+    [Theory]
+    [InlineData(2000, HttpStatusCode.Created)]
+    [InlineData(2001, HttpStatusCode.BadRequest)]
+    public async Task Message_accepts_at_most_two_thousand_characters(int length, HttpStatusCode expected)
+    {
+        using var factory = new AuthenticationFactory();
+        var sender = await CreateUserAsync(factory, "length-sender", "PurchasingManager");
+        var receiver = await CreateUserAsync(factory, "length-receiver", "Supplier");
+        using var client = await LoginClientAsync(factory, sender);
+        using var started = await client.PostAsJsonAsync("/api/chat/conversations",
+            new SharedChatStartDirectConversationInput { ContactId = receiver.UserName! });
+        var conversation = (await started.Content.ReadFromJsonAsync<SharedChatConversationDto>())!;
+
+        using var response = await client.PostAsJsonAsync($"/api/chat/conversations/{conversation.Id}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = new string('m', length) });
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     [Fact]
     public async Task Message_history_is_paginated_and_unauthorized_contacts_are_not_discoverable()
     {

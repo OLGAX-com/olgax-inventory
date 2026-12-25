@@ -74,6 +74,19 @@ public sealed class PurchaseOrderValidationTests
         Assert.Equal(accepted ? [] : ["lines"], errors.Keys);
     }
 
+    [Theory]
+    [InlineData(2000, true)]
+    [InlineData(2001, false)]
+    public async Task Notes_accept_at_most_two_thousand_characters(int length, bool accepted)
+    {
+        using var factory = new AuthenticationFactory();
+
+        var errors = await CreateWithServiceAsync(factory, Draft(notes: new string('n', length)));
+
+        Assert.Equal(accepted ? [] : ["notes"], errors.Keys);
+        if (!accepted) Assert.Equal("Notes may not exceed 2,000 characters.", Assert.Single(errors["notes"]));
+    }
+
     [Fact]
     public async Task Unknown_supplier_is_rejected()
     {
@@ -237,11 +250,13 @@ public sealed class PurchaseOrderValidationTests
     private static DraftPurchaseOrderRequest DraftWithLines(params DraftPurchaseOrderLineRequest[] lines) => Draft(lines);
 
     private static DraftPurchaseOrderRequest Draft(DraftPurchaseOrderLineRequest[]? lines = null,
-        string supplierId = "sup-01", string warehouseId = "wh-kelaniya", DateOnly? expectedDeliveryDate = null) => new()
+        string supplierId = "sup-01", string warehouseId = "wh-kelaniya", DateOnly? expectedDeliveryDate = null,
+        string? notes = null) => new()
         {
             SupplierId = supplierId,
             WarehouseId = warehouseId,
             ExpectedDeliveryDate = expectedDeliveryDate,
+            Notes = notes,
             Lines = lines ?? [Line("prd-coffee")]
         };
 

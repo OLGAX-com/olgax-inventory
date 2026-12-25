@@ -251,6 +251,71 @@ public sealed class PurchasingEmailNotificationTests
         Assert.Single(sender.Messages);
     }
 
+    [Fact]
+    public async Task Failed_delivery_waits_longer_each_time_and_stops_after_five_attempts()
+    {
+        using var factory = new AuthenticationFactory();
+        var buyer = await factory.CreateUserAsync("PurchasingManager");
+        var supplier = await factory.CreateUserAsync("Supplier");
+        await PrepareRecipientsAsync(factory, buyer, supplier, notifyBuyer: true, notifySupplier: false);
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 16, 10, 30, 0, TimeSpan.Zero));
+        await EnqueueSupplierResponseAsync(factory, buyer, supplier, clock);
+        var sender = new RecordingSender();
+        await using var database = new ApplicationDbContext(factory.DatabaseOptions);
+        var delivery = new EmailOutboxDeliveryService(database, sender, clock,
+            NullLogger<EmailOutboxDeliveryService>.Instance);
+        int[] expectedWaitMinutes = [1, 5, 15, 60];
+
+        for (var attempt = 1; attempt <= expectedWaitMinutes.Length; attempt++)
+        {
+            sender.Failures.Enqueue(new EmailDeliveryException("smtp-temporary", true));
+            await delivery.DispatchDueAsync(CancellationToken.None);
+
+            var waiting = await database.EmailOutboxMessages.AsNoTracking().SingleAsync();
+            Assert.Equal(EmailOutboxStatus.Pending, waiting.DeliveryStatus);
+            Assert.Equal(attempt, waiting.AttemptCount);
+            var wait = TimeSpan.FromMinutes(expectedWaitMinutes[attempt - 1]);
+            Assert.Equal(clock.GetUtcNow() + wait, waiting.NextAttemptAtUtc);
+            clock.Advance(wait);
+        }
+
+        sender.Failures.Enqueue(new EmailDeliveryException("smtp-temporary", true));
+        await delivery.DispatchDueAsync(CancellationToken.None);
+
+        var stopped = await database.EmailOutboxMessages.AsNoTracking().SingleAsync();
+        Assert.Equal(EmailOutboxStatus.Failed, stopped.DeliveryStatus);
+        Assert.Equal(5, stopped.AttemptCount);
+        Assert.Empty(sender.Messages);
+    }
+
+    [Fact]
+    public async Task Message_claimed_by_a_stopped_worker_is_sent_only_after_its_lease_expires()
+    {
+        using var factory = new AuthenticationFactory();
+        var buyer = await factory.CreateUserAsync("PurchasingManager");
+        var supplier = await factory.CreateUserAsync("Supplier");
+        await PrepareRecipientsAsync(factory, buyer, supplier, notifyBuyer: true, notifySupplier: false);
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 16, 10, 30, 0, TimeSpan.Zero));
+        await EnqueueSupplierResponseAsync(factory, buyer, supplier, clock);
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var claimed = await db.EmailOutboxMessages.SingleAsync();
+            claimed.DeliveryStatus = EmailOutboxStatus.Processing;
+            claimed.LeaseExpiresAtUtc = clock.GetUtcNow().AddMinutes(2);
+            await db.SaveChangesAsync();
+        });
+        var sender = new RecordingSender();
+        await using var database = new ApplicationDbContext(factory.DatabaseOptions);
+        var delivery = new EmailOutboxDeliveryService(database, sender, clock,
+            NullLogger<EmailOutboxDeliveryService>.Instance);
+
+        Assert.Equal(0, await delivery.DispatchDueAsync(CancellationToken.None));
+        clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(1, await delivery.DispatchDueAsync(CancellationToken.None));
+
+        Assert.Single(sender.Messages);
+    }
+
     private static async Task PrepareRecipientsAsync(AuthenticationFactory factory, ApplicationUser buyer,
         ApplicationUser supplier, bool notifyBuyer, bool notifySupplier)
     {
