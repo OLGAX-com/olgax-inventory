@@ -9,6 +9,15 @@ import {
   MAX_QUANTITY,
 } from '../src/modules/purchasing/utils/purchaseOrderLimits.ts'
 import {
+  CURRENCY_CODE_LENGTH,
+  MAX_EXTERNAL_ID_LENGTH,
+  MAX_QUOTATION_LINES,
+  MAX_QUOTATION_NOTES_LENGTH,
+  MAX_SUPPLIER_NAME_LENGTH,
+  QUANTITY_STEP,
+  UNIT_PRICE_STEP,
+} from '../src/modules/purchasing/utils/quotationLimits.ts'
+import {
   DEFAULT_REPORT_PERIOD_DAYS,
   REPORT_PERIOD_DAYS,
 } from '../src/modules/purchasing/utils/reportPeriods.ts'
@@ -30,10 +39,15 @@ test('browser and server use the same order and quotation limits', () => {
   assert.equal(MAX_QUANTITY, backendNumber(orders, 'MaximumQuantity'))
   assert.equal(MAX_NOTES_LENGTH, backendNumber(orders, 'MaximumNotesLength'))
 
-  // The quotation form uses the same browser values as the order form.
   const quotations = readBackendFile('Modules/Purchasing/Quotations/PurchasingQuotationLimits.cs')
-  assert.equal(MAX_ORDER_LINES, backendNumber(quotations, 'MaximumLines'))
-  assert.equal(MAX_NOTES_LENGTH, backendNumber(quotations, 'MaximumNotesLength'))
+  assert.equal(MAX_QUOTATION_LINES, backendNumber(quotations, 'MaximumLines'))
+  assert.equal(MAX_QUOTATION_NOTES_LENGTH, backendNumber(quotations, 'MaximumNotesLength'))
+  assert.equal(MAX_EXTERNAL_ID_LENGTH, backendNumber(quotations, 'MaximumExternalIdLength'))
+  assert.equal(MAX_SUPPLIER_NAME_LENGTH, backendNumber(quotations, 'MaximumNameLength'))
+  assert.equal(CURRENCY_CODE_LENGTH, backendNumber(quotations, 'CurrencyCodeLength'))
+  const decimalPlaces = (step: string) => step.split('.')[1].length
+  assert.equal(decimalPlaces(QUANTITY_STEP), backendNumber(quotations, 'QuantityDecimalPlaces'))
+  assert.equal(decimalPlaces(UNIT_PRICE_STEP), backendNumber(quotations, 'PriceDecimalPlaces'))
 })
 
 test('browser and server use the same chat message length', () => {

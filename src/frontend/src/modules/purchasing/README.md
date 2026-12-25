@@ -44,12 +44,14 @@ The [open decisions](../../../../../docs/open-decisions.md) cover PO approval, c
 | `PurchasingModule.tsx` | Reads the URL hash, loads the workspace and protects unsaved edits |
 | `pages/RealPurchasingScreens.tsx`, `pages/DemoPurchasingScreens.tsx` | Choose the page for each screen in one mode |
 | `pages/`, `delivery/`, `account/` | One component for each screen |
+| `quotations/` | The parts of the P06 page: offers, table, details, history and form |
 | `components/` | Layout, dialogs, lists and other reusable parts |
 | `services/realPurchasingService.ts` | Calls the Purchasing API |
 | `services/apiErrors.ts` | Turns every API error format into one user message |
 | `services/workspaceService.ts` | Saves demo drafts in the browser |
 | `utils/drafts.ts` | Draft validation. The API repeats these checks in `PurchaseOrderValidator.cs` |
-| `utils/purchaseOrderLimits.ts`, `utils/reportPeriods.ts` | Limits and report periods, checked against the C# values by `tests/purchasing-limits.test.ts` |
+| `utils/quotationForm.ts` | Quotation form values, and how two revisions are compared |
+| `utils/purchaseOrderLimits.ts`, `utils/quotationLimits.ts`, `utils/reportPeriods.ts` | Limits and report periods, checked against the C# values by `tests/purchasing-limits.test.ts` |
 | `utils/screenRules.ts` | Which screens need the drafts, allow search and use which heading |
 | `utils/notifications.ts` | Turns supplier updates into notification items |
 | `utils/businessDate.ts` | The current business date in Sri Lankan time |

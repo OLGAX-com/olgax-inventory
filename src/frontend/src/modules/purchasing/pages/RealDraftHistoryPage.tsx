@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { validityLabel } from '../utils/quotationForm'
 import type {
   PurchaseOrderRevision,
   PurchasingData,
@@ -698,11 +699,7 @@ function QuotationSnapshot({ revision }: { revision: PurchasingQuotationHistory 
         </div>
         <div>
           <dt>Validity</dt>
-          <dd>
-            {revision.validFrom || revision.validUntil
-              ? `${revision.validFrom ? dateLabel(revision.validFrom) : 'Start not stated'} – ${revision.validUntil ? dateLabel(revision.validUntil) : 'End not stated'}`
-              : 'Not stated'}
-          </dd>
+          <dd>{validityLabel(revision.validFrom, revision.validUntil)}</dd>
         </div>
         <div>
           <dt>Currency</dt>
