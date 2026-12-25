@@ -174,7 +174,6 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
         offers: [], alerts: [], proposals: [], notifications: [], reviewNotes: {}, lowStockCandidates: [],
         referenceChoicesAvailable: referenceResult.status === 'fulfilled',
         referenceChoicesAreDevelopmentSample: referenceResult.status === 'fulfilled' && references.isDevelopmentSample,
-        proposalSourcesAvailable: false,
       }
       return { data, storageWarning: null }
     },

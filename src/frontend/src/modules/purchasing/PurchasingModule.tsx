@@ -27,7 +27,6 @@ import { DeliveryTrackingPage } from './delivery/DeliveryTrackingPage'
 import { RealDeliveryReceiptsPage } from './delivery/RealDeliveryReceiptsPage'
 import { AccountSections, AccountWorkspace } from './account/AccountWorkspace'
 import { RealDraftDashboard } from './pages/RealDraftDashboard'
-import { RealFeatureUnavailable } from './pages/RealFeatureUnavailable'
 import { RealDraftReportsPage } from './pages/RealDraftReportsPage'
 import { RealDraftHistoryPage } from './pages/RealDraftHistoryPage'
 import { RealLowStockPage } from './pages/RealLowStockPage'
@@ -229,7 +228,6 @@ export function PurchasingModule({ session, theme, onThemeChange, onLogout, onEx
       {ready && route.screen === 'P11' && session.mode === 'demo' && <DeliveryTrackingPage key={routeHash(route)} data={ready.data} route={route} navigate={navigate} search={search} mode={session.mode} theme={theme} />}
       {session.mode === 'real' && route.screen === 'P11' && <RealDeliveryReceiptsPage key={routeHash(route)} getReceipts={adapter.getWarehouseReceipts} search={search} onReauthenticate={onLogout} onBack={() => navigate({ screen: 'P01' })} />}
       {route.screen === 'P10Settings' && session.mode === 'demo' && <AccountWorkspace key={route.screen} session={session} section={route.section} theme={theme} onThemeChange={onThemeChange} navigate={navigate} onDirty={onAccountDirty} notify={setDialog} />}
-      {session.mode === 'real' && !['P01', 'P02', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10Settings', 'P11'].includes(route.screen) && <RealFeatureUnavailable screen={route.screen} onBack={() => navigate({ screen: 'P01' })} />}
 
     </main>
     {dialog && <FeedbackDialog content={session.mode === 'real' ? { label: 'PURCHASING', ...dialog } : dialog} onClose={() => setDialog(null)} />}

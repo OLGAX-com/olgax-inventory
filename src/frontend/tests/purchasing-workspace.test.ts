@@ -212,7 +212,6 @@ test('REAL Purchasing service sends authenticated API requests and never falls b
     const service = createRealPurchasingService('test-access-token')
     const snapshot = await service.getWorkspace()
     assert.equal(snapshot.data.orders.length, 0)
-    assert.equal(snapshot.data.proposalSourcesAvailable, false)
     assert.deepEqual(snapshot.data.proposals, [])
     assert.equal(requests.length, 2)
     assert.ok(requests.every(request => request.authorization === 'Bearer test-access-token'))

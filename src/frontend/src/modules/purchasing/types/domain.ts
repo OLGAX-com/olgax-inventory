@@ -97,7 +97,6 @@ export type PurchasingData = Omit<DashboardData, 'orders'> & {
   reviewNotes: Record<string, string>
   referenceChoicesAvailable?: boolean
   referenceChoicesAreDevelopmentSample?: boolean
-  proposalSourcesAvailable?: boolean
 }
 export type DraftInput = {
   id?: string; supplierId: string; warehouseId: string; expectedOn: string; notes: string
