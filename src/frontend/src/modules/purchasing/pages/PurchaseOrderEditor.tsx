@@ -1,39 +1,46 @@
 import { useState, useEffect, type FormEvent, type ReactNode } from 'react'
+import { FieldError } from '../orders/FieldError'
+import { invalidProps, type DraftErrors } from '../orders/fieldErrors'
+import { OrderLinesEditor } from '../orders/OrderLinesEditor'
+import { SavedDrafts } from '../orders/SavedDrafts'
 import type { PageProps } from './pageTypes'
-import type { DraftInput } from '../types/domain'
+import type { DraftInput, PurchasingData } from '../types/domain'
 import { Panel, Information, DefinitionList, Badge } from '../components/WorkspaceUI'
 import {
   DraftValidationError,
   draftSubtotal,
-  priceToCents,
   validateDraft,
   validateRealDraft,
 } from '../utils/drafts'
 import { createDraftInput, draftSaveFailure } from '../utils/draftForm'
 import { saveThenRefresh } from '../utils/saveThenRefresh'
 import { formatLkr } from '../utils/dashboard'
-import {
-  MAX_NOTES_LENGTH,
-  MAX_ORDER_LINES,
-  MAX_QUANTITY,
-  MIN_QUANTITY,
-} from '../utils/purchaseOrderLimits'
+import { MAX_NOTES_LENGTH } from '../utils/purchaseOrderLimits'
 import { businessToday } from '../utils/businessDate'
 import { supplierName, warehouseName } from '../utils/workspace'
 
+const demoStatus = 'Local demo draft - browser data is not shared.'
+
+function describeReferences(data: PurchasingData, mode: 'demo' | 'real'): string {
+  if (mode === 'demo')
+    return 'Select a fictional supplier and the warehouse where goods would be received.'
+  if (data.referenceChoicesAvailable === false)
+    return 'The saved Draft is read-only until supplier and warehouse references are available.'
+  if (data.referenceChoicesAreDevelopmentSample)
+    return 'Choose registered accounts and active catalogue records to issue orders. Development samples can only be saved as drafts.'
+  return 'Select references returned by the Purchasing API.'
+}
+
+/** Creates or edits a draft order (P04) in both modes. */
 export function PurchaseOrderEditor(props: PageProps) {
   const { data, route, navigate, service, onChanged, onDirty, notify, mode = 'demo' } = props
   const [input, setInput] = useState<DraftInput>(() => createDraftInput(data, route))
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [errors, setErrors] = useState<DraftErrors>({})
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   useEffect(() => {
     if (Object.keys(errors).length) document.getElementById('draft-errors')?.focus()
   }, [errors])
-  const invalidProps = (key: string) => ({
-    'aria-invalid': !!errors[key],
-    'aria-describedby': errors[key] ? `error-${key}` : undefined,
-  })
   const existing = data.orders.find((order) => order.id === route.orderId)
   const realReferencesMissing = mode === 'real' && data.referenceChoicesAvailable === false
   const update = (next: DraftInput) => {
@@ -41,15 +48,6 @@ export function PurchaseOrderEditor(props: PageProps) {
     setDirty(true)
     onDirty(true)
   }
-  const updateLine = (
-    index: number,
-    field: 'productId' | 'quantity' | 'unitPriceLkr',
-    value: string,
-  ) =>
-    update({
-      ...input,
-      lines: input.lines.map((line, i) => (i === index ? { ...line, [field]: value } : line)),
-    })
   const subtotal = draftSubtotal(input)
   const summaryItems: [string, ReactNode][] = [
     ['Items in order', input.lines.length],
@@ -128,12 +126,7 @@ export function PurchaseOrderEditor(props: PageProps) {
         <button onClick={() => navigate({ screen: 'P04' })}>Back to drafts</button>
       </Panel>
     )
-  const error = (key: string) =>
-    errors[key] ? (
-      <small className="p-field-error" id={`error-${key}`}>
-        {errors[key]}
-      </small>
-    ) : null
+  const savedStatus = mode === 'real' ? 'Review the order before saving' : demoStatus
   return (
     <>
       {mode === 'real' && realReferencesMissing && (
@@ -146,41 +139,7 @@ export function PurchaseOrderEditor(props: PageProps) {
         </Information>
       )}
       {mode === 'real' && (
-        <Panel
-          title="Saved draft orders"
-          subtitle="Your Drafts are loaded from the Purchasing API and scoped to your account."
-        >
-          <div className="p-draft-list">
-            {data.orders.length === 0 ? (
-              <p>No saved Drafts yet.</p>
-            ) : (
-              data.orders.map((order) => (
-                <article key={order.id}>
-                  <div>
-                    <strong>{order.reference}</strong>
-                    <span>
-                      {order.supplierId
-                        ? supplierName(data, order.supplierId)
-                        : 'Supplier unavailable'}{' '}
-                      · {order.lines.length} line(s)
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate({ screen: 'P04', orderId: order.id })}
-                  >
-                    Edit draft
-                  </button>
-                </article>
-              ))
-            )}
-            {route.orderId && (
-              <button type="button" onClick={() => navigate({ screen: 'P04' })}>
-                Create a new draft
-              </button>
-            )}
-          </div>
-        </Panel>
+        <SavedDrafts data={data} navigate={navigate} canCreateNew={!!route.orderId} />
       )}
       <form className="p-draft-form" onSubmit={save}>
         <ol className="p-editor-steps">
@@ -194,18 +153,7 @@ export function PurchaseOrderEditor(props: PageProps) {
             <span>3</span>Review and save
           </li>
         </ol>
-        <Panel
-          title="Order information"
-          subtitle={
-            mode === 'real'
-              ? data.referenceChoicesAvailable === false
-                ? 'The saved Draft is read-only until supplier and warehouse references are available.'
-                : data.referenceChoicesAreDevelopmentSample
-                  ? 'Choose registered accounts and active catalogue records to issue orders. Development samples can only be saved as drafts.'
-                  : 'Select references returned by the Purchasing API.'
-              : 'Select a fictional supplier and the warehouse where goods would be received.'
-          }
-        >
+        <Panel title="Order information" subtitle={describeReferences(data, mode)}>
           <div className="p-form-grid">
             <label className="p-form-label">
               Supplier *
@@ -213,7 +161,7 @@ export function PurchaseOrderEditor(props: PageProps) {
                 required
                 disabled={realReferencesMissing}
                 value={input.supplierId}
-                {...invalidProps('supplierId')}
+                {...invalidProps(errors, 'supplierId')}
                 onChange={(event) => update({ ...input, supplierId: event.target.value })}
               >
                 <option value="">Select a supplier</option>
@@ -223,7 +171,7 @@ export function PurchaseOrderEditor(props: PageProps) {
                   </option>
                 ))}
               </select>
-              {error('supplierId')}
+              <FieldError errors={errors} field="supplierId" />
             </label>
             <label className="p-form-label">
               Destination warehouse *
@@ -231,7 +179,7 @@ export function PurchaseOrderEditor(props: PageProps) {
                 required
                 disabled={realReferencesMissing}
                 value={input.warehouseId}
-                {...invalidProps('warehouseId')}
+                {...invalidProps(errors, 'warehouseId')}
                 onChange={(event) => update({ ...input, warehouseId: event.target.value })}
               >
                 <option value="">Select a warehouse</option>
@@ -241,18 +189,18 @@ export function PurchaseOrderEditor(props: PageProps) {
                   </option>
                 ))}
               </select>
-              {error('warehouseId')}
+              <FieldError errors={errors} field="warehouseId" />
             </label>
             <label className="p-form-label">
               Expected delivery
               <input
                 type="date"
                 min={mode === 'real' ? businessToday() : undefined}
-                {...invalidProps('expectedOn')}
+                {...invalidProps(errors, 'expectedOn')}
                 value={input.expectedOn}
                 onChange={(event) => update({ ...input, expectedOn: event.target.value })}
               />
-              {error('expectedOn')}
+              <FieldError errors={errors} field="expectedOn" />
             </label>
             <label className="p-form-label">
               Purchase order reference
@@ -285,118 +233,15 @@ export function PurchaseOrderEditor(props: PageProps) {
                 : 'Demo input supports whole units and prices with at most two decimal places.'
             }
           >
-            <div className="p-editor-toolbar">
-              <button
-                type="button"
-                disabled={realReferencesMissing || input.lines.length >= MAX_ORDER_LINES}
-                onClick={() =>
-                  update({
-                    ...input,
-                    lines: [...input.lines, { productId: '', quantity: '1', unitPriceLkr: '' }],
-                  })
-                }
-              >
-                + Add product
-              </button>
-            </div>
-            <div className="p-line-header" aria-hidden="true">
-              <span>PRODUCT / SKU</span>
-              <span>QTY</span>
-              {mode === 'demo' && (
-                <>
-                  <span>UNIT PRICE (LKR)</span>
-                  <span>LINE SUBTOTAL</span>
-                </>
-              )}
-              <span />
-            </div>
-            <ol className="p-edit-lines">
-              {input.lines.map((line, index) => {
-                const cents = priceToCents(line.unitPriceLkr)
-                const quantity = Number(line.quantity)
-                return (
-                  <li key={index}>
-                    <label className="p-form-label">
-                      <span className="p01-sr-only">Product line {index + 1}</span>
-                      <select
-                        required
-                        disabled={realReferencesMissing}
-                        aria-label={`Product line ${index + 1}`}
-                        {...invalidProps(`lines.${index}.productId`)}
-                        value={line.productId}
-                        onChange={(event) => updateLine(index, 'productId', event.target.value)}
-                      >
-                        <option value="">Select product</option>
-                        {data.products.map((product) => (
-                          <option key={product.id} value={product.id}>
-                            {product.name} - {product.sku} / {product.unit}
-                            {mode === 'real' && product.id.startsWith('prd-')
-                              ? ' (draft only)'
-                              : ''}
-                          </option>
-                        ))}
-                      </select>
-                      {error(`lines.${index}.productId`)}
-                    </label>
-                    <label className="p-form-label">
-                      <span className="p01-sr-only">Quantity line {index + 1}</span>
-                      <input
-                        required
-                        type="number"
-                        min={MIN_QUANTITY}
-                        max={MAX_QUANTITY}
-                        step="1"
-                        aria-label={`Quantity line ${index + 1}`}
-                        {...invalidProps(`lines.${index}.quantity`)}
-                        value={line.quantity}
-                        onChange={(event) => updateLine(index, 'quantity', event.target.value)}
-                      />
-                      {error(`lines.${index}.quantity`)}
-                    </label>
-                    {mode === 'demo' && (
-                      <>
-                        <label className="p-form-label">
-                          <span className="p01-sr-only">Unit price line {index + 1}</span>
-                          <input
-                            required
-                            type="text"
-                            inputMode="decimal"
-                            pattern="[0-9]+([.][0-9]{1,2})?"
-                            aria-label={`Unit price line ${index + 1}`}
-                            {...invalidProps(`lines.${index}.unitPriceLkr`)}
-                            placeholder="Enter price"
-                            value={line.unitPriceLkr}
-                            onChange={(event) =>
-                              updateLine(index, 'unitPriceLkr', event.target.value)
-                            }
-                          />
-                          {error(`lines.${index}.unitPriceLkr`)}
-                        </label>
-                        <output aria-label={`Line ${index + 1} subtotal`}>
-                          {cents !== null &&
-                          Number.isSafeInteger(quantity) &&
-                          quantity > 0 &&
-                          Number.isSafeInteger(quantity * cents)
-                            ? formatLkr((cents * quantity) / 100)
-                            : '-'}
-                        </output>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={`Remove line ${index + 1}`}
-                      disabled={realReferencesMissing || input.lines.length === 1}
-                      onClick={() =>
-                        update({ ...input, lines: input.lines.filter((_, i) => i !== index) })
-                      }
-                    >
-                      x
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-            {error('lines')}
+            <OrderLinesEditor
+              mode={mode}
+              lines={input.lines}
+              products={data.products}
+              errors={errors}
+              disabled={realReferencesMissing}
+              onChange={(lines) => update({ ...input, lines })}
+            />
+            <FieldError errors={errors} field="lines" />
             <p className="p01-muted">
               {input.lines.length} product line(s). This does not reserve inventory or validate
               supplier commitments.
@@ -439,12 +284,12 @@ export function PurchaseOrderEditor(props: PageProps) {
               Notes
               <textarea
                 maxLength={MAX_NOTES_LENGTH}
-                {...invalidProps('notes')}
+                {...invalidProps(errors, 'notes')}
                 value={input.notes}
                 onChange={(event) => update({ ...input, notes: event.target.value })}
               />
             </label>
-            {error('notes')}
+            <FieldError errors={errors} field="notes" />
           </Panel>
           <Panel title="Before submitting">
             <p>Complete supplier, destination and product quantities.</p>
@@ -468,13 +313,7 @@ export function PurchaseOrderEditor(props: PageProps) {
         <footer className="p01-panel p01-action-bar">
           <div>
             <h2>Draft purchase order</h2>
-            <p>
-              {dirty
-                ? 'Unsaved changes'
-                : mode === 'real'
-                  ? 'Review the order before saving'
-                  : 'Local demo draft - browser data is not shared.'}
-            </p>
+            <p>{dirty ? 'Unsaved changes' : savedStatus}</p>
           </div>
           <div className="p01-action-buttons">
             <button

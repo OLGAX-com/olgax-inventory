@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
 import type { PageProps } from './pageTypes'
-import type { PurchaseOrderRevision } from '../types/domain'
+import type { OrderLine, PurchaseOrder } from '../types/domain'
 import {
   Metrics,
   Panel,
@@ -10,11 +9,21 @@ import {
   RestrictedActions,
   ActionBar,
 } from '../components/WorkspaceUI'
-import { orderStatuses } from '../types/types'
+import { orderStatuses, type OrderStatus } from '../types/types'
 import { dateLabel, findProduct, supplierName } from '../utils/workspace'
-import { demoDeliveries } from '../delivery/service'
+import { DemoOrderEvidence } from '../orders/DemoOrderEvidence'
+import { DraftRevisionHistory } from '../orders/DraftRevisionHistory'
 import '../delivery/delivery.css'
 import { formatLkr } from '../utils/dashboard'
+
+function lifecycleLabel(order: PurchaseOrder, status: OrderStatus): string {
+  if (order.status === status) return 'Current'
+  return order.history.some((event) => event.title === status) ? 'Recorded' : 'Not recorded'
+}
+
+function remainingLabel(line: OrderLine): string | number {
+  return line.receivedQuantity === null ? 'Not confirmed' : line.quantity - line.receivedQuantity
+}
 
 export function OrderDetailsPage({
   data,
@@ -27,52 +36,6 @@ export function OrderDetailsPage({
   const order =
     data.orders.find((item) => item.id === route.orderId) ??
     (!route.orderId ? data.orders[0] : undefined)
-  const [revisionHistoryResult, setRevisionHistoryResult] = useState<{
-    orderId: string
-    state: 'loading' | 'ready' | 'error'
-    revisions: PurchaseOrderRevision[]
-  } | null>(null)
-  const orderId = order?.id
-  const loadRevisionHistory = useCallback(
-    async (orderId: string) => {
-      if (!service.getRevisionHistory) {
-        setRevisionHistoryResult({ orderId, state: 'error', revisions: [] })
-        return
-      }
-      setRevisionHistoryResult({ orderId, state: 'loading', revisions: [] })
-      try {
-        setRevisionHistoryResult({
-          orderId,
-          state: 'ready',
-          revisions: await service.getRevisionHistory(orderId),
-        })
-      } catch {
-        setRevisionHistoryResult({ orderId, state: 'error', revisions: [] })
-      }
-    },
-    [service],
-  )
-  useEffect(() => {
-    if (mode !== 'real' || !orderId) return
-    let active = true
-    if (!service.getRevisionHistory) {
-      queueMicrotask(() => {
-        if (active) setRevisionHistoryResult({ orderId, state: 'error', revisions: [] })
-      })
-    } else {
-      service
-        .getRevisionHistory(orderId)
-        .then((revisions) => {
-          if (active) setRevisionHistoryResult({ orderId, state: 'ready', revisions })
-        })
-        .catch(() => {
-          if (active) setRevisionHistoryResult({ orderId, state: 'error', revisions: [] })
-        })
-    }
-    return () => {
-      active = false
-    }
-  }, [mode, orderId, service])
   if (!order && !route.orderId)
     return (
       <Panel title="No purchase orders yet">
@@ -93,12 +56,7 @@ export function OrderDetailsPage({
         <button onClick={() => navigate({ screen: 'P01' })}>Back to orders</button>
       </Panel>
     )
-  const currentRevisionHistory =
-    revisionHistoryResult?.orderId === order.id ? revisionHistoryResult : null
-  const revisionHistoryState = currentRevisionHistory?.state ?? 'loading'
-  const revisionHistory = currentRevisionHistory?.revisions ?? []
-  const delivery =
-    mode === 'demo' ? demoDeliveries(data).find((record) => record.orderId === order.id) : undefined
+  const demoOrigin = order.origin === 'local' ? 'Local simulated draft' : 'Fictional purchase order'
   const showHistory = () =>
     notify({
       title: `Order history - ${order.reference}`,
@@ -123,12 +81,7 @@ export function OrderDetailsPage({
           {
             label: 'PO reference',
             value: order.reference,
-            note:
-              mode === 'real'
-                ? 'Saved draft'
-                : order.origin === 'local'
-                  ? 'Local simulated draft'
-                  : 'Fictional purchase order',
+            note: mode === 'real' ? 'Saved draft' : demoOrigin,
           },
           {
             label: 'Order lines',
@@ -152,13 +105,7 @@ export function OrderDetailsPage({
               <li key={status}>
                 <span>{index + 1}</span>
                 <strong>{status}</strong>
-                <Badge>
-                  {order.status === status
-                    ? 'Current'
-                    : order.history.some((event) => event.title === status)
-                      ? 'Recorded'
-                      : 'Not recorded'}
-                </Badge>
+                <Badge>{lifecycleLabel(order, status)}</Badge>
               </li>
             ))}
           </ol>
@@ -208,13 +155,7 @@ export function OrderDetailsPage({
                     <td>
                       {mode === 'real' ? 'Unavailable' : (line.receivedQuantity ?? 'Not reported')}
                     </td>
-                    <td>
-                      {mode === 'real'
-                        ? 'Unavailable'
-                        : line.receivedQuantity === null
-                          ? 'Not confirmed'
-                          : line.quantity - line.receivedQuantity}
-                    </td>
+                    <td>{mode === 'real' ? 'Unavailable' : remainingLabel(line)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -266,111 +207,11 @@ export function OrderDetailsPage({
         </Panel>
       </div>
       {mode === 'real' && (
-        <Panel
-          title="Revision history"
-          subtitle="Each recorded Draft revision is read-only and tied to the authenticated user who saved it."
-        >
-          {revisionHistoryState === 'loading' && <p role="status">Loading revision history…</p>}
-          {revisionHistoryState === 'error' && (
-            <div role="alert">
-              <p>Revision history could not be loaded. No demo history was used.</p>
-              <button type="button" onClick={() => void loadRevisionHistory(order.id)}>
-                Retry
-              </button>
-            </div>
-          )}
-          {revisionHistoryState === 'ready' && revisionHistory.length === 0 && (
-            <p className="p01-empty" role="status">
-              No revisions are available. Existing revisions from before history tracking are not
-              reconstructed.
-            </p>
-          )}
-          {revisionHistory.length > 0 && (
-            <ol className="p-revision-timeline">
-              {revisionHistory.map((revision) => (
-                <li key={revision.id}>
-                  <h3>Revision {revision.revision}</h3>
-                  <p>
-                    <strong>{revision.changedByUsername}</strong> ·{' '}
-                    {utcTimestamp(revision.changedAtUtc)}
-                  </p>
-                  <ul>
-                    {revision.changes.map((change) => (
-                      <li key={change}>{change}</li>
-                    ))}
-                  </ul>
-                  <p>
-                    {revision.supplierName} → {revision.warehouseName}; {revision.lines.length}{' '}
-                    saved line(s).
-                  </p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Panel>
+        <DraftRevisionHistory key={order.id} orderId={order.id} service={service} />
       )}
       {mode === 'demo' && (
         <>
-          <div className="p01-columns p-two-column">
-            <Panel
-              title="Supplier delivery updates"
-              subtitle="Supplier-reported events do not confirm physical receipt."
-            >
-              {order.deliveries.length ? (
-                <ul className="p-history-events">
-                  {order.deliveries.map((event) => (
-                    <li key={event.id}>
-                      <strong>{event.status}</strong>
-                      <p>{dateLabel(event.at)}</p>
-                      <p>{event.note}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : delivery ? (
-                <p>{delivery.supplierStatus} - supplier-reported, read-only shipment evidence.</p>
-              ) : (
-                <p className="p01-empty">No delivery updates recorded.</p>
-              )}
-              {delivery && (
-                <button
-                  className="p11-po-link"
-                  onClick={() => navigate({ screen: 'P11', deliveryId: delivery.id })}
-                >
-                  View delivery tracking
-                </button>
-              )}
-            </Panel>
-            <Panel
-              title="Digital documents"
-              subtitle="Fictional metadata and sample invoice previews only."
-            >
-              {data.notifications
-                .filter((item) => item.orderId === order.id && item.kind === 'Invoice')
-                .map((item) => (
-                  <Information key={item.id} title={item.documentReference ?? item.title}>
-                    <p>{item.body}</p>
-                    <button disabled>Download invoice unavailable</button>
-                  </Information>
-                ))}
-              {delivery?.invoice && (
-                <Information title={delivery.invoice.id}>
-                  <p>
-                    Fictional invoice sample - {delivery.invoice.state}. No final payable amount.
-                  </p>
-                  <button
-                    className="p11-po-link"
-                    onClick={() => navigate({ screen: 'P11', deliveryId: delivery.id })}
-                  >
-                    Review delivery invoice
-                  </button>
-                </Information>
-              )}
-              {!delivery?.invoice &&
-                !data.notifications.some(
-                  (item) => item.orderId === order.id && item.kind === 'Invoice',
-                ) && <p className="p01-empty">No digital documents recorded.</p>}
-            </Panel>
-          </div>
+          <DemoOrderEvidence data={data} order={order} navigate={navigate} />
           <RestrictedActions />
         </>
       )}
@@ -398,9 +239,4 @@ export function OrderDetailsPage({
       </ActionBar>
     </>
   )
-}
-
-function utcTimestamp(value: string): string {
-  const timestamp = new Date(value)
-  return Number.isNaN(timestamp.valueOf()) ? 'Invalid timestamp' : `${timestamp.toISOString()} UTC`
 }

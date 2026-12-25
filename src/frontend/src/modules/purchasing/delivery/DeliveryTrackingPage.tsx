@@ -4,16 +4,14 @@ import type { Theme } from '../types/types'
 import { Panel } from '../components/WorkspaceUI'
 import { FeedbackDialog } from '../components/FeedbackDialog'
 import { FigmaIcon } from '../components/FigmaIcon'
-import { formatLkr } from '../utils/dashboard'
 import {
   deliveryMetrics,
   createDeliveryService,
-  deliveryTone,
-  receiptSummary,
   discrepancySummary,
   findSelectedDelivery,
 } from './service'
-import { supplierMilestones, trackingWorkflow } from './fixtures'
+import { DeliveryInvoiceTable, DeliveryTable, SelectedDelivery } from './DeliveryPanels'
+import { trackingWorkflow } from './fixtures'
 import { InvoicePreview, TrackingPreview } from './DeliveryPreviews'
 import type { DeliveryRecord, DeliveryTrackingService } from './types'
 import './delivery.css'
@@ -136,74 +134,11 @@ export function DeliveryTrackingPage({
                 </article>
               ))}
             </section>
-            <Panel
-              title="Track Incoming Deliveries"
-              subtitle="View supplier-reported delivery progress and independently verified warehouse receipts."
-              className="p11-deliveries"
-            >
-              <span className="p11-readonly">BUYER VIEW · READ ONLY</span>
-              <table className="p11-table">
-                <caption className="p01-sr-only">
-                  Fictional incoming deliveries; supplier status and Warehouse verification are
-                  separate
-                </caption>
-                <thead>
-                  <tr>
-                    <th>Order / delivery</th>
-                    <th>Product / dispatched</th>
-                    <th>Current status</th>
-                    <th>Warehouse receipt</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((record) => (
-                    <tr key={record.id}>
-                      <td>
-                        <strong>{record.id}</strong>
-                        <small>
-                          {record.orderReference} · {record.warehouse}
-                        </small>
-                      </td>
-                      <td>
-                        {record.product}
-                        <small>{record.shipped} units shipped</small>
-                      </td>
-                      <td>
-                        <span className={`p11-status p11-status-${deliveryTone(record)}`}>
-                          {record.status}
-                        </span>
-                      </td>
-                      <td className={record.receipt ? 'p11-received-copy' : ''}>
-                        {receiptSummary(record)}
-                        <small>
-                          {record.receipt ? 'Warehouse verified' : 'Supplier reports progress'}
-                        </small>
-                      </td>
-                      <td>
-                        <button
-                          aria-label={`View tracking ${record.id}`}
-                          onClick={() => openTracking(record)}
-                        >
-                          View Tracking →
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!visible.length && (
-                <p className="p01-empty" role="status">
-                  {records.length
-                    ? 'No deliveries match your search.'
-                    : 'No delivery records available.'}
-                </p>
-              )}
-              <p className="p11-table-note">
-                Supplier status updates notify Purchasing. Warehouse receipt and accepted quantities
-                must come from warehouse records.
-              </p>
-            </Panel>
+            <DeliveryTable
+              records={visible}
+              hasDeliveries={records.length > 0}
+              onOpen={openTracking}
+            />
             <div className="p11-detail-grid">
               <Panel
                 title="Tracking Workflow"
@@ -221,130 +156,21 @@ export function DeliveryTrackingPage({
                   ))}
                 </ol>
               </Panel>
-              <Panel
-                title="Selected Delivery Details"
-                subtitle="Review the selected shipment; suppliers report transit status and Warehouse records receipt."
-              >
-                {selected ? (
-                  <>
-                    <div className="p11-selected">
-                      <strong>
-                        {selected.orderReference} / {selected.id}
-                      </strong>
-                      <span className={`p11-status p11-status-${deliveryTone(selected)}`}>
-                        {selected.status}
-                      </span>
-                      <p>
-                        {selected.product} · {selected.shipped} units · Destination:{' '}
-                        {selected.warehouse}
-                      </p>
-                    </div>
-                    <h3 className="p11-section-label">Supplier-reported milestones</h3>
-                    <div className="p11-milestones">
-                      {supplierMilestones.map((label, index) => (
-                        <span key={label} className={`p11-milestone-${index}`}>
-                          {label}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="p11-muted">
-                      Possible supplier report labels; not completed steps for this shipment.
-                    </p>
-                    <button
-                      className="p01-primary p11-review"
-                      onClick={() => openTracking(selected)}
-                    >
-                      Review Delivery Status →
-                    </button>
-                    <button
-                      className="p11-order-link"
-                      onClick={() => navigate({ screen: 'P05', orderId: selected.orderId })}
-                    >
-                      View purchase order {selected.orderReference}
-                    </button>
-                  </>
-                ) : (
-                  <p className="p01-empty">
-                    {route.orderId || route.deliveryId
-                      ? 'No tracking record exists for this selection.'
-                      : 'Select an available delivery.'}
-                  </p>
-                )}
-              </Panel>
+              <SelectedDelivery
+                delivery={selected}
+                emptyText={
+                  route.orderId || route.deliveryId
+                    ? 'No tracking record exists for this selection.'
+                    : 'Select an available delivery.'
+                }
+                onOpen={openTracking}
+                navigate={navigate}
+              />
             </div>
-            <Panel
-              title="Incoming Digital Invoices"
-              subtitle="Review supplier-submitted invoices and discrepancies against warehouse-verified receipts."
-              className="p11-invoices"
-            >
-              <table className="p11-table">
-                <caption className="p01-sr-only">Fictional supplier invoice previews</caption>
-                <thead>
-                  <tr>
-                    <th>Invoice / order</th>
-                    <th>Product / qty</th>
-                    <th>Unit price</th>
-                    <th>Total (LKR)</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible
-                    .filter((record) => record.invoice)
-                    .sort((a, b) => b.invoice!.state.localeCompare(a.invoice!.state))
-                    .map((record) => (
-                      <tr key={record.id}>
-                        <td>
-                          <strong>{record.invoice!.id}</strong>
-                          <small>
-                            {record.orderReference} · {record.id}
-                          </small>
-                        </td>
-                        <td>
-                          {record.product}
-                          <small>
-                            {record.shipped} units
-                            {record.receipt?.damaged
-                              ? ` · ${record.receipt.damaged} flagged damaged`
-                              : ''}
-                          </small>
-                        </td>
-                        <td>{formatLkr(Number(record.unitPriceLkr))}</td>
-                        <td>
-                          {record.invoice!.state === 'Adjustment needed'
-                            ? 'Pending credit'
-                            : formatLkr(record.shipped * Number(record.unitPriceLkr))}
-                        </td>
-                        <td>
-                          <span
-                            className={`p11-status ${record.invoice!.state === 'Adjustment needed' ? 'p11-status-damaged' : 'p11-status-accepted'}`}
-                          >
-                            {record.invoice!.state}
-                          </span>
-                        </td>
-                        <td>
-                          <button
-                            aria-label={`View invoice ${record.invoice!.id}`}
-                            onClick={() => setPreview({ record, kind: 'invoice' })}
-                          >
-                            View Invoice →
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-              {!visible.some((record) => record.invoice) && (
-                <p className="p01-empty" role="status">
-                  No invoice previews for these deliveries.
-                </p>
-              )}
-              <p className="p11-muted">
-                Supplied gross amounts use recorded quantity × unit price. Credits, tax and final
-                payable totals require authorized review.
-              </p>
-            </Panel>
+            <DeliveryInvoiceTable
+              records={visible}
+              onOpen={(record) => setPreview({ record, kind: 'invoice' })}
+            />
             <div className="p11-notes">
               {[
                 [
