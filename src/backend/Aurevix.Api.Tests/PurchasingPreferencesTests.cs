@@ -50,7 +50,10 @@ public sealed class PurchasingPreferencesTests
 
         var stale = await client.PutAsJsonAsync("/api/purchasing/preferences", new PurchasingPreferenceRequest
         {
-            DefaultScreen = "P01", DisplayDensity = "comfortable", DefaultReportPeriodDays = 90, Revision = 0,
+            DefaultScreen = "P01",
+            DisplayDensity = "comfortable",
+            DefaultReportPeriodDays = 90,
+            Revision = 0,
         });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 

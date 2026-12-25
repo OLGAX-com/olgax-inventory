@@ -65,8 +65,17 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         if (participantRows.Count == 0) return [];
 
         var conversationIds = participantRows.Select(item => item.ConversationId).ToArray();
-        var peers = await db.ChatParticipants.AsNoTracking().Where(item => conversationIds.Contains(item.ConversationId) && item.UserId != userId)
-            .Select(item => new { item.ConversationId, item.UserId, item.User.UserName, item.User.FullName, item.User.AccountSetup, item.User.IsActive })
+        var peers = await db.ChatParticipants.AsNoTracking()
+            .Where(item => conversationIds.Contains(item.ConversationId) && item.UserId != userId)
+            .Select(item => new
+            {
+                item.ConversationId,
+                item.UserId,
+                item.User.UserName,
+                item.User.FullName,
+                item.User.AccountSetup,
+                item.User.IsActive
+            })
             .ToListAsync(cancellationToken);
         var peerIds = peers.Select(peer => peer.UserId).Distinct().ToArray();
         var roleLabels = await GetRoleLabelsAsync(peerIds, cancellationToken);
@@ -75,7 +84,9 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             from message in db.ChatMessages.AsNoTracking()
             join participant in db.ChatParticipants.AsNoTracking() on message.ConversationId equals participant.ConversationId
             where conversationIds.Contains(message.ConversationId) && participant.UserId == userId &&
-                  message.Sequence > participant.LastReadSequence && message.Sequence > participant.ClearedThroughSequence && message.SenderUserId != userId
+                  message.Sequence > participant.LastReadSequence &&
+                  message.Sequence > participant.ClearedThroughSequence &&
+                  message.SenderUserId != userId
             group message by message.ConversationId into items
             select new { ConversationId = items.Key, Count = items.Count() }
         ).ToListAsync(cancellationToken);
@@ -100,15 +111,17 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
                 DisplayName(peer.UserId, peer.UserName, peer.FullName, supplierNames),
                 roleLabels.GetValueOrDefault(peer.UserId, string.Empty),
                 unreadByConversation.GetValueOrDefault(item.ConversationId), item.LastMessageSequence,
-                item.LastMessageSequence > item.ClearedThroughSequence ? previewByConversation.GetValueOrDefault(item.ConversationId) : null,
+                item.LastMessageSequence > item.ClearedThroughSequence
+                    ? previewByConversation.GetValueOrDefault(item.ConversationId)
+                    : null,
                 item.LastMessageSequence > item.ClearedThroughSequence ? item.LastMessageAtUtc : null,
                 peer.AccountSetup != AccountSetupState.Complete, peer.IsActive, item.ClearedThroughSequence);
         }).OrderByDescending(item => item.LastMessageAtUtc ??
             participantRows.Single(row => row.ConversationId == item.Id).CreatedAtUtc).ToArray();
     }
 
-    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(string userId, string contactUsername,
-        CancellationToken cancellationToken)
+    public async Task<(SharedChatConversationDto? Conversation, bool Created)> StartDirectConversationAsync(
+        string userId, string contactUsername, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(contactUsername) ||
             !await IsActiveApplicationUserAsync(userId, cancellationToken)) return (null, false);
@@ -178,7 +191,9 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         else if (beforeSequence.HasValue) query = query.Where(message => message.Sequence < beforeSequence.Value);
 
         var descending = !afterSequence.HasValue;
-        var rows = await (descending ? query.OrderByDescending(message => message.Sequence) : query.OrderBy(message => message.Sequence))
+        var rows = await (descending
+                ? query.OrderByDescending(message => message.Sequence)
+                : query.OrderBy(message => message.Sequence))
             .Take(pageSize + 1)
             .Select(message => new SharedChatMessageDto(message.Id, message.Sequence,
                 message.SenderUserId == userId, message.Body, message.CreatedAtUtc, message.ClientMessageId))
@@ -186,7 +201,8 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         var hasMore = rows.Count > pageSize;
         if (hasMore) rows.RemoveAt(pageSize);
         if (descending) rows.Reverse();
-        return new SharedChatMessagePageDto(rows, hasMore, hasMore && rows.Count > 0 ? rows[0].Sequence : null, clearedThrough.Value);
+        return new SharedChatMessagePageDto(rows, hasMore,
+            hasMore && rows.Count > 0 ? rows[0].Sequence : null, clearedThrough.Value);
     }
 
     public async Task<(SharedChatMessageDto? Message, bool Created)> SendMessageAsync(string userId, Guid conversationId,
@@ -199,7 +215,8 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             !await IsParticipantAsync(conversationId, userId, cancellationToken)) return (null, false);
         var participantIds = await db.ChatParticipants.AsNoTracking()
             .Where(item => item.ConversationId == conversationId).Select(item => item.UserId).ToArrayAsync(cancellationToken);
-        if (participantIds.Length != 2 || await ActiveDirectoryUsers().CountAsync(user => participantIds.Contains(user.Id), cancellationToken) != 2)
+        if (participantIds.Length != 2 ||
+            await ActiveDirectoryUsers().CountAsync(user => participantIds.Contains(user.Id), cancellationToken) != 2)
             return (null, false);
 
         for (var attempt = 0; attempt < 3; attempt++)
@@ -217,15 +234,21 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             var conversation = await db.ChatConversations.SingleOrDefaultAsync(item => item.Id == conversationId,
                 cancellationToken);
-            if (conversation is null || !await IsParticipantAsync(conversationId, userId, cancellationToken)) return (null, false);
+            if (conversation is null || !await IsParticipantAsync(conversationId, userId, cancellationToken))
+                return (null, false);
 
             conversation.LastMessageSequence++;
             var now = timeProvider.GetUtcNow();
             conversation.LastMessageAtUtc = now;
             var message = new ChatMessage
             {
-                Id = Guid.NewGuid(), ConversationId = conversationId, Sequence = conversation.LastMessageSequence,
-                SenderUserId = userId, Body = text, CreatedAtUtc = now, ClientMessageId = clientMessageId,
+                Id = Guid.NewGuid(),
+                ConversationId = conversationId,
+                Sequence = conversation.LastMessageSequence,
+                SenderUserId = userId,
+                Body = text,
+                CreatedAtUtc = now,
+                ClientMessageId = clientMessageId,
             };
             db.ChatMessages.Add(message);
             try
@@ -343,15 +366,25 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             .Select(item => new
             {
                 item.ConversationId,
-                ContactId = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.UserId).First(),
-                Username = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.UserName!).First(),
-                FullName = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.FullName).First(),
-                SetupPending = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.AccountSetup != AccountSetupState.Complete).First(),
-                ContactActive = item.Conversation.Participants.Where(peer => peer.UserId != userId).Select(peer => peer.User.IsActive).First(),
-                UnreadCount = item.Conversation.Messages.Count(message => message.Sequence > item.LastReadSequence && message.Sequence > item.ClearedThroughSequence && message.SenderUserId != userId),
+                ContactId = item.Conversation.Participants
+                    .Where(peer => peer.UserId != userId).Select(peer => peer.UserId).First(),
+                Username = item.Conversation.Participants
+                    .Where(peer => peer.UserId != userId).Select(peer => peer.User.UserName!).First(),
+                FullName = item.Conversation.Participants
+                    .Where(peer => peer.UserId != userId).Select(peer => peer.User.FullName).First(),
+                SetupPending = item.Conversation.Participants
+                    .Where(peer => peer.UserId != userId).Select(peer => peer.User.AccountSetup != AccountSetupState.Complete).First(),
+                ContactActive = item.Conversation.Participants
+                    .Where(peer => peer.UserId != userId).Select(peer => peer.User.IsActive).First(),
+                UnreadCount = item.Conversation.Messages.Count(message =>
+                    message.Sequence > item.LastReadSequence &&
+                    message.Sequence > item.ClearedThroughSequence &&
+                    message.SenderUserId != userId),
                 item.Conversation.LastMessageSequence,
                 item.ClearedThroughSequence,
-                LastMessagePreview = item.Conversation.Messages.Where(message => message.Sequence > item.ClearedThroughSequence).OrderByDescending(message => message.Sequence)
+                LastMessagePreview = item.Conversation.Messages
+                    .Where(message => message.Sequence > item.ClearedThroughSequence)
+                    .OrderByDescending(message => message.Sequence)
                     .Select(message => message.Body).FirstOrDefault(),
                 item.Conversation.LastMessageAtUtc,
             }).SingleOrDefaultAsync(cancellationToken);

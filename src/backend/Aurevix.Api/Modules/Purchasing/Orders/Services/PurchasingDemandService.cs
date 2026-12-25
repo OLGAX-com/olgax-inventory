@@ -29,9 +29,12 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
             from product in products.DefaultIfEmpty()
             select new
             {
-                Item = item, SiteId = (Guid?)site.Id, Site = site.Name,
+                Item = item,
+                SiteId = (Guid?)site.Id,
+                Site = site.Name,
                 ProductId = product.Status == "Active" && product.BaseUnit.Status == "Active"
-                    ? (Guid?)sku.Id : null, Unit = product.BaseUnit.Name
+                    ? (Guid?)sku.Id : null,
+                Unit = product.BaseUnit.Name
             }).ToListAsync(ct);
         return rows.Select(x => new StockPosition(x.Item.Id, x.ProductId, x.Item.Name, x.Item.Sku,
             x.SiteId, x.Site ?? x.Item.WarehouseCode, x.Item.StockQty, x.Item.ReorderLevel,
@@ -50,8 +53,17 @@ public sealed class PurchasingDemandService(ApplicationDbContext db)
             join sku in db.ProductSkus on entry.ProductSkuId equals sku.Id
             join product in db.Products on sku.ProductId equals product.Id
             where branch.Type == "Branch" && warehouse.Type == "Warehouse"
-            select new { Group = entry.RequestGroupId!.Value, Branch = branch.Name, Warehouse = warehouse.Name,
-                entry.CreatedUtc, entry.Status, sku.Sku, product.Name, entry.Quantity }).ToListAsync(ct);
+            select new
+            {
+                Group = entry.RequestGroupId!.Value,
+                Branch = branch.Name,
+                Warehouse = warehouse.Name,
+                entry.CreatedUtc,
+                entry.Status,
+                sku.Sku,
+                product.Name,
+                entry.Quantity
+            }).ToListAsync(ct);
         return rows.GroupBy(x => x.Group).Select(group => new BranchDemand(group.Key,
             group.First().Branch, group.First().Warehouse, group.Min(x => x.CreatedUtc),
             string.Join(", ", group.Select(x => x.Status).Distinct().Order()),

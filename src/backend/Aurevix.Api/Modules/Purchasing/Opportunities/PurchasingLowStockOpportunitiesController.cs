@@ -27,14 +27,22 @@ public sealed class PurchasingLowStockOpportunitiesController(
     [HttpPost]
     public async Task<IActionResult> Share(ShareLowStockOpportunityRequest request, CancellationToken ct)
     {
-        if (request.RequiredQuantity <= 0 || request.ProductSkuId == Guid.Empty || string.IsNullOrWhiteSpace(request.SupplierId))
-            return BadRequest(new { message = "Select a low-stock product, an eligible Supplier, and a positive buyer-confirmed quantity." });
+        if (request.RequiredQuantity <= 0 || request.ProductSkuId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(request.SupplierId))
+            return BadRequest(new
+            {
+                message = "Select a low-stock product, an eligible Supplier, and a positive buyer-confirmed quantity."
+            });
         try
         {
             var result = await opportunities.ShareAsync(Actor,
-                new ShareLowStockOpportunityInput(request.ProductSkuId, request.SupplierId, request.RequiredQuantity), ct);
+                new ShareLowStockOpportunityInput(request.ProductSkuId, request.SupplierId, request.RequiredQuantity),
+                ct);
             return result is null
-                ? BadRequest(new { message = "The product must remain low-stock, active, and linked to an active offer from the selected Supplier." })
+                ? BadRequest(new
+                {
+                    message = "The product must remain low-stock, active, and linked to an active offer from the selected Supplier."
+                })
                 : CreatedAtAction(nameof(List), new { id = result.Id }, result);
         }
         catch (LowStockOpportunityDuplicateException)

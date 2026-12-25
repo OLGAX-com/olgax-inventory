@@ -110,9 +110,13 @@ public sealed class PurchasingWarehouseReceiptTests
         var site = new Location { Id = Guid.NewGuid(), Name = "Central", Code = "WH-01", Type = "Warehouse", Status = "Active" };
         var branch = new Location { Id = Guid.NewGuid(), Name = "Branch A", NormalizedName = "BRANCH A", NormalizedCode = "BR-01", Code = "BR-01", Type = "Branch", Status = "Active" };
         var zone = new WarehouseZone { Id = Guid.NewGuid(), WarehouseCode = site.Code, Code = "Z", NormalizedCode = "Z" };
-        var product = new Product { Id = Guid.NewGuid(), Name = "Tea",
+        var product = new Product
+        {
+            Id = Guid.NewGuid(),
+            Name = "Tea",
             Category = new Category { Id = Guid.NewGuid(), Name = "Food" },
-            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" } };
+            BaseUnit = new Unit { Id = Guid.NewGuid(), Name = "Pack" }
+        };
         var group = Guid.NewGuid();
         await factory.MutateAsync(async (db, _) =>
         {
@@ -124,20 +128,38 @@ public sealed class PurchasingWarehouseReceiptTests
                 var sku = new ProductSku { Id = Guid.NewGuid(), ProductId = item.Id, Sku = code, NormalizedSku = code };
                 db.AddRange(sku, new WarehouseStockItem
                 {
-                    Id = Guid.NewGuid(), WarehouseCode = site.Code, ZoneId = zone.Id, Sku = code,
-                    NormalizedSku = code, Name = item.Name, StockQty = 2, ReorderLevel = 2,
-                    IsQuarantined = code == "TEA2", MasterProductSkuId = sku.Id
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = site.Code,
+                    ZoneId = zone.Id,
+                    Sku = code,
+                    NormalizedSku = code,
+                    Name = item.Name,
+                    StockQty = 2,
+                    ReorderLevel = 2,
+                    IsQuarantined = code == "TEA2",
+                    MasterProductSkuId = sku.Id
                 }, new BranchEntry
                 {
-                    Id = Guid.NewGuid(), Kind = "Warehouse request", RequestGroupId = group, LocationId = branch.Id,
-                    DestinationId = site.Id, Status = "Pending", ActorId = user.Id, ProductSkuId = sku.Id,
-                    Quantity = 5, CreatedUtc = DateTime.UtcNow
+                    Id = Guid.NewGuid(),
+                    Kind = "Warehouse request",
+                    RequestGroupId = group,
+                    LocationId = branch.Id,
+                    DestinationId = site.Id,
+                    Status = "Pending",
+                    ActorId = user.Id,
+                    ProductSkuId = sku.Id,
+                    Quantity = 5,
+                    CreatedUtc = DateTime.UtcNow
                 });
             }
             db.WarehouseStockItems.Add(new WarehouseStockItem
             {
-                Id = Guid.NewGuid(), WarehouseCode = site.Code, ZoneId = zone.Id, Sku = "OTHER",
-                NormalizedSku = "OTHER", Name = "Unmapped"
+                Id = Guid.NewGuid(),
+                WarehouseCode = site.Code,
+                ZoneId = zone.Id,
+                Sku = "OTHER",
+                NormalizedSku = "OTHER",
+                Name = "Unmapped"
             });
             await db.SaveChangesAsync();
         });

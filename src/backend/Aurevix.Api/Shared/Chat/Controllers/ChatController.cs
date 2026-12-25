@@ -34,14 +34,16 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
     }
 
     [HttpGet("conversations")]
-    public async Task<ActionResult<IReadOnlyList<SharedChatConversationDto>>> GetConversations(CancellationToken cancellationToken) =>
+    public async Task<ActionResult<IReadOnlyList<SharedChatConversationDto>>> GetConversations(
+        CancellationToken cancellationToken) =>
         Ok(await chatService.GetConversationsAsync(CurrentUserId(), cancellationToken));
 
     [HttpPost("conversations")]
     public async Task<IActionResult> StartDirectConversation(SharedChatStartDirectConversationInput input,
         CancellationToken cancellationToken)
     {
-        var (conversation, created) = await chatService.StartDirectConversationAsync(CurrentUserId(), input.ContactId, cancellationToken);
+        var (conversation, created) = await chatService.StartDirectConversationAsync(
+            CurrentUserId(), input.ContactId, cancellationToken);
         if (conversation is null) return NotFound(new { message = "An eligible chat contact was not found." });
         if (!created) return Ok(conversation);
         return CreatedAtAction(nameof(GetMessages), new { conversationId = conversation.Id }, conversation);

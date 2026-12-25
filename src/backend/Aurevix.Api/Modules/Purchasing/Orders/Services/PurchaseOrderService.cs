@@ -13,7 +13,10 @@ public sealed class PurchaseOrderValidationException(IDictionary<string, string[
     public IDictionary<string, string[]> Errors { get; } = errors;
 }
 
-public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchasingReferenceCatalog references, TimeProvider clock)
+public sealed class PurchaseOrderService(
+    ApplicationDbContext database,
+    IPurchasingReferenceCatalog references,
+    TimeProvider clock)
 {
     public PurchasingReferenceChoices GetChoices()
     {
@@ -62,7 +65,8 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
         return responses;
     }
 
-    public async Task<PurchaseOrderResponse> CreateDraftAsync(string userId, DraftPurchaseOrderRequest request, CancellationToken cancellationToken)
+    public async Task<PurchaseOrderResponse> CreateDraftAsync(string userId, DraftPurchaseOrderRequest request,
+        CancellationToken cancellationToken)
     {
         var resolved = ValidateAndResolve(request);
         var now = clock.GetUtcNow().ToUniversalTime();
@@ -84,8 +88,12 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
             Revision = 1,
             Lines = resolved.Lines.Select(line => new PurchaseOrderLine
             {
-                Id = Guid.NewGuid(), ProductId = line.Product.Id, ProductCodeSnapshot = line.Product.Code,
-                ProductNameSnapshot = line.Product.Name, UnitSnapshot = line.Product.Unit, Quantity = line.Quantity
+                Id = Guid.NewGuid(),
+                ProductId = line.Product.Id,
+                ProductCodeSnapshot = line.Product.Code,
+                ProductNameSnapshot = line.Product.Name,
+                UnitSnapshot = line.Product.Unit,
+                Quantity = line.Quantity
             }).ToList()
         };
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -122,9 +130,13 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
         {
             var replacementLine = new PurchaseOrderLine
             {
-                Id = Guid.NewGuid(), PurchaseOrderId = order.Id, ProductId = line.Product.Id,
-                ProductCodeSnapshot = line.Product.Code, ProductNameSnapshot = line.Product.Name,
-                UnitSnapshot = line.Product.Unit, Quantity = line.Quantity
+                Id = Guid.NewGuid(),
+                PurchaseOrderId = order.Id,
+                ProductId = line.Product.Id,
+                ProductCodeSnapshot = line.Product.Code,
+                ProductNameSnapshot = line.Product.Name,
+                UnitSnapshot = line.Product.Unit,
+                Quantity = line.Quantity
             };
             order.Lines.Add(replacementLine);
             database.PurchaseOrderLines.Add(replacementLine);
@@ -151,37 +163,39 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new PurchaseOrderActorNotFoundException();
 
-    private static PurchaseOrderRevision CreateRevision(PurchaseOrder order, string userId, string username, DateTimeOffset changedAtUtc) => new()
-    {
-        Id = Guid.NewGuid(),
-        PurchaseOrderId = order.Id,
-        Reference = order.Reference,
-        Revision = order.Revision,
-        Status = order.Status,
-        SupplierId = order.SupplierId,
-        SupplierNameSnapshot = order.SupplierNameSnapshot,
-        WarehouseId = order.WarehouseId,
-        WarehouseNameSnapshot = order.WarehouseNameSnapshot,
-        OrderCreatedAtUtc = order.CreatedAtUtc.ToUniversalTime(),
-        CreatedByUserId = order.CreatedByUserId,
-        ExpectedDeliveryDate = order.ExpectedDeliveryDate,
-        Notes = order.Notes,
-        ChangedByUserId = userId,
-        ChangedByUsernameSnapshot = username,
-        ChangedAtUtc = changedAtUtc,
-        Lines = order.Lines.Select((line, index) => new PurchaseOrderRevisionLine
+    private static PurchaseOrderRevision CreateRevision(PurchaseOrder order, string userId, string username,
+        DateTimeOffset changedAtUtc) => new()
         {
             Id = Guid.NewGuid(),
-            LineNumber = index + 1,
-            ProductId = line.ProductId,
-            ProductCodeSnapshot = line.ProductCodeSnapshot,
-            ProductNameSnapshot = line.ProductNameSnapshot,
-            UnitSnapshot = line.UnitSnapshot,
-            Quantity = line.Quantity,
-        }).ToList(),
-    };
+            PurchaseOrderId = order.Id,
+            Reference = order.Reference,
+            Revision = order.Revision,
+            Status = order.Status,
+            SupplierId = order.SupplierId,
+            SupplierNameSnapshot = order.SupplierNameSnapshot,
+            WarehouseId = order.WarehouseId,
+            WarehouseNameSnapshot = order.WarehouseNameSnapshot,
+            OrderCreatedAtUtc = order.CreatedAtUtc.ToUniversalTime(),
+            CreatedByUserId = order.CreatedByUserId,
+            ExpectedDeliveryDate = order.ExpectedDeliveryDate,
+            Notes = order.Notes,
+            ChangedByUserId = userId,
+            ChangedByUsernameSnapshot = username,
+            ChangedAtUtc = changedAtUtc,
+            Lines = order.Lines.Select((line, index) => new PurchaseOrderRevisionLine
+            {
+                Id = Guid.NewGuid(),
+                LineNumber = index + 1,
+                ProductId = line.ProductId,
+                ProductCodeSnapshot = line.ProductCodeSnapshot,
+                ProductNameSnapshot = line.ProductNameSnapshot,
+                UnitSnapshot = line.UnitSnapshot,
+                Quantity = line.Quantity,
+            }).ToList(),
+        };
 
-    private static PurchaseOrderRevisionResponse ToRevisionResponse(PurchaseOrderRevision revision, PurchaseOrderRevision? previous)
+    private static PurchaseOrderRevisionResponse ToRevisionResponse(PurchaseOrderRevision revision,
+        PurchaseOrderRevision? previous)
     {
         var changes = DescribeChanges(revision, previous);
         return new PurchaseOrderRevisionResponse
@@ -246,12 +260,15 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
     {
         if (!references.IsAvailable) throw new PurchasingReferenceUnavailableException();
         var errors = new Dictionary<string, string[]>();
-        if (!references.TryGetSupplier(request.SupplierId, out var supplier)) errors["supplierId"] = ["Select an active supplier."];
-        if (!references.TryGetWarehouse(request.WarehouseId, out var warehouse)) errors["warehouseId"] = ["Select an active warehouse."];
+        if (!references.TryGetSupplier(request.SupplierId, out var supplier))
+            errors["supplierId"] = ["Select an active supplier."];
+        if (!references.TryGetWarehouse(request.WarehouseId, out var warehouse))
+            errors["warehouseId"] = ["Select an active warehouse."];
         // Only new input is checked. Older drafts keep their saved date and can still be opened and corrected.
         if (request.ExpectedDeliveryDate < BusinessCalendar.Today(clock))
             errors["expectedDeliveryDate"] = ["Expected delivery date cannot be in the past."];
-        if (request.Lines is null || request.Lines.Count is < 1 or > 50) errors["lines"] = ["Add between 1 and 50 product lines."];
+        if (request.Lines is null || request.Lines.Count is < 1 or > 50)
+            errors["lines"] = ["Add between 1 and 50 product lines."];
         var resolvedLines = new List<(ProductChoice Product, int Quantity)>();
         // An order can be issued only when each product appears once, so stop duplicates before saving.
         var productIds = new HashSet<string>();
@@ -259,13 +276,17 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
             for (var i = 0; i < request.Lines.Count; i++)
             {
                 var line = request.Lines[i];
-                if (line.Quantity is < 1 or > 1_000_000) errors[$"lines[{i}].quantity"] = ["Quantity must be between 1 and 1,000,000."];
-                if (!references.TryGetProduct(line.ProductId, out var product)) errors[$"lines[{i}].productId"] = ["Select an active product."];
+                if (line.Quantity is < 1 or > 1_000_000)
+                    errors[$"lines[{i}].quantity"] = ["Quantity must be between 1 and 1,000,000."];
+                if (!references.TryGetProduct(line.ProductId, out var product))
+                    errors[$"lines[{i}].productId"] = ["Select an active product."];
                 else if (!productIds.Add(product.Id))
                     errors[$"lines[{i}].productId"] = ["This product is already in the order. Use one line for each product."];
-                else resolvedLines.Add((product, line.Quantity));
+                else
+                    resolvedLines.Add((product, line.Quantity));
             }
-        if (request.Notes?.Length > 2000) errors["notes"] = ["Notes may not exceed 2,000 characters."];
+        if (request.Notes?.Length > 2000)
+            errors["notes"] = ["Notes may not exceed 2,000 characters."];
         if (errors.Count > 0) throw new PurchaseOrderValidationException(errors);
         return (supplier!, warehouse!, resolvedLines);
     }
@@ -274,15 +295,24 @@ public sealed class PurchaseOrderService(ApplicationDbContext database, IPurchas
 
     private PurchaseOrderResponse ToResponse(PurchaseOrder order) => new()
     {
-        Id = order.Id, Reference = order.Reference, Status = order.Status,
+        Id = order.Id,
+        Reference = order.Reference,
+        Status = order.Status,
         Supplier = new(order.SupplierId, order.SupplierNameSnapshot, true),
         Warehouse = new(order.WarehouseId, order.WarehouseNameSnapshot, true),
-        ExpectedDeliveryDate = order.ExpectedDeliveryDate, Notes = order.Notes,
-        CreatedAtUtc = order.CreatedAtUtc, UpdatedAtUtc = order.UpdatedAtUtc, Revision = order.Revision,
+        ExpectedDeliveryDate = order.ExpectedDeliveryDate,
+        Notes = order.Notes,
+        CreatedAtUtc = order.CreatedAtUtc,
+        UpdatedAtUtc = order.UpdatedAtUtc,
+        Revision = order.Revision,
         Lines = order.Lines.Select(line => new PurchaseOrderLineResponse
         {
-            Id = line.Id, ProductId = line.ProductId, ProductCode = line.ProductCodeSnapshot,
-            ProductName = line.ProductNameSnapshot, Unit = line.UnitSnapshot, Quantity = line.Quantity
+            Id = line.Id,
+            ProductId = line.ProductId,
+            ProductCode = line.ProductCodeSnapshot,
+            ProductName = line.ProductNameSnapshot,
+            Unit = line.UnitSnapshot,
+            Quantity = line.Quantity
         }).ToArray()
     };
 }

@@ -9,7 +9,11 @@ namespace Aurevix.Api.Modules.Purchasing.Orders;
 [ApiController]
 [Route("api/purchasing/purchase-orders")]
 [Authorize(Roles = "PurchasingManager")]
-public sealed class PurchaseOrdersController(PurchaseOrderService service, PurchasingDemandService demand, PurchasingWarehouseReceiptService receiptService, ILogger<PurchaseOrdersController> logger) : ControllerBase
+public sealed class PurchaseOrdersController(
+    PurchaseOrderService service,
+    PurchasingDemandService demand,
+    PurchasingWarehouseReceiptService receiptService,
+    ILogger<PurchaseOrdersController> logger) : ControllerBase
 {
     [HttpGet("stock-positions")]
     public Task<StockPosition[]> GetStock(CancellationToken ct) => demand.StockAsync(ct);
@@ -26,14 +30,20 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, Purch
     public ActionResult<PurchasingReferenceChoices> GetReferences()
     {
         try { return Ok(service.GetChoices()); }
-        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+        catch (PurchasingReferenceUnavailableException)
+        {
+            return Problem(statusCode: 503, title: "Purchasing references are unavailable.");
+        }
     }
 
     [HttpGet("drafts")]
     public async Task<ActionResult<IReadOnlyList<PurchaseOrderResponse>>> GetDrafts(CancellationToken cancellationToken)
     {
         try { return Ok(await service.GetDraftsAsync(CurrentUserId(), cancellationToken)); }
-        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+        catch (PurchasingReferenceUnavailableException)
+        {
+            return Problem(statusCode: 503, title: "Purchasing references are unavailable.");
+        }
     }
 
     [HttpPost("drafts")]
@@ -46,8 +56,14 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, Purch
             return CreatedAtAction(nameof(GetDraft), new { id = result.Id }, result);
         }
         catch (PurchaseOrderValidationException error) { return ValidationErrors(error.Errors); }
-        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
-        catch (PurchaseOrderActorNotFoundException) { return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded."); }
+        catch (PurchasingReferenceUnavailableException)
+        {
+            return Problem(statusCode: 503, title: "Purchasing references are unavailable.");
+        }
+        catch (PurchaseOrderActorNotFoundException)
+        {
+            return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
+        }
     }
 
     [HttpGet("drafts/{id:guid}")]
@@ -55,8 +71,18 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, Purch
     {
         try { return Ok(await service.GetDraftAsync(id, CurrentUserId(), cancellationToken)); }
         catch (PurchaseOrderNotFoundException) { return NotFound(); }
-        catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders can be opened as drafts." }); }
-        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
+        catch (PurchaseOrderNotDraftException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = 409,
+                Title = "Only Draft purchase orders can be opened as drafts."
+            });
+        }
+        catch (PurchasingReferenceUnavailableException)
+        {
+            return Problem(statusCode: 503, title: "Purchasing references are unavailable.");
+        }
     }
 
     [HttpGet("drafts/{id:guid}/revisions")]
@@ -71,19 +97,29 @@ public sealed class PurchaseOrdersController(PurchaseOrderService service, Purch
     public async Task<ActionResult<PurchaseOrderResponse>> UpdateDraft(Guid id,
         [FromBody] DraftPurchaseOrderRequest request, [FromQuery] int revision, CancellationToken cancellationToken)
     {
-        if (revision < 1) return ValidationErrors(new Dictionary<string, string[]> { ["revision"] = ["A positive revision is required."] });
+        if (revision < 1)
+            return ValidationErrors(new Dictionary<string, string[]> { ["revision"] = ["A positive revision is required."] });
         try { return Ok(await service.UpdateDraftAsync(id, CurrentUserId(), revision, request, cancellationToken)); }
         catch (PurchaseOrderValidationException error) { return ValidationErrors(error.Errors); }
         catch (PurchaseOrderNotFoundException) { return NotFound(); }
-        catch (PurchaseOrderNotDraftException) { return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders can be edited." }); }
+        catch (PurchaseOrderNotDraftException)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Only Draft purchase orders can be edited." });
+        }
         catch (DbUpdateConcurrencyException error)
         {
             logger.LogWarning("Draft {PurchaseOrderId} update conflicted on entities {EntityTypes}.", id,
                 string.Join(",", error.Entries.Select(entry => entry.Metadata.ClrType.Name)));
             return Conflict(new ProblemDetails { Status = 409, Title = "The Draft changed. Reload it before editing." });
         }
-        catch (PurchasingReferenceUnavailableException) { return Problem(statusCode: 503, title: "Purchasing references are unavailable."); }
-        catch (PurchaseOrderActorNotFoundException) { return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded."); }
+        catch (PurchasingReferenceUnavailableException)
+        {
+            return Problem(statusCode: 503, title: "Purchasing references are unavailable.");
+        }
+        catch (PurchaseOrderActorNotFoundException)
+        {
+            return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
+        }
     }
 
     private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)

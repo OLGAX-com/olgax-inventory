@@ -194,10 +194,15 @@ public sealed class PurchasingQuotationTests
 
     private static PurchasingQuotationRequest withDates(PurchasingQuotationRequest source, DateOnly validFrom, DateOnly validUntil) => new()
     {
-        SupplierExternalId = source.SupplierExternalId, SupplierNameSnapshot = source.SupplierNameSnapshot,
-        ExternalQuotationReference = source.ExternalQuotationReference, QuotationDate = source.QuotationDate,
-        ValidFrom = validFrom, ValidUntil = validUntil, CurrencyCode = source.CurrencyCode,
-        Notes = source.Notes, Lines = source.Lines,
+        SupplierExternalId = source.SupplierExternalId,
+        SupplierNameSnapshot = source.SupplierNameSnapshot,
+        ExternalQuotationReference = source.ExternalQuotationReference,
+        QuotationDate = source.QuotationDate,
+        ValidFrom = validFrom,
+        ValidUntil = validUntil,
+        CurrencyCode = source.CurrencyCode,
+        Notes = source.Notes,
+        Lines = source.Lines,
     };
 
     private static PurchasingQuotationRequest withLineCount(int count)
@@ -205,10 +210,15 @@ public sealed class PurchasingQuotationTests
         var source = Request();
         return new PurchasingQuotationRequest
         {
-            SupplierExternalId = source.SupplierExternalId, SupplierNameSnapshot = source.SupplierNameSnapshot,
-            ExternalQuotationReference = source.ExternalQuotationReference, QuotationDate = source.QuotationDate,
-            ValidFrom = source.ValidFrom, ValidUntil = source.ValidUntil, CurrencyCode = source.CurrencyCode,
-            Notes = source.Notes, Lines = [..source.Lines, ..source.Lines.Take(count - 1)],
+            SupplierExternalId = source.SupplierExternalId,
+            SupplierNameSnapshot = source.SupplierNameSnapshot,
+            ExternalQuotationReference = source.ExternalQuotationReference,
+            QuotationDate = source.QuotationDate,
+            ValidFrom = source.ValidFrom,
+            ValidUntil = source.ValidUntil,
+            CurrencyCode = source.CurrencyCode,
+            Notes = source.Notes,
+            Lines = [.. source.Lines, .. source.Lines.Take(count - 1)],
         };
     }
 

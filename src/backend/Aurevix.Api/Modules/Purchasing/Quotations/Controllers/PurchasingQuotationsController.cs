@@ -27,7 +27,10 @@ public sealed class PurchasingQuotationsController(PurchasingQuotationService se
             return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
         catch (PurchasingQuotationValidationException error) { return ValidationErrors(error.Errors); }
-        catch (PurchasingQuotationActorNotFoundException) { return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded."); }
+        catch (PurchasingQuotationActorNotFoundException)
+        {
+            return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
+        }
     }
 
     [HttpGet("{id:guid}")]
@@ -54,8 +57,18 @@ public sealed class PurchasingQuotationsController(PurchasingQuotationService se
         try { return Ok(await service.UpdateAsync(id, CurrentUserId(), revision, request, cancellationToken)); }
         catch (PurchasingQuotationValidationException error) { return ValidationErrors(error.Errors); }
         catch (PurchasingQuotationNotFoundException) { return NotFound(); }
-        catch (PurchasingQuotationActorNotFoundException) { return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded."); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new ProblemDetails { Status = 409, Title = "The quotation record changed. Reload it before editing." }); }
+        catch (PurchasingQuotationActorNotFoundException)
+        {
+            return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = 409,
+                Title = "The quotation record changed. Reload it before editing."
+            });
+        }
     }
 
     private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)

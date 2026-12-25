@@ -154,16 +154,22 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
         var supplierId = request.SupplierExternalId.Trim();
         var supplierName = request.SupplierNameSnapshot.Trim();
         var currency = request.CurrencyCode.Trim().ToUpperInvariant();
-        if (supplierId.Length == 0 || supplierId.Length > 128) errors["supplierExternalId"] = ["Enter a valid external Supplier identifier."];
-        if (supplierName.Length == 0 || supplierName.Length > 160) errors["supplierNameSnapshot"] = ["Enter the Supplier name as shown on the source quotation."];
-        if (request.QuotationDate == DateOnly.MinValue) errors["quotationDate"] = ["Enter the date shown on the source quotation."];
+        if (supplierId.Length == 0 || supplierId.Length > 128)
+            errors["supplierExternalId"] = ["Enter a valid external Supplier identifier."];
+        if (supplierName.Length == 0 || supplierName.Length > 160)
+            errors["supplierNameSnapshot"] = ["Enter the Supplier name as shown on the source quotation."];
+        if (request.QuotationDate == DateOnly.MinValue)
+            errors["quotationDate"] = ["Enter the date shown on the source quotation."];
         if (request.ValidFrom.HasValue && request.ValidUntil.HasValue && request.ValidUntil < request.ValidFrom)
             errors["validUntil"] = ["The validity end date must be on or after its start date."];
         if (request.ExternalQuotationReference?.Length > 128)
             errors["externalQuotationReference"] = ["The external quotation reference may not exceed 128 characters."];
-        if (currency.Length != 3 || !currency.All(char.IsAsciiLetter)) errors["currencyCode"] = ["Enter a three-letter currency code."];
-        if (request.Notes?.Length > 2000) errors["notes"] = ["Notes may not exceed 2,000 characters."];
-        if (request.Lines is null || request.Lines.Count is < 1 or > 50) errors["lines"] = ["Add between 1 and 50 quoted product lines."];
+        if (currency.Length != 3 || !currency.All(char.IsAsciiLetter))
+            errors["currencyCode"] = ["Enter a three-letter currency code."];
+        if (request.Notes?.Length > 2000)
+            errors["notes"] = ["Notes may not exceed 2,000 characters."];
+        if (request.Lines is null || request.Lines.Count is < 1 or > 50)
+            errors["lines"] = ["Add between 1 and 50 quoted product lines."];
 
         var signatures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (request.Lines is not null)
@@ -175,13 +181,19 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
                 var productCode = line.ProductCodeSnapshot.Trim();
                 var productName = line.ProductNameSnapshot.Trim();
                 var unit = line.UnitSnapshot.Trim();
-                if (productId.Length == 0 || productId.Length > 128) errors[$"{prefix}.productExternalId"] = ["Enter the external product identifier from the source quotation."];
-                if (productCode.Length == 0 || productCode.Length > 64) errors[$"{prefix}.productCodeSnapshot"] = ["Enter the product code shown on the source quotation."];
-                if (productName.Length == 0 || productName.Length > 160) errors[$"{prefix}.productNameSnapshot"] = ["Enter the product name shown on the source quotation."];
-                if (unit.Length == 0 || unit.Length > 64) errors[$"{prefix}.unitSnapshot"] = ["Enter the quoted unit."];
-                if (line.QuotedQuantity <= 0 || line.QuotedQuantity > 999999999999999.999m || decimal.Round(line.QuotedQuantity, 3) != line.QuotedQuantity)
+                if (productId.Length == 0 || productId.Length > 128)
+                    errors[$"{prefix}.productExternalId"] = ["Enter the external product identifier from the source quotation."];
+                if (productCode.Length == 0 || productCode.Length > 64)
+                    errors[$"{prefix}.productCodeSnapshot"] = ["Enter the product code shown on the source quotation."];
+                if (productName.Length == 0 || productName.Length > 160)
+                    errors[$"{prefix}.productNameSnapshot"] = ["Enter the product name shown on the source quotation."];
+                if (unit.Length == 0 || unit.Length > 64)
+                    errors[$"{prefix}.unitSnapshot"] = ["Enter the quoted unit."];
+                if (line.QuotedQuantity <= 0 || line.QuotedQuantity > 999999999999999.999m ||
+                    decimal.Round(line.QuotedQuantity, 3) != line.QuotedQuantity)
                     errors[$"{prefix}.quotedQuantity"] = ["Quoted quantity must be positive and use no more than three decimal places."];
-                if (line.UnitPrice < 0 || line.UnitPrice > 99999999999999.9999m || decimal.Round(line.UnitPrice, 4) != line.UnitPrice)
+                if (line.UnitPrice < 0 || line.UnitPrice > 99999999999999.9999m ||
+                    decimal.Round(line.UnitPrice, 4) != line.UnitPrice)
                     errors[$"{prefix}.unitPrice"] = ["Unit price must be non-negative and use no more than four decimal places."];
                 if (line.AvailableQuantity < 0 || line.AvailableQuantity > 999999999999999.999m ||
                     line.AvailableQuantity.HasValue && decimal.Round(line.AvailableQuantity.Value, 3) != line.AvailableQuantity.Value)
@@ -210,34 +222,34 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
 
     private static PurchasingQuotationHistory CreateHistory(PurchasingQuotation quotation, string userId,
         string username, DateTimeOffset now) => new()
-    {
-        Id = Guid.NewGuid(),
-        PurchasingQuotationId = quotation.Id,
-        Revision = quotation.Revision,
-        SupplierExternalId = quotation.SupplierExternalId,
-        SupplierNameSnapshot = quotation.SupplierNameSnapshot,
-        ExternalQuotationReference = quotation.ExternalQuotationReference,
-        QuotationDate = quotation.QuotationDate,
-        ValidFrom = quotation.ValidFrom,
-        ValidUntil = quotation.ValidUntil,
-        CurrencyCode = quotation.CurrencyCode,
-        Notes = quotation.Notes,
-        ChangedByUserId = userId,
-        ChangedByUsernameSnapshot = username,
-        ChangedAtUtc = now,
-        Lines = quotation.Lines.Select((line, index) => new PurchasingQuotationHistoryLine
         {
             Id = Guid.NewGuid(),
-            LineNumber = index + 1,
-            ProductExternalId = line.ProductExternalId,
-            ProductCodeSnapshot = line.ProductCodeSnapshot,
-            ProductNameSnapshot = line.ProductNameSnapshot,
-            UnitSnapshot = line.UnitSnapshot,
-            QuotedQuantity = line.QuotedQuantity,
-            UnitPrice = line.UnitPrice,
-            AvailableQuantity = line.AvailableQuantity,
-        }).ToList(),
-    };
+            PurchasingQuotationId = quotation.Id,
+            Revision = quotation.Revision,
+            SupplierExternalId = quotation.SupplierExternalId,
+            SupplierNameSnapshot = quotation.SupplierNameSnapshot,
+            ExternalQuotationReference = quotation.ExternalQuotationReference,
+            QuotationDate = quotation.QuotationDate,
+            ValidFrom = quotation.ValidFrom,
+            ValidUntil = quotation.ValidUntil,
+            CurrencyCode = quotation.CurrencyCode,
+            Notes = quotation.Notes,
+            ChangedByUserId = userId,
+            ChangedByUsernameSnapshot = username,
+            ChangedAtUtc = now,
+            Lines = quotation.Lines.Select((line, index) => new PurchasingQuotationHistoryLine
+            {
+                Id = Guid.NewGuid(),
+                LineNumber = index + 1,
+                ProductExternalId = line.ProductExternalId,
+                ProductCodeSnapshot = line.ProductCodeSnapshot,
+                ProductNameSnapshot = line.ProductNameSnapshot,
+                UnitSnapshot = line.UnitSnapshot,
+                QuotedQuantity = line.QuotedQuantity,
+                UnitPrice = line.UnitPrice,
+                AvailableQuantity = line.AvailableQuantity,
+            }).ToList(),
+        };
 
     private static PurchasingQuotationResponse ToResponse(PurchasingQuotation quotation) => new()
     {

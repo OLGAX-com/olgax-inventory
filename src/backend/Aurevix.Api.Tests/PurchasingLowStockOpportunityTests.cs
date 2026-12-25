@@ -50,7 +50,9 @@ public sealed class PurchasingLowStockOpportunityTests
         var beforeStock = await beforeDb.WarehouseStockItems.Where(x => x.Id == setup.StockId).Select(x => new { x.StockQty, x.ReorderLevel }).SingleAsync();
         var share = await purchasing.PostAsJsonAsync(Opportunities, new
         {
-            productSkuId = setup.SkuId, supplierId = supplier.Id, requiredQuantity = 37
+            productSkuId = setup.SkuId,
+            supplierId = supplier.Id,
+            requiredQuantity = 37
         });
         Assert.Equal(HttpStatusCode.Created, share.StatusCode);
         var shared = await share.Content.ReadFromJsonAsync<JsonElement>();
@@ -136,15 +138,37 @@ public sealed class PurchasingLowStockOpportunityTests
         var inactiveProduct = new Product { Id = Guid.NewGuid(), Name = "Inactive Opportunity Product", CategoryId = category.Id, Category = category, BaseUnitId = unit.Id, BaseUnit = unit, Status = "Inactive" };
         var inactiveSku = new ProductSku { Id = Guid.NewGuid(), ProductId = inactiveProduct.Id, Product = inactiveProduct, Sku = "OP-INACTIVE-SKU", NormalizedSku = "OP-INACTIVE-SKU" };
         var zone = new WarehouseZone { Id = Guid.NewGuid(), WarehouseCode = "WH-OP", Code = "OP", NormalizedCode = "OP", Name = "Opportunity Zone", Category = "General", TotalCapacity = 50, Status = "Normal" };
-        var stock = new WarehouseStockItem { Id = Guid.NewGuid(), WarehouseCode = zone.WarehouseCode, Sku = sku.Sku, NormalizedSku = sku.Sku,
-            Name = product.Name, Category = category.Name, ZoneId = zone.Id, StockQty = 2, ReorderLevel = 8, MasterProductId = product.Id,
-            MasterProductSkuId = sku.Id, UnitPriceLkr = 1m, UpdatedAtUtc = DateTimeOffset.UtcNow };
+        var stock = new WarehouseStockItem
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = zone.WarehouseCode,
+            Sku = sku.Sku,
+            NormalizedSku = sku.Sku,
+            Name = product.Name,
+            Category = category.Name,
+            ZoneId = zone.Id,
+            StockQty = 2,
+            ReorderLevel = 8,
+            MasterProductId = product.Id,
+            MasterProductSkuId = sku.Id,
+            UnitPriceLkr = 1m,
+            UpdatedAtUtc = DateTimeOffset.UtcNow
+        };
         await factory.MutateAsync(async (db, _) =>
         {
             db.AddRange(category, unit, product, sku, inactiveProduct, inactiveSku, zone, stock);
             if (includeOfferForSupplier)
-                db.SupplierOffers.Add(new SupplierOffer { SupplierId = supplierId, ProductSkuId = sku.Id, UnitPrice = 10m,
-                    AvailableQuantity = 4m, Status = "Active", CurrencyCode = "LKR", CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow });
+                db.SupplierOffers.Add(new SupplierOffer
+                {
+                    SupplierId = supplierId,
+                    ProductSkuId = sku.Id,
+                    UnitPrice = 10m,
+                    AvailableQuantity = 4m,
+                    Status = "Active",
+                    CurrencyCode = "LKR",
+                    CreatedAtUtc = DateTimeOffset.UtcNow,
+                    UpdatedAtUtc = DateTimeOffset.UtcNow
+                });
             await db.SaveChangesAsync();
         });
         return new SeedData(sku.Id, inactiveSku.Id, stock.Id);
@@ -153,8 +177,17 @@ public sealed class PurchasingLowStockOpportunityTests
     private static async Task SeedOfferAsync(AuthenticationFactory factory, string supplierId, Guid skuId) =>
         await factory.MutateAsync(async (db, _) =>
         {
-            db.SupplierOffers.Add(new SupplierOffer { SupplierId = supplierId, ProductSkuId = skuId, UnitPrice = 12m,
-                AvailableQuantity = 3m, Status = "Active", CurrencyCode = "LKR", CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow });
+            db.SupplierOffers.Add(new SupplierOffer
+            {
+                SupplierId = supplierId,
+                ProductSkuId = skuId,
+                UnitPrice = 12m,
+                AvailableQuantity = 3m,
+                Status = "Active",
+                CurrencyCode = "LKR",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+                UpdatedAtUtc = DateTimeOffset.UtcNow
+            });
             await db.SaveChangesAsync();
         });
 
@@ -164,8 +197,13 @@ public sealed class PurchasingLowStockOpportunityTests
         await factory.MutateAsync(async (db, _) =>
         {
             var original = await db.ProductSkus.Include(x => x.Product).SingleAsync(x => x.Id == seed.SkuId);
-            var product = new Product { Id = Guid.NewGuid(), Name = "No Offer Product", CategoryId = original.Product.CategoryId,
-                BaseUnitId = original.Product.BaseUnitId };
+            var product = new Product
+            {
+                Id = Guid.NewGuid(),
+                Name = "No Offer Product",
+                CategoryId = original.Product.CategoryId,
+                BaseUnitId = original.Product.BaseUnitId
+            };
             db.Products.Add(product);
             db.ProductSkus.Add(new ProductSku { Id = id, ProductId = product.Id, Product = product, Sku = "OP-TEST-NO-OFFER", NormalizedSku = "OP-TEST-NO-OFFER" });
             await db.SaveChangesAsync();

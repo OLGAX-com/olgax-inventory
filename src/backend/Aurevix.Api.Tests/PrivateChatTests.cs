@@ -36,7 +36,8 @@ public sealed class PrivateChatTests
         {
             database.ChatConversations.Add(new ChatConversation
             {
-                Id = incompleteId, DirectConversationKey = Guid.NewGuid().ToString("N"),
+                Id = incompleteId,
+                DirectConversationKey = Guid.NewGuid().ToString("N"),
                 Participants = [new ChatParticipant { UserId = admin.Id }],
                 Messages = [new ChatMessage { Id = Guid.NewGuid(), SenderUserId = admin.Id,
                     Sequence = 1, Body = "Isolated retained history", ClientMessageId = Guid.NewGuid() }]
@@ -70,8 +71,10 @@ public sealed class PrivateChatTests
         var recipient = await CreateUserAsync(factory, "browser.supplier", "Supplier");
         await factory.MutateAsync(async (database, _) =>
         {
-            database.ChatConversations.Add(new ChatConversation {
-                Id = Guid.NewGuid(), DirectConversationKey = Guid.NewGuid().ToString("N"),
+            database.ChatConversations.Add(new ChatConversation
+            {
+                Id = Guid.NewGuid(),
+                DirectConversationKey = Guid.NewGuid().ToString("N"),
                 Participants = [new ChatParticipant { UserId = sender.Id }]
             });
             await database.SaveChangesAsync();

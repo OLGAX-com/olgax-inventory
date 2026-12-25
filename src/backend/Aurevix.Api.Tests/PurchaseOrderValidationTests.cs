@@ -161,8 +161,13 @@ public sealed class PurchaseOrderValidationTests
             order.ExpectedDeliveryDate = new DateOnly(2001, 1, 1);
             database.PurchaseOrderLines.Add(new PurchaseOrderLine
             {
-                Id = Guid.NewGuid(), PurchaseOrderId = order.Id, ProductId = "prd-coffee",
-                ProductCodeSnapshot = "SKU-C01", ProductNameSnapshot = "Coffee Beans 1kg", UnitSnapshot = "bag", Quantity = 3
+                Id = Guid.NewGuid(),
+                PurchaseOrderId = order.Id,
+                ProductId = "prd-coffee",
+                ProductCodeSnapshot = "SKU-C01",
+                ProductNameSnapshot = "Coffee Beans 1kg",
+                UnitSnapshot = "bag",
+                Quantity = 3
             });
             await database.SaveChangesAsync();
         });
@@ -233,12 +238,12 @@ public sealed class PurchaseOrderValidationTests
 
     private static DraftPurchaseOrderRequest Draft(DraftPurchaseOrderLineRequest[]? lines = null,
         string supplierId = "sup-01", string warehouseId = "wh-kelaniya", DateOnly? expectedDeliveryDate = null) => new()
-    {
-        SupplierId = supplierId,
-        WarehouseId = warehouseId,
-        ExpectedDeliveryDate = expectedDeliveryDate,
-        Lines = lines ?? [Line("prd-coffee")]
-    };
+        {
+            SupplierId = supplierId,
+            WarehouseId = warehouseId,
+            ExpectedDeliveryDate = expectedDeliveryDate,
+            Lines = lines ?? [Line("prd-coffee")]
+        };
 
     private static async Task<HttpClient> BuyerClientAsync(AuthenticationFactory factory)
     {

@@ -145,8 +145,12 @@ public sealed class EmailOutboxDeliveryWorkerTests
             database.SupplierProfiles.Add(new SupplierProfile { UserId = supplier.Id, Notifications = true });
             var supplierEvent = new SupplierEvent
             {
-                Id = Guid.NewGuid(), SupplierId = supplier.Id, Kind = "Purchase order",
-                Reference = "PO-WORKER-TEST", Status = "Issued", At = DateTimeOffset.UtcNow
+                Id = Guid.NewGuid(),
+                SupplierId = supplier.Id,
+                Kind = "Purchase order",
+                Reference = "PO-WORKER-TEST",
+                Status = "Issued",
+                At = DateTimeOffset.UtcNow
             };
             database.SupplierEvents.Add(supplierEvent);
             await database.SaveChangesAsync();
