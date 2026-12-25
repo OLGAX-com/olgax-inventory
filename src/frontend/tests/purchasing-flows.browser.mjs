@@ -94,6 +94,15 @@ async function check(mode) {
       assert.equal(new URL(page.url()).hash, '#/purchasing/P05')
       await go('P07')
       await page.getByText('Tea × 5').waitFor()
+      // An expired session while loading shared requirements must offer a new sign-in.
+      assert.deepEqual(errors, [])
+      const sharedRequirements = '**/api/purchasing/low-stock-opportunities'
+      await page.route(sharedRequirements, route => route.fulfill({ status: 401 }))
+      await go('P02')
+      await button('Sign out and sign in again').waitFor()
+      await page.unroute(sharedRequirements)
+      errors.length = 0
+      await go('P07')
       await go('P02')
       await page.locator('.p01-header-search input').fill('nonmatching')
       await page.getByText('No positions match these filters.').waitFor()

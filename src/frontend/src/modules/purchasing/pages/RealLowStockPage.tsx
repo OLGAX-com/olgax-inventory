@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { LowStockOpportunity, LowStockSupplierChoice, PurchasingRoute, PurchasingStockPosition } from '../types/domain'
 import { DefinitionList, Metrics, Panel, RecordButton, RecordList, SelectField } from '../components/WorkspaceUI'
+import { PurchasingApiError } from '../services/realPurchasingService'
 import { classifyStockPositionFailure, filterStockPositions, isWarehouseLowStock, type RealStockPositionReader, type StockPositionLoadFailure } from '../services/realStockPositionService'
 
 type LoadState =
@@ -32,7 +33,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const [sort, setSort] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [opportunities, setOpportunities] = useState<LowStockOpportunity[]>([])
-  const [eligibleSuppliers, setEligibleSuppliers] = useState<LowStockSupplierChoice[]>([])
+  const [supplierChoices, setSupplierChoices] = useState<{ productId: string; suppliers: LowStockSupplierChoice[] } | null>(null)
   const [requiredQuantity, setRequiredQuantity] = useState('')
   const [supplierId, setSupplierId] = useState('')
   const [opportunityBusy, setOpportunityBusy] = useState(false)
@@ -42,7 +43,10 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
     let active = true
     if (!service.getStockPositions) return () => { active = false }
     service.getStockPositions()
-      .then(positions => { if (active) setState({ status: 'ready', positions }) })
+      .then(positions => {
+        // Another request on this page may already have found that the session expired.
+        if (active) setState(current => current.status === 'unauthorized' ? current : { status: 'ready', positions })
+      })
       .catch((error: unknown) => { if (active) setState(classifyStockPositionFailure(error)) })
     return () => { active = false }
   }, [service, attempt])
@@ -58,25 +62,33 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
   const selected = visible.find(item => item.id === selectedId) ?? visible[0]
   const options = (labels: string[]) => labels.map(value => ({ value, label: value }))
   const lowCount = state.status === 'ready' ? state.positions.filter(isWarehouseLowStock).length : 0
+  const shortageProductId = selected && isWarehouseLowStock(selected) ? selected.productId : null
+  // Use the loaded suppliers only while their product is still selected.
+  const eligibleSuppliers = supplierChoices && supplierChoices.productId === shortageProductId ? supplierChoices.suppliers : []
+
+  const showFailure = useCallback((error: unknown, notice: string) => {
+    // An expired session needs a new sign-in, so show the same panel as the stock list.
+    if (error instanceof PurchasingApiError && error.status === 401) setState(classifyStockPositionFailure(error))
+    else setOpportunityNotice(notice)
+  }, [])
+
   useEffect(() => {
     let active = true
     if (!service.getLowStockOpportunities) return () => { active = false }
     service.getLowStockOpportunities().then(rows => { if (active) setOpportunities(rows) })
-      .catch(() => { if (active) setOpportunityNotice('Shared requirements could not be loaded. Refresh P02 to try again.') })
+      .catch((error: unknown) => { if (active) showFailure(error, 'Shared requirements could not be loaded. Refresh P02 to try again.') })
     return () => { active = false }
-  }, [service])
+  }, [service, showFailure])
   useEffect(() => {
     let active = true
-    setEligibleSuppliers([])
-    setSupplierId('')
-    if (!selected?.productId || !isWarehouseLowStock(selected) || !service.getEligibleLowStockSuppliers) return () => { active = false }
-    service.getEligibleLowStockSuppliers(selected.productId).then(rows => {
+    if (!shortageProductId || !service.getEligibleLowStockSuppliers) return () => { active = false }
+    service.getEligibleLowStockSuppliers(shortageProductId).then(suppliers => {
       if (!active) return
-      setEligibleSuppliers(rows)
-      setSupplierId(rows[0]?.supplierId ?? '')
-    }).catch(() => { if (active) setOpportunityNotice('Eligible Suppliers could not be loaded for this SKU.') })
+      setSupplierChoices({ productId: shortageProductId, suppliers })
+      setSupplierId(suppliers[0]?.supplierId ?? '')
+    }).catch((error: unknown) => { if (active) showFailure(error, 'Eligible Suppliers could not be loaded for this SKU.') })
     return () => { active = false }
-  }, [service, selected?.productId, selected?.status])
+  }, [service, shortageProductId, showFailure])
   const activeOpportunity = selected?.productId
     ? opportunities.find(item => item.productSkuId === selected.productId && item.status === 'Active')
     : undefined
@@ -96,7 +108,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       await refreshOpportunities()
       setOpportunityNotice('The selected requirement is now visible to the chosen Supplier only.')
     } catch (error) {
-      setOpportunityNotice(error instanceof Error ? error.message : 'The requirement could not be shared. Refresh P02 and try again.')
+      showFailure(error, error instanceof Error ? error.message : 'The requirement could not be shared. Refresh P02 and try again.')
       await refreshOpportunities().catch(() => undefined)
     } finally { setOpportunityBusy(false) }
   }
@@ -108,7 +120,7 @@ export function RealLowStockPage({ service, search, navigate, onReauthenticate, 
       await refreshOpportunities()
       setOpportunityNotice('The requirement was withdrawn and is no longer available in the Supplier workspace.')
     } catch (error) {
-      setOpportunityNotice(error instanceof Error ? error.message : 'The requirement could not be withdrawn. Refresh P02 and try again.')
+      showFailure(error, error instanceof Error ? error.message : 'The requirement could not be withdrawn. Refresh P02 and try again.')
     } finally { setOpportunityBusy(false) }
   }
 

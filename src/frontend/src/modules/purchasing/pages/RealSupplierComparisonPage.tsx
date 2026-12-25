@@ -319,6 +319,8 @@ function SupplierOfferComparison({data,service}:{data:PageProps['data'];service:
   const [productSkuId,setProductSkuId]=useState(''),[supplierId,setSupplierId]=useState(''),[search,setSearch]=useState(''),[availableOnly,setAvailableOnly]=useState(false)
   const [page,setPage]=useState(1)
   const requestSequence=useRef(0)
+  // Raising the number makes load() ignore the answer of any request that is still running.
+  const ignorePendingRequest=useCallback(()=>{requestSequence.current++},[])
   const [historyFor,setHistoryFor]=useState<SupplierPublishedOffer>(),[history,setHistory]=useState<SupplierPublishedOfferRevision[]|null>(null),[historyMessage,setHistoryMessage]=useState('')
   const load=useCallback(async()=>{const token=++requestSequence.current;setState('loading');setMessage('');try{if(!service.getSupplierOffers)throw new Error('Supplier offer feed is unavailable.')
     const result=await service.getSupplierOffers({productSkuId:productSkuId||undefined,supplierId:supplierId||undefined,search:search.trim()||undefined,availableOnly,page,pageSize:25})
@@ -326,7 +328,7 @@ function SupplierOfferComparison({data,service}:{data:PageProps['data'];service:
     const pageCount=Math.max(1,Math.ceil(result.total/25))
     if(page>pageCount){setPage(pageCount);return}
     setOffers(result.items);setTotal(result.total);setState('ready')}catch(error){if(requestSequence.current!==token)return;setMessage(error instanceof Error?error.message:'Supplier offers could not be loaded.');setState('error')}},[service,productSkuId,supplierId,search,availableOnly,page])
-  useEffect(()=>{const timer=window.setTimeout(()=>void load(),search?250:0);return()=>{window.clearTimeout(timer);requestSequence.current++}},[load,search])
+  useEffect(()=>{const timer=window.setTimeout(()=>void load(),search?250:0);return()=>{window.clearTimeout(timer);ignorePendingRequest()}},[load,search,ignorePendingRequest])
   const changeFilter=(change:()=>void)=>{setPage(1);change()}
   const suppliers=useMemo(()=>[...new Map(offers.map(o=>[o.supplierId,o.supplierName])).entries()].sort((a,b)=>a[1].localeCompare(b[1])),[offers])
   const products=useMemo(()=>{const all=new Map(data.products.map(p=>[p.id,p]));for(const offer of offers)if(!all.has(offer.productSkuId))all.set(offer.productSkuId,{id:offer.productSkuId,sku:offer.sku,name:offer.productName,unit:offer.unitName,category:''});return [...all.values()].sort((a,b)=>a.name.localeCompare(b.name))},[data.products,offers])
