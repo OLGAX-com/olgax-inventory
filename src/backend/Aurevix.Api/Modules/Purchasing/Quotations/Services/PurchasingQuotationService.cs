@@ -6,11 +6,11 @@ namespace Aurevix.Api.Modules.Purchasing.Quotations;
 
 public sealed class PurchasingQuotationNotFoundException : Exception;
 public sealed class PurchasingQuotationActorNotFoundException : Exception;
-public sealed class PurchasingQuotationValidationException(IDictionary<string, string[]> errors) : Exception
-{
-    public IDictionary<string, string[]> Errors { get; } = errors;
-}
 
+/// <summary>
+/// Stores quotations that a Purchasing Manager received outside AUREVIX. Each manager sees only their own
+/// records. The rules for valid input are in PurchasingQuotationValidator.
+/// </summary>
 public sealed class PurchasingQuotationService(ApplicationDbContext database, TimeProvider clock)
 {
     public async Task<IReadOnlyList<PurchasingQuotationResponse>> GetAsync(string userId, string? search,
@@ -73,27 +73,22 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
     public async Task<PurchasingQuotationResponse> CreateAsync(string userId, PurchasingQuotationRequest request,
         CancellationToken cancellationToken)
     {
-        var value = Validate(request);
+        var value = PurchasingQuotationValidator.Validate(request);
         var now = clock.GetUtcNow().ToUniversalTime();
         var username = await GetActorUsernameAsync(userId, cancellationToken);
         var quotation = new PurchasingQuotation
         {
             Id = Guid.NewGuid(),
             Reference = $"PQC-{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
-            SupplierExternalId = value.SupplierExternalId,
-            SupplierNameSnapshot = value.SupplierNameSnapshot,
-            ExternalQuotationReference = value.ExternalQuotationReference,
-            QuotationDate = request.QuotationDate,
-            ValidFrom = request.ValidFrom,
-            ValidUntil = request.ValidUntil,
-            CurrencyCode = value.CurrencyCode,
-            Notes = value.Notes,
             CreatedByUserId = userId,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             Revision = 1,
             Lines = CreateLines(value.Lines),
         };
+        CopyDetails(value, quotation);
+
+        // The quotation and its first history record are saved together, or not at all.
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         database.PurchasingQuotations.Add(quotation);
         database.PurchasingQuotationHistory.Add(CreateHistory(quotation, userId, username, now));
@@ -105,22 +100,16 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
     public async Task<PurchasingQuotationResponse> UpdateAsync(Guid id, string userId, int revision,
         PurchasingQuotationRequest request, CancellationToken cancellationToken)
     {
-        var value = Validate(request);
+        var value = PurchasingQuotationValidator.Validate(request);
         var quotation = await FindOwnedAsync(id, userId, cancellationToken);
+        // Reject a stale revision, so one browser tab cannot overwrite a newer edit. The API answers 409.
         if (quotation.Revision != revision)
             throw new DbUpdateConcurrencyException("Quotation record has changed since it was loaded.");
 
         var now = clock.GetUtcNow().ToUniversalTime();
         var username = await GetActorUsernameAsync(userId, cancellationToken);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        quotation.SupplierExternalId = value.SupplierExternalId;
-        quotation.SupplierNameSnapshot = value.SupplierNameSnapshot;
-        quotation.ExternalQuotationReference = value.ExternalQuotationReference;
-        quotation.QuotationDate = request.QuotationDate;
-        quotation.ValidFrom = request.ValidFrom;
-        quotation.ValidUntil = request.ValidUntil;
-        quotation.CurrencyCode = value.CurrencyCode;
-        quotation.Notes = value.Notes;
+        CopyDetails(value, quotation);
         quotation.UpdatedAtUtc = now;
         quotation.Revision++;
         quotation.Lines.Clear();
@@ -128,6 +117,7 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
         {
             line.PurchasingQuotationId = quotation.Id;
             quotation.Lines.Add(line);
+            // The new line already has an ID, so EF Core would treat it as an existing row without this Add.
             database.PurchasingQuotationLines.Add(line);
         }
         database.PurchasingQuotationHistory.Add(CreateHistory(quotation, userId, username, now));
@@ -136,6 +126,7 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
         return ToResponse(quotation);
     }
 
+    // Another manager's quotation gives the same "not found" result as a missing one.
     private async Task<PurchasingQuotation> FindOwnedAsync(Guid id, string userId, CancellationToken cancellationToken) =>
         await database.PurchasingQuotations.Include(item => item.Lines)
             .FirstOrDefaultAsync(item => item.Id == id && item.CreatedByUserId == userId, cancellationToken)
@@ -146,64 +137,16 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new PurchasingQuotationActorNotFoundException();
 
-    private static (string SupplierExternalId, string SupplierNameSnapshot, string? ExternalQuotationReference,
-        string CurrencyCode, string? Notes, IReadOnlyList<PurchasingQuotationLineRequest> Lines) Validate(
-        PurchasingQuotationRequest request)
+    private static void CopyDetails(ValidatedQuotation value, PurchasingQuotation quotation)
     {
-        var errors = new Dictionary<string, string[]>();
-        var supplierId = request.SupplierExternalId.Trim();
-        var supplierName = request.SupplierNameSnapshot.Trim();
-        var currency = request.CurrencyCode.Trim().ToUpperInvariant();
-        if (supplierId.Length == 0 || supplierId.Length > 128)
-            errors["supplierExternalId"] = ["Enter a valid external Supplier identifier."];
-        if (supplierName.Length == 0 || supplierName.Length > 160)
-            errors["supplierNameSnapshot"] = ["Enter the Supplier name as shown on the source quotation."];
-        if (request.QuotationDate == DateOnly.MinValue)
-            errors["quotationDate"] = ["Enter the date shown on the source quotation."];
-        if (request.ValidFrom.HasValue && request.ValidUntil.HasValue && request.ValidUntil < request.ValidFrom)
-            errors["validUntil"] = ["The validity end date must be on or after its start date."];
-        if (request.ExternalQuotationReference?.Length > 128)
-            errors["externalQuotationReference"] = ["The external quotation reference may not exceed 128 characters."];
-        if (currency.Length != 3 || !currency.All(char.IsAsciiLetter))
-            errors["currencyCode"] = ["Enter a three-letter currency code."];
-        if (request.Notes?.Length > 2000)
-            errors["notes"] = ["Notes may not exceed 2,000 characters."];
-        if (request.Lines is null || request.Lines.Count is < 1 or > 50)
-            errors["lines"] = ["Add between 1 and 50 quoted product lines."];
-
-        var signatures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (request.Lines is not null)
-            for (var index = 0; index < request.Lines.Count; index++)
-            {
-                var line = request.Lines[index];
-                var prefix = $"lines[{index}]";
-                var productId = line.ProductExternalId.Trim();
-                var productCode = line.ProductCodeSnapshot.Trim();
-                var productName = line.ProductNameSnapshot.Trim();
-                var unit = line.UnitSnapshot.Trim();
-                if (productId.Length == 0 || productId.Length > 128)
-                    errors[$"{prefix}.productExternalId"] = ["Enter the external product identifier from the source quotation."];
-                if (productCode.Length == 0 || productCode.Length > 64)
-                    errors[$"{prefix}.productCodeSnapshot"] = ["Enter the product code shown on the source quotation."];
-                if (productName.Length == 0 || productName.Length > 160)
-                    errors[$"{prefix}.productNameSnapshot"] = ["Enter the product name shown on the source quotation."];
-                if (unit.Length == 0 || unit.Length > 64)
-                    errors[$"{prefix}.unitSnapshot"] = ["Enter the quoted unit."];
-                if (line.QuotedQuantity <= 0 || line.QuotedQuantity > 999999999999999.999m ||
-                    decimal.Round(line.QuotedQuantity, 3) != line.QuotedQuantity)
-                    errors[$"{prefix}.quotedQuantity"] = ["Quoted quantity must be positive and use no more than three decimal places."];
-                if (line.UnitPrice < 0 || line.UnitPrice > 99999999999999.9999m ||
-                    decimal.Round(line.UnitPrice, 4) != line.UnitPrice)
-                    errors[$"{prefix}.unitPrice"] = ["Unit price must be non-negative and use no more than four decimal places."];
-                if (line.AvailableQuantity < 0 || line.AvailableQuantity > 999999999999999.999m ||
-                    line.AvailableQuantity.HasValue && decimal.Round(line.AvailableQuantity.Value, 3) != line.AvailableQuantity.Value)
-                    errors[$"{prefix}.availableQuantity"] = ["Availability must be non-negative and use no more than three decimal places."];
-                if (productId.Length > 0 && unit.Length > 0 && !signatures.Add($"{productId}\u001f{unit}"))
-                    errors[$"{prefix}.productExternalId"] = ["A product and unit may appear only once in a quotation."];
-            }
-        if (errors.Count > 0) throw new PurchasingQuotationValidationException(errors);
-        return (supplierId, supplierName, Clean(request.ExternalQuotationReference, 128), currency,
-            Clean(request.Notes, 2000), request.Lines!);
+        quotation.SupplierExternalId = value.SupplierExternalId;
+        quotation.SupplierNameSnapshot = value.SupplierName;
+        quotation.ExternalQuotationReference = value.ExternalQuotationReference;
+        quotation.QuotationDate = value.QuotationDate;
+        quotation.ValidFrom = value.ValidFrom;
+        quotation.ValidUntil = value.ValidUntil;
+        quotation.CurrencyCode = value.CurrencyCode;
+        quotation.Notes = value.Notes;
     }
 
     private static List<PurchasingQuotationLine> CreateLines(IReadOnlyList<PurchasingQuotationLineRequest> lines) =>
@@ -220,6 +163,7 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
             AvailableQuantity = line.AvailableQuantity,
         }).ToList();
 
+    // Copies every value, so later edits cannot change what an earlier revision showed.
     private static PurchasingQuotationHistory CreateHistory(PurchasingQuotation quotation, string userId,
         string username, DateTimeOffset now) => new()
         {
@@ -292,10 +236,4 @@ public sealed class PurchasingQuotationService(ApplicationDbContext database, Ti
         UnitPrice = line.UnitPrice,
         AvailableQuantity = line.AvailableQuantity,
     };
-
-    private static string? Clean(string? value, int maxLength)
-    {
-        var trimmed = value?.Trim();
-        return string.IsNullOrEmpty(trimmed) || trimmed.Length > maxLength ? null : trimmed;
-    }
 }

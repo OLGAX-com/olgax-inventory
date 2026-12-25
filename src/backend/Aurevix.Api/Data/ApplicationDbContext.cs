@@ -962,6 +962,7 @@ public class ApplicationDbContext
                 entry.Property(role => role.Name).OriginalValue != entry.Entity.Name)
         .Select(entry => entry.Entity.Id).ToArray();
 
+    // History must stay as it was saved, so any code that tries to change or delete a revision fails here.
     private void EnsurePurchasingRevisionsAreAppendOnly()
     {
         ChangeTracker.DetectChanges();

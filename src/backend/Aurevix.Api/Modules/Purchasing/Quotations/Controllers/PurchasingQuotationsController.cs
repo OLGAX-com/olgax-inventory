@@ -8,7 +8,7 @@ namespace Aurevix.Api.Modules.Purchasing.Quotations;
 
 [ApiController]
 [Route("api/purchasing/quotations")]
-[Authorize(Roles = "PurchasingManager")]
+[Authorize(Roles = PurchasingRoles.PurchasingManager)]
 public sealed class PurchasingQuotationsController(PurchasingQuotationService service) : ControllerBase
 {
     [HttpGet]
@@ -27,10 +27,7 @@ public sealed class PurchasingQuotationsController(PurchasingQuotationService se
             return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
         catch (PurchasingQuotationValidationException error) { return ValidationErrors(error.Errors); }
-        catch (PurchasingQuotationActorNotFoundException)
-        {
-            return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
-        }
+        catch (PurchasingQuotationActorNotFoundException) { return ActorNotFound(); }
     }
 
     [HttpGet("{id:guid}")]
@@ -57,10 +54,7 @@ public sealed class PurchasingQuotationsController(PurchasingQuotationService se
         try { return Ok(await service.UpdateAsync(id, CurrentUserId(), revision, request, cancellationToken)); }
         catch (PurchasingQuotationValidationException error) { return ValidationErrors(error.Errors); }
         catch (PurchasingQuotationNotFoundException) { return NotFound(); }
-        catch (PurchasingQuotationActorNotFoundException)
-        {
-            return Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
-        }
+        catch (PurchasingQuotationActorNotFoundException) { return ActorNotFound(); }
         catch (DbUpdateConcurrencyException)
         {
             return Conflict(new ProblemDetails
@@ -73,6 +67,9 @@ public sealed class PurchasingQuotationsController(PurchasingQuotationService se
 
     private string CurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("Authenticated user ID claim is missing.");
+
+    private ObjectResult ActorNotFound() =>
+        Problem(statusCode: 409, title: "The authenticated Purchasing user could not be recorded.");
 
     private BadRequestObjectResult ValidationErrors(IEnumerable<KeyValuePair<string, string[]>> errors)
     {
