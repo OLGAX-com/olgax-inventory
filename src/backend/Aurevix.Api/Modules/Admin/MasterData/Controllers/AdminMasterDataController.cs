@@ -255,11 +255,6 @@ public sealed class AdminMasterDataController(ApplicationDbContext database, Aud
     private static bool SkuValid(string? value) => value is { Length: > 0 and <= 64 } && System.Text.RegularExpressions.Regex.IsMatch(value.Trim(), "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
     private static long VersionOf(object row) => row switch { Category x => x.Version, Brand x => x.Version, Unit x => x.Version, _ => 0 };
     private static Guid ReferenceId(object row) => row switch { Category x => x.Id, Brand x => x.Id, Unit x => x.Id, _ => Guid.Empty };
-    private static string ReferenceName(object row) => row switch { Category x => x.Name, Brand x => x.Name, Unit x => x.Name, _ => "" };
-    private static string ReferenceCode(object row) => row switch { Category x => x.Code, Brand x => x.Code, Unit x => x.Code, _ => "" };
-    private static string ReferenceNormalizedName(object row) => row switch { Category x => x.NormalizedName, Brand x => x.NormalizedName, Unit x => x.NormalizedName, _ => "" };
-    private static string ReferenceNormalizedCode(object row) => row switch { Category x => x.NormalizedCode, Brand x => x.NormalizedCode, Unit x => x.NormalizedCode, _ => "" };
-    private static string ReferenceStatus(object row) => row switch { Category x => x.Status, Brand x => x.Status, Unit x => x.Status, _ => "" };
     private async Task<object?> FindReference(string kind, Guid id, CancellationToken ct) => kind switch { "categories" => await database.Categories.FindAsync([id], ct), "brands" => await database.Brands.FindAsync([id], ct), "units" => await database.Units.FindAsync([id], ct), _ => null };
     private async Task<bool> ReferenceDuplicate(string kind, ReferenceRequest r, Guid? id, CancellationToken ct) => kind switch
     {
