@@ -69,6 +69,8 @@ export type WarehouseAuditLogApi = {
   actor: string
   location: string
   createdAtUtc: string
+  eventCode?: string
+  actorName?: string
 }
 
 export type WarehouseSummaryApi = {
@@ -174,17 +176,22 @@ export type ExceptionRecordApi = {
   zone: string
   type: string
   severity: 'High' | 'Medium' | 'Low'
-  source: 'Supplier arrival' | 'Stored stock'
+  source: string
   batch: string
   supplier?: string
   expiryDate?: string
   qty: number
   reportedDate: string
   reportedBy: string
-  managerStatus: 'Open' | 'Investigating' | 'Resolved'
-  staffStatus: 'Pending Review' | 'Task Issued' | 'Awaiting Action' | 'Resolved'
+  managerStatus: 'Open' | 'Investigating' | 'Resolved' | 'Approved' | 'Rejected'
+  staffStatus: 'Pending Review' | 'Task Issued' | 'Awaiting Action' | 'Resolved' | 'Approved' | 'Rejected'
   notes: string
   actionRequired: string
+  createdAtUtc?: string
+  reportedByName?: string
+  unit?: string
+  department?: string
+  reason?: string
 }
 
 export type ManagerInstructionApi = {
@@ -800,7 +807,22 @@ export const warehouseService = {
 
   createException(
     accessToken: string,
-    payload: { sku: string; product: string; type: string; source?: string; severity?: string; qty: number; batch?: string; note: string; supplier?: string; expiryDate?: string; location?: string }
+    payload: {
+      sku: string
+      product: string
+      type: string
+      source?: string
+      severity?: string
+      qty: number
+      batch?: string
+      note: string
+      supplier?: string
+      expiryDate?: string
+      location?: string
+      unit?: string
+      department?: string
+      reason?: string
+    }
   ): Promise<ExceptionRecordApi> {
     return apiRequest('/api/warehouse/exceptions', accessToken, {
       method: 'POST',
@@ -829,6 +851,30 @@ export const warehouseService = {
     return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/resolve`, accessToken, {
       method: 'POST',
       body: JSON.stringify({ text }),
+    })
+  },
+
+  approveException(accessToken: string, code: string, note?: string): Promise<void> {
+    return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/approve`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify(note ? { note } : {}),
+    })
+  },
+
+  rejectException(accessToken: string, code: string, note?: string): Promise<void> {
+    return apiRequest(`/api/warehouse/exceptions/${encodeURIComponent(code)}/reject`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify(note ? { note } : {}),
+    })
+  },
+
+  writeOffExpiredException(
+    accessToken: string,
+    payload: { sku: string; qty: number; expiryDate?: string; reason?: string; source?: string; note?: string; reject?: boolean }
+  ): Promise<ExceptionRecordApi> {
+    return apiRequest('/api/warehouse/exceptions/writeoff-expired', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     })
   },
 

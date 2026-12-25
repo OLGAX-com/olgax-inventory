@@ -9,6 +9,7 @@ import {
   type WarehouseSummaryApi,
   type WarehouseZoneApi,
 } from '../../../services/api/warehouseService'
+import { formatWarehouseLocalDateTime } from '../../warehouse/data/expiryRulesAndSpecs'
 
 export type WarehouseStaffPage = 'home' | 'scan' | 'requests' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
 
@@ -83,11 +84,17 @@ export type WarehouseException = {
   sku: string
   product: string
   type: string
-  source: 'Supplier arrival' | 'Stored stock'
+  source: 'By Supplier' | 'Within the Warehouse' | 'Supplier arrival' | 'Stored stock' | (string & {})
   qty: number
+  unit?: string
+  department?: string
+  reason?: string
   batch: string
   date: string
-  status: 'Pending Review' | 'Task Issued' | 'Awaiting Action' | 'Resolved'
+  createdAtUtc?: string
+  reportedBy?: string
+  reportedByName?: string
+  status: 'Pending Review' | 'Task Issued' | 'Awaiting Action' | 'Resolved' | 'Approved' | 'Rejected'
   note: string
   actionRequired?: string
   supplier?: string
@@ -1323,11 +1330,19 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
       },
       addException(ex) {
         const id = `EXC-WH-${Date.now().toString().slice(-4)}`
-        const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+        const createdAtUtc = new Date().toISOString()
+        const date = formatWarehouseLocalDateTime(createdAtUtc)
+        const staffFullName =
+          profile.displayName?.trim() ||
+          [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() ||
+          username
         const newRecord: WarehouseException = {
           ...ex,
           id,
           date,
+          createdAtUtc,
+          reportedBy: username,
+          reportedByName: staffFullName,
           status: 'Pending Review',
         }
         setExceptions((prev) => [newRecord, ...prev])
@@ -1339,7 +1354,7 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
             action: `${ex.type} report`,
             qty: ex.qty,
             location: ex.location || 'Warehouse',
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
             status: 'Flagged',
           },
           ...prev,

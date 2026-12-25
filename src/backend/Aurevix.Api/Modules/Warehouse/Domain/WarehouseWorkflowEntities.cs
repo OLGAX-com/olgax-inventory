@@ -654,3 +654,25 @@ internal static class WarehouseStockEntrySchema
             ON "WarehouseStockEntries" ("WarehouseCode", "Sku");
             """, ct);
 }
+
+public sealed class WarehouseAuditCodeRecord
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string EventCode { get; set; } = string.Empty;
+}
+
+internal static class WarehouseAuditCodeSchema
+{
+    public static Task EnsureTableAsync(ApplicationDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseAuditCodes" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "EventCode" character varying(32) NOT NULL,
+                CONSTRAINT "PK_WarehouseAuditCodes" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_WarehouseAuditCodes_WarehouseCode"
+            ON "WarehouseAuditCodes" ("WarehouseCode");
+            """, ct);
+}

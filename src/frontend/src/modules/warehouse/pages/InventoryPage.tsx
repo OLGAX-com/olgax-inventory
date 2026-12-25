@@ -2,12 +2,14 @@ import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
-import { NewAdjustmentModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
   evaluateProductExpiryMonitoring,
   formatInventoryAddedDateTime,
+  loadDemoProductHistoryEntries,
   loadNearExpiryRules,
+  parseUnitPriceNumber,
   resolveInventoryProductSpecs,
 } from '../data/expiryRulesAndSpecs'
 import type { WarehouseStockEntryApi } from '../../../services/api/warehouseService'
@@ -28,7 +30,6 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
   const [historyEntries, setHistoryEntries] = useState<WarehouseStockEntryApi[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
-  const [adjustModalProduct, setAdjustModalProduct] = useState<WarehouseProduct | null>(null)
   const [exportNotice, setExportNotice] = useState(false)
   const [rowsPerPage, setRowsPerPage] = useState(8)
   const [pageIdx, setPageIdx] = useState(1)
@@ -64,8 +65,24 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
     setHistoryLoading(true)
     setHistoryError('')
     try {
-      const rows = fetchStockHistory ? await fetchStockHistory(sku) : []
-      setHistoryEntries(rows)
+      if (fetchStockHistory) {
+        const rows = await fetchStockHistory(sku)
+        setHistoryEntries(rows)
+      } else {
+        const matched = products.find((p) => p.sku === sku)
+        setHistoryEntries(
+          loadDemoProductHistoryEntries(sku, matched ? {
+            barcode: matched.barcode,
+            name: matched.name,
+            stock: matched.stock,
+            unitPriceLkr: parseUnitPriceNumber(matched.unitPrice),
+            expiry: matched.expiry,
+            zone: matched.zone,
+            bin: matched.bin,
+            addedAt: matched.addedAt,
+          } : undefined)
+        )
+      }
     } catch (err) {
       setHistoryError(err instanceof Error ? err.message : 'Unable to load product stock history.')
     } finally {
@@ -483,7 +500,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
           <button
             type="button"
             className="wm-ops-card"
-            onClick={() => (onNavigate ? onNavigate('adjustments') : setAdjustModalProduct(products[0]))}
+            onClick={() => onNavigate?.('adjustments')}
           >
             <div className="wm-ops-icon wm-ops-icon--teal">
               <WarehouseIcon name="adjustments" size={18} />
@@ -546,20 +563,6 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <button
                   type="button"
-                  className={drawerTab === 'history' ? 'wm-btn wm-btn--primary wm-btn--sm' : 'wm-btn wm-btn--outline wm-btn--sm'}
-                  onClick={() => {
-                    if (drawerTab === 'history') {
-                      setDrawerTab('details')
-                    } else {
-                      void handleOpenHistoryTab(activeSelectedProduct.sku)
-                    }
-                  }}
-                >
-                  <WarehouseIcon name="history" size={14} />
-                  <span>{drawerTab === 'history' ? 'Details' : 'History'}</span>
-                </button>
-                <button
-                  type="button"
                   className="wm-modal-close"
                   style={{ position: 'static' }}
                   onClick={() => setSelectedProduct(null)}
@@ -577,7 +580,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                     <div>
                       <strong style={{ fontSize: '14px' }}>Stock Entry &amp; Price History</strong>
                       <small className="wm-d-block wm-td-muted">
-                        Every scan intake &amp; restock recorded for {activeSelectedProduct.sku}
+                        Staff scan intakes, restocks, damaged, expired &amp; stock corrections for {activeSelectedProduct.sku}
                       </small>
                     </div>
                     <button
@@ -603,7 +606,10 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   ) : (
                     historyEntries.map((entry) => {
                       const isNegative = entry.addedQty < 0
-                      const isCorrection = entry.entryType.toLowerCase().includes('correction')
+                      const entryLower = entry.entryType.toLowerCase()
+                      const isCorrection = entryLower.includes('correction')
+                      const isDamagedOrExpired = entryLower.includes('damaged') || entryLower.includes('expired')
+                      const isReviewAdjustment = isCorrection || isDamagedOrExpired
                       return (
                       <div key={entry.id} className="wm-callout-box" style={{ gap: '6px' }}>
                         <div className="wm-callout-row">
@@ -622,7 +628,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                           <strong>{formatInventoryAddedDateTime(entry.recordedAtUtc)}</strong>
                         </div>
                         <div className="wm-callout-row">
-                          <span>{isCorrection || isNegative ? 'Stock Change' : 'Added Quantity'}</span>
+                          <span>{isReviewAdjustment || isNegative ? 'Stock Change' : 'Added Quantity'}</span>
                           <strong className={isNegative ? 'wm-text-red' : ''}>
                             {entry.addedQty > 0 ? `+${entry.addedQty}` : entry.addedQty} units (Stock: {entry.stockBefore} → {entry.stockAfter})
                           </strong>
@@ -642,13 +648,22 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                           </div>
                         )}
                         <div className="wm-callout-row">
-                          <span>{isCorrection ? 'Checked & Approved By' : 'Entered By'}</span>
+                          <span>{isReviewAdjustment ? 'Checked & Approved By' : 'Entered By'}</span>
                           <span>{entry.actor}</span>
                         </div>
                       </div>
                       )
                     })
                   )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-start', paddingTop: '6px' }}>
+                    <button
+                      type="button"
+                      className="wm-btn wm-btn--outline wm-btn--sm"
+                      onClick={() => setDrawerTab('details')}
+                    >
+                      ← Back
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -804,20 +819,15 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="wm-btn wm-btn--primary"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    const prod = activeSelectedProduct
-                    setSelectedProduct(null)
-                    setAdjustModalProduct(prod)
-                  }}
+                  className="wm-btn wm-btn--outline"
+                  onClick={() => setSelectedProduct(null)}
                 >
-                  <WarehouseIcon name="adjustments" size={16} />
-                  <span>Log Stock Adjustment for SKU</span>
+                  ← Back
                 </button>
                 <button
                   type="button"
-                  className="wm-btn wm-btn--outline"
+                  className="wm-btn wm-btn--primary"
+                  style={{ flex: 1 }}
                   onClick={() => void handleOpenHistoryTab(activeSelectedProduct.sku)}
                 >
                   <WarehouseIcon name="history" size={16} />
@@ -831,13 +841,6 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
         </div>
         )
       })()}
-
-      {adjustModalProduct && (
-        <NewAdjustmentModal
-          initialProduct={adjustModalProduct}
-          onClose={() => setAdjustModalProduct(null)}
-        />
-      )}
 
       {exportNotice && (
         <WarehouseConfirmModal

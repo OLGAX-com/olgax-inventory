@@ -8,7 +8,7 @@ import {
   WarehouseContext, type WarehouseStore, type WarehousePage, type WarehouseAuditLog,
   type WarehouseProduct, type StorageZone, type WarehouseShelfRow, type WarehouseException,
 } from './warehouseStore'
-import { getSavedProductSpecs, notifyWarehouseInventoryUpdated } from './expiryRulesAndSpecs'
+import { formatWarehouseLocalDateTime, getSavedProductSpecs, notifyWarehouseInventoryUpdated } from './expiryRulesAndSpecs'
 
 function mapOverviewToZones(overview: WarehouseOverviewApi): StorageZone[] {
   return overview.zones.map((z) => ({
@@ -84,13 +84,15 @@ function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow
 function mapOverviewToLogs(overview: WarehouseOverviewApi): WarehouseAuditLog[] {
   return overview.recentLogs.map((l) => {
     return {
-      id: l.id,
-      timestamp: new Date(l.createdAtUtc).toLocaleString(),
+      id: l.eventCode || l.id,
+      eventCode: l.eventCode,
+      timestamp: formatWarehouseLocalDateTime(l.createdAtUtc),
       createdAt: l.createdAtUtc,
       type: l.type as WarehouseAuditLog['type'],
       reference: l.reference,
       detail: l.detail,
       actor: l.actor,
+      actorName: l.actorName,
       location: l.location,
     }
   })
@@ -323,6 +325,21 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
         return ok
       },
       resolveException: (id, note) => command(() => api.resolveException(token, id, note)),
+      approveException: async (id, note) => {
+        const ok = await command(() => api.approveException(token, id, note))
+        if (ok) notifyWarehouseInventoryUpdated()
+        return ok
+      },
+      rejectException: async (id, note) => {
+        const ok = await command(() => api.rejectException(token, id, note))
+        if (ok) notifyWarehouseInventoryUpdated()
+        return ok
+      },
+      writeOffExpiredException: async (payload) => {
+        const ok = await command(() => api.writeOffExpiredException(token, payload))
+        if (ok) notifyWarehouseInventoryUpdated()
+        return ok
+      },
       addExceptionNote: (id, note, status, actionRequired) => command(() => api.addExceptionNote(token, id, note, status, actionRequired)),
       submitSopRestorationSignoff: (id) => command(() => api.signOffSop(token, id)),
       markAllNotificationsRead: () => command(() => api.readAllNotifications(token)),

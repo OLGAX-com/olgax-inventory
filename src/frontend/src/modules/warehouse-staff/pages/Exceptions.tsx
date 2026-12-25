@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   WarehouseStaffTitle,
   WarehouseStaffMetrics,
@@ -7,27 +7,77 @@ import {
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff } from '../data/warehouseStaffStore'
 import type { ManagerInstruction } from '../data/warehouseStaffStore'
+import {
+  classifyProductDepartmentAndZone,
+  WAREHOUSE_DEPARTMENTS,
+  type WarehouseDepartment,
+} from '../data/stockLookup'
+import {
+  buildStructuredExceptionNote,
+  EXCEPTION_ZONE_CATALOG,
+  getDamageReasonsForZone,
+  inferDefaultScaleForProduct,
+  parseStructuredExceptionMeta,
+  QUANTITY_SCALE_OPTIONS,
+  resolveExceptionZoneByCodeOrLabel,
+  type ExceptionSourceChoice,
+  type QuantityScaleOption,
+} from '../data/exceptionCatalog'
+import { formatWarehouseLocalDateTime } from '../../warehouse/data/expiryRulesAndSpecs'
 
 export function Exceptions() {
-  const { isRealMode,
+  const {
+    isRealMode,
     products,
     exceptions,
     managerInstructions,
+    profile,
+    username,
     acknowledgeInstruction,
     addException,
+    refreshStaffWarehouse,
   } = useWarehouseStaff()
 
-  const [issueSource, setIssueSource] = useState<'Supplier arrival' | 'Stored stock'>('Stored stock')
-  const [exceptionType, setExceptionType] = useState<'Damaged' | 'Expired' | 'Near Expiry'>('Expired')
-  const [selectedSku, setSelectedSku] = useState(isRealMode ? '' : 'SKU-CL04')
-  const [batchInput, setBatchInput] = useState(isRealMode ? '' : 'BJ-0710')
-  const [qtyInput, setQtyInput] = useState(isRealMode ? '' : '12')
-  const [expiryInput, setExpiryInput] = useState(isRealMode ? '' : '2026-10-19')
-  const [supplierInput, setSupplierInput] = useState(isRealMode ? '' : 'Ceylon Beverages · PO-4582')
-  const [noteInput, setNoteInput] = useState(isRealMode ? '' :
-    'During the inbound check, 12 bottled juice units were found expired upon delivery.'
+  const defaultProduct = isRealMode ? undefined : products[0]
+  const defaultZoneSpec =
+    resolveExceptionZoneByCodeOrLabel(defaultProduct?.zoneCode || defaultProduct?.zone) ||
+    resolveExceptionZoneByCodeOrLabel(
+      defaultProduct
+        ? classifyProductDepartmentAndZone(defaultProduct.name, defaultProduct.category).zoneCode
+        : 'ZONE-A'
+    ) ||
+    EXCEPTION_ZONE_CATALOG[0]
+
+  const [exceptionType, setExceptionType] = useState<'Damaged' | 'Expired'>('Damaged')
+  const [issueSource, setIssueSource] = useState<ExceptionSourceChoice>('Within the Warehouse')
+  const [selectedSku, setSelectedSku] = useState(defaultProduct?.sku ?? '')
+  const [departmentInput, setDepartmentInput] = useState<WarehouseDepartment>(
+    defaultZoneSpec.department
   )
+  const [zoneCodeInput, setZoneCodeInput] = useState<string>(defaultZoneSpec.zoneCode)
+  const [damageReason, setDamageReason] = useState<string>(defaultZoneSpec.damageReasons[0])
+  const [qtyInput, setQtyInput] = useState(isRealMode ? '' : '4')
+  const [unitScale, setUnitScale] = useState<QuantityScaleOption>(
+    defaultProduct ? inferDefaultScaleForProduct(defaultProduct.name) : 'units'
+  )
+  const [noteInput, setNoteInput] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
+  const [nowIso, setNowIso] = useState(() => new Date().toISOString())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowIso(new Date().toISOString()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const staffFullName =
+    profile.displayName?.trim() ||
+    [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() ||
+    username ||
+    'Warehouse Staff'
+
+  const activeZoneSpec =
+    EXCEPTION_ZONE_CATALOG.find((z) => z.zoneCode === zoneCodeInput) ?? EXCEPTION_ZONE_CATALOG[0]
+  const zoneDamageReasons = getDamageReasonsForZone(activeZoneSpec.zoneCode)
 
   const [feedbackModal, setFeedbackModal] = useState<{
     title: string
@@ -74,42 +124,89 @@ export function Exceptions() {
     })
   }
 
+  function handleProductSelection(nextSku: string) {
+    setSelectedSku(nextSku)
+    setErrorMessage('')
+    const p = products.find((x) => x.sku === nextSku)
+    if (!p) return
+    setUnitScale(inferDefaultScaleForProduct(p.name))
+
+    const inferred = classifyProductDepartmentAndZone(p.name, p.category)
+    const matchedZone =
+      resolveExceptionZoneByCodeOrLabel(p.zoneCode || p.zone) ||
+      resolveExceptionZoneByCodeOrLabel(inferred.zoneCode) ||
+      EXCEPTION_ZONE_CATALOG[0]
+
+    setZoneCodeInput(matchedZone.zoneCode)
+    setDepartmentInput(inferred.department || matchedZone.department)
+    setDamageReason(matchedZone.damageReasons[0])
+  }
+
+  function handleZoneChange(nextZoneCode: string) {
+    setZoneCodeInput(nextZoneCode)
+    const spec = EXCEPTION_ZONE_CATALOG.find((z) => z.zoneCode === nextZoneCode)
+    if (spec) {
+      setDepartmentInput(spec.department)
+      if (!spec.damageReasons.includes(damageReason)) {
+        setDamageReason(spec.damageReasons[0])
+      }
+    }
+  }
+
   async function handleSendReport() {
-    if (!activeProduct) return setErrorMessage('Select an inventory item.')
+    if (!activeProduct) return setErrorMessage('Select a product / SKU.')
     const qty = Number(qtyInput)
-    if (!batchInput.trim()) {
-      setErrorMessage('Batch number is required.')
-      return
-    }
     if (isNaN(qty) || qty <= 0 || !Number.isInteger(qty)) {
-      setErrorMessage('Please enter a valid affected quantity.')
+      setErrorMessage('Enter a valid positive whole number for affected quantity.')
       return
     }
-    if (!noteInput.trim()) {
-      setErrorMessage('Message to warehouse manager is required.')
+    if (exceptionType === 'Damaged' && !damageReason.trim()) {
+      setErrorMessage('Select a damage reason for the selected zone.')
       return
     }
     setErrorMessage('')
 
+    const chosenReason =
+      exceptionType === 'Damaged' ? damageReason : `Expired (${issueSource})`
+    const productExpiry = activeProduct.expiry || undefined
+    const detailText =
+      noteInput.trim() ||
+      (exceptionType === 'Damaged'
+        ? `${damageReason} reported (${qty} ${unitScale}) in ${activeZoneSpec.zoneLabel}.`
+        : `Expired product reported (${qty} ${unitScale}${productExpiry ? `, expiry ${productExpiry}` : ''}) under ${issueSource}.`)
+
+    const structuredNote = buildStructuredExceptionNote({
+      reason: chosenReason,
+      unit: unitScale,
+      department: departmentInput,
+      zoneLabel: activeZoneSpec.zoneLabel,
+      userNote: detailText,
+    })
+
+    const submittedAtIso = new Date().toISOString()
     const caseId = await addException({
       sku: activeProduct.sku,
       product: activeProduct.name,
       type: exceptionType,
       source: issueSource,
       qty,
-      batch: batchInput,
-      note: noteInput,
-      supplier: supplierInput,
-      expiryDate: expiryInput,
-      location: `${activeProduct.zone} / ${activeProduct.bin}`,
+      unit: unitScale,
+      department: departmentInput,
+      reason: chosenReason,
+      batch: activeProduct.batch || 'N/A',
+      note: structuredNote,
+      supplier: activeProduct.supplier || 'Central Supplier',
+      expiryDate: productExpiry,
+      location: `${activeZoneSpec.zoneLabel} · ${activeProduct.bin || departmentInput}`,
     })
     if (!caseId) return
-    if (isRealMode) { setQtyInput(''); setNoteInput('') }
+    setQtyInput('')
+    setNoteInput('')
     setFeedbackModal({
-      title: 'Exception report sent!',
-      badgeText: 'EXCEPTION REPORT SENT',
+      title: `${exceptionType} report sent to Manager!`,
+      badgeText: `${exceptionType.toUpperCase()} REPORT SENT`,
       description:
-        'The exception has been sent to the Warehouse Manager. Review status in the history table below.',
+        `The ${exceptionType.toLowerCase()} report (${issueSource}) has been routed to Warehouse Manager Stock Adjustments (${exceptionType === 'Damaged' ? 'Damaged Products Details' : 'Expired Products Details'}).`,
       summaryTitle: 'REPORT SUMMARY',
       summaryBadge: 'Pending Review',
       details: (
@@ -120,27 +217,35 @@ export function Exceptions() {
           </div>
           <div className="ws-modal-item-row">
             <span style={{ color: 'var(--ws-muted)' }}>Product</span>
-            <strong>{activeProduct.name}</strong>
+            <strong>{activeProduct.name} · {activeProduct.sku}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Exception Type</span>
-            <strong>{exceptionType}</strong>
+            <span style={{ color: 'var(--ws-muted)' }}>Category &amp; Source</span>
+            <strong>{exceptionType} · {issueSource}</strong>
           </div>
+          <div className="ws-modal-item-row">
+            <span style={{ color: 'var(--ws-muted)' }}>Department / Zone</span>
+            <strong>{departmentInput} · {activeZoneSpec.zoneLabel}</strong>
+          </div>
+          {exceptionType === 'Damaged' && (
+            <div className="ws-modal-item-row">
+              <span style={{ color: 'var(--ws-muted)' }}>Damage Reason</span>
+              <strong>{damageReason}</strong>
+            </div>
+          )}
           <div className="ws-modal-item-row">
             <span style={{ color: 'var(--ws-muted)' }}>Affected Quantity</span>
-            <strong>{qty} units</strong>
+            <strong>{qty} {unitScale}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Batch / Expiry</span>
-            <strong>
-              {batchInput} · {expiryInput}
-            </strong>
+            <span style={{ color: 'var(--ws-muted)' }}>Reported By &amp; Time</span>
+            <strong>{staffFullName} · {formatWarehouseLocalDateTime(submittedAtIso)}</strong>
           </div>
         </>
       ),
       backLabel: 'Back to Exceptions',
-      tone: 'green',
-      footNote: isRealMode ? undefined : 'This is recorded in your browser-local workspace.',
+      tone: exceptionType === 'Damaged' ? 'amber' : 'red',
+      footNote: isRealMode ? undefined : 'Recorded in your browser-local workspace.',
     })
   }
 
@@ -241,44 +346,25 @@ export function Exceptions() {
       </WarehouseStaffPanel>
 
       <div className="ws-grid-2">
-        {/* Report a Product Exception Form (Figma 593:2549) */}
+        {/* Report Damaged / Expired Product Form */}
         <WarehouseStaffPanel
-          title="Report a Product Exception"
-          description="Send damage, expiry or near-expiry details to your Warehouse Manager."
+          title="Report Damaged or Expired Product"
+          description="Log damaged or expired items by supplier or within the warehouse. Reports route directly to Warehouse Manager Stock Adjustments."
         >
           <div style={{ marginBottom: '14px' }}>
             <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', display: 'block', marginBottom: '6px' }}>
-              SOURCE OF ISSUE
-            </span>
-            <div className="ws-source-selector">
-              <button
-                type="button"
-                className={issueSource === 'Supplier arrival' ? 'selected' : ''}
-                onClick={() => setIssueSource('Supplier arrival')}
-              >
-                {issueSource === 'Supplier arrival' ? '●' : '○'} &nbsp; Supplier arrival
-              </button>
-              <button
-                type="button"
-                className={issueSource === 'Stored stock' ? 'selected' : ''}
-                onClick={() => setIssueSource('Stored stock')}
-              >
-                {issueSource === 'Stored stock' ? '●' : '○'} &nbsp; Stored stock
-              </button>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: '14px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', display: 'block', marginBottom: '6px' }}>
-              EXCEPTION TYPE
+              ISSUE CATEGORY (DAMAGED / EXPIRED)
             </span>
             <div className="ws-type-selector">
-              {(['Damaged', 'Expired', 'Near Expiry'] as const).map((t) => (
+              {(['Damaged', 'Expired'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   className={exceptionType === t ? 'selected' : ''}
-                  onClick={() => setExceptionType(t)}
+                  onClick={() => {
+                    setExceptionType(t)
+                    setErrorMessage('')
+                  }}
                 >
                   {exceptionType === t ? '◉' : '○'} &nbsp; {t}
                 </button>
@@ -286,66 +372,137 @@ export function Exceptions() {
             </div>
           </div>
 
+          <div style={{ marginBottom: '14px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)', display: 'block', marginBottom: '6px' }}>
+              SOURCE ({exceptionType.toUpperCase()} ORIGIN)
+            </span>
+            <div className="ws-source-selector">
+              {(['By Supplier', 'Within the Warehouse'] as const).map((src) => (
+                <button
+                  key={src}
+                  type="button"
+                  className={issueSource === src ? 'selected' : ''}
+                  onClick={() => setIssueSource(src)}
+                >
+                  {issueSource === src ? '●' : '○'} &nbsp; {src}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginBottom: '14px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: 'var(--ws-soft)',
+              border: '1px solid var(--ws-border)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
+              fontSize: '12px',
+            }}
+          >
+            <span>
+              Reported By (Staff): <strong>{staffFullName}</strong>
+            </span>
+            <span>
+              Date &amp; Time (Sri Lanka Live): <strong>{formatWarehouseLocalDateTime(nowIso)}</strong>
+            </span>
+          </div>
+
           <div className="ws-form-grid">
             <label className="ws-col-full">
-              PRODUCT / SKU
+              PRODUCT / SKU *
               <select
                 value={selectedSku}
-                onChange={(e) => {
-                  setSelectedSku(e.target.value)
-                  const p = products.find((x) => x.sku === e.target.value)
-                  if (p) setBatchInput(p.batch)
-                  if (isRealMode) {
-                    setSupplierInput(p?.supplier ?? '')
-                    setExpiryInput(p?.expiry ?? '')
-                  }
-                }}
+                onChange={(e) => handleProductSelection(e.target.value)}
               >
-                {isRealMode && <option value="">{products.length ? 'Select a product' : 'No products recorded'}</option>}
+                <option value="">{products.length ? 'Select a product' : 'No products recorded'}</option>
                 {products.map((p) => (
                   <option key={p.sku} value={p.sku}>
-                    {p.name} · {p.sku}
+                    {p.name} · {p.sku} ({p.stock} on record)
                   </option>
                 ))}
               </select>
             </label>
 
             <label>
-              BATCH NUMBER
-              <input value={batchInput} onChange={(e) => setBatchInput(e.target.value)} />
+              DEPARTMENT (AUTO · EDITABLE) *
+              <select
+                value={departmentInput}
+                onChange={(e) => setDepartmentInput(e.target.value as WarehouseDepartment)}
+              >
+                {WAREHOUSE_DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label>
-              AFFECTED QUANTITY
+              STORAGE ZONE (AUTO · EDITABLE) *
+              <select
+                value={zoneCodeInput}
+                onChange={(e) => handleZoneChange(e.target.value)}
+              >
+                {EXCEPTION_ZONE_CATALOG.map((zone) => (
+                  <option key={zone.zoneCode} value={zone.zoneCode}>
+                    {zone.zoneLabel}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {exceptionType === 'Damaged' && (
+              <label className="ws-col-full">
+                DAMAGE REASON ({activeZoneSpec.zoneLabel.toUpperCase()}) *
+                <select
+                  value={damageReason}
+                  onChange={(e) => setDamageReason(e.target.value)}
+                >
+                  {zoneDamageReasons.map((reason) => (
+                    <option key={reason} value={reason}>
+                      {reason}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label>
+              AFFECTED QUANTITY *
               <input
                 type="number"
                 min="1"
+                step="1"
+                placeholder="e.g. 5"
                 value={qtyInput}
                 onChange={(e) => setQtyInput(e.target.value)}
               />
             </label>
 
             <label>
-              EXPIRY DATE (IF RELEVANT)
-              <input
-                type="date"
-                value={expiryInput}
-                onChange={(e) => setExpiryInput(e.target.value)}
-              />
-            </label>
-
-            <label>
-              SUPPLIER / PURCHASE ORDER
-              <input
-                value={supplierInput}
-                onChange={(e) => setSupplierInput(e.target.value)}
-              />
+              UNIT / SCALE *
+              <select
+                value={unitScale}
+                onChange={(e) => setUnitScale(e.target.value as QuantityScaleOption)}
+              >
+                {QUANTITY_SCALE_OPTIONS.map((scale) => (
+                  <option key={scale} value={scale}>
+                    {scale}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="ws-col-full">
-              MESSAGE TO WAREHOUSE MANAGER
+              ADDITIONAL DETAILS / NOTES
               <textarea
-                rows={4}
+                rows={3}
+                placeholder="Optional extra observations for Warehouse Manager..."
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
               />
@@ -353,7 +510,7 @@ export function Exceptions() {
           </div>
 
           {errorMessage && (
-            <p style={{ color: 'var(--ws-red)', fontSize: '12px', margin: '10px 0 0' }}>
+            <p style={{ color: 'var(--ws-red)', fontSize: '12px', margin: '10px 0 0' }} role="alert">
               {errorMessage}
             </p>
           )}
@@ -364,7 +521,7 @@ export function Exceptions() {
             style={{ marginTop: '16px', minHeight: '44px' }}
             onClick={handleSendReport}
           >
-            ➤ &nbsp; Send Exception Report
+            ➤ &nbsp; Submit {exceptionType} Report to Manager
           </button>
         </WarehouseStaffPanel>
 
@@ -458,29 +615,41 @@ export function Exceptions() {
       {/* Exceptions History Table */}
       <WarehouseStaffPanel
         title="Submitted reports and Warehouse Manager decisions"
-        description={isRealMode ? 'Your reports and review status' : 'Case history log for Central Warehouse'}
+        description={isRealMode ? 'Your reports and manager approval status' : 'Case history log for Central Warehouse'}
+        extra={<button type="button" className="ws-btn-secondary" onClick={() => void refreshStaffWarehouse()}>↻ Refresh</button>}
       >
         <div className="ws-table-container">
           <table className="ws-table">
             <thead>
               <tr>
                 <th>CASE / PRODUCT</th>
-                <th>TYPE</th>
-                <th>BATCH</th>
+                <th>TYPE &amp; SOURCE</th>
+                <th>ZONE / REASON</th>
                 <th>QUANTITY</th>
-                <th>DATE</th>
+                <th>REPORTED BY &amp; TIME</th>
                 <th>STATUS</th>
               </tr>
             </thead>
             <tbody>
               {!exceptions.length && <tr><td colSpan={6}>No exception reports.</td></tr>}
-              {exceptions.map((ex) => (
+              {exceptions.map((ex) => {
+                const parsedMeta = parseStructuredExceptionMeta(ex.note)
+                const scaleLabel = ex.unit || parsedMeta.unit || 'units'
+                const reasonLabel = ex.reason || parsedMeta.reason || 'Reported issue'
+                const cleanDetails = parsedMeta.cleanNotes || ex.note
+                const reporterLabel = ex.reportedByName || staffFullName
+                const formattedTime = formatWarehouseLocalDateTime(ex.createdAtUtc || ex.date)
+                return (
                 <tr key={ex.id}>
                   <td>
                     <strong>
                       {ex.id} · {ex.product}
                     </strong>
-                  {isRealMode && <details><summary>Case details</summary><p>{ex.note}</p><p>{ex.actionRequired}</p></details>}
+                    <details style={{ marginTop: '4px' }}>
+                      <summary style={{ cursor: 'pointer', fontSize: '12px', color: 'var(--ws-muted)' }}>Case details</summary>
+                      <p style={{ margin: '4px 0' }}>{cleanDetails}</p>
+                      {ex.actionRequired && <p style={{ margin: '4px 0', fontWeight: 600 }}>{ex.actionRequired}</p>}
+                    </details>
                   </td>
                   <td>
                     <span
@@ -492,15 +661,24 @@ export function Exceptions() {
                     >
                       {ex.type}
                     </span>
+                    <small style={{ display: 'block', marginTop: '4px', color: 'var(--ws-muted)' }}>{ex.source}</small>
                   </td>
-                  <td>{ex.batch}</td>
-                  <td>{ex.qty} units</td>
-                  <td>{ex.date}</td>
+                  <td>
+                    <strong>{reasonLabel}</strong>
+                    <small style={{ display: 'block', color: 'var(--ws-muted)' }}>{ex.location || parsedMeta.zoneLabel || 'Central Warehouse'}</small>
+                  </td>
+                  <td><strong>{ex.qty} {scaleLabel}</strong></td>
+                  <td>
+                    <strong>{reporterLabel}</strong>
+                    <small style={{ display: 'block', color: 'var(--ws-muted)' }}>{formattedTime}</small>
+                  </td>
                   <td>
                     <span
                       className={`ws-pill ${
-                        ex.status === 'Resolved'
+                        ex.status === 'Approved' || ex.status === 'Resolved'
                           ? 'ws-pill--green'
+                          : ex.status === 'Rejected'
+                          ? 'ws-pill--red'
                           : ex.status === 'Task Issued'
                           ? 'ws-pill--blue'
                           : 'ws-pill--amber'
@@ -510,7 +688,8 @@ export function Exceptions() {
                     </span>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

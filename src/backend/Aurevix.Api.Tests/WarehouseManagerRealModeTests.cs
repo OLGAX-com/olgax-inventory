@@ -608,4 +608,126 @@ public sealed class WarehouseManagerRealModeTests
         (await manager.GetAsync(Root + "kpi/dashboard?preset=weekly")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync(Root + "kpi/dashboard?preset=custom&from=2026-12-10&to=2026-12-01")).StatusCode);
     }
+
+    [Fact]
+    public async Task StaffDamagedAndExpiredReportsLinkToManagerAndApproveOrRejectCorrectly()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        var mgrUser = await factory.CreateUserAsync("WarehouseManager");
+        using var staff = await Login(factory, staffUser);
+        using var manager = await Login(factory, mgrUser);
+
+        var rice = (await Load(manager)).Overview.Inventory.Single(i => i.Sku == "SKU-R25");
+        var initialStock = rice.StockQty;
+
+        // 1. Staff reports Damaged Within the Warehouse (with Unit, Department, Reason)
+        var damagedResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = rice.Sku,
+            Product = rice.Name,
+            Type = "Damaged",
+            Source = "Within the Warehouse",
+            Qty = 4,
+            Unit = "kg",
+            Department = "Dry department",
+            Reason = "Packaging Damage",
+            Batch = rice.BatchNumber,
+            Note = "4 bags torn on bottom shelf.",
+            Location = "Zone C · Grocery & Dry Products · Bin C02",
+        });
+        Assert.Equal(HttpStatusCode.Created, damagedResp.StatusCode);
+        var damagedDto = await damagedResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(damagedDto);
+        Assert.Equal("Within the Warehouse", damagedDto.Source);
+        Assert.Equal("kg", damagedDto.Unit);
+        Assert.Equal("Dry department", damagedDto.Department);
+        Assert.Equal("Packaging Damage", damagedDto.Reason);
+        Assert.False(string.IsNullOrWhiteSpace(damagedDto.ReportedByName));
+        Assert.DoesNotContain("UTC", damagedDto.ReportedDate, StringComparison.OrdinalIgnoreCase);
+
+        // Staff cannot approve or reject exceptions
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync($"{Root}exceptions/{damagedDto.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync($"{Root}exceptions/{damagedDto.Id}/reject", null)).StatusCode);
+
+        // Manager approves Damaged Within the Warehouse -> deducts stock & logs Stock Entry history
+        (await manager.PostAsync($"{Root}exceptions/{damagedDto.Id}/approve", null)).EnsureSuccessStatusCode();
+        var afterApprove = await Load(manager);
+        var updatedRice = afterApprove.Overview.Inventory.Single(i => i.Sku == rice.Sku);
+        Assert.Equal(initialStock - 4, updatedRice.StockQty);
+        var approvedExc = Assert.Single(afterApprove.Exceptions, e => e.Id == damagedDto.Id);
+        Assert.Equal("Approved", approvedExc.ManagerStatus);
+        Assert.Equal("Approved", approvedExc.StaffStatus);
+
+        var historyResp = await manager.GetAsync($"{Root}inventory/{rice.Sku}/history");
+        historyResp.EnsureSuccessStatusCode();
+        var history = await historyResp.Content.ReadFromJsonAsync<List<WarehouseStockEntryDto>>();
+        Assert.NotNull(history);
+        Assert.Contains(history, h =>
+            h.AddedQty == -4 &&
+            h.StockBefore == initialStock &&
+            h.StockAfter == initialStock - 4 &&
+            h.Notes.Contains(damagedDto.Id, StringComparison.Ordinal));
+
+        // 2. Staff reports Expired By Supplier; Manager rejects -> stock remains unchanged
+        var expiredResp = await staff.PostAsJsonAsync(Root + "exceptions", new CreateWarehouseExceptionInput
+        {
+            Sku = rice.Sku,
+            Product = rice.Name,
+            Type = "Expired",
+            Source = "By Supplier",
+            Qty = 3,
+            Unit = "packs",
+            Department = "Dry department",
+            ExpiryDate = "2026-10-01",
+            Note = "Delivered past best-before date.",
+        });
+        Assert.Equal(HttpStatusCode.Created, expiredResp.StatusCode);
+        var expiredDto = await expiredResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(expiredDto);
+
+        (await manager.PostAsJsonAsync($"{Root}exceptions/{expiredDto.Id}/reject", new ExceptionDecisionInput { Note = "Verified valid date." }))
+            .EnsureSuccessStatusCode();
+        var afterReject = await Load(manager);
+        Assert.Equal(initialStock - 4, afterReject.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
+        var rejectedExc = Assert.Single(afterReject.Exceptions, e => e.Id == expiredDto.Id);
+        Assert.Equal("Rejected", rejectedExc.ManagerStatus);
+        Assert.Equal("Rejected", rejectedExc.StaffStatus);
+
+        // 3. Manager approves write-off for expired inventory monitor item -> deducts exact qty in DB & writes History summary
+        var writeOffResp = await manager.PostAsJsonAsync(Root + "exceptions/writeoff-expired", new WriteOffExpiredExceptionInput
+        {
+            Sku = rice.Sku,
+            Qty = 2,
+            ExpiryDate = "2026-11-26",
+            Reason = "Expired Stock",
+            Source = "Within the Warehouse",
+        });
+        writeOffResp.EnsureSuccessStatusCode();
+        var writeOffDto = await writeOffResp.Content.ReadFromJsonAsync<ExceptionRecordDto>();
+        Assert.NotNull(writeOffDto);
+        Assert.Equal("Approved", writeOffDto.ManagerStatus);
+
+        var afterWriteOff = await Load(manager);
+        Assert.Equal(initialStock - 6, afterWriteOff.Overview.Inventory.Single(i => i.Sku == rice.Sku).StockQty);
+
+        var afterHistoryResp = await manager.GetAsync($"{Root}inventory/{rice.Sku}/history");
+        afterHistoryResp.EnsureSuccessStatusCode();
+        var afterHistory = await afterHistoryResp.Content.ReadFromJsonAsync<List<WarehouseStockEntryDto>>();
+        Assert.NotNull(afterHistory);
+        Assert.Contains(afterHistory, h =>
+            h.AddedQty == -2 &&
+            h.StockBefore == initialStock - 4 &&
+            h.StockAfter == initialStock - 6 &&
+            h.Notes.Contains("Expired", StringComparison.OrdinalIgnoreCase) &&
+            h.Notes.Contains(writeOffDto.Id, StringComparison.Ordinal));
+
+        Assert.All(afterWriteOff.Overview.RecentLogs, log =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(log.EventCode));
+            Assert.Matches("^(MOV|LOC)-\\d{3,}$", log.EventCode!);
+        });
+    }
 }

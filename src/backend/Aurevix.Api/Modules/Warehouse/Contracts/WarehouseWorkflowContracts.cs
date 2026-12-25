@@ -92,7 +92,12 @@ public sealed record ExceptionRecordDto(
     string ManagerStatus,
     string StaffStatus,
     string Notes,
-    string ActionRequired);
+    string ActionRequired,
+    DateTimeOffset? CreatedAtUtc = null,
+    string? ReportedByName = null,
+    string? Unit = null,
+    string? Department = null,
+    string? Reason = null);
 
 public sealed record ManagerInstructionDto(
     string Id,
@@ -474,6 +479,44 @@ public sealed class CreateWarehouseExceptionInput
 
     [MaxLength(160)]
     public string? Location { get; set; }
+
+    [MaxLength(24)]
+    public string? Unit { get; set; }
+
+    [MaxLength(80)]
+    public string? Department { get; set; }
+
+    [MaxLength(120)]
+    public string? Reason { get; set; }
+}
+
+public sealed class ExceptionDecisionInput
+{
+    [MaxLength(500)]
+    public string? Note { get; set; }
+}
+
+public sealed class WriteOffExpiredExceptionInput
+{
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Qty { get; set; }
+
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
+
+    [MaxLength(200)]
+    public string? Reason { get; set; }
+
+    [MaxLength(64)]
+    public string? Source { get; set; }
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
+
+    public bool Reject { get; set; }
 }
 
 public sealed class ExceptionTextInput

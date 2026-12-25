@@ -80,6 +80,7 @@ public class ApplicationDbContext
     public DbSet<WarehouseProductExpiryRule> WarehouseProductExpiryRules => Set<WarehouseProductExpiryRule>();
     public DbSet<WarehouseExceptionDisposition> WarehouseExceptionDispositions => Set<WarehouseExceptionDisposition>();
     public DbSet<WarehouseStockEntryRecord> WarehouseStockEntries => Set<WarehouseStockEntryRecord>();
+    public DbSet<WarehouseAuditCodeRecord> WarehouseAuditCodes => Set<WarehouseAuditCodeRecord>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -599,6 +600,14 @@ public class ApplicationDbContext
             entity.Property(x => x.Actor).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
             entity.HasIndex(x => new { x.WarehouseCode, x.Sku });
+        });
+
+        builder.Entity<WarehouseAuditCodeRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.EventCode).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => x.WarehouseCode);
         });
 
         builder.Entity<WarehouseBranchRequestItem>(entity =>

@@ -66,6 +66,9 @@ public sealed class WarehouseWorkspaceService(
             .Take(50)
             .ToList();
 
+        var auditCodes = await EnsureAndResolveAuditCodesAsync(ct);
+        var actorNames = await ResolveActorDisplayNamesAsync(logs.Select(l => l.Actor), ct);
+
         var zoneMap = zones.ToDictionary(z => z.Id);
         var zoneDtos = zones.Select(z =>
         {
@@ -130,7 +133,15 @@ public sealed class WarehouseWorkspaceService(
 
         var itemDtos = items.Select(i => ToStockDto(i, zoneMap[i.ZoneId])).ToList();
         var logDtos = logs.Select(l => new WarehouseAuditLogDto(
-            l.Id, l.Type, l.Reference, l.Detail, l.Actor, l.Location, l.CreatedAtUtc)).ToList();
+            l.Id,
+            l.Type,
+            l.Reference,
+            l.Detail,
+            l.Actor,
+            l.Location,
+            l.CreatedAtUtc,
+            auditCodes.GetValueOrDefault(l.Id),
+            actorNames.GetValueOrDefault(l.Actor, l.Actor))).ToList();
 
         var inStockCount = itemDtos.Count(i => i.ManagerStatus == "In Stock");
         var lowStockCount = itemDtos.Count(i => i.ManagerStatus == "Low Stock");
@@ -441,6 +452,9 @@ public sealed class WarehouseWorkspaceService(
             ? $"Updated {item.Sku} stock from {previousQty} to {item.StockQty} units (bin: {previousBin} -> {item.Bin})."
             : $"{request.Reason.Trim()} ({item.Sku}: {previousQty} -> {item.StockQty} units, bin {item.Bin}).";
 
+        var stockActors = await ResolveActorDisplayNamesAsync([actorUsername], ct);
+        var staffDisplay = stockActors.GetValueOrDefault(actorUsername, actorUsername);
+
         db.WarehouseStockEntries.Add(new WarehouseStockEntryRecord
         {
             Id = Guid.NewGuid(),
@@ -457,7 +471,7 @@ public sealed class WarehouseWorkspaceService(
             ExpiryDate = entryExpiry,
             ZoneCode = item.Zone.Code,
             LocationSummary = $"{item.Zone.Code} · {item.Bin}",
-            Actor = actorUsername,
+            Actor = staffDisplay,
             Notes = detail,
             RecordedAtUtc = nowUtc,
         });
@@ -531,10 +545,16 @@ public sealed class WarehouseWorkspaceService(
         if (item is null)
             throw new WarehouseNotFoundException($"Warehouse SKU '{sku}' was not found.");
 
-        var entries = (await db.WarehouseStockEntries
+        var rawEntries = await db.WarehouseStockEntries
             .AsNoTracking()
             .Where(e => e.WarehouseCode == DefaultWarehouseCode && e.Sku == item.Sku)
-            .ToListAsync(ct))
+            .ToListAsync(ct);
+
+        var rawEntryActors = await ResolveActorDisplayNamesAsync(
+            rawEntries.Select(e => e.Actor).Where(a => !string.IsNullOrWhiteSpace(a) && !a.Contains("Checked by", StringComparison.Ordinal)),
+            ct);
+
+        var entries = rawEntries
             .Select(e => new WarehouseStockEntryDto(
                 e.Id,
                 e.Sku,
@@ -551,7 +571,7 @@ public sealed class WarehouseWorkspaceService(
                 e.ExpiryDate,
                 e.ZoneCode,
                 e.LocationSummary,
-                e.Actor,
+                rawEntryActors.GetValueOrDefault(e.Actor, e.Actor),
                 e.Notes,
                 e.RecordedAtUtc))
             .ToList();
@@ -648,6 +668,73 @@ public sealed class WarehouseWorkspaceService(
                         $"{item.Zone.Code} · {item.Bin}",
                         actorText,
                         $"{adj.AdjustmentCode}: {adj.Reason}",
+                        recordedAt));
+                }
+            }
+        }
+
+        // Include any approved damaged/expired reports missing from WarehouseStockEntries
+        var approvedExceptions = await db.WarehouseExceptionRecords
+            .AsNoTracking()
+            .Where(e => e.WarehouseCode == DefaultWarehouseCode && e.ManagerStatus == "Approved" && e.Sku == item.Sku)
+            .ToListAsync(ct);
+
+        if (approvedExceptions.Count > 0)
+        {
+            var missingExceptions = approvedExceptions
+                .Where(e => !entries.Any(ent => ent.Notes.StartsWith(e.ExceptionCode + ":", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (missingExceptions.Count > 0)
+            {
+                var excCodes = missingExceptions.Select(e => e.ExceptionCode).ToList();
+                var excLogs = (await db.WarehouseAuditLogs
+                    .AsNoTracking()
+                    .Where(l => l.WarehouseCode == DefaultWarehouseCode && l.Type == "Exception" && excCodes.Contains(l.Reference))
+                    .ToListAsync(ct))
+                    .OrderByDescending(l => l.CreatedAtUtc)
+                    .ToList();
+
+                var excDisplayMap = await ResolveActorDisplayNamesAsync(
+                    missingExceptions.Select(e => e.ReportedBy).Concat(excLogs.Select(l => l.Actor)),
+                    ct);
+                var itemExpiryStr = item.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";
+
+                foreach (var exc in missingExceptions)
+                {
+                    var approvalLog = excLogs.FirstOrDefault(l =>
+                        string.Equals(l.Reference, exc.ExceptionCode, StringComparison.OrdinalIgnoreCase) &&
+                        l.Detail.StartsWith("Approved", StringComparison.OrdinalIgnoreCase));
+                    var staffName = excDisplayMap.GetValueOrDefault(exc.ReportedBy, exc.ReportedBy);
+                    var managerName = approvalLog is not null
+                        ? excDisplayMap.GetValueOrDefault(approvalLog.Actor, approvalLog.Actor)
+                        : null;
+                    var isStored =
+                        string.Equals(exc.Source, "Within the Warehouse", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(exc.Source, "Stored stock", StringComparison.OrdinalIgnoreCase);
+                    var isExpired = exc.ExceptionType.Contains("Expir", StringComparison.OrdinalIgnoreCase);
+                    var delta = isStored ? -Math.Max(0, exc.Quantity) : 0;
+                    var totalVal = Math.Abs(delta) * item.UnitPriceLkr;
+                    var recordedAt = approvalLog?.CreatedAtUtc ?? exc.CreatedAtUtc;
+
+                    entries.Add(new WarehouseStockEntryDto(
+                        exc.Id,
+                        item.Sku,
+                        item.Barcode,
+                        item.Name,
+                        isExpired ? "Expired Write-off (-)" : "Damaged Write-off (-)",
+                        delta,
+                        item.StockQty - delta,
+                        item.StockQty,
+                        item.UnitPriceLkr,
+                        $"LKR {item.UnitPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+                        totalVal,
+                        $"LKR {totalVal.ToString("N0", CultureInfo.InvariantCulture)}",
+                        exc.ExpiryDate ?? itemExpiryStr,
+                        item.Zone.Code,
+                        $"{item.Zone.Code} · {item.Bin}",
+                        managerName is not null ? $"Checked by {staffName} · Approved by {managerName}" : $"Checked by {staffName}",
+                        $"{exc.ExceptionCode}: Removed {exc.Quantity} due to {exc.ExceptionType} ({exc.Source}).",
                         recordedAt));
                 }
             }
@@ -773,6 +860,9 @@ public sealed class WarehouseWorkspaceService(
         var nowUtc = DateTimeOffset.UtcNow;
         var expiryLabel = parsedExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "N/A";
 
+        var scanActors = await ResolveActorDisplayNamesAsync([actorUsername], ct);
+        var scanActorName = scanActors.GetValueOrDefault(actorUsername, actorUsername);
+
         if (mergeTarget is not null)
         {
             var prevQty = mergeTarget.StockQty;
@@ -821,7 +911,7 @@ public sealed class WarehouseWorkspaceService(
                 ExpiryDate = mergeTarget.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? expiryLabel,
                 ZoneCode = mergeZone.Code,
                 LocationSummary = $"{mergeZone.Code} · {mergeTarget.Bin}",
-                Actor = actorUsername,
+                Actor = scanActorName,
                 Notes = $"Added +{request.StockQty} units under existing product ({prevQty} -> {mergeTarget.StockQty} units).",
                 RecordedAtUtc = nowUtc,
             });
@@ -893,7 +983,7 @@ public sealed class WarehouseWorkspaceService(
             ExpiryDate = expiryLabel,
             ZoneCode = zone.Code,
             LocationSummary = $"{zone.Code} · {item.Bin}",
-            Actor = actorUsername,
+            Actor = scanActorName,
             Notes = $"Initial scan intake ({item.StockQty} units @ LKR {item.UnitPriceLkr:N0}).",
             RecordedAtUtc = nowUtc,
         });
@@ -1284,4 +1374,104 @@ public sealed class WarehouseWorkspaceService(
             UpdatedAtUtc = DateTimeOffset.UtcNow,
             Version = 1,
         };
+
+    private async Task<Dictionary<Guid, string>> EnsureAndResolveAuditCodesAsync(CancellationToken ct)
+    {
+        if (db.Database.IsNpgsql())
+            await WarehouseAuditCodeSchema.EnsureTableAsync(db, ct);
+
+        var existing = await db.WarehouseAuditCodes
+            .AsNoTracking()
+            .Where(c => c.WarehouseCode == DefaultWarehouseCode)
+            .ToDictionaryAsync(c => c.Id, c => c.EventCode, ct);
+
+        var allLogs = (await db.WarehouseAuditLogs
+            .AsNoTracking()
+            .Where(l => l.WarehouseCode == DefaultWarehouseCode)
+            .Select(l => new { l.Id, l.Type, l.CreatedAtUtc })
+            .ToListAsync(ct))
+            .OrderBy(l => l.CreatedAtUtc)
+            .ThenBy(l => l.Id)
+            .ToList();
+
+        var missing = allLogs.Where(l => !existing.ContainsKey(l.Id)).ToList();
+        if (missing.Count > 0)
+        {
+            var movList = existing.Values.Where(v => v.StartsWith("MOV-", StringComparison.OrdinalIgnoreCase)).ToList();
+            var locList = existing.Values.Where(v => v.StartsWith("LOC-", StringComparison.OrdinalIgnoreCase)).ToList();
+            var toAdd = new List<WarehouseAuditCodeRecord>(missing.Count);
+
+            foreach (var log in missing)
+            {
+                var isLocation = string.Equals(log.Type, "Relocation", StringComparison.OrdinalIgnoreCase);
+                var code = isLocation
+                    ? WarehouseShortCodeUtility.NextSequentialCode("LOC-", locList, 1, 3)
+                    : WarehouseShortCodeUtility.NextSequentialCode("MOV-", movList, 1, 3);
+                if (isLocation) locList.Add(code);
+                else movList.Add(code);
+
+                existing[log.Id] = code;
+                toAdd.Add(new WarehouseAuditCodeRecord
+                {
+                    Id = log.Id,
+                    WarehouseCode = DefaultWarehouseCode,
+                    EventCode = code,
+                });
+            }
+
+            db.WarehouseAuditCodes.AddRange(toAdd);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return existing;
+    }
+
+    private async Task<Dictionary<string, string>> ResolveActorDisplayNamesAsync(
+        IEnumerable<string> usernames, CancellationToken ct)
+    {
+        var distinctLower = usernames
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Select(u => u.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (distinctLower.Count == 0) return map;
+
+        var profiles = await db.WarehouseUserProfiles
+            .AsNoTracking()
+            .Where(p => distinctLower.Contains(p.Username.ToLower()))
+            .Select(p => new { p.Username, p.DisplayName, p.FirstName, p.LastName })
+            .ToListAsync(ct);
+        foreach (var p in profiles)
+        {
+            var full = !string.IsNullOrWhiteSpace(p.DisplayName)
+                ? p.DisplayName.Trim()
+                : $"{p.FirstName} {p.LastName}".Trim();
+            if (!string.IsNullOrWhiteSpace(full)) map[p.Username] = full;
+        }
+
+        var users = await db.Users
+            .AsNoTracking()
+            .Where(u => u.UserName != null && distinctLower.Contains(u.UserName.ToLower()))
+            .Select(u => new { u.UserName, u.FullName })
+            .ToListAsync(ct);
+        foreach (var u in users)
+        {
+            if (u.UserName is not null && !map.ContainsKey(u.UserName) && !string.IsNullOrWhiteSpace(u.FullName))
+                map[u.UserName] = u.FullName.Trim();
+        }
+
+        var staffRows = await db.WarehouseStaffMembers
+            .AsNoTracking()
+            .Where(s => s.Username != "" && distinctLower.Contains(s.Username.ToLower()))
+            .Select(s => new { s.Username, s.Name })
+            .ToListAsync(ct);
+        foreach (var s in staffRows)
+        {
+            if (!string.IsNullOrWhiteSpace(s.Username) && !map.ContainsKey(s.Username) && !string.IsNullOrWhiteSpace(s.Name))
+                map[s.Username] = s.Name.Trim();
+        }
+
+        return map;
+    }
 }

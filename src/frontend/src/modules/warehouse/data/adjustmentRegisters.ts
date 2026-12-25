@@ -7,6 +7,7 @@ import {
   loadNearExpiryRules,
   parseIsoDateOnly,
 } from './expiryRulesAndSpecs'
+import { parseStructuredExceptionMeta } from '../../warehouse-staff/data/exceptionCatalog'
 import type {
   StockAdjustment,
   WarehouseException,
@@ -21,7 +22,11 @@ export type DamagedProductRow = {
   sku: string
   product: string
   location: string
+  department?: string
+  reason?: string
+  additionalNotes?: string
   qty: number
+  unit: string
   category: DamageSourceCategory
   supplier: string
   reportedBy: string
@@ -36,7 +41,11 @@ export type ExpiredProductRow = {
   sku: string
   product: string
   location: string
+  department?: string
+  reason?: string
+  additionalNotes?: string
   qty: number
+  unit: string
   category: ExpirySourceCategory
   expiryDate: string
   overdueLabel: string
@@ -48,8 +57,8 @@ export type ExpiredProductRow = {
   sourceKind: 'Exception' | 'Adjustment' | 'Inventory Monitor'
 }
 
-const SUPPLIER_HINT_RE = /(supplier|inbound|transit|delivery|receiving|arrival|purchasing)/i
-const DAMAGE_HINT_RE = /(damag|tear|spoil|spillage|crush|broken|temperature break|puncture)/i
+const SUPPLIER_HINT_RE = /(by supplier|supplier arrival|supplier|inbound|transit|delivery|receiving|arrival|purchasing)/i
+const DAMAGE_HINT_RE = /(damag|tear|spoil|spillage|crush|broken|temperature break|puncture|rotten|overripe|pest|fungal|contaminat|discoloration|swollen|moisture|defrost|freezer|overbak|stale|unsold|bottle|can damage|seal|manufacturing|missing parts|rust)/i
 const EXPIRY_HINT_RE = /(expir|overdue|shelf.?life)/i
 
 function isSupplierOriginated(source?: string, text?: string): boolean {
@@ -78,24 +87,34 @@ export function buildDamagedProductsRegister(params: {
   const rows: DamagedProductRow[] = []
 
   for (const ex of exceptions) {
-    const combinedText = `${ex.type} ${ex.notes} ${ex.actionRequired}`
+    const parsedMeta = parseStructuredExceptionMeta(ex.notes)
+    const cleanNotes = parsedMeta.cleanNotes
+    const resolvedReason = ex.reason || parsedMeta.reason
+    const resolvedUnit = ex.unit || parsedMeta.unit || 'units'
+    const resolvedDept = ex.department || parsedMeta.department
+    const combinedText = `${ex.type} ${resolvedReason || ''} ${cleanNotes} ${ex.actionRequired}`
     if (!DAMAGE_HINT_RE.test(combinedText) || EXPIRY_HINT_RE.test(ex.type)) continue
     const prod = productMap.get(ex.sku.toUpperCase())
     const category: DamageSourceCategory = isSupplierOriginated(ex.source, combinedText)
       ? 'Damaged by Supplier'
       : 'Damaged Inside Warehouse'
+    const detailSummary = [resolvedReason, cleanNotes].filter(Boolean).join(' — ') || ex.type
 
     rows.push({
       id: ex.id,
       sku: ex.sku,
       product: ex.product,
       location: ex.zone || (prod ? `${prod.zone} · ${prod.bin}` : 'Central Warehouse'),
+      department: resolvedDept,
+      reason: resolvedReason,
+      additionalNotes: cleanNotes || undefined,
       qty: Math.max(0, ex.qty),
+      unit: resolvedUnit,
       category,
       supplier: ex.supplier || prod?.manufacturer || 'Central Supplier',
-      reportedBy: ex.reportedBy || 'Warehouse Staff',
-      reportedDate: ex.reportedDate,
-      details: ex.notes ? `${ex.type} — ${ex.notes}` : ex.type,
+      reportedBy: ex.reportedByName || ex.reportedBy || 'Warehouse Staff',
+      reportedDate: formatWarehouseLocalDateTime(ex.createdAtUtc || ex.reportedDate),
+      details: detailSummary,
       status: ex.status,
       sourceKind: 'Exception',
     })
@@ -114,7 +133,11 @@ export function buildDamagedProductsRegister(params: {
       sku: adj.sku,
       product: adj.product,
       location: adj.location || (prod ? `${prod.zone} · ${prod.bin}` : 'Central Warehouse'),
+      department: prod?.category,
+      reason: adj.reason,
+      additionalNotes: `${adj.reason} (Recorded ${adj.recordedQty} → Counted ${adj.countedQty})`,
       qty: Math.max(0, affectedQty),
+      unit: 'units',
       category,
       supplier: prod?.manufacturer || 'Central Supplier',
       reportedBy: adj.reportedByName || adj.reportedBy,
@@ -141,7 +164,12 @@ export function buildExpiredProductsRegister(params: {
   const warehouseExpiredSkus = new Set<string>()
 
   for (const ex of exceptions) {
-    const combinedText = `${ex.type} ${ex.notes}`
+    const parsedMeta = parseStructuredExceptionMeta(ex.notes)
+    const cleanNotes = parsedMeta.cleanNotes
+    const resolvedReason = ex.reason || parsedMeta.reason
+    const resolvedUnit = ex.unit || parsedMeta.unit || 'units'
+    const resolvedDept = ex.department || parsedMeta.department
+    const combinedText = `${ex.type} ${resolvedReason || ''} ${cleanNotes}`
     const isExp = EXPIRY_HINT_RE.test(combinedText)
     if (!isExp) continue
     const prod = productMap.get(ex.sku.toUpperCase())
@@ -152,20 +180,25 @@ export function buildExpiredProductsRegister(params: {
       warehouseExpiredSkus.add(ex.sku.toUpperCase())
     }
     const expDate = ex.expiryDate && ex.expiryDate !== 'N/A' ? ex.expiryDate : prod?.expiry || 'N/A'
+    const detailSummary = [resolvedReason, cleanNotes].filter(Boolean).join(' — ') || ex.type
 
     rows.push({
       id: ex.id,
       sku: ex.sku,
       product: ex.product,
       location: ex.zone || (prod ? `${prod.zone} · ${prod.bin}` : 'Central Warehouse'),
+      department: resolvedDept,
+      reason: resolvedReason || 'Expired Stock',
+      additionalNotes: cleanNotes || undefined,
       qty: Math.max(0, ex.qty),
+      unit: resolvedUnit,
       category,
       expiryDate: expDate,
       overdueLabel: computeOverdueLabel(expDate, referenceDate),
       supplier: ex.supplier || prod?.manufacturer || 'Central Supplier',
-      reportedBy: ex.reportedBy || 'Warehouse Staff',
-      reportedDate: ex.reportedDate,
-      details: ex.notes ? `${ex.type} — ${ex.notes}` : ex.type,
+      reportedBy: ex.reportedByName || ex.reportedBy || 'Warehouse Staff',
+      reportedDate: formatWarehouseLocalDateTime(ex.createdAtUtc || ex.reportedDate),
+      details: detailSummary,
       status: ex.status,
       sourceKind: 'Exception',
     })
@@ -188,7 +221,11 @@ export function buildExpiredProductsRegister(params: {
       sku: adj.sku,
       product: adj.product,
       location: adj.location || (prod ? `${prod.zone} · ${prod.bin}` : 'Central Warehouse'),
+      department: prod?.category,
+      reason: adj.reason,
+      additionalNotes: `${adj.reason} (Recorded ${adj.recordedQty} → Counted ${adj.countedQty})`,
       qty: Math.max(0, affectedQty),
+      unit: 'units',
       category,
       expiryDate: expDate,
       overdueLabel: computeOverdueLabel(expDate, referenceDate),
@@ -219,13 +256,17 @@ export function buildExpiredProductsRegister(params: {
       sku: alert.sku,
       product: alert.product,
       location: `${alert.zone} · ${alert.bin}`,
+      department: prod?.category,
+      reason: 'Passed Expiry Date (Warehouse Inventory Monitor)',
+      additionalNotes: `Stock passed expiry date (${alert.expiryDate}) inside warehouse storage (${overdueDays}).`,
       qty: Math.max(0, alert.qty),
+      unit: 'units',
       category: 'Expired Inside Warehouse',
       expiryDate: alert.expiryDate,
       overdueLabel: overdueDays,
       supplier: prod?.manufacturer || 'Central Warehouse Stock',
       reportedBy: 'Expiry Monitor',
-      reportedDate: alert.alertStartDate !== 'N/A' ? alert.alertStartDate : alert.expiryDate,
+      reportedDate: formatWarehouseLocalDateTime(alert.alertStartDate !== 'N/A' ? alert.alertStartDate : alert.expiryDate),
       details: `Stock passed expiry date (${alert.expiryDate}) inside warehouse storage.`,
       status: 'Already Expired',
       sourceKind: 'Inventory Monitor',

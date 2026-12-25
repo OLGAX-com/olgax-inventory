@@ -7,6 +7,8 @@ import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
   buildDamagedProductsRegister,
   buildExpiredProductsRegister,
+  type DamagedProductRow,
+  type ExpiredProductRow,
 } from '../data/adjustmentRegisters'
 import { formatWarehouseLocalDateTime } from '../data/expiryRulesAndSpecs'
 
@@ -60,6 +62,9 @@ export function AdjustmentsPage() {
     expiryRules,
     approveStockAdjustment,
     rejectStockAdjustment,
+    approveException,
+    rejectException,
+    writeOffExpiredException,
     refreshWarehouse,
     syncLoading,
     isRealMode,
@@ -82,14 +87,19 @@ export function AdjustmentsPage() {
   const [damagedSearch, setDamagedSearch] = useState('')
   const [damagedSourceFilter, setDamagedSourceFilter] = useState<'All' | 'Damaged by Supplier' | 'Damaged Inside Warehouse'>('All')
   const [damagedStatusFilter, setDamagedStatusFilter] = useState('All')
-  const [damagedRowsPerPage, setDamagedRowsPerPage] = useState(8)
+  const [damagedRowsPerPage, setDamagedRowsPerPage] = useState(4)
   const [damagedPage, setDamagedPage] = useState(1)
 
   const [expiredSearch, setExpiredSearch] = useState('')
   const [expiredSourceFilter, setExpiredSourceFilter] = useState<'All' | 'Expired by Supplier' | 'Expired Inside Warehouse'>('All')
   const [expiredStatusFilter, setExpiredStatusFilter] = useState('All')
-  const [expiredRowsPerPage, setExpiredRowsPerPage] = useState(8)
+  const [expiredRowsPerPage, setExpiredRowsPerPage] = useState(4)
   const [expiredPage, setExpiredPage] = useState(1)
+  const [registerModal, setRegisterModal] = useState<
+    | { kind: 'Damaged'; row: DamagedProductRow }
+    | { kind: 'Expired'; row: ExpiredProductRow }
+    | null
+  >(null)
 
   const damagedRows = useMemo(
     () => buildDamagedProductsRegister({ exceptions, adjustments, products }),
@@ -267,6 +277,97 @@ export function AdjustmentsPage() {
       title: 'Adjustment Rejected',
       desc: `Count adjustment ${adj.id} was rejected without altering live balance and moved to Stock Correction History.`,
     })
+  }
+
+  const handleApproveRegisterRow = async (
+    row: DamagedProductRow | ExpiredProductRow,
+    kindLabel: 'Damaged' | 'Expired'
+  ) => {
+    if (row.sourceKind === 'Exception') {
+      if (!approveException || (await approveException(row.id)) === false) return
+      setRegisterModal(null)
+      const isStored = row.category.includes('Inside Warehouse')
+      setConfirmNotice({
+        title: `${kindLabel} Report Approved`,
+        desc: isStored
+          ? `${row.id} (${row.product} · ${row.qty} ${row.unit}) approved. Exact stock deducted from Warehouse Inventory database and recorded in Product History.`
+          : `${row.id} (${row.product} · ${row.qty} ${row.unit}, ${row.category}) approved for supplier claim / return handling.`,
+      })
+      return
+    }
+    if (row.sourceKind === 'Adjustment') {
+      if ((await approveStockAdjustment(row.id)) === false) return
+      setRegisterModal(null)
+      setConfirmNotice({
+        title: `${kindLabel} Adjustment Approved`,
+        desc: `Adjustment ${row.id} for ${row.product} approved and ledger updated.`,
+      })
+      return
+    }
+    if (row.sourceKind === 'Inventory Monitor' && 'expiryDate' in row) {
+      if (!writeOffExpiredException || (await writeOffExpiredException({
+        sku: row.sku,
+        qty: row.qty,
+        expiryDate: row.expiryDate,
+        reason: row.reason || 'Expired Stock',
+        source: 'Within the Warehouse',
+      })) === false) return
+      setRegisterModal(null)
+      setConfirmNotice({
+        title: 'Expired Stock Approved & Removed',
+        desc: `${row.qty} ${row.unit} of ${row.product} (${row.sku}) removed from Warehouse Inventory database and logged under Product History.`,
+      })
+    }
+  }
+
+  const handleRejectRegisterRow = async (
+    row: DamagedProductRow | ExpiredProductRow,
+    kindLabel: 'Damaged' | 'Expired'
+  ) => {
+    if (row.sourceKind === 'Exception') {
+      if (!rejectException || (await rejectException(row.id)) === false) return
+      setRegisterModal(null)
+      setConfirmNotice({
+        title: `${kindLabel} Report Rejected`,
+        desc: `${row.id} (${row.product}) was rejected. Recorded warehouse stock remains unchanged.`,
+      })
+      return
+    }
+    if (row.sourceKind === 'Adjustment') {
+      if ((await rejectStockAdjustment(row.id)) === false) return
+      setRegisterModal(null)
+      setConfirmNotice({
+        title: `${kindLabel} Adjustment Rejected`,
+        desc: `Adjustment ${row.id} for ${row.product} rejected without changing live balance.`,
+      })
+      return
+    }
+    if (row.sourceKind === 'Inventory Monitor' && 'expiryDate' in row) {
+      if (!writeOffExpiredException || (await writeOffExpiredException({
+        sku: row.sku,
+        qty: row.qty,
+        expiryDate: row.expiryDate,
+        reason: row.reason || 'Expired Stock',
+        source: 'Within the Warehouse',
+        reject: true,
+      })) === false) return
+      setRegisterModal(null)
+      setConfirmNotice({
+        title: 'Expired Write-off Rejected',
+        desc: `${row.product} (${row.sku}) rejected without removing live inventory.`,
+      })
+    }
+  }
+
+  const resolveStaffDisplayName = (rawName: string): string => {
+    if (!rawName) return 'Warehouse Staff'
+    const key = rawName.trim().toLowerCase()
+    const matched = staff.find(
+      (m) => m.username?.trim().toLowerCase() === key || m.name.trim().toLowerCase() === key
+    )
+    if (matched?.name) return matched.name
+    if (profile.name && key && profile.name.toLowerCase().includes(key)) return profile.name
+    return rawName
   }
 
   return (
@@ -607,7 +708,7 @@ export function AdjustmentsPage() {
             >
               {damagedStatuses.map((st) => (
                 <option key={st} value={st}>
-                  {st === 'All' ? 'All statuses' : st}
+                  {st === 'All' ? 'All statuses' : st === 'Open' ? 'Pending' : st}
                 </option>
               ))}
             </select>
@@ -618,13 +719,13 @@ export function AdjustmentsPage() {
           <table className="wm-table">
             <thead>
               <tr>
-                <th>Ref ID &amp; Date</th>
-                <th>Product / SKU</th>
+                <th>ID</th>
+                <th>Product</th>
                 <th>Damage Category</th>
                 <th>Affected Qty</th>
-                <th>Supplier &amp; Reporter</th>
-                <th>Damage Details</th>
+                <th>Supplier</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -635,17 +736,20 @@ export function AdjustmentsPage() {
                   </td>
                 </tr>
               ) : (
-                pagedDamaged.map((row) => (
-                  <tr key={`${row.sourceKind}-${row.id}`}>
+                pagedDamaged.map((row) => {
+                  const displayStatus = row.status === 'Open' ? 'Pending' : row.status
+                  return (
+                  <tr
+                    key={`${row.sourceKind}-${row.id}`}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setRegisterModal({ kind: 'Damaged', row })}
+                  >
                     <td>
                       <strong>{row.id}</strong>
-                      <small className="wm-d-block wm-td-muted">{row.reportedDate}</small>
                     </td>
                     <td>
                       <strong>{row.product}</strong>
-                      <small className="wm-d-block wm-td-muted">
-                        {row.sku} · {row.location}
-                      </small>
+                      <small className="wm-d-block wm-td-muted">{row.sku}</small>
                     </td>
                     <td>
                       <span
@@ -658,29 +762,41 @@ export function AdjustmentsPage() {
                       </span>
                     </td>
                     <td>
-                      <strong className="wm-text-red">{row.qty} units</strong>
+                      <strong className="wm-text-red">{row.qty} {row.unit}</strong>
                     </td>
                     <td>
                       <strong>{row.supplier}</strong>
-                      <small className="wm-d-block wm-td-muted">By {row.reportedBy}</small>
-                    </td>
-                    <td>
-                      <span>{row.details}</span>
                     </td>
                     <td>
                       <span
                         className={`wm-status-pill ${
                           row.status === 'Resolved' || row.status === 'Approved'
                             ? 'wm-status-pill--approved'
+                            : row.status === 'Rejected'
+                            ? 'wm-status-pill--rejected'
                             : 'wm-status-pill--pending'
                         }`}
                       >
                         <span className="wm-status-dot" />
-                        {row.status}
+                        {displayStatus}
                       </span>
                     </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="wm-eye-btn"
+                        title="View Damaged Product Details & Approve / Reject"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setRegisterModal({ kind: 'Damaged', row })
+                        }}
+                      >
+                        <WarehouseIcon name="eye" size={16} />
+                      </button>
+                    </td>
                   </tr>
-                ))
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -800,7 +916,7 @@ export function AdjustmentsPage() {
             >
               {expiredStatuses.map((st) => (
                 <option key={st} value={st}>
-                  {st === 'All' ? 'All statuses' : st}
+                  {st === 'All' ? 'All statuses' : st === 'Open' ? 'Pending' : st}
                 </option>
               ))}
             </select>
@@ -811,35 +927,37 @@ export function AdjustmentsPage() {
           <table className="wm-table">
             <thead>
               <tr>
-                <th>Ref ID &amp; Reported</th>
-                <th>Product / SKU</th>
-                <th>Expiry Source</th>
+                <th>ID</th>
+                <th>Product</th>
+                <th>Expiry Category</th>
                 <th>Expired Qty</th>
-                <th>Expiry Date</th>
-                <th>Supplier &amp; Reporter</th>
-                <th>Notes</th>
+                <th>Supplier</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {pagedExpired.length === 0 ? (
                 <tr>
-                  <td className="wm-empty-cell" colSpan={8}>
+                  <td className="wm-empty-cell" colSpan={7}>
                     No expired products match the selected filter.
                   </td>
                 </tr>
               ) : (
-                pagedExpired.map((row) => (
-                  <tr key={`${row.sourceKind}-${row.id}`}>
+                pagedExpired.map((row) => {
+                  const displayStatus = row.status === 'Open' ? 'Pending' : row.status
+                  return (
+                  <tr
+                    key={`${row.sourceKind}-${row.id}`}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setRegisterModal({ kind: 'Expired', row })}
+                  >
                     <td>
                       <strong>{row.id}</strong>
-                      <small className="wm-d-block wm-td-muted">{row.reportedDate}</small>
                     </td>
                     <td>
                       <strong>{row.product}</strong>
-                      <small className="wm-d-block wm-td-muted">
-                        {row.sku} · {row.location}
-                      </small>
+                      <small className="wm-d-block wm-td-muted">{row.sku}</small>
                     </td>
                     <td>
                       <span
@@ -852,33 +970,41 @@ export function AdjustmentsPage() {
                       </span>
                     </td>
                     <td>
-                      <strong className="wm-text-red">{row.qty} units</strong>
-                    </td>
-                    <td>
-                      <strong>{row.expiryDate}</strong>
-                      <small className="wm-d-block wm-text-red">{row.overdueLabel}</small>
+                      <strong className="wm-text-red">{row.qty} {row.unit}</strong>
                     </td>
                     <td>
                       <strong>{row.supplier}</strong>
-                      <small className="wm-d-block wm-td-muted">By {row.reportedBy}</small>
-                    </td>
-                    <td>
-                      <span>{row.details}</span>
                     </td>
                     <td>
                       <span
                         className={`wm-status-pill ${
                           row.status === 'Resolved' || row.status === 'Approved'
                             ? 'wm-status-pill--approved'
+                            : row.status === 'Rejected'
+                            ? 'wm-status-pill--rejected'
                             : 'wm-status-pill--pending'
                         }`}
                       >
                         <span className="wm-status-dot" />
-                        {row.status}
+                        {displayStatus}
                       </span>
                     </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="wm-eye-btn"
+                        title="View Expired Product Details & Approve / Reject"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setRegisterModal({ kind: 'Expired', row })
+                        }}
+                      >
+                        <WarehouseIcon name="eye" size={16} />
+                      </button>
+                    </td>
                   </tr>
-                ))
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -1243,6 +1369,149 @@ export function AdjustmentsPage() {
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
                     onClick={() => setReviewModalAdjId(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
+      {registerModal && (() => {
+        const { kind, row } = registerModal
+        const isExpired = kind === 'Expired'
+        const expRow = isExpired ? (row as ExpiredProductRow) : null
+        const displayStatus = row.status === 'Open' ? 'Pending' : row.status
+        const canDecide =
+          row.status === 'Open' ||
+          row.status === 'Investigating' ||
+          row.status === 'Pending Review' ||
+          row.status === 'Recount Requested' ||
+          row.status === 'Already Expired'
+        const reporterDisplay = resolveStaffDisplayName(row.reportedBy)
+        const isInsideWarehouse = row.category.includes('Inside Warehouse') || row.sourceKind === 'Inventory Monitor'
+
+        return (
+          <div
+            className="wm-modal-scrim"
+            role="presentation"
+            onMouseDown={(e) => e.target === e.currentTarget && setRegisterModal(null)}
+          >
+            <div
+              className="wm-modal-card wm-modal-card--md"
+              role="dialog"
+              aria-label={isExpired ? 'Review Expired Product Report' : 'Review Damaged Product Report'}
+            >
+              <button
+                type="button"
+                className="wm-modal-close"
+                onClick={() => setRegisterModal(null)}
+                aria-label="Close"
+              >
+                ×
+              </button>
+
+              <div className="wm-card-head" style={{ paddingRight: '32px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
+                    {isExpired ? 'Review Expired Product Details' : 'Review Damaged Product Details'}
+                  </h3>
+                  <small className="wm-td-muted">
+                    {row.id} · {displayStatus} · {row.reportedDate}
+                  </small>
+                </div>
+                <span
+                  className={`wm-status-pill ${
+                    row.status === 'Approved' || row.status === 'Resolved'
+                      ? 'wm-status-pill--approved'
+                      : row.status === 'Rejected'
+                      ? 'wm-status-pill--rejected'
+                      : 'wm-status-pill--pending'
+                  }`}
+                >
+                  <span className="wm-status-dot" />
+                  {displayStatus}
+                </span>
+              </div>
+
+              <div className="wm-kv-table">
+                <div className="wm-kv-row"><span>ID</span><strong>{row.id}</strong></div>
+                <div className="wm-kv-row"><span>Product / SKU</span><strong>{row.product} · {row.sku}</strong></div>
+                <div className="wm-kv-row">
+                  <span>{isExpired ? 'Expiry Category' : 'Damage Category'}</span>
+                  <strong className="wm-text-red">{row.category}</strong>
+                </div>
+                <div className="wm-kv-row">
+                  <span>{isExpired ? 'Expired Quantity' : 'Affected Quantity'}</span>
+                  <strong className="wm-text-red">{row.qty} {row.unit}</strong>
+                </div>
+                {expRow && (
+                  <div className="wm-kv-row">
+                    <span>Expiry Date</span>
+                    <strong className="wm-text-red">
+                      {expRow.expiryDate} ({expRow.overdueLabel})
+                    </strong>
+                  </div>
+                )}
+                <div className="wm-kv-row"><span>Department</span><strong>{row.department || 'Central Warehouse'}</strong></div>
+                <div className="wm-kv-row"><span>Storage Zone &amp; Location</span><strong>{row.location}</strong></div>
+                <div className="wm-kv-row">
+                  <span>{isExpired ? 'Reason' : 'Damage Reason'}</span>
+                  <strong>{row.reason || row.details}</strong>
+                </div>
+                <div className="wm-kv-row"><span>Supplier</span><strong>{row.supplier}</strong></div>
+                <div className="wm-kv-row"><span>Reported By (Staff)</span><strong>{reporterDisplay}</strong></div>
+                <div className="wm-kv-row"><span>Date &amp; Time</span><strong>{row.reportedDate}</strong></div>
+                {row.additionalNotes && (
+                  <div className="wm-kv-row">
+                    <span>Additional Details / Notes</span>
+                    <strong>{row.additionalNotes}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="wm-notice-strip">
+                <WarehouseIcon name="alert" size={15} />
+                <span>
+                  {isInsideWarehouse
+                    ? `Approving deducts ${row.qty} ${row.unit} from Warehouse Inventory (database) and logs the ${isExpired ? 'expired' : 'damaged'} removal entry under Product History. Rejecting leaves live inventory unchanged.`
+                    : `Approving records this ${isExpired ? 'supplier expiry' : 'supplier damage'} claim without deducting stored warehouse inventory. Rejecting closes the report without stock changes.`}
+                </span>
+              </div>
+
+              {canDecide ? (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--outline wm-btn--sm"
+                    onClick={() => setRegisterModal(null)}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--danger wm-btn--sm"
+                    onClick={() => void handleRejectRegisterRow(row, kind)}
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--primary"
+                    onClick={() => void handleApproveRegisterRow(row, kind)}
+                  >
+                    <WarehouseIcon name="arrowUpRight" size={16} />
+                    <span>Approve</span>
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--outline wm-btn--sm"
+                    onClick={() => setRegisterModal(null)}
                   >
                     Close
                   </button>

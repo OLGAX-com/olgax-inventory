@@ -16,6 +16,12 @@ import {
   buildDamagedProductsRegister,
   buildExpiredProductsRegister,
 } from '../src/modules/warehouse/data/adjustmentRegisters.ts'
+import {
+  buildStructuredExceptionNote,
+  EXCEPTION_ZONE_CATALOG,
+  getDamageReasonsForZone,
+  parseStructuredExceptionMeta,
+} from '../src/modules/warehouse-staff/data/exceptionCatalog.ts'
 
 test('Warehouse uses the current credential, preserves cancellation and encodes identifiers', async t => {
   const token = randomUUID()
@@ -413,4 +419,54 @@ test('formatWarehouseLocalDateTime converts UTC ISO and UTC strings to Sri Lanka
   const fromLegacyUtc = formatWarehouseLocalDateTime('25 Dec 2026 06:01 UTC')
   assert.equal(fromLegacyUtc, '2026-12-25 · 11:31:00 AM')
   assert.equal(fromLegacyUtc.includes('UTC'), false)
+})
+
+test('Exception catalog exposes 10 zones with 5 specific damage reasons each and parses structured exception notes', () => {
+  assert.equal(EXCEPTION_ZONE_CATALOG.length, 10)
+  for (const zone of EXCEPTION_ZONE_CATALOG) {
+    assert.equal(zone.damageReasons.length, 5)
+  }
+  assert.deepEqual(getDamageReasonsForZone('ZONE-A'), ['Rotten', 'Overripe', 'Physical Damage', 'Pest Damage', 'Fungal Growth'])
+  assert.deepEqual(getDamageReasonsForZone('ZONE-G'), ['Bottle Damage', 'Can Damage', 'Leakage', 'Seal Damage', 'Packaging Damage'])
+
+  const note = buildStructuredExceptionNote({
+    reason: 'Bottle Damage',
+    unit: 'bottles',
+    department: 'Dry department',
+    zoneLabel: 'Zone G · Beverages',
+    userNote: '2 crates cracked during unload',
+  })
+  const parsed = parseStructuredExceptionMeta(note)
+  assert.equal(parsed.reason, 'Bottle Damage')
+  assert.equal(parsed.unit, 'bottles')
+  assert.equal(parsed.department, 'Dry department')
+  assert.equal(parsed.cleanNotes, '2 crates cracked during unload')
+
+  const damaged = buildDamagedProductsRegister({
+    exceptions: [
+      {
+        id: 'EXC-9001',
+        sku: 'SKU-BEV',
+        product: 'Coca Cola 1.5L',
+        zone: 'Zone G · Beverages',
+        type: 'Damaged',
+        severity: 'High',
+        qty: 6,
+        reportedDate: '2026-12-25 · 01:30:00 PM',
+        reportedBy: 'kapila123',
+        reportedByName: 'Kapila Gamage',
+        status: 'Open',
+        source: 'By Supplier',
+        notes: note,
+        actionRequired: 'Pending Manager review',
+      },
+    ],
+    adjustments: [],
+    products: [],
+  })
+  assert.equal(damaged.length, 1)
+  assert.equal(damaged[0].category, 'Damaged by Supplier')
+  assert.equal(damaged[0].unit, 'bottles')
+  assert.equal(damaged[0].reportedBy, 'Kapila Gamage')
+  assert.equal(damaged[0].details, 'Bottle Damage — 2 crates cracked during unload')
 })

@@ -69,7 +69,9 @@ public sealed record WarehouseAuditLogDto(
     string Detail,
     string Actor,
     string Location,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string? EventCode = null,
+    string? ActorName = null);
 
 public sealed record WarehouseSummaryDto(
     int TotalSkus,

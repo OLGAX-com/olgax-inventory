@@ -194,6 +194,7 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
       async addException(input) {
         let code = ''
         await command(async () => { code = (await api.createException(token, input)).id })
+        if (code) notifyWarehouseInventoryUpdated()
         return code
       },
       submitSopEvidence: (code, note) => command(() => api.submitSopEvidence(token, code, note)),

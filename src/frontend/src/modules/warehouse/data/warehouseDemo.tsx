@@ -169,18 +169,23 @@ export type WarehouseException = {
   sku: string
   product: string
   zone: string
-  type: 'Damaged in transit' | 'Expiry within 48h' | 'Temperature break' | 'Packaging tear' | 'Barcode unreadable'
+  type: 'Damaged in transit' | 'Expiry within 48h' | 'Temperature break' | 'Packaging tear' | 'Barcode unreadable' | 'Damaged' | 'Expired' | 'Near Expiry'
   severity: 'High' | 'Medium' | 'Low'
   qty: number
   reportedDate: string
   reportedBy: string
-  status: 'Open' | 'Investigating' | 'Resolved'
+  status: 'Open' | 'Investigating' | 'Resolved' | 'Approved' | 'Rejected'
   notes: string
   actionRequired: string
   source?: string
   batch?: string
   supplier?: string
   expiryDate?: string
+  createdAtUtc?: string
+  reportedByName?: string
+  unit?: string
+  department?: string
+  reason?: string
 }
 
 export type ManagerSopScorecard = {
@@ -222,11 +227,13 @@ export type WarehouseStaffMember = {
 export type WarehouseAuditLog = {
   createdAt?: string
   id: string
+  eventCode?: string
   timestamp: string
   type: 'Receipt' | 'Dispatch' | 'Adjustment' | 'Relocation' | 'Exception' | 'Profile' | 'Task' | 'KPI' | 'SOP' | 'Request'
   reference: string
   detail: string
   actor: string
+  actorName?: string
   location: string
 }
 
@@ -1639,6 +1646,17 @@ export type WarehouseStore = {
   approveStockAdjustment: (adjId: string) => CommandResult
   rejectStockAdjustment: (adjId: string) => CommandResult
   resolveException: (excId: string, resolutionNotes: string) => CommandResult
+  approveException?: (excId: string, note?: string) => CommandResult
+  rejectException?: (excId: string, note?: string) => CommandResult
+  writeOffExpiredException?: (payload: {
+    sku: string
+    qty: number
+    expiryDate?: string
+    reason?: string
+    source?: string
+    note?: string
+    reject?: boolean
+  }) => CommandResult
   addExceptionNote: (excId: string, note: string, status?: string, actionRequired?: string) => CommandResult
   submitSopRestorationSignoff: (deductionId: string) => CommandResult
   sendChatMessage: (conversationId: string, text: string) => CommandResult
@@ -2613,6 +2631,124 @@ export function WarehouseProvider({
               : e
           )
         )
+      },
+
+      approveException(excId, note) {
+        const target = exceptions.find((e) => e.id === excId)
+        setExceptions((prev) =>
+          prev.map((e) =>
+            e.id === excId
+              ? { ...e, status: 'Approved', actionRequired: note ? `Approved: ${note}` : `Approved by ${profile.name}.` }
+              : e
+          )
+        )
+        if (target && /within the warehouse|stored stock/i.test(target.source || '')) {
+          const matchedProduct = products.find((p) => p.sku === target.sku)
+          if (matchedProduct) {
+            const deducted = Math.min(matchedProduct.stock, Math.max(0, target.qty))
+            const nextStock = Math.max(0, matchedProduct.stock - deducted)
+            const unitPrice = parseUnitPriceNumber(matchedProduct.unitPrice)
+            pushDemoProductHistoryEntry({
+              sku: matchedProduct.sku,
+              barcode: matchedProduct.barcode || matchedProduct.sku,
+              productName: matchedProduct.name,
+              entryType: /expir/i.test(target.type) ? 'Expired Write-off (-)' : 'Damaged Write-off (-)',
+              addedQty: -deducted,
+              stockBefore: matchedProduct.stock,
+              stockAfter: nextStock,
+              unitPriceLkr: unitPrice,
+              totalPriceLkr: deducted * unitPrice,
+              expiryDate: matchedProduct.expiry || 'N/A',
+              zoneCode: matchedProduct.zone.split('·')[0].trim(),
+              locationSummary: `${matchedProduct.zone.split('·')[0].trim()} · ${matchedProduct.bin}`,
+              actor: `Checked by ${target.reportedByName || target.reportedBy} · Approved by ${profile.name}`,
+              notes: `${target.id}: ${target.type} (${target.source})`,
+              recordedAtUtc: new Date().toISOString(),
+            })
+            setProducts((prev) =>
+              prev.map((p) =>
+                p.sku === target.sku
+                  ? {
+                      ...p,
+                      stock: nextStock,
+                      status: nextStock === 0 ? 'Out of Stock' : nextStock <= p.reorder ? 'Low Stock' : 'In Stock',
+                    }
+                  : p
+              )
+            )
+          }
+        }
+      },
+
+      rejectException(excId, note) {
+        setExceptions((prev) =>
+          prev.map((e) =>
+            e.id === excId
+              ? { ...e, status: 'Rejected', actionRequired: note ? `Rejected: ${note}` : `Rejected by ${profile.name}.` }
+              : e
+          )
+        )
+      },
+
+      writeOffExpiredException(payload) {
+        const matchedProduct = products.find((p) => p.sku.toUpperCase() === payload.sku.toUpperCase())
+        if (!matchedProduct) return
+        const code = nextDemoCode('EXC-', exceptions.map((e) => e.id), 913, 4)
+        const nowIso = new Date().toISOString()
+        const deducted = payload.reject ? 0 : Math.min(matchedProduct.stock, Math.max(0, payload.qty))
+        const nextStock = Math.max(0, matchedProduct.stock - deducted)
+        const newExc: WarehouseException = {
+          id: code,
+          sku: matchedProduct.sku,
+          product: matchedProduct.name,
+          zone: `${matchedProduct.zone} · ${matchedProduct.bin}`,
+          type: 'Expired',
+          severity: 'High',
+          qty: payload.reject ? payload.qty : deducted || payload.qty,
+          unit: 'units',
+          source: payload.source || 'Within the Warehouse',
+          supplier: matchedProduct.manufacturer || 'Central Warehouse Stock',
+          expiryDate: payload.expiryDate || matchedProduct.expiry || 'N/A',
+          reportedDate: nowIso,
+          createdAtUtc: nowIso,
+          reportedBy: username,
+          reportedByName: profile.name,
+          status: payload.reject ? 'Rejected' : 'Approved',
+          notes: payload.note || `[Reason: Expired Stock | Scale: units] ${payload.reject ? 'Rejected' : `Removed ${deducted} expired units`} by ${profile.name}.`,
+          actionRequired: payload.reject ? `Rejected by ${profile.name}.` : `Approved by ${profile.name}.`,
+        }
+        setExceptions((prev) => [newExc, ...prev])
+        if (!payload.reject && deducted > 0) {
+          const unitPrice = parseUnitPriceNumber(matchedProduct.unitPrice)
+          pushDemoProductHistoryEntry({
+            sku: matchedProduct.sku,
+            barcode: matchedProduct.barcode || matchedProduct.sku,
+            productName: matchedProduct.name,
+            entryType: 'Expired Write-off (-)',
+            addedQty: -deducted,
+            stockBefore: matchedProduct.stock,
+            stockAfter: nextStock,
+            unitPriceLkr: unitPrice,
+            totalPriceLkr: deducted * unitPrice,
+            expiryDate: payload.expiryDate || matchedProduct.expiry || 'N/A',
+            zoneCode: matchedProduct.zone.split('·')[0].trim(),
+            locationSummary: `${matchedProduct.zone.split('·')[0].trim()} · ${matchedProduct.bin}`,
+            actor: `Flagged by Expiry Monitor · Approved by ${profile.name}`,
+            notes: `${code}: Removed ${deducted} units due to Expired Stock — Approved by ${profile.name}.`,
+            recordedAtUtc: nowIso,
+          })
+          setProducts((prev) =>
+            prev.map((p) =>
+              p.sku === matchedProduct.sku
+                ? {
+                    ...p,
+                    stock: nextStock,
+                    status: nextStock === 0 ? 'Out of Stock' : nextStock <= p.reorder ? 'Low Stock' : 'In Stock',
+                  }
+                : p
+            )
+          )
+        }
       },
 
       addExceptionNote(excId, note, status, actionRequired) {

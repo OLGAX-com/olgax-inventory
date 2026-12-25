@@ -229,6 +229,24 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         string code, [FromBody] ExceptionTextInput input, CancellationToken ct) =>
         await RunAction(() => service.ResolveExceptionAsync(code, input.Text, CurrentUsername(), ct));
 
+    [HttpPost("exceptions/{code}/approve")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> ApproveException(
+        string code, [FromBody] ExceptionDecisionInput? input, CancellationToken ct) =>
+        await RunAction(() => service.ApproveExceptionAsync(code, CurrentUsername(), input?.Note, ct));
+
+    [HttpPost("exceptions/{code}/reject")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<IActionResult> RejectException(
+        string code, [FromBody] ExceptionDecisionInput? input, CancellationToken ct) =>
+        await RunAction(() => service.RejectExceptionAsync(code, CurrentUsername(), input?.Note, ct));
+
+    [HttpPost("exceptions/writeoff-expired")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<ExceptionRecordDto>> WriteOffExpiredException(
+        [FromBody] WriteOffExpiredExceptionInput input, CancellationToken ct) =>
+        Ok(await service.WriteOffOrRejectMonitorExpiredAsync(input, CurrentUsername(), ct));
+
     [HttpPut("expiry-rules/{sku}")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<ProductExpiryRuleDto>> UpsertProductExpiryRule(
