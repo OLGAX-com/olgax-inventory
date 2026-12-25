@@ -8,9 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Shared.Chat.Services;
 
+/// <summary>
+/// Private one-to-one chat for all roles. Every method checks that the caller is an active user and a
+/// participant, and returns nothing when that is not true.
+/// </summary>
 public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvider)
 {
-    private const int MaximumPageSize = 100;
+    private const int MaximumSaveAttempts = 3;
+    private const string SupplierRole = "Supplier";
 
     public async Task<SharedChatContactPageDto> SearchContactsAsync(string userId, string? username, int page,
         int pageSize, string? role, CancellationToken cancellationToken)
@@ -133,7 +138,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         if (contactId is null || contactId == userId) return (null, false);
 
         var key = CreateDirectConversationKey(userId, contactId);
-        for (var attempt = 0; attempt < 3; attempt++)
+        for (var attempt = 0; attempt < MaximumSaveAttempts; attempt++)
         {
             var existing = await FindConversationForUserAsync(key, userId, cancellationToken);
             if (existing is not null) return (existing, false);
@@ -157,7 +162,9 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
                 await db.SaveChangesAsync(cancellationToken);
                 return (await FindConversationForUserAsync(key, userId, cancellationToken), true);
             }
-            catch (DbUpdateException) when (attempt < 2)
+            // Both users may open the same chat at the same moment. The unique conversation key lets only one
+            // insert succeed, so the other request waits a little and then reads the existing conversation.
+            catch (DbUpdateException) when (attempt < MaximumSaveAttempts - 1)
             {
                 db.ChangeTracker.Clear();
                 await Task.Delay(TimeSpan.FromMilliseconds(25 * (attempt + 1)), cancellationToken);
@@ -178,18 +185,21 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
     {
         if (afterSequence < 0 || beforeSequence < 1 || (afterSequence.HasValue && beforeSequence.HasValue))
             throw new ArgumentOutOfRangeException(nameof(afterSequence));
-        pageSize = Math.Clamp(pageSize, 1, MaximumPageSize);
+        pageSize = Math.Clamp(pageSize, 1, ChatLimits.MaximumMessagePageSize);
         if (!await IsActiveApplicationUserAsync(userId, cancellationToken)) return null;
         var clearedThrough = await db.ChatParticipants.AsNoTracking()
             .Where(item => item.ConversationId == conversationId && item.UserId == userId)
             .Select(item => (long?)item.ClearedThroughSequence).SingleOrDefaultAsync(cancellationToken);
         if (clearedThrough is null) return null;
 
+        // Messages up to the cleared position stay hidden for this user, even if an older page is requested.
         var query = db.ChatMessages.AsNoTracking().Where(message => message.ConversationId == conversationId &&
             message.Sequence > clearedThrough.Value);
         if (afterSequence.HasValue) query = query.Where(message => message.Sequence > afterSequence.Value);
         else if (beforeSequence.HasValue) query = query.Where(message => message.Sequence < beforeSequence.Value);
 
+        // New messages are read forward from the last one the browser has. The first page and older pages are
+        // read backward from the newest one. One extra row shows whether another page exists.
         var descending = !afterSequence.HasValue;
         var rows = await (descending
                 ? query.OrderByDescending(message => message.Sequence)
@@ -209,7 +219,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         Guid clientMessageId, string body, CancellationToken cancellationToken)
     {
         var text = body.Trim();
-        if (clientMessageId == Guid.Empty || text.Length is < 1 or > 2000)
+        if (clientMessageId == Guid.Empty || text.Length is < 1 or > ChatLimits.MaximumMessageLength)
             throw new ArgumentException("A message and a valid client message identifier are required.");
         if (!await IsActiveApplicationUserAsync(userId, cancellationToken) ||
             !await IsParticipantAsync(conversationId, userId, cancellationToken)) return (null, false);
@@ -219,8 +229,10 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             await ActiveDirectoryUsers().CountAsync(user => participantIds.Contains(user.Id), cancellationToken) != 2)
             return (null, false);
 
-        for (var attempt = 0; attempt < 3; attempt++)
+        for (var attempt = 0; attempt < MaximumSaveAttempts; attempt++)
         {
+            // The browser sends the same ID when it retries after a lost response. Return the saved message
+            // instead of saving it twice.
             var existing = await db.ChatMessages.AsNoTracking().SingleOrDefaultAsync(message =>
                 message.ConversationId == conversationId && message.SenderUserId == userId &&
                 message.ClientMessageId == clientMessageId, cancellationToken);
@@ -257,12 +269,11 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
                 await transaction.CommitAsync(cancellationToken);
                 return (ToDto(message, userId), true);
             }
+            // Another message took this sequence number first. Try again with the next number.
             catch (DbUpdateConcurrencyException)
             {
                 await transaction.RollbackAsync(cancellationToken);
                 db.ChangeTracker.Clear();
-                if (attempt == 2)
-                    throw new InvalidOperationException("The conversation changed repeatedly. Retry the message using the same client identifier.");
             }
         }
 
@@ -340,7 +351,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
         var rows = await (from profile in db.SupplierProfiles.AsNoTracking()
                           join link in db.UserRoles.AsNoTracking() on profile.UserId equals link.UserId
                           join role in db.Roles.AsNoTracking() on link.RoleId equals role.Id
-                          where userIds.Contains(profile.UserId) && role.Name == "Supplier"
+                          where userIds.Contains(profile.UserId) && role.Name == SupplierRole
                           select new { profile.UserId, profile.Company })
             .ToListAsync(cancellationToken);
         return rows.Where(row => !string.IsNullOrWhiteSpace(row.Company))
@@ -399,6 +410,7 @@ public sealed class ChatService(ApplicationDbContext db, TimeProvider timeProvid
             row.SetupPending, row.ContactActive, row.ClearedThroughSequence);
     }
 
+    // The two IDs are sorted first, so both users get the same key whoever starts the chat.
     private static string CreateDirectConversationKey(string firstUserId, string secondUserId)
     {
         var first = string.CompareOrdinal(firstUserId, secondUserId) <= 0 ? firstUserId : secondUserId;

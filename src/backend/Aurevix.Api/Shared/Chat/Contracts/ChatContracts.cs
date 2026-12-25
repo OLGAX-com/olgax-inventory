@@ -30,7 +30,7 @@ public sealed class SharedChatSendMessageInput
     [Required]
     public Guid ClientMessageId { get; init; }
 
-    [Required, StringLength(2000, MinimumLength = 1)]
+    [Required, StringLength(ChatLimits.MaximumMessageLength, MinimumLength = 1)]
     public string Body { get; init; } = string.Empty;
 }
 

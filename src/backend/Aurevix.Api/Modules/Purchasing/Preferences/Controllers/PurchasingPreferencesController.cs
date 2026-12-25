@@ -8,7 +8,7 @@ namespace Aurevix.Api.Modules.Purchasing.Preferences;
 
 [ApiController]
 [Route("api/purchasing/preferences")]
-[Authorize(Roles = "PurchasingManager")]
+[Authorize(Roles = PurchasingRoles.PurchasingManager)]
 public sealed class PurchasingPreferencesController(PurchasingPreferenceService service) : ControllerBase
 {
     [HttpGet]

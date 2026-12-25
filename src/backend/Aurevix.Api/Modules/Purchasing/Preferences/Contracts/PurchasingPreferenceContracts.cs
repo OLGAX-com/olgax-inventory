@@ -5,16 +5,16 @@ namespace Aurevix.Api.Modules.Purchasing.Preferences.Contracts;
 public sealed class PurchasingPreferenceRequest
 {
     [Required]
-    public string DefaultScreen { get; init; } = "P01";
+    public string DefaultScreen { get; init; } = PurchasingPreferenceOptions.DefaultScreen;
 
     [Required]
-    public string DisplayDensity { get; init; } = "comfortable";
+    public string DisplayDensity { get; init; } = PurchasingPreferenceOptions.ComfortableDensity;
 
-    [StringLength(128)]
+    [StringLength(PurchasingPreferenceOptions.MaximumSearchTextLength)]
     public string? DefaultSearchText { get; init; }
 
     [Range(30, 365)]
-    public int DefaultReportPeriodDays { get; init; } = 90;
+    public int DefaultReportPeriodDays { get; init; } = PurchasingPreferenceOptions.DefaultReportPeriodDays;
 
     public bool NotifyOnSupplierResponses { get; init; }
     public bool NotifyOnDeliveryUpdates { get; init; }

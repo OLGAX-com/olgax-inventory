@@ -4,27 +4,27 @@ namespace Aurevix.Api.Modules.Purchasing.Orders.Contracts;
 
 public sealed class DraftPurchaseOrderRequest
 {
-    [Required, StringLength(128, MinimumLength = 1)]
+    [Required, StringLength(PurchaseOrderLimits.MaximumReferenceIdLength, MinimumLength = 1)]
     public string SupplierId { get; init; } = string.Empty;
 
-    [Required, StringLength(128, MinimumLength = 1)]
+    [Required, StringLength(PurchaseOrderLimits.MaximumReferenceIdLength, MinimumLength = 1)]
     public string WarehouseId { get; init; } = string.Empty;
 
     public DateOnly? ExpectedDeliveryDate { get; init; }
 
-    [StringLength(2000)]
+    [StringLength(PurchaseOrderLimits.MaximumNotesLength)]
     public string? Notes { get; init; }
 
-    [Required, MinLength(1), MaxLength(50)]
+    [Required, MinLength(1), MaxLength(PurchaseOrderLimits.MaximumLines)]
     public IReadOnlyList<DraftPurchaseOrderLineRequest> Lines { get; init; } = [];
 }
 
 public sealed class DraftPurchaseOrderLineRequest
 {
-    [Required, StringLength(128, MinimumLength = 1)]
+    [Required, StringLength(PurchaseOrderLimits.MaximumReferenceIdLength, MinimumLength = 1)]
     public string ProductId { get; init; } = string.Empty;
 
-    [Range(1, 1_000_000)]
+    [Range(PurchaseOrderLimits.MinimumQuantity, PurchaseOrderLimits.MaximumQuantity)]
     public int Quantity { get; init; }
 }
 

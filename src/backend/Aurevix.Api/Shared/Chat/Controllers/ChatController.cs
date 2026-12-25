@@ -22,8 +22,11 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
         [FromQuery] string? role = null,
         CancellationToken cancellationToken = default)
     {
-        if (page < 1 || (long)(page - 1) * pageSize > int.MaxValue || pageSize is < 1 or > 50)
-            return BadRequest(new { message = "Page must be positive and page size must be between 1 and 50." });
+        if (page < 1 || (long)(page - 1) * pageSize > int.MaxValue || pageSize is < 1 or > ChatLimits.MaximumContactPageSize)
+            return BadRequest(new
+            {
+                message = $"Page must be positive and page size must be between 1 and {ChatLimits.MaximumContactPageSize}."
+            });
         var roleFilter = role?.Trim();
         var canonicalRole = string.IsNullOrEmpty(roleFilter) ? null : RoleSeeder.RoleNames.FirstOrDefault(item =>
             string.Equals(item, roleFilter, StringComparison.OrdinalIgnoreCase));
@@ -53,9 +56,12 @@ public sealed class ChatController(ChatService chatService) : ControllerBase
     public async Task<IActionResult> GetMessages(Guid conversationId, [FromQuery] long? afterSequence,
         [FromQuery] long? beforeSequence, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default)
     {
-        if (pageSize is < 1 or > 100 || (afterSequence.HasValue && beforeSequence.HasValue) ||
+        if (pageSize is < 1 or > ChatLimits.MaximumMessagePageSize || (afterSequence.HasValue && beforeSequence.HasValue) ||
             afterSequence < 0 || beforeSequence < 1)
-            return BadRequest(new { message = "Use a page size from 1 to 100 and one valid message cursor." });
+            return BadRequest(new
+            {
+                message = $"Use a page size from 1 to {ChatLimits.MaximumMessagePageSize} and one valid message cursor."
+            });
 
         var page = await chatService.GetMessagesAsync(CurrentUserId(), conversationId, afterSequence, beforeSequence,
             pageSize, cancellationToken);

@@ -5,13 +5,13 @@ namespace Aurevix.Api.Modules.Purchasing.Quotations.Contracts;
 
 public sealed class PurchasingQuotationRequest
 {
-    [Required, StringLength(128, MinimumLength = 1)]
+    [Required, StringLength(PurchasingQuotationLimits.MaximumExternalIdLength, MinimumLength = 1)]
     public string SupplierExternalId { get; init; } = string.Empty;
 
-    [Required, StringLength(160, MinimumLength = 1)]
+    [Required, StringLength(PurchasingQuotationLimits.MaximumNameLength, MinimumLength = 1)]
     public string SupplierNameSnapshot { get; init; } = string.Empty;
 
-    [StringLength(128)]
+    [StringLength(PurchasingQuotationLimits.MaximumExternalIdLength)]
     public string? ExternalQuotationReference { get; init; }
 
     public DateOnly QuotationDate { get; init; }
@@ -21,36 +21,36 @@ public sealed class PurchasingQuotationRequest
     [Required, RegularExpression("^[A-Za-z]{3}$")]
     public string CurrencyCode { get; init; } = string.Empty;
 
-    [StringLength(2000)]
+    [StringLength(PurchasingQuotationLimits.MaximumNotesLength)]
     public string? Notes { get; init; }
 
-    [Required, MinLength(1), MaxLength(50)]
+    [Required, MinLength(1), MaxLength(PurchasingQuotationLimits.MaximumLines)]
     public IReadOnlyList<PurchasingQuotationLineRequest> Lines { get; init; } = [];
 }
 
 public sealed class PurchasingQuotationLineRequest
 {
-    [Required, StringLength(128, MinimumLength = 1)]
+    [Required, StringLength(PurchasingQuotationLimits.MaximumExternalIdLength, MinimumLength = 1)]
     public string ProductExternalId { get; init; } = string.Empty;
 
-    [Required, StringLength(64, MinimumLength = 1)]
+    [Required, StringLength(PurchasingQuotationLimits.MaximumCodeLength, MinimumLength = 1)]
     public string ProductCodeSnapshot { get; init; } = string.Empty;
 
-    [Required, StringLength(160, MinimumLength = 1)]
+    [Required, StringLength(PurchasingQuotationLimits.MaximumNameLength, MinimumLength = 1)]
     public string ProductNameSnapshot { get; init; } = string.Empty;
 
-    [Required, StringLength(64, MinimumLength = 1)]
+    [Required, StringLength(PurchasingQuotationLimits.MaximumCodeLength, MinimumLength = 1)]
     public string UnitSnapshot { get; init; } = string.Empty;
 
-    [Range(typeof(decimal), "0.001", "999999999999999.999")]
+    [Range(typeof(decimal), PurchasingQuotationLimits.MinimumQuantityText, PurchasingQuotationLimits.MaximumQuantityText)]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal QuotedQuantity { get; init; }
 
-    [Range(typeof(decimal), "0", "99999999999999.9999")]
+    [Range(typeof(decimal), "0", PurchasingQuotationLimits.MaximumUnitPriceText)]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal UnitPrice { get; init; }
 
-    [Range(typeof(decimal), "0", "999999999999999.999")]
+    [Range(typeof(decimal), "0", PurchasingQuotationLimits.MaximumQuantityText)]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal? AvailableQuantity { get; init; }
 }

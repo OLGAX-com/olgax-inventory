@@ -15,7 +15,7 @@ public sealed class PurchasingLowStockOpportunityService(
     {
         var now = clock.GetUtcNow();
         return await (from offer in db.SupplierOffers.AsNoTracking()
-                      join supplier in supplierDirectory.Users("Supplier") on offer.SupplierId equals supplier.Id
+                      join supplier in supplierDirectory.Users(PurchasingRoles.Supplier) on offer.SupplierId equals supplier.Id
                       where offer.ProductSkuId == productSkuId && offer.Status == "Active" &&
                           (offer.ValidUntilUtc == null || offer.ValidUntilUtc > now) &&
                           offer.ProductSku.Product.Status == "Active" && offer.ProductSku.Product.BaseUnit.Status == "Active"

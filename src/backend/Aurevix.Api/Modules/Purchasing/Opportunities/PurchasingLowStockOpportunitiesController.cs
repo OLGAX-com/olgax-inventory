@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Modules.Purchasing.Opportunities;
 
-[ApiController, Authorize(Roles = "PurchasingManager"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[ApiController, Authorize(Roles = PurchasingRoles.PurchasingManager), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("api/purchasing/low-stock-opportunities")]
 public sealed class PurchasingLowStockOpportunitiesController(
     PurchasingLowStockOpportunityService opportunities) : ControllerBase
