@@ -231,7 +231,28 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null,
     IReadOnlyList<RegularPurchaseScheduleDto>? RegularPurchases = null,
     IReadOnlyList<ProductExpiryRuleDto>? ExpiryRules = null,
-    IReadOnlyList<ExceptionDispositionDto>? ExceptionDispositions = null);
+    IReadOnlyList<ExceptionDispositionDto>? ExceptionDispositions = null,
+    IReadOnlyList<StockAdjustmentHistoryDto>? AdjustmentHistory = null,
+    IReadOnlyList<WarehouseStockEntryDto>? ScanIntakeHistory = null);
+
+public sealed record StockAdjustmentHistoryDto(
+    Guid Id,
+    string AdjustmentCode,
+    string Sku,
+    string Product,
+    string Location,
+    int RecordedQty,
+    int CountedQty,
+    int Variance,
+    string Reason,
+    string Date,
+    string ReportedBy,
+    string ReportedByName,
+    string ActionBy,
+    string ActionByName,
+    string ActionType,
+    string Status,
+    DateTimeOffset RecordedAtUtc);
 
 public sealed record ProductExpiryRuleDto(
     string Sku,

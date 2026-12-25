@@ -18,7 +18,7 @@ import {
   type ProductNameSuggestion,
   type WarehouseDepartment,
 } from '../data/stockLookup'
-import { AdjustmentPanel, PickingPanel, ReceivingPanel } from '../components/StaffOperations'
+import { AdjustmentPanel, AdjustmentHistoryPanel, PickingPanel, RejectedAdjustmentsPanel, ScanIntakeHistoryPanel } from '../components/StaffOperations'
 import type { WarehouseProduct } from '../data/warehouseStaffStore'
 import {
   formatInventoryAddedDateTime,
@@ -470,7 +470,16 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           scanExistingProduct.version,
           expiryDate,
           newCategory.trim() || undefined,
-          unitPriceLkr
+          unitPriceLkr,
+          {
+            brandName: scanBrandName.trim() || 'Aurevix Certified',
+            manufacturer: scanManufacturer.trim() || scanBrandName.trim() || scanExistingProduct.supplier,
+            netWeight: scanNetWeight.trim() || 'Standard Pack',
+            variant: scanVariant.trim() || 'Standard Grade',
+            countryOfRegistration: scanCountry.trim() || 'Sri Lanka',
+            department: scanDepartment,
+            batchNumber: newBatchNumber.trim() || scanExistingProduct.batch,
+          }
         )
         if (ok === false) return
 
@@ -597,6 +606,12 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
         batchNumber: newBatchNumber.trim() || undefined,
         expiryDate,
         unitPriceLkr,
+        brandName: scanBrandName.trim() || 'Aurevix Certified',
+        manufacturer: scanManufacturer.trim() || scanBrandName.trim() || newSupplier.trim() || 'Scanned Inbound',
+        netWeight: scanNetWeight.trim() || 'Standard Pack',
+        variant: scanVariant.trim() || 'Standard Grade',
+        countryOfRegistration: scanCountry.trim() || 'Sri Lanka',
+        department: scanDepartment,
       })
       if (created) {
         const submittedAtIso = new Date().toISOString()
@@ -1425,59 +1440,11 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       </div>}
       {isRealMode && <>
         <AdjustmentPanel key={activeProduct?.sku} item={changed ? undefined : activeProduct} />
-        <ReceivingPanel />
+        <RejectedAdjustmentsPanel />
+        <AdjustmentHistoryPanel />
+        <ScanIntakeHistoryPanel />
         <PickingPanel />
       </>}
-
-      {/* Recent Scans Table */}
-      <WarehouseStaffPanel
-        title={isRealMode ? 'Warehouse activity' : 'Recent warehouse scans & movements'}
-        description={isRealMode ? 'Your recent activity' : 'Latest scanned items at Central Warehouse'}
-      >
-        <div className="ws-table-container">
-          <table className="ws-table">
-            <thead>
-              <tr>
-                <th>{isRealMode ? 'DETAIL / REFERENCE' : 'PRODUCT / SKU'}</th>
-                <th>{isRealMode ? 'ACTIVITY' : 'SCAN TYPE'}</th>
-                {!isRealMode && <th>QUANTITY</th>}
-                <th>LOCATION</th>
-                <th>TIME</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!activities.length && <tr><td colSpan={5}>No recorded movements.</td></tr>}
-              {activities.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <strong>
-                      {a.product} · {a.sku}
-                    </strong>
-                  </td>
-                  <td>{a.action}</td>
-                  {!isRealMode && <td>{a.qty} units</td>}
-                  <td>{a.location}</td>
-                  <td>{a.time}</td>
-                  <td>
-                    <span
-                      className={`ws-pill ${
-                        a.status === 'Verified' || a.status === 'Scanned' || a.status === 'Received'
-                          ? 'ws-pill--green'
-                          : a.status === 'Flagged'
-                          ? 'ws-pill--red'
-                          : 'ws-pill--blue'
-                      }`}
-                    >
-                      {a.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </WarehouseStaffPanel>
 
       {/* Modals */}
       {scanAlertOpen && (

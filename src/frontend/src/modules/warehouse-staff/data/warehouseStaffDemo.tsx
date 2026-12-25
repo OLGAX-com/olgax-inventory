@@ -868,7 +868,7 @@ function loadStorage<T>(key: string, fallback: T): T {
 type WarehouseApi = typeof warehouseService
 
 export type StaffOperations = Pick<WarehouseFullWorkspaceApi,
-  'pickingTasks' | 'adjustments' | 'goodsReceipts' | 'replenishments' | 'inboundPurchaseOrders'> & {
+  'pickingTasks' | 'adjustments' | 'adjustmentHistory' | 'scanIntakeHistory' | 'goodsReceipts' | 'replenishments' | 'inboundPurchaseOrders'> & {
   startPicking: (code: string) => Promise<boolean>
   confirmPicked: (code: string, qty: number, barcode: string) => Promise<boolean>
   discrepancy: (code: string, note: string) => Promise<boolean>
@@ -877,6 +877,8 @@ export type StaffOperations = Pick<WarehouseFullWorkspaceApi,
   reopenPacking: (code: string) => Promise<boolean>
   submitDispatch: (code: string) => Promise<boolean>
   adjust: (input: Parameters<WarehouseApi['createAdjustment']>[1]) => Promise<boolean>
+  resubmitAdjustment?: (code: string, input: Parameters<WarehouseApi['createAdjustment']>[1]) => Promise<boolean>
+  deleteAdjustment?: (code: string) => Promise<boolean>
   receive: (input: Parameters<WarehouseApi['receiveInboundGoods']>[1]) => Promise<boolean>
 }
 
@@ -908,7 +910,24 @@ export type WarehouseStaffStore = {
   refreshStaffWarehouse: () => Promise<void>
   markNotificationsAllRead: () => void | Promise<boolean>
   dismissNotification: (id: string) => void | Promise<boolean>
-  updateStock: (sku: string, newQty: number, destBin?: string, version?: number, expiryDate?: string, category?: string, unitPriceLkr?: number) => Promise<boolean | void> | void
+  updateStock: (
+    sku: string,
+    newQty: number,
+    destBin?: string,
+    version?: number,
+    expiryDate?: string,
+    category?: string,
+    unitPriceLkr?: number,
+    extraSpecs?: {
+      brandName?: string
+      manufacturer?: string
+      netWeight?: string
+      variant?: string
+      countryOfRegistration?: string
+      department?: string
+      batchNumber?: string
+    }
+  ) => Promise<boolean | void> | void
   addScannedProduct: (input: CreateScannedStockItemInput) => Promise<WarehouseProduct | null>
   toggleTask: (id: string) => void | Promise<boolean>
   acknowledgeInstruction: (id: string) => void | Promise<boolean>

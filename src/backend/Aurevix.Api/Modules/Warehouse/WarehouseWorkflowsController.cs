@@ -212,6 +212,19 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     public async Task<IActionResult> RejectAdjustment(string adjustmentCode, CancellationToken ct) =>
         await RunAction(() => service.RejectAdjustmentAsync(adjustmentCode, CurrentUsername(), ct));
 
+    [HttpPut("adjustments/{adjustmentCode}/resubmit")]
+    public async Task<ActionResult<StockAdjustmentDto>> ResubmitRejectedAdjustment(
+        string adjustmentCode,
+        [FromBody] CreateStockAdjustmentInput input,
+        CancellationToken ct) =>
+        Ok(await service.ResubmitRejectedAdjustmentAsync(
+            adjustmentCode, input, CurrentUsername(), User.IsInRole("WarehouseManager"), ct));
+
+    [HttpDelete("adjustments/{adjustmentCode}")]
+    public async Task<IActionResult> DeleteRejectedAdjustment(string adjustmentCode, CancellationToken ct) =>
+        await RunAction(() => service.DeleteRejectedAdjustmentAsync(
+            adjustmentCode, CurrentUsername(), User.IsInRole("WarehouseManager"), ct));
+
     [HttpPost("exceptions")]
     public async Task<ActionResult<ExceptionRecordDto>> CreateException(
         [FromBody] CreateWarehouseExceptionInput input, CancellationToken ct) =>
@@ -347,6 +360,10 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
             var role = CurrentRole;
             return Ok(await service.UpdateProfileAsync(CurrentUsername(), role, input, ct));
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
         catch (WarehouseValidationException ex)
         {
             ModelState.AddModelError(ex.Field, ex.Message);
@@ -362,6 +379,10 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         {
             var role = CurrentRole;
             return Ok(await service.UpdatePreferencesAsync(CurrentUsername(), role, input, ct));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
         catch (WarehouseValidationException ex)
         {
@@ -380,6 +401,10 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         catch (WarehouseNotFoundException ex)
         {
             return NotFound(new ProblemDetails { Status = 404, Title = ex.Message });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
         catch (WarehouseValidationException ex)
         {
@@ -405,6 +430,7 @@ internal sealed class WarehouseWorkflowErrorsAttribute : Microsoft.AspNetCore.Mv
         {
             WarehouseNotFoundException e => new NotFoundObjectResult(new { message = e.Message }),
             WarehouseValidationException e => new BadRequestObjectResult(new { message = e.Message }),
+            UnauthorizedAccessException => new ForbidResult(),
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
                 new ConflictObjectResult(new { message = "The record changed. Refresh and review it before retrying." }),
             Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } =>

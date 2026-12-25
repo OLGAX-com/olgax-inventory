@@ -19,6 +19,8 @@ public sealed class WarehouseWorkflowService(
         if (currentRole == "WarehouseManager") await SyncBranchEntriesAsync(ct);
         await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, DefaultWarehouseCode, ct);
         await EnsureFulfillmentSamplesAsync(currentUsername, currentRole, ct);
+        await EnsureAdjustmentHistorySchemaAsync(ct);
+        await workspaceService.EnsureStockEntrySchemaAsync(ct);
 
         var manager = currentRole == "WarehouseManager";
         var assignments = manager ? Array.Empty<string>() : await AssignmentKeysAsync(currentUsername, ct);
@@ -344,12 +346,113 @@ public sealed class WarehouseWorkflowService(
                 .ToList();
         }
 
+        var rawHistory = (await db.WarehouseAdjustmentHistories
+            .AsNoTracking()
+            .Where(h => h.WarehouseCode == DefaultWarehouseCode && (manager || h.ReportedBy == currentUsername))
+            .ToListAsync(ct))
+            .OrderByDescending(h => h.RecordedAtUtc)
+            .ToList();
+        var historyCodesPresent = rawHistory
+            .Select(h => h.AdjustmentCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var backfilledHistory = adjustmentsRaw
+            .Where(a => !historyCodesPresent.Contains(a.AdjustmentCode))
+            .Select(a => new WarehouseAdjustmentHistoryRecord
+            {
+                Id = a.Id,
+                WarehouseCode = a.WarehouseCode,
+                AdjustmentCode = a.AdjustmentCode,
+                Sku = a.Sku,
+                ProductName = a.ProductName,
+                Location = a.Location,
+                RecordedQty = a.RecordedQty,
+                CountedQty = a.CountedQty,
+                Variance = a.Variance,
+                Reason = a.Reason,
+                DateLabel = a.DateLabel,
+                ReportedBy = a.ReportedBy,
+                ActionBy = a.ReportedBy,
+                ActionType = a.Status == "Rejected" ? "Rejected" : a.Status == "Approved" ? "Approved" : "Submitted",
+                Status = a.Status,
+                RecordedAtUtc = a.CreatedAtUtc,
+            })
+            .ToList();
+        var combinedHistory = rawHistory.Concat(backfilledHistory)
+            .OrderByDescending(h => h.RecordedAtUtc)
+            .ToList();
+        var historyDisplayNames = await ResolveDisplayNamesAsync(
+            combinedHistory.Select(h => h.ReportedBy).Concat(combinedHistory.Select(h => h.ActionBy)),
+            ct);
+        var adjustmentHistory = combinedHistory
+            .Select(h => new StockAdjustmentHistoryDto(
+                h.Id,
+                h.AdjustmentCode,
+                h.Sku,
+                h.ProductName,
+                h.Location,
+                h.RecordedQty,
+                h.CountedQty,
+                h.Variance,
+                h.Reason,
+                h.DateLabel,
+                h.ReportedBy,
+                historyDisplayNames.GetValueOrDefault(h.ReportedBy, h.ReportedBy),
+                h.ActionBy,
+                historyDisplayNames.GetValueOrDefault(h.ActionBy, h.ActionBy),
+                h.ActionType,
+                h.Status,
+                h.RecordedAtUtc))
+            .ToList();
+
+        var scanEntriesRaw = (await db.WarehouseStockEntries
+            .AsNoTracking()
+            .Where(e => e.WarehouseCode == DefaultWarehouseCode && (e.EntryType == "Scan Add" || e.EntryType == "Scan Restock"))
+            .ToListAsync(ct))
+            .OrderByDescending(e => e.RecordedAtUtc)
+            .ToList();
+        var scanEntryActors = await ResolveDisplayNamesAsync(
+            scanEntriesRaw.Select(e => e.Actor).Where(a => !string.IsNullOrWhiteSpace(a)),
+            ct);
+        var scanIntakeHistory = scanEntriesRaw
+            .Select(e =>
+            {
+                inventoryBySku.TryGetValue(e.Sku, out var stockItem);
+                return new WarehouseStockEntryDto(
+                    e.Id,
+                    e.Sku,
+                    string.IsNullOrWhiteSpace(e.Barcode) ? stockItem?.Barcode ?? string.Empty : e.Barcode,
+                    string.IsNullOrWhiteSpace(e.ProductName) ? stockItem?.Name ?? e.Sku : e.ProductName,
+                    e.EntryType,
+                    e.AddedQty,
+                    e.StockBefore,
+                    e.StockAfter,
+                    e.UnitPriceLkr,
+                    $"LKR {e.UnitPriceLkr.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}",
+                    e.TotalPriceLkr,
+                    $"LKR {e.TotalPriceLkr.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}",
+                    e.ExpiryDate,
+                    e.ZoneCode,
+                    e.LocationSummary,
+                    scanEntryActors.GetValueOrDefault(e.Actor, e.Actor),
+                    e.Notes,
+                    e.RecordedAtUtc,
+                    string.IsNullOrWhiteSpace(e.BrandName) ? null : e.BrandName,
+                    string.IsNullOrWhiteSpace(e.Manufacturer) ? stockItem?.Supplier : e.Manufacturer,
+                    string.IsNullOrWhiteSpace(e.NetWeight) ? null : e.NetWeight,
+                    string.IsNullOrWhiteSpace(e.Variant) ? null : e.Variant,
+                    string.IsNullOrWhiteSpace(e.CountryOfRegistration) ? null : e.CountryOfRegistration,
+                    string.IsNullOrWhiteSpace(e.Department) ? null : e.Department,
+                    string.IsNullOrWhiteSpace(e.BatchNumber) ? stockItem?.BatchNumber : e.BatchNumber);
+            })
+            .ToList();
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
-            supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions);
+            supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions,
+            adjustmentHistory, scanIntakeHistory);
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct, string? assignedStaff = null)
@@ -954,6 +1057,7 @@ public sealed class WarehouseWorkflowService(
 
     public async Task<StockAdjustmentDto> CreateAdjustmentAsync(CreateStockAdjustmentInput input, string actor, CancellationToken ct)
     {
+        await EnsureAdjustmentHistorySchemaAsync(ct);
         var sku = input.Sku.Trim().ToUpperInvariant();
         var current = await db.WarehouseStockItems.AsNoTracking().SingleOrDefaultAsync(
             x => x.WarehouseCode == DefaultWarehouseCode && x.NormalizedSku == sku, ct)
@@ -982,6 +1086,7 @@ public sealed class WarehouseWorkflowService(
             CreatedAtUtc = nowUtc,
         };
         db.WarehouseStockAdjustments.Add(entity);
+        RecordAdjustmentHistory(entity, "Submitted", actor, nowUtc);
         var names = await ResolveDisplayNamesAsync([actor], ct);
         var actorName = names.GetValueOrDefault(actor, actor);
         AddAudit("Adjustment", code, $"Logged stock adjustment for {entity.ProductName} ({entity.Variance:+#;-#;0} units).", actorName, entity.Location);
@@ -991,6 +1096,7 @@ public sealed class WarehouseWorkflowService(
 
     public async Task ApproveAdjustmentAsync(string adjustmentCode, string actor, CancellationToken ct)
     {
+        await EnsureAdjustmentHistorySchemaAsync(ct);
         var adj = await db.WarehouseStockAdjustments
             .SingleOrDefaultAsync(a => a.WarehouseCode == DefaultWarehouseCode && a.AdjustmentCode == adjustmentCode, ct)
             ?? throw new WarehouseNotFoundException($"Stock adjustment '{adjustmentCode}' was not found.");
@@ -1048,21 +1154,130 @@ public sealed class WarehouseWorkflowService(
         });
 
         AddAudit("Adjustment", adjustmentCode, $"Approved adjustment {adjustmentCode}; {adj.Sku} stock updated from {prevQty} to {adj.CountedQty} units.", actor, adj.Location);
+        RecordAdjustmentHistory(adj, "Approved", actor, nowUtc);
         await db.SaveChangesAsync(ct);
     }
 
     public async Task RejectAdjustmentAsync(string adjustmentCode, string actor, CancellationToken ct)
     {
+        await EnsureAdjustmentHistorySchemaAsync(ct);
         var adj = await db.WarehouseStockAdjustments
             .SingleOrDefaultAsync(a => a.WarehouseCode == DefaultWarehouseCode && a.AdjustmentCode == adjustmentCode, ct)
             ?? throw new WarehouseNotFoundException($"Stock adjustment '{adjustmentCode}' was not found.");
 
         RequireState(adj.Status == "Pending Review", "This adjustment was already reviewed.");
+        var nowUtc = DateTimeOffset.UtcNow;
         adj.Status = "Rejected";
         adj.Version++;
+        RecordAdjustmentHistory(adj, "Rejected", actor, nowUtc);
         AddAudit("Adjustment", adjustmentCode, $"Rejected adjustment {adjustmentCode}.", actor, adj.Location);
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task<StockAdjustmentDto> ResubmitRejectedAdjustmentAsync(
+        string adjustmentCode,
+        CreateStockAdjustmentInput input,
+        string actor,
+        bool isManager,
+        CancellationToken ct)
+    {
+        await EnsureAdjustmentHistorySchemaAsync(ct);
+        var adj = await db.WarehouseStockAdjustments
+            .SingleOrDefaultAsync(a => a.WarehouseCode == DefaultWarehouseCode && a.AdjustmentCode == adjustmentCode, ct)
+            ?? throw new WarehouseNotFoundException($"Stock adjustment '{adjustmentCode}' was not found.");
+
+        if (!isManager && !string.Equals(adj.ReportedBy, actor, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("You can only resubmit your own rejected stock correction requests.");
+
+        RequireState(adj.Status == "Rejected", "Only rejected stock correction requests can be edited and resubmitted.");
+
+        var sku = input.Sku.Trim().ToUpperInvariant();
+        var current = await db.WarehouseStockItems.AsNoTracking().SingleOrDefaultAsync(
+            x => x.WarehouseCode == DefaultWarehouseCode && x.NormalizedSku == sku, ct)
+            ?? throw new WarehouseValidationException("sku", "Select an existing warehouse SKU.");
+
+        RequireState(input.RecordedQty == current.StockQty, "Stock has changed. Refresh before resubmitting this count.");
+
+        var nowUtc = DateTimeOffset.UtcNow;
+        adj.Sku = current.Sku;
+        adj.ProductName = current.Name;
+        adj.Location = input.Location.Trim();
+        adj.RecordedQty = current.StockQty;
+        adj.CountedQty = input.CountedQty;
+        adj.Variance = input.CountedQty - current.StockQty;
+        adj.Reason = input.Reason.Trim();
+        adj.DateLabel = FormatSriLankaDateTime(nowUtc);
+        adj.CreatedAtUtc = nowUtc;
+        adj.Status = "Pending Review";
+        adj.Version++;
+
+        var names = await ResolveDisplayNamesAsync([adj.ReportedBy, actor], ct);
+        var reportedName = names.GetValueOrDefault(adj.ReportedBy, adj.ReportedBy);
+        var actorName = names.GetValueOrDefault(actor, actor);
+        RecordAdjustmentHistory(adj, "Resubmitted", actor, nowUtc);
+        AddAudit("Adjustment", adj.AdjustmentCode, $"Resubmitted rejected adjustment {adj.AdjustmentCode} for {adj.ProductName} ({adj.Variance:+#;-#;0} units).", actorName, adj.Location);
+        AddNotification("All", $"Resubmitted Correction {adj.AdjustmentCode}", $"{actorName} updated and resubmitted {adj.ProductName} ({adj.Variance:+#;-#;0} units) for review.", "blue", "◈", "#2563eb", "adjustments");
+        await db.SaveChangesAsync(ct);
+
+        return new StockAdjustmentDto(adj.AdjustmentCode, adj.Sku, adj.ProductName, adj.Location, adj.RecordedQty, adj.CountedQty, adj.Variance, adj.Reason, adj.DateLabel, adj.ReportedBy, adj.Status, adj.CreatedAtUtc, reportedName);
+    }
+
+    public async Task DeleteRejectedAdjustmentAsync(
+        string adjustmentCode,
+        string actor,
+        bool isManager,
+        CancellationToken ct)
+    {
+        await EnsureAdjustmentHistorySchemaAsync(ct);
+        var adj = await db.WarehouseStockAdjustments
+            .SingleOrDefaultAsync(a => a.WarehouseCode == DefaultWarehouseCode && a.AdjustmentCode == adjustmentCode, ct)
+            ?? throw new WarehouseNotFoundException($"Stock adjustment '{adjustmentCode}' was not found.");
+
+        if (!isManager && !string.Equals(adj.ReportedBy, actor, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("You can only delete your own rejected stock correction requests.");
+
+        RequireState(adj.Status == "Rejected", "Only rejected stock correction requests can be deleted.");
+
+        var nowUtc = DateTimeOffset.UtcNow;
+        var names = await ResolveDisplayNamesAsync([actor], ct);
+        var actorName = names.GetValueOrDefault(actor, actor);
+        RecordAdjustmentHistory(adj, "Deleted", actor, nowUtc);
+        db.WarehouseStockAdjustments.Remove(adj);
+        AddAudit("Adjustment", adj.AdjustmentCode, $"Deleted rejected stock correction request {adj.AdjustmentCode} ({adj.ProductName}).", actorName, adj.Location);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private void RecordAdjustmentHistory(
+        WarehouseStockAdjustment adj,
+        string actionType,
+        string actionBy,
+        DateTimeOffset nowUtc)
+    {
+        db.WarehouseAdjustmentHistories.Add(new WarehouseAdjustmentHistoryRecord
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = adj.WarehouseCode,
+            AdjustmentCode = adj.AdjustmentCode,
+            Sku = adj.Sku,
+            ProductName = adj.ProductName,
+            Location = adj.Location,
+            RecordedQty = adj.RecordedQty,
+            CountedQty = adj.CountedQty,
+            Variance = adj.Variance,
+            Reason = adj.Reason,
+            DateLabel = FormatSriLankaDateTime(nowUtc),
+            ReportedBy = adj.ReportedBy,
+            ActionBy = actionBy,
+            ActionType = actionType,
+            Status = adj.Status,
+            RecordedAtUtc = nowUtc,
+        });
+    }
+
+    private Task EnsureAdjustmentHistorySchemaAsync(CancellationToken ct) =>
+        db.Database.IsNpgsql()
+            ? WarehouseAdjustmentHistorySchema.EnsureTableAsync(db, ct)
+            : Task.CompletedTask;
 
     public async Task<ExceptionRecordDto> CreateExceptionAsync(CreateWarehouseExceptionInput input, string actor, CancellationToken ct)
     {

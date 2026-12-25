@@ -204,6 +204,126 @@ public sealed class WarehouseManagerRealModeTests
     }
 
     [Fact]
+    public async Task RejectedAdjustmentCanBeEditedResubmittedOrDeletedByStaff()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        using var manager = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
+        using var staff1 = await Login(factory, await factory.CreateUserAsync("WarehouseStaff"));
+        using var staff2 = await Login(factory, await factory.CreateUserAsync("WarehouseStaff"));
+
+        var stockA = (await Load(staff1)).Overview.Inventory.Single(p => p.Sku == "SKU-R25");
+        var stockB = (await Load(staff1)).Overview.Inventory.First(p => p.Sku != "SKU-R25");
+
+        var createResp = await staff1.PostAsJsonAsync(Root + "adjustments", new
+        {
+            stockA.Sku,
+            product = stockA.Name,
+            location = stockA.ZoneName,
+            recordedQty = stockA.StockQty,
+            countedQty = Math.Max(0, stockA.StockQty - 4),
+            reason = "Supplier receipt vs box variance (Receipt: 40, Box: 36)",
+        });
+        createResp.EnsureSuccessStatusCode();
+        var created = await createResp.Content.ReadFromJsonAsync<StockAdjustmentDto>();
+        Assert.NotNull(created);
+
+        // Staff cannot resubmit or delete while status is Pending Review
+        Assert.Equal(HttpStatusCode.BadRequest, (await staff1.DeleteAsync(Root + $"adjustments/{created.Id}")).StatusCode);
+
+        // Manager rejects it
+        (await manager.PostAsync(Root + $"adjustments/{created.Id}/reject", null)).EnsureSuccessStatusCode();
+        Assert.Equal("Rejected", (await Load(manager)).Adjustments.Single(a => a.Id == created.Id).Status);
+
+        // Another staff user cannot edit/resubmit or delete staff1's rejected request
+        var resubmitPayload = new
+        {
+            sku = stockB.Sku,
+            product = stockB.Name,
+            location = stockB.ZoneName,
+            recordedQty = stockB.StockQty,
+            countedQty = stockB.StockQty + 6,
+            reason = "Supplier receipt vs box variance (Receipt: 30, Box: 36)",
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff2.PutAsJsonAsync(Root + $"adjustments/{created.Id}/resubmit", resubmitPayload)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff2.DeleteAsync(Root + $"adjustments/{created.Id}")).StatusCode);
+
+        // Owner staff edits Product, Receipt Qty and Box Qty and resubmits -> moves back to Pending Review
+        var resubmitResp = await staff1.PutAsJsonAsync(Root + $"adjustments/{created.Id}/resubmit", resubmitPayload);
+        resubmitResp.EnsureSuccessStatusCode();
+        var resubmitted = await resubmitResp.Content.ReadFromJsonAsync<StockAdjustmentDto>();
+        Assert.NotNull(resubmitted);
+        Assert.Equal(created.Id, resubmitted.Id);
+        Assert.Equal(stockB.Sku, resubmitted.Sku);
+        Assert.Equal(stockB.StockQty + 6, resubmitted.CountedQty);
+        Assert.Equal("Pending Review", resubmitted.Status);
+        Assert.Equal("Pending Review", (await Load(manager)).Adjustments.Single(a => a.Id == created.Id).Status);
+
+        // Reject again and permanently delete
+        (await manager.PostAsync(Root + $"adjustments/{created.Id}/reject", null)).EnsureSuccessStatusCode();
+        var deleteResp = await staff1.DeleteAsync(Root + $"adjustments/{created.Id}");
+        deleteResp.EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await Load(manager)).Adjustments, a => a.Id == created.Id);
+
+        // Database history preserves Submitted, Rejected, Resubmitted, Rejected, and Deleted events
+        var staffWorkspace = await Load(staff1);
+        Assert.NotNull(staffWorkspace.AdjustmentHistory);
+        var events = staffWorkspace.AdjustmentHistory!.Where(h => h.AdjustmentCode == created.Id).ToList();
+        Assert.Contains(events, h => h.ActionType == "Submitted" && h.Status == "Pending Review");
+        Assert.Contains(events, h => h.ActionType == "Rejected" && h.Status == "Rejected");
+        Assert.Contains(events, h => h.ActionType == "Resubmitted" && h.Status == "Pending Review");
+        Assert.Contains(events, h => h.ActionType == "Deleted" && h.Status == "Rejected");
+    }
+
+    [Fact]
+    public async Task ScannedInventoryIntakeRecordsPersistFullSpecsInDatabaseHistory()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+        using var staff = await Login(factory, await factory.CreateUserAsync("WarehouseStaff"));
+
+        var scanResp = await staff.PostAsJsonAsync(Root + "inventory/scan-add", new
+        {
+            sku = "SKU-TST-SCN",
+            barcode = "4790123999888",
+            name = "Highland Yoghurt 90g",
+            category = "Dairy & Chilled Products",
+            supplier = "Milco (Pvt) Ltd",
+            zoneCode = "ZONE-D",
+            locationCode = "D-R04-S03",
+            stockQty = 24,
+            reorderLevel = 10,
+            batchNumber = "HY-209",
+            expiryDate = "2027-06-15",
+            unitPriceLkr = 110m,
+            brandName = "Highland",
+            manufacturer = "Milco (Pvt) Ltd",
+            netWeight = "90g",
+            variant = "Plain Set Yoghurt",
+            countryOfRegistration = "Sri Lanka",
+            department = "Vegetable and fresh foods department",
+        });
+        scanResp.EnsureSuccessStatusCode();
+
+        var workspace = await Load(staff);
+        Assert.NotNull(workspace.ScanIntakeHistory);
+        var intake = Assert.Single(workspace.ScanIntakeHistory!, h => h.Sku == "SKU-TST-SCN");
+        Assert.Equal("Highland Yoghurt 90g", intake.ProductName);
+        Assert.Equal(24, intake.AddedQty);
+        Assert.Equal("2027-06-15", intake.ExpiryDate);
+        Assert.Equal("Highland", intake.BrandName);
+        Assert.Equal("Milco (Pvt) Ltd", intake.Manufacturer);
+        Assert.Equal("90g", intake.NetWeight);
+        Assert.Equal("Plain Set Yoghurt", intake.Variant);
+        Assert.Equal("Sri Lanka", intake.CountryOfRegistration);
+        Assert.Equal("Vegetable and fresh foods department", intake.Department);
+        Assert.Equal("HY-209", intake.BatchNumber);
+        Assert.False(string.IsNullOrWhiteSpace(intake.Actor));
+    }
+
+    [Fact]
     public async Task RequestDoesNotDispatchUntilEveryLineIsPackedAndCompleted()
     {
         using var factory = new AuthenticationFactory();

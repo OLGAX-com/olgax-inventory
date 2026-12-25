@@ -623,6 +623,13 @@ public sealed class WarehouseStockEntryRecord
     public string LocationSummary { get; set; } = string.Empty;
     public string Actor { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
+    public string BrandName { get; set; } = string.Empty;
+    public string Manufacturer { get; set; } = string.Empty;
+    public string NetWeight { get; set; } = string.Empty;
+    public string Variant { get; set; } = string.Empty;
+    public string CountryOfRegistration { get; set; } = string.Empty;
+    public string Department { get; set; } = string.Empty;
+    public string BatchNumber { get; set; } = string.Empty;
     public DateTimeOffset RecordedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
@@ -647,11 +654,73 @@ internal static class WarehouseStockEntrySchema
                 "LocationSummary" character varying(160) NOT NULL,
                 "Actor" character varying(120) NOT NULL,
                 "Notes" character varying(500) NOT NULL,
+                "BrandName" character varying(120) NOT NULL DEFAULT '',
+                "Manufacturer" character varying(160) NOT NULL DEFAULT '',
+                "NetWeight" character varying(64) NOT NULL DEFAULT '',
+                "Variant" character varying(120) NOT NULL DEFAULT '',
+                "CountryOfRegistration" character varying(120) NOT NULL DEFAULT '',
+                "Department" character varying(120) NOT NULL DEFAULT '',
+                "BatchNumber" character varying(64) NOT NULL DEFAULT '',
                 "RecordedAtUtc" timestamp with time zone NOT NULL,
                 CONSTRAINT "PK_WarehouseStockEntries" PRIMARY KEY ("Id")
             );
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "BrandName" character varying(120) NOT NULL DEFAULT '';
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "Manufacturer" character varying(160) NOT NULL DEFAULT '';
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "NetWeight" character varying(64) NOT NULL DEFAULT '';
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "Variant" character varying(120) NOT NULL DEFAULT '';
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "CountryOfRegistration" character varying(120) NOT NULL DEFAULT '';
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "Department" character varying(120) NOT NULL DEFAULT '';
+            ALTER TABLE "WarehouseStockEntries" ADD COLUMN IF NOT EXISTS "BatchNumber" character varying(64) NOT NULL DEFAULT '';
             CREATE INDEX IF NOT EXISTS "IX_WarehouseStockEntries_WarehouseCode_Sku"
             ON "WarehouseStockEntries" ("WarehouseCode", "Sku");
+            """, ct);
+}
+
+public sealed class WarehouseAdjustmentHistoryRecord
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string AdjustmentCode { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public string Location { get; set; } = string.Empty;
+    public int RecordedQty { get; set; }
+    public int CountedQty { get; set; }
+    public int Variance { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string DateLabel { get; set; } = string.Empty;
+    public string ReportedBy { get; set; } = string.Empty;
+    public string ActionBy { get; set; } = string.Empty;
+    public string ActionType { get; set; } = "Submitted";
+    public string Status { get; set; } = "Pending Review";
+    public DateTimeOffset RecordedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal static class WarehouseAdjustmentHistorySchema
+{
+    public static Task EnsureTableAsync(ApplicationDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseAdjustmentHistories" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "AdjustmentCode" character varying(32) NOT NULL,
+                "Sku" character varying(64) NOT NULL,
+                "ProductName" character varying(200) NOT NULL,
+                "Location" character varying(160) NOT NULL,
+                "RecordedQty" integer NOT NULL,
+                "CountedQty" integer NOT NULL,
+                "Variance" integer NOT NULL,
+                "Reason" character varying(300) NOT NULL,
+                "DateLabel" character varying(48) NOT NULL,
+                "ReportedBy" character varying(120) NOT NULL,
+                "ActionBy" character varying(120) NOT NULL,
+                "ActionType" character varying(32) NOT NULL,
+                "Status" character varying(32) NOT NULL,
+                "RecordedAtUtc" timestamp with time zone NOT NULL,
+                CONSTRAINT "PK_WarehouseAdjustmentHistories" PRIMARY KEY ("Id")
+            );
+            CREATE INDEX IF NOT EXISTS "IX_WarehouseAdjustmentHistories_WarehouseCode_RecordedAtUtc"
+            ON "WarehouseAdjustmentHistories" ("WarehouseCode", "RecordedAtUtc");
             """, ct);
 }
 

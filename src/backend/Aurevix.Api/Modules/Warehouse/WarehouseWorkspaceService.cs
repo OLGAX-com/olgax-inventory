@@ -437,6 +437,14 @@ public sealed class WarehouseWorkspaceService(
         {
             item.UnitPriceLkr = request.UnitPriceLkr.Value;
         }
+        if (!string.IsNullOrWhiteSpace(request.BatchNumber))
+        {
+            item.BatchNumber = request.BatchNumber.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(request.Manufacturer) && request.Manufacturer.Trim() != "Scanned Inbound")
+        {
+            item.Supplier = request.Manufacturer.Trim();
+        }
 
         await EnsureStockEntrySchemaAsync(ct);
 
@@ -473,6 +481,13 @@ public sealed class WarehouseWorkspaceService(
             LocationSummary = $"{item.Zone.Code} · {item.Bin}",
             Actor = staffDisplay,
             Notes = detail,
+            BrandName = request.BrandName?.Trim() ?? string.Empty,
+            Manufacturer = string.IsNullOrWhiteSpace(request.Manufacturer) ? item.Supplier : request.Manufacturer.Trim(),
+            NetWeight = request.NetWeight?.Trim() ?? string.Empty,
+            Variant = request.Variant?.Trim() ?? string.Empty,
+            CountryOfRegistration = request.CountryOfRegistration?.Trim() ?? string.Empty,
+            Department = request.Department?.Trim() ?? string.Empty,
+            BatchNumber = string.IsNullOrWhiteSpace(request.BatchNumber) ? item.BatchNumber : request.BatchNumber.Trim(),
             RecordedAtUtc = nowUtc,
         });
 
@@ -573,7 +588,14 @@ public sealed class WarehouseWorkspaceService(
                 e.LocationSummary,
                 rawEntryActors.GetValueOrDefault(e.Actor, e.Actor),
                 e.Notes,
-                e.RecordedAtUtc))
+                e.RecordedAtUtc,
+                string.IsNullOrWhiteSpace(e.BrandName) ? null : e.BrandName,
+                string.IsNullOrWhiteSpace(e.Manufacturer) ? item.Supplier : e.Manufacturer,
+                string.IsNullOrWhiteSpace(e.NetWeight) ? null : e.NetWeight,
+                string.IsNullOrWhiteSpace(e.Variant) ? null : e.Variant,
+                string.IsNullOrWhiteSpace(e.CountryOfRegistration) ? null : e.CountryOfRegistration,
+                string.IsNullOrWhiteSpace(e.Department) ? null : e.Department,
+                string.IsNullOrWhiteSpace(e.BatchNumber) ? item.BatchNumber : e.BatchNumber))
             .ToList();
 
         // Include any approved stock correction requests that predate stock-entry logging
@@ -913,6 +935,13 @@ public sealed class WarehouseWorkspaceService(
                 LocationSummary = $"{mergeZone.Code} · {mergeTarget.Bin}",
                 Actor = scanActorName,
                 Notes = $"Added +{request.StockQty} units under existing product ({prevQty} -> {mergeTarget.StockQty} units).",
+                BrandName = request.BrandName?.Trim() ?? string.Empty,
+                Manufacturer = string.IsNullOrWhiteSpace(request.Manufacturer) ? mergeTarget.Supplier : request.Manufacturer.Trim(),
+                NetWeight = request.NetWeight?.Trim() ?? string.Empty,
+                Variant = request.Variant?.Trim() ?? string.Empty,
+                CountryOfRegistration = request.CountryOfRegistration?.Trim() ?? string.Empty,
+                Department = request.Department?.Trim() ?? string.Empty,
+                BatchNumber = string.IsNullOrWhiteSpace(request.BatchNumber) ? mergeTarget.BatchNumber : request.BatchNumber.Trim(),
                 RecordedAtUtc = nowUtc,
             });
 
@@ -985,6 +1014,13 @@ public sealed class WarehouseWorkspaceService(
             LocationSummary = $"{zone.Code} · {item.Bin}",
             Actor = scanActorName,
             Notes = $"Initial scan intake ({item.StockQty} units @ LKR {item.UnitPriceLkr:N0}).",
+            BrandName = request.BrandName?.Trim() ?? string.Empty,
+            Manufacturer = string.IsNullOrWhiteSpace(request.Manufacturer) ? item.Supplier : request.Manufacturer.Trim(),
+            NetWeight = request.NetWeight?.Trim() ?? string.Empty,
+            Variant = request.Variant?.Trim() ?? string.Empty,
+            CountryOfRegistration = request.CountryOfRegistration?.Trim() ?? string.Empty,
+            Department = request.Department?.Trim() ?? string.Empty,
+            BatchNumber = item.BatchNumber,
             RecordedAtUtc = nowUtc,
         });
         db.WarehouseAuditLogs.Add(new WarehouseAuditLog
@@ -1004,7 +1040,7 @@ public sealed class WarehouseWorkspaceService(
         return ToStockDto(item, zone);
     }
 
-    private Task EnsureStockEntrySchemaAsync(CancellationToken ct) =>
+    internal Task EnsureStockEntrySchemaAsync(CancellationToken ct) =>
         db.Database.IsNpgsql()
             ? WarehouseStockEntrySchema.EnsureTableAsync(db, ct)
             : Task.CompletedTask;

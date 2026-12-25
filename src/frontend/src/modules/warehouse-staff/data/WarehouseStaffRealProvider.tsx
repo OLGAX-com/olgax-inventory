@@ -173,7 +173,7 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
       toggleTask: id => command(() => api.toggleStaffTask(token, id)),
       acknowledgeInstruction: id => command(() => api.acknowledgeInstruction(token, id)),
       confirmRelocation: id => command(() => api.confirmRelocation(token, id)),
-      updateStock: (sku, stockQty, bin, version, expiryDate, category, unitPriceLkr) => command(() => {
+      updateStock: (sku, stockQty, bin, version, expiryDate, category, unitPriceLkr, extraSpecs) => command(() => {
         const shelf = overview.shelfLocations.find(item => item.locationCode === bin)
         if (version == null || (bin && !shelf)) throw new Error('Look up the product and destination again.')
         return api.updateStock(token, sku, {
@@ -181,6 +181,13 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
           expiryDate: expiryDate || undefined,
           category: category || undefined,
           unitPriceLkr,
+          brandName: extraSpecs?.brandName,
+          manufacturer: extraSpecs?.manufacturer,
+          netWeight: extraSpecs?.netWeight,
+          variant: extraSpecs?.variant,
+          countryOfRegistration: extraSpecs?.countryOfRegistration,
+          department: extraSpecs?.department,
+          batchNumber: extraSpecs?.batchNumber,
           staffStorageStatus: shelf ? 'Stored' : undefined, reason: 'Staff scan and stock handling',
         })
       }),
@@ -219,7 +226,10 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
       startNewChat() { throw new Error('Choose a contact in Private Chat.') },
       sendChatMessage() { throw new Error('Send messages using Private Chat.') },
       live: {
-        pickingTasks: workspace.pickingTasks, adjustments: workspace.adjustments,
+        pickingTasks: workspace.pickingTasks,
+        adjustments: workspace.adjustments,
+        adjustmentHistory: workspace.adjustmentHistory ?? [],
+        scanIntakeHistory: workspace.scanIntakeHistory ?? [],
         inboundPurchaseOrders: workspace.inboundPurchaseOrders, goodsReceipts: workspace.goodsReceipts,
         replenishments: workspace.replenishments,
         startPicking: code => command(() => api.startPickingTask(token, code)),
@@ -231,6 +241,16 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
         submitDispatch: code => command(() => api.submitPickingToDispatch(token, code)),
         adjust: async input => {
           const ok = await command(() => api.createAdjustment(token, input))
+          if (ok) notifyWarehouseInventoryUpdated()
+          return ok
+        },
+        resubmitAdjustment: async (code, input) => {
+          const ok = await command(() => api.resubmitAdjustment(token, code, input))
+          if (ok) notifyWarehouseInventoryUpdated()
+          return ok
+        },
+        deleteAdjustment: async code => {
+          const ok = await command(() => api.deleteAdjustment(token, code))
           if (ok) notifyWarehouseInventoryUpdated()
           return ok
         },

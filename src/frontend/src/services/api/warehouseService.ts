@@ -153,6 +153,26 @@ export type StaffTaskApi = {
   reference?: string
 }
 
+export type StockAdjustmentHistoryApi = {
+  id: string
+  adjustmentCode: string
+  sku: string
+  product: string
+  location: string
+  recordedQty: number
+  countedQty: number
+  variance: number
+  reason: string
+  date: string
+  reportedBy: string
+  reportedByName: string
+  actionBy: string
+  actionByName: string
+  actionType: 'Submitted' | 'Approved' | 'Rejected' | 'Resubmitted' | 'Deleted' | string
+  status: string
+  recordedAtUtc: string
+}
+
 export type StockAdjustmentApi = {
   id: string
   sku: string
@@ -485,6 +505,8 @@ export type WarehouseFullWorkspaceApi = {
   regularPurchases?: RegularPurchaseScheduleApi[]
   expiryRules?: ProductExpiryRuleApi[]
   exceptionDispositions?: ExceptionDispositionApi[]
+  adjustmentHistory?: StockAdjustmentHistoryApi[]
+  scanIntakeHistory?: WarehouseStockEntryApi[]
 }
 
 export type CreateShelfLocationInput = {
@@ -507,6 +529,13 @@ export type UpdateWarehouseStockInput = {
   expiryDate?: string
   category?: string
   unitPriceLkr?: number
+  brandName?: string
+  manufacturer?: string
+  netWeight?: string
+  variant?: string
+  countryOfRegistration?: string
+  department?: string
+  batchNumber?: string
   version?: number
 }
 
@@ -529,6 +558,13 @@ export type WarehouseStockEntryApi = {
   actor: string
   notes: string
   recordedAtUtc: string
+  brandName?: string | null
+  manufacturer?: string | null
+  netWeight?: string | null
+  variant?: string | null
+  countryOfRegistration?: string | null
+  department?: string | null
+  batchNumber?: string | null
 }
 
 export type UpdateReorderLevelInput = {
@@ -549,6 +585,12 @@ export type CreateScannedStockItemInput = {
   batchNumber?: string
   expiryDate?: string
   unitPriceLkr?: number
+  brandName?: string
+  manufacturer?: string
+  netWeight?: string
+  variant?: string
+  countryOfRegistration?: string
+  department?: string
 }
 
 async function readErrorMessage(response: Response, fallback: string): Promise<string> {
@@ -803,6 +845,21 @@ export const warehouseService = {
 
   rejectAdjustment(accessToken: string, code: string): Promise<void> {
     return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}/reject`, accessToken, { method: 'POST' })
+  },
+
+  resubmitAdjustment(
+    accessToken: string,
+    code: string,
+    payload: { sku: string; product: string; location: string; recordedQty: number; countedQty: number; reason: string; reportedBy?: string }
+  ): Promise<StockAdjustmentApi> {
+    return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}/resubmit`, accessToken, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deleteAdjustment(accessToken: string, code: string): Promise<void> {
+    return apiRequest(`/api/warehouse/adjustments/${encodeURIComponent(code)}`, accessToken, { method: 'DELETE' })
   },
 
   createException(
