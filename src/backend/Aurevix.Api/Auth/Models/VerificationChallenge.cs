@@ -1,5 +1,3 @@
-using Aurevix.Api.Data;
-
 namespace Aurevix.Api.Auth;
 
 public enum VerificationPurpose

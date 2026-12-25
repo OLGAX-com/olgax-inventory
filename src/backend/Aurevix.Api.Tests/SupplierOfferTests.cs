@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aurevix.Api.Auth;
-using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Xunit;
 

@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
-using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
 using Microsoft.EntityFrameworkCore;
 using Xunit;

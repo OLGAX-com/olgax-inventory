@@ -1,7 +1,6 @@
 using System.Net.Mail;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
-using Aurevix.Api.Modules.Purchasing.Preferences;
 using Aurevix.Api.Modules.Supplier;
 using Aurevix.Api.Shared.Email;
 using Microsoft.EntityFrameworkCore;

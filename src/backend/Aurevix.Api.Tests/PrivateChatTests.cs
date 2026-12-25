@@ -1,6 +1,5 @@
 using System.Net;
 using System.Diagnostics;
-using System.Net.Sockets;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -13,7 +12,6 @@ using Aurevix.Api.Modules.Branch;
 using Aurevix.Api.Modules.Supplier;
 using Aurevix.Api.Shared.Chat.Contracts;
 using Aurevix.Api.Shared.Chat.Models;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
