@@ -1,6 +1,6 @@
 import { EmailVerificationPanel } from './EmailVerificationPanel'
 import { EmailVerificationContext } from './emailVerificationContext'
-import { useContext, useState } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { AppearanceOptions } from './AppearanceOptions'
 import { ChangePassword } from './ChangePassword'
 import type { SharedSettingsAdapter } from './types'
@@ -9,10 +9,22 @@ export function SettingsPage({
   adapter,
   title = 'Settings',
   description = 'Manage account preferences and security.',
+  tag,
+  tabs,
+  accountSummary,
+  saveBar,
 }: {
   adapter: SharedSettingsAdapter
   title?: string
   description?: string
+  /** Text beside the page title. */
+  tag?: string
+  /** Links to the other settings pages, shown below the page title. */
+  tabs?: ReactNode
+  /** Shown above the account fields. */
+  accountSummary?: ReactNode
+  /** Moves Cancel and Save into a bar with this text at the end of the page. */
+  saveBar?: { title: string; note: string }
 }) {
   const emailVerification = useContext(EmailVerificationContext)
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -55,6 +67,26 @@ export function SettingsPage({
     }
   }
 
+  const saveActions = (
+    <>
+      {adapter.onCancel && (
+        <button className="sp-button-secondary" type="button" onClick={cancel}>
+          {adapter.cancelLabel ?? 'Cancel'}
+        </button>
+      )}
+      {adapter.onSaveAccount && (
+        <button
+          className="sp-button-primary av-settings-save"
+          type="button"
+          disabled={saving || adapter.saveDisabled}
+          onClick={() => void save()}
+        >
+          {saving ? 'Saving…' : 'Save Changes'}
+        </button>
+      )}
+    </>
+  )
+
   return (
     <section className="sp-settings-page">
       <header className="sp-page-heading">
@@ -62,7 +94,9 @@ export function SettingsPage({
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
+        {tag && <span className="sp-account-tag">{tag}</span>}
       </header>
+      {tabs}
       {adapter.state === 'loading' && (
         <p className="sp-page-state" role="status">
           Loading settings…
@@ -96,6 +130,7 @@ export function SettingsPage({
                       "Identity fields are managed by this account's authorized service."}
                   </p>
                 </header>
+                {accountSummary}
                 <div className="sp-settings-fields av-settings-profile-fields">
                   {adapter.account.map((field) => (
                     <label key={field.key}>
@@ -127,23 +162,7 @@ export function SettingsPage({
                     </label>
                   ))}
                 </div>
-                <div className="sp-settings-actions">
-                  {adapter.onCancel && (
-                    <button className="sp-button-secondary" type="button" onClick={cancel}>
-                      {adapter.cancelLabel ?? 'Cancel'}
-                    </button>
-                  )}
-                  {adapter.onSaveAccount && (
-                    <button
-                      className="sp-button-primary av-settings-save"
-                      type="button"
-                      disabled={saving || adapter.saveDisabled}
-                      onClick={() => void save()}
-                    >
-                      {saving ? 'Saving…' : 'Save Changes'}
-                    </button>
-                  )}
-                </div>
+                {!saveBar && <div className="sp-settings-actions">{saveActions}</div>}
               </section>
             )}
             {adapter.theme && (
@@ -216,6 +235,15 @@ export function SettingsPage({
               <p className="sp-profile-feedback" role="status">
                 {feedback}
               </p>
+            )}
+            {saveBar && (
+              <footer className="sp-profile-actions">
+                <div>
+                  <strong>{saveBar.title}</strong>
+                  <small>{saveBar.note}</small>
+                </div>
+                {saveActions}
+              </footer>
             )}
           </>
         )}
