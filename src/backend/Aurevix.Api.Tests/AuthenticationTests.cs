@@ -362,7 +362,9 @@ public class AuthenticationTests
         var response = await client.PostAsJsonAsync("/api/auth/login", new { username = Guid.NewGuid().ToString(), password = "incorrect-test-input" });
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
         Assert.NotNull(response.Headers.RetryAfter);
-        Assert.DoesNotContain("accessToken", await response.Content.ReadAsStringAsync());
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Too many requests. Please wait and try again.", body);
+        Assert.DoesNotContain("accessToken", body);
     }
 
     [Fact]

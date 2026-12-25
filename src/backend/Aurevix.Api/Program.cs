@@ -229,7 +229,7 @@ public partial class Program
                     context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(
                         System.Globalization.CultureInfo.InvariantCulture);
                 await context.HttpContext.Response.WriteAsJsonAsync(
-                    new { message = "Too many authentication attempts. Please try again later." }, cancellationToken);
+                    new { message = "Too many requests. Please wait and try again." }, cancellationToken);
             };
         });
 

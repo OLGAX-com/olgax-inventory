@@ -124,6 +124,8 @@ public sealed class PrivateChatTests
         using var limited = await supplier.GetAsync("/api/chat/contacts");
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.NotNull(limited.Headers.RetryAfter);
+        // The limiter protects more than sign-in, so its message must not mention authentication.
+        Assert.Equal("{\"message\":\"Too many requests. Please wait and try again.\"}", await limited.Content.ReadAsStringAsync());
         using var otherAccount = await admin.GetAsync("/api/chat/contacts");
         Assert.Equal(HttpStatusCode.OK, otherAccount.StatusCode);
     }
