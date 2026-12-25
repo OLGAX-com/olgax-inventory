@@ -61,13 +61,3 @@ public sealed class DevelopmentPurchasingReferenceCatalog : IPurchasingReference
         return value is not null && value.IsActive;
     }
 }
-
-/// <summary>No production supplier, warehouse, or product source has been approved yet.</summary>
-public sealed class UnavailablePurchasingReferenceCatalog : IPurchasingReferenceCatalog
-{
-    public bool IsAvailable => false;
-    public PurchasingReferenceChoices GetChoices() => new([], [], [], false);
-    public bool TryGetSupplier(string id, out SupplierChoice value) { value = null!; return false; }
-    public bool TryGetWarehouse(string id, out WarehouseChoice value) { value = null!; return false; }
-    public bool TryGetProduct(string id, out ProductChoice value) { value = null!; return false; }
-}
