@@ -1,8 +1,6 @@
 **
-!src/
-!src/backend/
 !src/backend/Aurevix.Api/
-!src/backend/Aurevix.Api/**
+!src/frontend/public/figma-assets/aurevix-logo.png
 **/bin/
 **/obj/
 **/secrets.json

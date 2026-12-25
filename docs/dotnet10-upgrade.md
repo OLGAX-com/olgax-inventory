@@ -54,7 +54,7 @@ The four migration source/designer files and model snapshot retain their origina
 
 Final runtime validation used a dedicated PostgreSQL 16 container. EF 10 applied all four migrations to a fresh database. A second database was migrated using the `net8.0` API source at merge commit `555583c` and EF Core 8.0.34; its migration history recorded all four IDs with product version `8.0.34`. The upgraded .NET 10 image then started against that database without applying migrations at startup. Login, profile and audit APIs worked against this EF 8 schema. The nullable `AspNetUsers.FullName` column was verified at 120 characters. A profile, authentication session and audit events remained available across an API container restart. The four migration files compare unchanged with the baseline commit.
 
-The new backend Dockerfile uses `mcr.microsoft.com/dotnet/sdk:10.0` and `mcr.microsoft.com/dotnet/aspnet:10.0`. Build from the repository root. Its Dockerfile-specific ignore rules limit the build context to API source and exclude local outputs and secret files. The runtime uses the image's non-root `APP_UID` and exposes its standard port 8080.
+The new backend Dockerfile uses `mcr.microsoft.com/dotnet/sdk:10.0` and `mcr.microsoft.com/dotnet/aspnet:10.0`. Build from the repository root. Its Dockerfile-specific ignore rules limit the build context to API source and the shared email logo, and exclude local outputs and secret files. The runtime uses the image's non-root `APP_UID` and exposes its standard port 8080.
 
 ```powershell
 docker build -f infrastructure/docker/backend.Dockerfile -t aurevix-api:net10-review .
