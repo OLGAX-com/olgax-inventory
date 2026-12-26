@@ -317,7 +317,7 @@ export function LocationsPage() {
       </div>
 
       {/* Storage Zone Overview (5 Cards + See all zones ->) */}
-      <div>
+      <div id="wm-section-locations-zones" className="wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head" style={{ marginBottom: '12px', alignItems: 'center' }}>
           <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Storage Zone Overview</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

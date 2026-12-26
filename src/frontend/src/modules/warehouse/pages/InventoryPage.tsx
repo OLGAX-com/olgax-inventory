@@ -21,14 +21,23 @@ export function InventoryPage({
   onNavigate,
   initialStatusFilter,
 }: {
-  onNavigate?: (p: WarehousePage) => void
+  onNavigate?: (p: WarehousePage, options?: { section?: string; statusFilter?: string }) => void
   initialStatusFilter?: string
 }) {
-  const { products, isRealMode, realSummary, refreshWarehouse, updateReorderLevel, fetchStockHistory, syncLoading, syncError } = useWarehouse()
+  const {
+    products,
+    isRealMode,
+    realSummary,
+    inventoryOperations = [],
+    refreshWarehouse,
+    updateReorderLevel,
+    fetchStockHistory,
+    syncLoading,
+    syncError,
+  } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
-  const [selectedZone, setSelectedZone] = useState('All')
   const [statusFilter, setStatusFilter] = useState(() => initialStatusFilter || 'All')
   const [selectedProduct, setSelectedProduct] = useState<WarehouseProduct | null>(null)
   const [drawerTab, setDrawerTab] = useState<'details' | 'history'>('details')
@@ -129,10 +138,6 @@ export function InventoryPage({
     () => ['All', ...Array.from(new Set(products.map((p) => p.category)))],
     [products]
   )
-  const zones = useMemo(
-    () => ['All', ...Array.from(new Set(products.map((p) => p.zone)))],
-    [products]
-  )
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
@@ -144,11 +149,10 @@ export function InventoryPage({
         p.zone.toLowerCase().includes(search.toLowerCase()) ||
         p.batch.toLowerCase().includes(search.toLowerCase())
       const matchCat = selectedCategory === 'All' || p.category === selectedCategory
-      const matchZone = selectedZone === 'All' || p.zone === selectedZone
       const matchStatus = statusFilter === 'All' || p.status === statusFilter
-      return matchSearch && matchCat && matchZone && matchStatus
+      return matchSearch && matchCat && matchStatus
     })
-  }, [products, search, selectedCategory, selectedZone, statusFilter])
+  }, [products, search, selectedCategory, statusFilter])
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / rowsPerPage))
   const safePage = Math.min(pageIdx, totalPages)
@@ -203,7 +207,7 @@ export function InventoryPage({
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {isRealMode ? String(realSummary?.totalSkus ?? products.length) : '442'}
+              {isRealMode ? String(realSummary?.totalSkus ?? products.length).padStart(2, '0') : '442'}
             </span>
           </div>
           <span className="wm-metric-foot">Product variants recorded in the warehouse</span>
@@ -218,7 +222,9 @@ export function InventoryPage({
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {isRealMode ? String(realSummary?.inStockCount ?? products.filter((p) => p.status === 'In Stock').length) : '411'}
+              {isRealMode
+                ? String(realSummary?.inStockCount ?? products.filter((p) => p.status === 'In Stock').length).padStart(2, '0')
+                : '411'}
             </span>
           </div>
           <span className="wm-metric-foot">SKUs with adequate stock</span>
@@ -233,7 +239,9 @@ export function InventoryPage({
           </div>
           <div className="wm-metric-val-row">
             <span className="wm-metric-val">
-              {isRealMode ? String(realSummary?.lowStockCount ?? products.filter((p) => p.status === 'Low Stock').length) : '26'}
+              {isRealMode
+                ? String(realSummary?.lowStockCount ?? products.filter((p) => p.status === 'Low Stock').length).padStart(2, '0')
+                : '26'}
             </span>
           </div>
           <span className="wm-metric-foot">Below reorder threshold</span>
@@ -291,7 +299,7 @@ export function InventoryPage({
           </div>
         </div>
 
-        <div className="wm-filter-grid">
+        <div className="wm-filter-grid wm-filter-grid--2">
           <div className="wm-filter-field">
             <label>Search inventory</label>
             <div className="wm-search-wrap">
@@ -321,24 +329,6 @@ export function InventoryPage({
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat === 'All' ? 'All categories' : cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="wm-filter-field">
-            <label>Storage Location</label>
-            <select
-              className="wm-select"
-              value={selectedZone}
-              onChange={(e) => {
-                setSelectedZone(e.target.value)
-                setPageIdx(1)
-              }}
-            >
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z === 'All' ? 'All storage locations' : z}
                 </option>
               ))}
             </select>
@@ -487,69 +477,57 @@ export function InventoryPage({
         </div>
       </section>
 
-      {/* Warehouse Operations Strip (Figma 685:10409 Bottom) */}
+      {/* Warehouse Operations Strip (3 targeted workflow shortcuts) */}
       <section className="wm-ops-section">
         <h3>Warehouse Operations</h3>
-        <div className="wm-ops-grid">
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('requests')}
-          >
-            <div className="wm-ops-icon wm-ops-icon--teal">
-              <WarehouseIcon name="request" size={18} />
-            </div>
-            <div className="wm-ops-copy">
-              <strong>Request Stock</strong>
-              <small>Request products from Purchasing Manager</small>
-            </div>
-            <span className="wm-td-muted">›</span>
-          </button>
-
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('adjustments')}
-          >
-            <div className="wm-ops-icon wm-ops-icon--teal">
-              <WarehouseIcon name="adjustments" size={18} />
-            </div>
-            <div className="wm-ops-copy">
-              <strong>Stock Adjustments</strong>
-              <small>Review adjustment requests & counts</small>
-            </div>
-            <span className="wm-td-muted">›</span>
-          </button>
-
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('locations')}
-          >
-            <div className="wm-ops-icon wm-ops-icon--teal">
-              <WarehouseIcon name="locations" size={18} />
-            </div>
-            <div className="wm-ops-copy">
-              <strong>Storage Locations</strong>
-              <small>View and manage product locations</small>
-            </div>
-            <span className="wm-td-muted">›</span>
-          </button>
-
-          <button
-            type="button"
-            className="wm-ops-card"
-            onClick={() => onNavigate?.('history')}
-          >
-            <div className="wm-ops-icon wm-ops-icon--teal">
-              <WarehouseIcon name="history" size={18} />
-            </div>
-            <div className="wm-ops-copy">
-              <strong>Stock Movement History</strong>
-              <small>Review inventory transactions</small>
-            </div>
-            <span className="wm-td-muted">›</span>
-          </button>
+        <div className="wm-ops-grid wm-ops-grid--3">
+          {([
+            {
+              key: 'request-stock',
+              icon: 'request' as const,
+              title: 'Request Stock',
+              subtitle: 'Request products from Purchasing Manager',
+              page: 'requests' as WarehousePage,
+              section: 'requests-replenishment',
+            },
+            {
+              key: 'stock-correction',
+              icon: 'adjustments' as const,
+              title: 'Stock Correction',
+              subtitle: 'Review stock correction requests & counts',
+              page: 'adjustments' as WarehousePage,
+              section: 'adjustments-corrections',
+            },
+            {
+              key: 'storage-locations',
+              icon: 'locations' as const,
+              title: 'Storage Locations',
+              subtitle: 'View storage zone overview & bin capacities',
+              page: 'locations' as WarehousePage,
+              section: 'locations-zones',
+            },
+          ]).map((op) => {
+            const remote = isRealMode ? inventoryOperations.find((item) => item.key === op.key) : undefined
+            const targetPage = (remote?.targetPage as WarehousePage) || op.page
+            const targetSection = remote?.targetSection || op.section
+            return (
+              <button
+                key={op.key}
+                type="button"
+                className="wm-ops-card"
+                onClick={() => onNavigate?.(targetPage, { section: targetSection })}
+              >
+                <div className="wm-ops-icon wm-ops-icon--teal">
+                  <WarehouseIcon name={op.icon} size={18} />
+                </div>
+                <div className="wm-ops-copy">
+                  <strong>{remote?.title || op.title}</strong>
+                  <small>{remote?.subtitle || op.subtitle}</small>
+                </div>
+                <span className="wm-td-muted">›</span>
+              </button>
+            )
+          })}
         </div>
       </section>
 

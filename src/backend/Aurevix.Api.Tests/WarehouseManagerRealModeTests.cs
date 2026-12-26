@@ -1246,5 +1246,15 @@ public sealed class WarehouseManagerRealModeTests
             Assert.Equal("inventory", c.TargetPage);
             Assert.Equal("inventory-table", c.TargetSection);
         });
+
+        Assert.NotNull(workspace.InventoryOperations);
+        Assert.Equal(
+            new[]
+            {
+                ("request-stock", "Request Stock", "requests", "requests-replenishment"),
+                ("stock-correction", "Stock Correction", "adjustments", "adjustments-corrections"),
+                ("storage-locations", "Storage Locations", "locations", "locations-zones"),
+            },
+            workspace.InventoryOperations.Select(o => (o.Key, o.Title, o.TargetPage, o.TargetSection)).ToArray());
     }
 }

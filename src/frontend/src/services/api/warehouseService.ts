@@ -538,6 +538,16 @@ export type WarehouseFullWorkspaceApi = {
   homePriorities?: WarehouseHomePriorityApi[]
   homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
   homeKpiCards?: WarehouseHomeKpiCardApi[]
+  inventoryOperations?: WarehouseInventoryOperationApi[]
+}
+
+export type WarehouseInventoryOperationApi = {
+  key: string
+  title: string
+  subtitle: string
+  targetPage: string
+  targetSection: string
+  count: number
 }
 
 export type WarehouseHomeKpiCardApi = {

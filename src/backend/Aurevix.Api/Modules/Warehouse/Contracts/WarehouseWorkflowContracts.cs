@@ -237,7 +237,8 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<ExceptionDecisionHistoryDto>? ExceptionDecisionHistory = null,
     IReadOnlyList<WarehouseHomePriorityDto>? HomePriorities = null,
     WarehouseHomeSupportingMetricsDto? HomeSupportingMetrics = null,
-    IReadOnlyList<WarehouseHomeKpiCardDto>? HomeKpiCards = null);
+    IReadOnlyList<WarehouseHomeKpiCardDto>? HomeKpiCards = null,
+    IReadOnlyList<WarehouseInventoryOperationDto>? InventoryOperations = null);
 
 public sealed record WarehouseHomePriorityDto(
     string Key,
@@ -257,6 +258,14 @@ public sealed record WarehouseHomeKpiCardDto(
     string TargetSection,
     string TargetFilter,
     string Tone);
+
+public sealed record WarehouseInventoryOperationDto(
+    string Key,
+    string Title,
+    string Subtitle,
+    string TargetPage,
+    string TargetSection,
+    int Count);
 
 public sealed record WarehouseHomeSupportingMetricsDto(
     int TodayMovementsCount,

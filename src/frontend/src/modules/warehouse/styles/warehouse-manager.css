@@ -1544,6 +1544,10 @@
   align-items: end;
 }
 
+.wm-filter-grid--2 {
+  grid-template-columns: 2fr 1fr;
+}
+
 .wm-filter-grid--5 {
   grid-template-columns: 1.5fr repeat(4, 1fr);
 }
@@ -1774,6 +1778,10 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+
+.wm-ops-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .wm-ops-card {
@@ -2895,6 +2903,7 @@
   .wm-facility-banner { flex-direction: column; align-items: flex-start; padding: 16px; }
   .wm-facility-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .wm-filter-grid,
+  .wm-filter-grid--2,
   .wm-filter-grid--5,
   .wm-form-grid-2,
   .wm-form-grid-3,
@@ -2912,6 +2921,7 @@
   .wm-metrics-grid,
   .wm-metrics-grid--3,
   .wm-ops-grid,
+  .wm-ops-grid--3,
   .wm-facility-stats-grid { grid-template-columns: 1fr; }
   .wm-page-header { flex-direction: column; }
   .wm-kv-row { grid-template-columns: 1fr; gap: 4px; }

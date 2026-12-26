@@ -530,13 +530,50 @@ public sealed partial class WarehouseWorkflowService(
             ? BuildHomeKpiCards(overview.Summary)
             : [];
 
+        var inventoryOperations = manager
+            ? BuildInventoryOperations(replenishments, adjustments, overview.Zones)
+            : [];
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
             supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions,
-            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory, homePriorities, homeSupportingMetrics, homeKpiCards);
+            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory, homePriorities, homeSupportingMetrics, homeKpiCards, inventoryOperations);
+    }
+
+    private static IReadOnlyList<WarehouseInventoryOperationDto> BuildInventoryOperations(
+        IReadOnlyList<ReplenishmentRequestDto> replenishments,
+        IReadOnlyList<StockAdjustmentDto> adjustments,
+        IReadOnlyList<WarehouseZoneDto> zones)
+    {
+        var openReplenishments = replenishments.Count(r => !string.Equals(r.Status, "Received", StringComparison.OrdinalIgnoreCase));
+        var pendingCorrections = adjustments.Count(a => string.Equals(a.Status, "Pending Review", StringComparison.OrdinalIgnoreCase));
+        return
+        [
+            new WarehouseInventoryOperationDto(
+                "request-stock",
+                "Request Stock",
+                "Request products from Purchasing Manager",
+                "requests",
+                "requests-replenishment",
+                openReplenishments),
+            new WarehouseInventoryOperationDto(
+                "stock-correction",
+                "Stock Correction",
+                "Review stock correction requests & counts",
+                "adjustments",
+                "adjustments-corrections",
+                pendingCorrections),
+            new WarehouseInventoryOperationDto(
+                "storage-locations",
+                "Storage Locations",
+                "View storage zone overview & bin capacities",
+                "locations",
+                "locations-zones",
+                zones.Count),
+        ];
     }
 
     private static IReadOnlyList<WarehouseHomeKpiCardDto> BuildHomeKpiCards(WarehouseSummaryDto summary) =>

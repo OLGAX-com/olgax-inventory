@@ -18,6 +18,7 @@ import {
   type WarehouseHomePriorityApi,
   type WarehouseHomeSupportingMetricsApi,
   type WarehouseHomeKpiCardApi,
+  type WarehouseInventoryOperationApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
 import {
@@ -1624,6 +1625,7 @@ export type WarehouseStore = {
   homePriorities?: WarehouseHomePriorityApi[]
   homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
   homeKpiCards?: WarehouseHomeKpiCardApi[]
+  inventoryOperations?: WarehouseInventoryOperationApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -2253,6 +2255,7 @@ export function WarehouseProvider({
       homePriorities: undefined,
       homeSupportingMetrics: undefined,
       homeKpiCards: undefined,
+      inventoryOperations: undefined,
       isRealMode: false,
       realSummary: null,
       shelfLocations,
