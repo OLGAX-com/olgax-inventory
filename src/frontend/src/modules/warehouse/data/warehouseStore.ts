@@ -22,6 +22,8 @@ export type {
 export type {
   ManagerSopDeduction,
   WarehouseStaffMember,
+  StaffDutySchedule,
+  StaffLiveDutyItem,
   WarehouseAuditLog,
   WarehouseNotification,
   WarehouseChatMessage,

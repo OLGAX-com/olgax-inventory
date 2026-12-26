@@ -23,6 +23,10 @@ import {
   type WarehouseHomeKpiCardApi,
   type WarehouseInventoryOperationApi,
   type WarehouseSummaryApi,
+  type StaffDutyScheduleApi,
+  type StaffLiveDutyItemApi,
+  type StaffSummaryCountsApi,
+  type UpdateStaffDutyScheduleInput,
 } from '../../../services/api/warehouseService'
 import {
   formatWarehouseLocalDateTime,
@@ -250,6 +254,9 @@ export type WarehouseStaffMember = {
   email: string
   completedTasks: number
 }
+
+export type StaffLiveDutyItem = StaffLiveDutyItemApi
+export type StaffDutySchedule = StaffDutyScheduleApi
 
 export type WarehouseAuditLog = {
   createdAt?: string
@@ -1650,6 +1657,8 @@ export type WarehouseStore = {
   homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
   homeKpiCards?: WarehouseHomeKpiCardApi[]
   inventoryOperations?: WarehouseInventoryOperationApi[]
+  staffDutySchedules?: StaffDutyScheduleApi[]
+  staffCounts?: StaffSummaryCountsApi | null
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -1725,6 +1734,7 @@ export type WarehouseStore = {
   requestSopFollowUp: () => Promise<void>
   saveProductExpiryRule?: (sku: string, thresholdDays: number) => Promise<void>
   createExceptionDisposition?: (input: CreateExceptionDispositionInput) => Promise<void>
+  saveStaffDutySchedule?: (username: string, input: UpdateStaffDutyScheduleInput) => Promise<void>
   updateReorderLevel?: (sku: string, reorderLevel: number, version?: number) => Promise<void>
   fetchStockHistory?: (sku: string) => Promise<WarehouseStockEntryApi[]>
 }
@@ -1981,6 +1991,27 @@ export function WarehouseProvider({
     loadStorage(prefix + 'sop-deductions', initialSopDeductions)
   )
   const [staff] = useState<WarehouseStaffMember[]>(() => (initialStaff))
+  const [staffDutySchedules, setStaffDutySchedules] = useState<StaffDutyScheduleApi[]>(() =>
+    initialStaff.map((member) => ({
+      staffId: member.id,
+      username: (member.username || member.id).toLowerCase(),
+      name: member.name,
+      role: member.role,
+      workingHours: member.shift === 'Night Shift' ? '08:00 PM - 05:00 AM' : '08:00 AM - 05:00 PM',
+      workDaysPerWeek: 5,
+      workingDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+      assignedDuties: [
+        `${member.zone} oversight`,
+        `${member.role} operations`,
+      ],
+      liveDuties: [
+        { sourcePage: 'Storage Locations', summary: `${member.zone} · Active`, status: member.status },
+      ],
+      updatedBy: 'System',
+      updatedAtUtc: null,
+      version: 1,
+    }))
+  )
   const [logs, setLogs] = useState<WarehouseAuditLog[]>(() =>
     loadStorage(prefix + 'logs', initialLogs)
   )
@@ -2376,6 +2407,12 @@ export function WarehouseProvider({
       homeSupportingMetrics: undefined,
       homeKpiCards: undefined,
       inventoryOperations: undefined,
+      staffDutySchedules,
+      staffCounts: {
+        totalStaff: 1 + staff.length,
+        warehouseManagers: 1,
+        warehouseStaff: staff.length,
+      },
       isRealMode: false,
       realSummary: null,
       shelfLocations,
@@ -3179,6 +3216,25 @@ export function WarehouseProvider({
         ])
       },
 
+      async saveStaffDutySchedule(targetUsername, input) {
+        setStaffDutySchedules((prev) =>
+          prev.map((row) =>
+            row.username.toLowerCase() === targetUsername.toLowerCase() || row.staffId.toLowerCase() === targetUsername.toLowerCase()
+              ? {
+                  ...row,
+                  workingHours: input.workingHours,
+                  workDaysPerWeek: input.workingDays.length,
+                  workingDays: input.workingDays,
+                  assignedDuties: input.assignedDuties,
+                  updatedBy: profile.displayName,
+                  updatedAtUtc: new Date().toISOString(),
+                  version: row.version + 1,
+                }
+              : row
+          )
+        )
+      },
+
       async createKpiRevisionRequest(payload) {
         setKpiRevisionRequests((prev) => [
           {
@@ -3244,7 +3300,7 @@ export function WarehouseProvider({
         )
       },
     }),
-    [profile, products, requests, adjustments, zones, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, regularPurchases, unreadNotificationsCount, username, notificationsEnabled]
+    [profile, products, requests, adjustments, zones, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, staffDutySchedules, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, regularPurchases, unreadNotificationsCount, username, notificationsEnabled]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

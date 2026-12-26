@@ -110,6 +110,30 @@ public sealed class WarehouseManagerRealModeTests
             Assert.Equal(saved.DisplayName, owner.FullName);
             return Task.CompletedTask;
         });
+
+        // Newly provisioned WarehouseStaff users (including pending setup) appear in Staff Directory with real contact info
+        var newStaff = await factory.CreateUserAsync("WarehouseStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var entity = db.Users.Single(u => u.Id == newStaff.Id);
+            entity.FullName = "Nethmi Perera";
+            entity.Email = "nethmi.staff@example.test";
+            entity.NormalizedEmail = entity.Email.ToUpperInvariant();
+            entity.PhoneNumber = "0779876543";
+            entity.AccountSetup = Aurevix.Api.Auth.AccountSetupState.PasswordRequired;
+            await db.SaveChangesAsync();
+        });
+
+        var withStaff = await Load(again);
+        var staffEntry = Assert.Single(withStaff.Staff, s => s.Username == newStaff.UserName);
+        Assert.Equal("Nethmi Perera", staffEntry.Name);
+        Assert.Equal("nethmi.staff@example.test", staffEntry.Email);
+        Assert.Equal("0779876543", staffEntry.Phone);
+        Assert.Equal("On Duty", staffEntry.Status);
+        Assert.NotNull(withStaff.StaffCounts);
+        Assert.Equal(withStaff.Staff.Count, withStaff.StaffCounts.WarehouseStaff);
+        Assert.Equal(2, withStaff.StaffCounts.WarehouseManagers);
+        Assert.Equal(withStaff.StaffCounts.WarehouseManagers + withStaff.StaffCounts.WarehouseStaff, withStaff.StaffCounts.TotalStaff);
     }
 
     [Fact]
@@ -1309,5 +1333,99 @@ public sealed class WarehouseManagerRealModeTests
                 ("storage-locations", "Storage Locations", "locations", "locations-zones"),
             },
             workspace.InventoryOperations.Select(o => (o.Key, o.Title, o.TargetPage, o.TargetSection)).ToArray());
+    }
+
+    [Fact]
+    public async Task ManagerCanInspectLiveDutiesAndPersistStaffDutySchedules()
+    {
+        using var factory = new AuthenticationFactory();
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+
+        var managerUser = await factory.CreateUserAsync("WarehouseManager");
+        var staffUser = await factory.CreateUserAsync("WarehouseStaff");
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var entity = db.Users.Single(u => u.Id == staffUser.Id);
+            entity.FullName = "Gayan Sooriyabandara";
+            var zoneA = db.WarehouseZones.First(z => z.Code == "ZONE-A");
+            var shelf = db.WarehouseShelfLocations.First(s => s.ZoneId == zoneA.Id);
+            shelf.AssignedStaff = "Gayan Sooriyabandara";
+
+            db.WarehousePickingTasks.Add(new WarehousePickingTask
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = "WH_001",
+                TaskCode = "PKL-9901-01",
+                RequestCode = "BREQ-9901",
+                BranchName = "Moratuwa Branch",
+                BranchCode = "BR_001",
+                Department = zoneA.Name,
+                AssignedStaff = "@" + staffUser.UserName!,
+                ProductName = "Fresh Red Tomatoes 1kg",
+                Sku = "SKU-FV-001",
+                Barcode = "890103011111",
+                BatchNumber = "FV-101",
+                ExpiryDate = "2027-03-01",
+                StorageLocation = zoneA.Name,
+                RackShelf = "Rack 01 · Bin A01",
+                ApprovedQty = 10,
+                PickedQty = 0,
+                RemainingQty = 10,
+                Status = "Pending",
+                Progress = 0,
+                FefoCompliant = true,
+            });
+
+            await db.SaveChangesAsync();
+        });
+
+        using var manager = await Login(factory, managerUser);
+        using var staff = await Login(factory, staffUser);
+
+        var initialWorkspace = await Load(manager);
+        var gayanSchedule = Assert.Single(initialWorkspace.StaffDutySchedules!, s => s.Username == staffUser.UserName);
+        Assert.Equal("Gayan Sooriyabandara", gayanSchedule.Name);
+        Assert.Contains(gayanSchedule.LiveDuties, d => d.SourcePage == "Requests & Picking" && d.Summary.Contains("PKL-9901-01"));
+        Assert.Contains(gayanSchedule.LiveDuties, d => d.SourcePage == "Storage Locations");
+
+        var staffForbidden = await staff.PutAsJsonAsync(Root + $"staff/{staffUser.UserName}/duty-schedule", new
+        {
+            workingHours = "06:00 AM - 02:00 PM",
+            workDaysPerWeek = 6,
+            workingDays = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" },
+            assignedDuties = new[] { "Unauthorized edit" },
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, staffForbidden.StatusCode);
+
+        var invalidDays = await manager.PutAsJsonAsync(Root + $"staff/{staffUser.UserName}/duty-schedule", new
+        {
+            workingHours = "06:00 AM - 02:00 PM",
+            workDaysPerWeek = 1,
+            workingDays = new[] { "InvalidDay" },
+            assignedDuties = new[] { "Morning Receiving" },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidDays.StatusCode);
+
+        var saveResponse = await manager.PutAsJsonAsync(Root + $"staff/{staffUser.UserName}/duty-schedule", new
+        {
+            workingHours = "06:00 AM - 02:00 PM",
+            workDaysPerWeek = 6,
+            workingDays = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" },
+            assignedDuties = new[] { "Inbound Produce Inspection", "Zone A Chiller Audit" },
+        });
+        saveResponse.EnsureSuccessStatusCode();
+        var updatedDto = await saveResponse.Content.ReadFromJsonAsync<StaffDutyScheduleDto>();
+        Assert.NotNull(updatedDto);
+        Assert.Equal("06:00 AM - 02:00 PM", updatedDto.WorkingHours);
+        Assert.Equal(6, updatedDto.WorkDaysPerWeek);
+        Assert.Equal(new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }, updatedDto.WorkingDays);
+        Assert.Equal(new[] { "Inbound Produce Inspection", "Zone A Chiller Audit" }, updatedDto.AssignedDuties);
+
+        var reloaded = await Load(manager);
+        var persisted = Assert.Single(reloaded.StaffDutySchedules!, s => s.Username == staffUser.UserName);
+        Assert.Equal("06:00 AM - 02:00 PM", persisted.WorkingHours);
+        Assert.Equal(6, persisted.WorkDaysPerWeek);
+        Assert.Equal(new[] { "Inbound Produce Inspection", "Zone A Chiller Audit" }, persisted.AssignedDuties);
     }
 }

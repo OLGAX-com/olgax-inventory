@@ -268,14 +268,9 @@ public sealed partial class WarehouseWorkflowService(
                 f.ContainmentAction, f.EvidenceNote, f.EvidenceSubmittedAt))
             .ToList();
 
-        var staffMembers = await db.WarehouseStaffMembers.Where(s => manager)
-            .AsNoTracking()
-            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
-            .OrderBy(s => s.SortOrder)
-            .Select(s => new StaffMemberDto(
-                s.EmployeeCode, s.Name, s.Username, s.RoleTitle, s.Zone, s.Shift,
-                s.Status, s.Phone, s.Email, s.CompletedTasks))
-            .ToListAsync(ct);
+        var staffMembers = manager
+            ? await BuildStaffDirectoryAsync(picking, relocations, ct)
+            : [];
 
         var excByCode = exceptionsRaw.ToDictionary(e => e.ExceptionCode, StringComparer.OrdinalIgnoreCase);
         var notifications = (await db.WarehouseNotifications
@@ -628,13 +623,20 @@ public sealed partial class WarehouseWorkflowService(
             ? BuildInventoryOperations(replenishments, adjustments, overview.Zones)
             : [];
 
+        var staffDutySchedules = manager
+            ? await BuildStaffDutySchedulesAsync(
+                staffMembers, overview, picking, relocations, findings, adjustmentsRaw, exceptionsRaw, ct)
+            : [];
+
+        var staffCounts = manager
+            ? await BuildStaffSummaryCountsAsync(staffMembers.Count, ct)
+            : null;
         var approvedRequestHistory = manager
             ? await LoadApprovedRequestHistoryAsync(requests, ct)
             : [];
         var completedDispatchHistory = manager
             ? await LoadCompletedDispatchHistoryAsync(picking, ct)
             : [];
-
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
@@ -642,7 +644,7 @@ public sealed partial class WarehouseWorkflowService(
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
             supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions,
             adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory, homePriorities, homeSupportingMetrics, homeKpiCards, inventoryOperations,
-            approvedRequestHistory, completedDispatchHistory);
+            staffDutySchedules, staffCounts, approvedRequestHistory, completedDispatchHistory);
     }
 
     private static IReadOnlyList<WarehouseInventoryOperationDto> BuildInventoryOperations(
@@ -1129,6 +1131,160 @@ public sealed partial class WarehouseWorkflowService(
     private static void RequireState(bool allowed, string message)
     {
         if (!allowed) throw new WarehouseValidationException("workflow", message);
+    }
+
+    /// <summary>Builds the Warehouse Staff Directory by merging persisted roster entries with live WarehouseStaff user accounts.</summary>
+    private async Task<List<StaffMemberDto>> BuildStaffDirectoryAsync(
+        IReadOnlyList<PickingTaskDto> picking,
+        IReadOnlyList<RelocationTaskDto> relocations,
+        CancellationToken ct)
+    {
+        var rosterRows = await db.WarehouseStaffMembers
+            .AsNoTracking()
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .OrderBy(s => s.SortOrder)
+            .ToListAsync(ct);
+
+        var staffUsers = await db.Users
+            .AsNoTracking()
+            .Where(u =>
+                u.UserName != null &&
+                u.UserName.Length > 0 &&
+                u.UserName.Length < 120 &&
+                db.UserRoles.Any(ur =>
+                    ur.UserId == u.Id &&
+                    db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "WarehouseStaff")) &&
+                (!db.UserLocationAssignments.Any(a => a.UserId == u.Id) ||
+                 db.UserLocationAssignments.Any(a =>
+                     a.UserId == u.Id &&
+                     db.Locations.Any(l =>
+                         l.Id == a.LocationId &&
+                         l.Status == "Active" &&
+                         (l.Type == "Warehouse" || l.Type == "Storage")))))
+            .OrderBy(u => u.FullName ?? u.UserName)
+            .ToListAsync(ct);
+
+        var usernames = staffUsers.Select(u => u.UserName!).ToList();
+        var userIds = staffUsers.Select(u => u.Id).ToList();
+
+        var profiles = usernames.Count > 0
+            ? (await db.WarehouseUserProfiles
+                .AsNoTracking()
+                .Where(p => usernames.Contains(p.Username))
+                .ToListAsync(ct))
+                .ToDictionary(p => p.Username, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, WarehouseUserProfile>(StringComparer.OrdinalIgnoreCase);
+
+        var siteNames = userIds.Count > 0
+            ? (await (from assignment in db.UserLocationAssignments.AsNoTracking()
+                      join location in db.Locations on assignment.LocationId equals location.Id
+                      where userIds.Contains(assignment.UserId) &&
+                            location.Status == "Active" &&
+                            (location.Type == "Warehouse" || location.Type == "Storage")
+                      select new { assignment.UserId, location.Name, location.Code })
+                      .ToListAsync(ct))
+                .GroupBy(x => x.UserId)
+                .ToDictionary(g => g.Key, g =>
+                {
+                    var first = g.First();
+                    return string.IsNullOrWhiteSpace(first.Code) ? first.Name : $"{first.Name} ({first.Code})";
+                })
+            : new Dictionary<string, string>();
+
+        var userByUsername = staffUsers.ToDictionary(u => u.UserName!, StringComparer.OrdinalIgnoreCase);
+        var coveredUsernames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        int CountCompletedForUser(string? username, string? displayName, int baseCompleted)
+        {
+            var handle = (username ?? string.Empty).Trim().TrimStart('@');
+            var cleanName = (displayName ?? string.Empty).Trim();
+            bool MatchesStaff(string assignee)
+            {
+                var trimmed = assignee.Trim().TrimStart('@');
+                return (!string.IsNullOrEmpty(handle) && string.Equals(trimmed, handle, StringComparison.OrdinalIgnoreCase)) ||
+                       (!string.IsNullOrEmpty(cleanName) && string.Equals(trimmed, cleanName, StringComparison.OrdinalIgnoreCase));
+            }
+            var pickingDone = picking.Count(p =>
+                (p.Status == "Completed" || p.Status == "Packed") && MatchesStaff(p.AssignedStaff));
+            var relocationDone = relocations.Count(r =>
+                r.Status == "Completed" && MatchesStaff(r.AssignedStaff));
+            return Math.Max(baseCompleted, pickingDone + relocationDone);
+        }
+
+        var result = new List<StaffMemberDto>(rosterRows.Count + staffUsers.Count);
+        foreach (var s in rosterRows)
+        {
+            var normalizedUser = s.Username.Trim().TrimStart('@');
+            ApplicationUser? matchedUser = null;
+            if (!string.IsNullOrEmpty(normalizedUser) && userByUsername.TryGetValue(normalizedUser, out matchedUser))
+                coveredUsernames.Add(matchedUser.UserName!);
+
+            var email = !string.IsNullOrWhiteSpace(s.Email) && s.Email != "—"
+                ? s.Email
+                : matchedUser?.Email ?? "—";
+            var phone = !string.IsNullOrWhiteSpace(s.Phone) && s.Phone != "—"
+                ? s.Phone
+                : matchedUser?.PhoneNumber ?? "—";
+            var status = matchedUser is not null && !matchedUser.IsActive ? "Off Duty" : s.Status;
+            var completed = CountCompletedForUser(s.Username, s.Name, s.CompletedTasks);
+
+            result.Add(new StaffMemberDto(
+                s.EmployeeCode,
+                string.IsNullOrWhiteSpace(s.Name) ? matchedUser?.FullName ?? s.Username : s.Name,
+                s.Username,
+                s.RoleTitle,
+                s.Zone,
+                s.Shift,
+                status,
+                string.IsNullOrWhiteSpace(phone) ? "—" : phone,
+                string.IsNullOrWhiteSpace(email) ? "—" : email,
+                completed));
+        }
+
+        foreach (var user in staffUsers)
+        {
+            if (coveredUsernames.Contains(user.UserName!))
+                continue;
+
+            profiles.TryGetValue(user.UserName!, out var prof);
+            var placeholder = prof is not null &&
+                              (prof.EmployeeId is "EMP-WHM-002" or "EMP-WHS-011") &&
+                              prof.JoinedDate == "15 August 2021";
+
+            var fullName = string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName.Trim();
+            var employeeCode = prof is not null && !placeholder && !string.IsNullOrWhiteSpace(prof.EmployeeId)
+                ? prof.EmployeeId
+                : user.UserName!;
+            var email = string.IsNullOrWhiteSpace(user.Email) ? "—" : user.Email.Trim();
+            var profilePhone = prof is not null && !(placeholder && prof.Phone == "011 555 0198")
+                ? prof.Phone
+                : string.Empty;
+            var phone = !string.IsNullOrWhiteSpace(profilePhone)
+                ? profilePhone.Trim()
+                : string.IsNullOrWhiteSpace(user.PhoneNumber) ? "—" : user.PhoneNumber.Trim();
+            var zone = prof is not null && !placeholder && !string.IsNullOrWhiteSpace(prof.AssignedZones)
+                ? prof.AssignedZones.Trim()
+                : siteNames.GetValueOrDefault(user.Id, "Central Warehouse (WH_001)");
+            var shift = prof is not null && !placeholder && !string.IsNullOrWhiteSpace(prof.ShiftHours)
+                ? prof.ShiftHours.Trim()
+                : "Day Shift";
+            var status = user.IsActive ? "On Duty" : "Off Duty";
+            var completed = CountCompletedForUser(user.UserName, fullName, 0);
+
+            result.Add(new StaffMemberDto(
+                employeeCode,
+                fullName,
+                user.UserName!,
+                "Warehouse Staff",
+                zone,
+                shift,
+                status,
+                phone,
+                email,
+                completed));
+        }
+
+        return result;
     }
 
     // Managed usernames are immutable. Use @username for new assignments.

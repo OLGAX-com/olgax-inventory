@@ -194,6 +194,13 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
     public async Task<IActionResult> ToggleStaffTask(string taskCode, CancellationToken ct) =>
         await RunAction(() => service.ToggleStaffTaskAsync(taskCode, CurrentUsername(), ct, CurrentRole));
 
+    /// <summary>Updates a Warehouse Staff member's working hours, weekly working days, and assigned duties.</summary>
+    [HttpPut("staff/{username}/duty-schedule")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<StaffDutyScheduleDto>> UpsertStaffDutySchedule(
+        string username, [FromBody] UpdateStaffDutyScheduleInput input, CancellationToken ct) =>
+        Ok(await service.UpsertStaffDutyScheduleAsync(username, input, CurrentUsername(), ct));
+
     // --- Phase 3: Adjustments, Exceptions, Instructions & SOP ---
 
     /// <summary>Submits a new physical-count stock adjustment request.</summary>
