@@ -36,7 +36,7 @@ export function RequestLines({
             <option value="">Select SKU</option>
             {products.map((product) => (
               <option key={product.sku} value={product.sku}>
-                {product.sku}
+                {product.sku} / {product.name}
               </option>
             ))}
           </select>

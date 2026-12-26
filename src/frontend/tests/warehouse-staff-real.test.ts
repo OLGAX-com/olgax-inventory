@@ -3,8 +3,14 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { warehouseService as api } from '../src/services/api/warehouseService.ts'
 import {
+  classifyProductDepartmentAndZone,
+  getProductNameCatalogSuggestions,
   identifyProduct,
+  inferCountryFromBarcode,
   parseScannedPayload,
+  pickAvailableShelfForZone,
+  resolveScannedProductByName,
+  resolveScannedProductMetadata,
   suggestSkuFromBarcode,
 } from '../src/modules/warehouse-staff/data/stockLookup.ts'
 import type { WarehouseProduct } from '../src/modules/warehouse-staff/types/warehouseStaffTypes.ts'
@@ -117,4 +123,68 @@ test('Staff scanner parses plain barcodes and QR JSON payloads and submits new i
     stockQty: 24,
   })
   assert.equal(created.sku, 'SKU-456999')
+})
+
+test('Staff barcode resolver infers brand, country, department, zone, and available bin automatically', () => {
+  const meta = resolveScannedProductMetadata(
+    '{"barcode":"4790999111222","name":"Highland Kalkiri Flavoured Milk 180ml","unitPriceLkr":190}',
+  )
+  assert.equal(meta.brandName, 'Highland')
+  assert.equal(meta.manufacturer, 'Milco (Pvt) Ltd')
+  assert.equal(meta.countryOfRegistration, 'Sri Lanka')
+  assert.equal(meta.netWeight, '180ml')
+  assert.equal(meta.department, 'Vegetable & Fresh Foods')
+  assert.equal(meta.zoneCode, 'ZONE-D')
+
+  assert.equal(inferCountryFromBarcode('8901234567890'), 'India')
+  assert.deepEqual(classifyProductDepartmentAndZone('Ocean Fresh Sailfish Frozen 500g'), {
+    department: 'Meat & Seafood',
+    zoneCode: 'ZONE-E',
+    category: 'Frozen Products',
+  })
+
+  const shelfPick = pickAvailableShelfForZone(
+    [
+      { locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', bin: 'Bin D01', status: 'Occupied' },
+      { locationCode: 'D-R04-S03', zoneCode: 'ZONE-D', bin: 'Bin D03', status: 'Available' },
+    ],
+    'ZONE-D',
+  )
+  assert.equal(shelfPick.locationCode, 'D-R04-S03')
+  assert.equal(shelfPick.autoSelected, true)
+})
+
+test('Product name suggestions and lookup resolve existing inventory, presets, and custom items for intake popup', () => {
+  const sampleInventory = [
+    {
+      sku: 'SKU-R25',
+      barcode: '4790123456796',
+      name: 'Keeri Samba Rice 5kg',
+      category: 'Grocery & Dry Products',
+      zoneCode: 'ZONE-C',
+      stock: 42,
+    } as WarehouseProduct,
+  ]
+
+  const suggestions = getProductNameCatalogSuggestions(sampleInventory, 'Milk')
+  assert.ok(
+    suggestions.some(
+      (item) => item.name === 'Highland Kalkiri Flavoured Milk 180ml' && item.source === 'catalog',
+    ),
+  )
+
+  const existing = resolveScannedProductByName('keeri samba', sampleInventory)
+  assert.equal(existing.isExisting, true)
+  assert.equal(existing.matched?.sku, 'SKU-R25')
+  assert.equal(existing.payload, '4790123456796')
+
+  const custom = resolveScannedProductByName('Ceylon Cinnamon Powder 250g', sampleInventory)
+  assert.equal(custom.isExisting, false)
+  const customMeta = resolveScannedProductMetadata(custom.payload)
+  assert.equal(customMeta.name, 'Ceylon Cinnamon Powder 250g')
+  assert.equal(customMeta.netWeight, '250g')
+  assert.equal(customMeta.countryOfRegistration, 'Sri Lanka')
+  assert.equal(customMeta.zoneCode, 'ZONE-C')
+  assert.ok(customMeta.barcode.startsWith('479'))
+  assert.ok(customMeta.sku.startsWith('SKU-'))
 })
