@@ -566,6 +566,7 @@ public class AuthenticationTests
                 "20261220093824_SupplierDeliveryNotes",
                 "20261220113207_SupplierProposalLines",
                 "20261220123656_SupplierLowStockOpportunities",
+                "20261226051426_AddWarehouseOperationalTables",
             },
             database.Database.GetMigrations()
         );

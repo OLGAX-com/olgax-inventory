@@ -120,34 +120,18 @@ public sealed record KpiDashboardResponseDto
 public sealed class KpiUpsertRequest
 {
     public string? Id { get; set; }
-
-    [Required]
-    public string Code { get; set; } = string.Empty;
-
-    [Required]
-    public string Name { get; set; } = string.Empty;
+    [Required] public string Code { get; set; } = string.Empty;
+    [Required] public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-
-    [Required]
-    public string Category { get; set; } = "Operations";
-
-    [Required]
-    public string Unit { get; set; } = "%";
-
-    [Required]
-    public string Direction { get; set; } = "higher_is_better";
-
-    [Required]
-    public string FormulaText { get; set; } = string.Empty;
+    [Required] public string Category { get; set; } = "Operations";
+    [Required] public string Unit { get; set; } = "%";
+    [Required] public string Direction { get; set; } = "higher_is_better";
+    [Required] public string FormulaText { get; set; } = string.Empty;
     public decimal TargetValue { get; set; }
     public decimal GoodThreshold { get; set; }
     public decimal WarningThreshold { get; set; }
-
-    [Range(1, 100)]
-    public int Weight { get; set; } = 5;
-
-    [Required]
-    public string WarehouseId { get; set; } = WarehouseCodes.Central;
+    [Range(1, 100)] public int Weight { get; set; } = 5;
+    [Required] public string WarehouseId { get; set; } = "WH_001";
     public bool Active { get; set; } = true;
     public bool StaffRelevant { get; set; } = true;
 }

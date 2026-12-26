@@ -197,6 +197,7 @@ test('Warehouse Staff uses the common shell and keeps its role-specific routes i
     assert.deepEqual(labels, [
       'Home',
       'Scan Product',
+      'Branch Requests',
       'SOP Audits',
       'KPI',
       'Locations',

@@ -1,8 +1,3 @@
-/** Adds today's date, for example warehouse-requests-2026-11-28.csv */
-export function datedFileName(name: string) {
-  return `${name}-${new Date().toISOString().slice(0, 10)}.csv`
-}
-
 /**
  * Shared CSV download & printable PDF report export utilities for Warehouse Manager.
  * Safely neutralizes spreadsheet formula injection prefixes (=, +, -, @).
@@ -10,7 +5,7 @@ export function datedFileName(name: string) {
 export function downloadWarehouseCsv(
   filename: string,
   headers: string[],
-  rows: Array<Array<string | number | boolean | null | undefined>>,
+  rows: Array<Array<string | number | boolean | null | undefined>>
 ): void {
   const escapeCell = (raw: string | number | boolean | null | undefined) => {
     const str = raw === null || raw === undefined ? '' : String(raw)
@@ -57,7 +52,7 @@ export function openPrintableWarehouseReport(params: {
       <div class="card">
         <div class="label">${escapeHtml(m.label)}</div>
         <div class="val">${escapeHtml(m.value)}</div>
-      </div>`,
+      </div>`
     )
     .join('')
 

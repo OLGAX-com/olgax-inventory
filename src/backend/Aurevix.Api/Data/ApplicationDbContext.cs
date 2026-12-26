@@ -84,6 +84,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<WarehouseSupplyAdjustmentRequest> WarehouseSupplyAdjustmentRequests =>
         Set<WarehouseSupplyAdjustmentRequest>();
     public DbSet<WarehouseSopChecklistItem> WarehouseSopChecklistItems => Set<WarehouseSopChecklistItem>();
+    public DbSet<WarehouseRegularPurchaseSchedule> WarehouseRegularPurchaseSchedules =>
+        Set<WarehouseRegularPurchaseSchedule>();
+    public DbSet<WarehouseProductExpiryRule> WarehouseProductExpiryRules => Set<WarehouseProductExpiryRule>();
+    public DbSet<WarehouseExceptionDisposition> WarehouseExceptionDispositions =>
+        Set<WarehouseExceptionDisposition>();
+    public DbSet<WarehouseExceptionDisposal> WarehouseExceptionDisposals => Set<WarehouseExceptionDisposal>();
+    public DbSet<WarehouseStockEntryRecord> WarehouseStockEntries => Set<WarehouseStockEntryRecord>();
+    public DbSet<WarehouseAdjustmentHistoryRecord> WarehouseAdjustmentHistories =>
+        Set<WarehouseAdjustmentHistoryRecord>();
+    public DbSet<WarehouseExceptionDecisionHistoryRecord> WarehouseExceptionDecisionHistories =>
+        Set<WarehouseExceptionDecisionHistoryRecord>();
+    public DbSet<WarehouseAuditCodeRecord> WarehouseAuditCodes => Set<WarehouseAuditCodeRecord>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -107,6 +119,137 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         WarehouseInventoryModel.Configure(builder);
         WarehouseWorkflowModel.Configure(builder);
         ChatModel.Configure(builder);
+
+        builder.Entity<WarehouseStockEntryRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Barcode).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.EntryType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.UnitPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.TotalPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.ExpiryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ZoneCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.LocationSummary).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Actor).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.Sku });
+        });
+
+        builder.Entity<WarehouseAuditCodeRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.EventCode).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => x.WarehouseCode);
+        });
+
+        builder.Entity<WarehouseRegularPurchaseSchedule>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ScheduleCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ItemSku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ItemName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Quantity).HasPrecision(18, 2);
+            entity.Property(x => x.Unit).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.LastDeliveryStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.LastDeliveryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.PurchasingOfficer).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.PurchasingStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.ScheduleCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseProductExpiryRule>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.Sku }).IsUnique();
+        });
+
+        builder.Entity<WarehouseExceptionDisposition>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DispositionCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DispositionType).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.ExceptionId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.OriginalUnitPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.DiscountedUnitPriceLkr).HasPrecision(18, 2);
+            entity.Property(x => x.TargetOrOrganization).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(240).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.ExpiryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DateLabel).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(48).IsRequired();
+            entity.Property(x => x.CreatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.DispositionCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseExceptionDisposal>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DisposalCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ExceptionId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.DisposalMethod).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(240).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.ExpiryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DateLabel).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(48).IsRequired();
+            entity.Property(x => x.CreatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.DisposalCode }).IsUnique();
+        });
+
+        builder.Entity<WarehouseAdjustmentHistoryRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.AdjustmentCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Location).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.DateLabel).HasMaxLength(48).IsRequired();
+            entity.Property(x => x.ReportedBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ActionBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ActionType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.RecordedAtUtc });
+        });
+
+        builder.Entity<WarehouseExceptionDecisionHistoryRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ExceptionCode).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.IssueCategory).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.CategoryLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Sku).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Unit).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Supplier).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Location).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.ExpiryDate).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ReportedBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.DecidedBy).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.DecisionStatus).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.DateLabel).HasMaxLength(48).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.RecordedAtUtc });
+        });
     }
 
     // Identity writes revoke affected sessions in the same SaveChanges transaction.

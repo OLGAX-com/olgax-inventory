@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Aurevix.Api.Common.Validation;
 
 namespace Aurevix.Api.Modules.Warehouse.Contracts;
 
@@ -15,8 +14,7 @@ public sealed record BranchRequestDto(
     string Priority,
     string Status,
     string DestinationBay,
-    string? Remarks
-);
+    string? Remarks);
 
 public sealed record PickingTaskDto(
     string Id,
@@ -39,8 +37,7 @@ public sealed record PickingTaskDto(
     int Progress,
     bool FefoCompliant,
     string? PackingSlipId,
-    string? DiscrepancyNote
-);
+    string? DiscrepancyNote);
 
 public sealed record RelocationTaskDto(
     string Id,
@@ -53,8 +50,7 @@ public sealed record RelocationTaskDto(
     string Batch,
     string Status,
     string PriorityTone,
-    string AssignedStaff
-);
+    string AssignedStaff);
 
 public sealed record StaffTaskDto(
     string Id,
@@ -62,8 +58,7 @@ public sealed record StaffTaskDto(
     string Detail,
     string Status,
     string Tone,
-    string? Reference
-);
+    string? Reference);
 
 public sealed record StockAdjustmentDto(
     string Id,
@@ -76,8 +71,9 @@ public sealed record StockAdjustmentDto(
     string Reason,
     string Date,
     string ReportedBy,
-    string Status
-);
+    string Status,
+    DateTimeOffset? CreatedAtUtc = null,
+    string? ReportedByName = null);
 
 public sealed record ExceptionRecordDto(
     string Id,
@@ -96,8 +92,12 @@ public sealed record ExceptionRecordDto(
     string ManagerStatus,
     string StaffStatus,
     string Notes,
-    string ActionRequired
-);
+    string ActionRequired,
+    DateTimeOffset? CreatedAtUtc = null,
+    string? ReportedByName = null,
+    string? Unit = null,
+    string? Department = null,
+    string? Reason = null);
 
 public sealed record ManagerInstructionDto(
     string Id,
@@ -108,8 +108,7 @@ public sealed record ManagerInstructionDto(
     string ActionLabel,
     string Tone,
     string Note,
-    bool Acknowledged
-);
+    bool Acknowledged);
 
 public sealed record SopScorecardDto(
     string Department,
@@ -121,8 +120,7 @@ public sealed record SopScorecardDto(
     int Restored,
     string Movement,
     string Zones,
-    string KeyFocus
-);
+    string KeyFocus);
 
 public sealed record SopFindingDto(
     string Id,
@@ -137,8 +135,7 @@ public sealed record SopFindingDto(
     string ActionLabel,
     string? ContainmentAction,
     string? EvidenceNote,
-    string? EvidenceSubmittedAt
-);
+    string? EvidenceSubmittedAt);
 
 public sealed record StaffMemberDto(
     string Id,
@@ -150,8 +147,7 @@ public sealed record StaffMemberDto(
     string Status,
     string Phone,
     string Email,
-    int CompletedTasks
-);
+    int CompletedTasks);
 
 public sealed record NotificationDto(
     string Id,
@@ -162,10 +158,14 @@ public sealed record NotificationDto(
     string Symbol,
     string CategoryAccent,
     bool Read,
-    string? Page
-);
+    string? Page);
 
-public sealed record ChatMessageDto(long Id, string From, string SenderUsername, string Body, string Time);
+public sealed record ChatMessageDto(
+    long Id,
+    string From,
+    string SenderUsername,
+    string Body,
+    string Time);
 
 public sealed record ChatConversationDto(
     string Id,
@@ -175,8 +175,7 @@ public sealed record ChatConversationDto(
     string Initials,
     string Snippet,
     bool Online,
-    IReadOnlyList<ChatMessageDto> Messages
-);
+    IReadOnlyList<ChatMessageDto> Messages);
 
 public sealed record UserProfileDto(
     string Username,
@@ -203,8 +202,7 @@ public sealed record UserProfileDto(
     string JoinedDate,
     string Photo,
     string ThemePreference,
-    bool NotificationsEnabled
-)
+    bool NotificationsEnabled)
 {
     public bool IsActive { get; init; }
 }
@@ -230,8 +228,93 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<KpiRevisionRequestDto>? KpiRevisionRequests = null,
     IReadOnlyList<SupplyAdjustmentRequestDto>? SupplyAdjustments = null,
     IReadOnlyList<SopChecklistItemDto>? SopChecklist = null,
-    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null
-);
+    IReadOnlyList<WarehouseAssigneeDto>? AssignableStaff = null,
+    IReadOnlyList<RegularPurchaseScheduleDto>? RegularPurchases = null,
+    IReadOnlyList<ProductExpiryRuleDto>? ExpiryRules = null,
+    IReadOnlyList<ExceptionDispositionDto>? ExceptionDispositions = null,
+    IReadOnlyList<StockAdjustmentHistoryDto>? AdjustmentHistory = null,
+    IReadOnlyList<WarehouseStockEntryDto>? ScanIntakeHistory = null,
+    IReadOnlyList<ExceptionDecisionHistoryDto>? ExceptionDecisionHistory = null);
+
+public sealed record ExceptionDecisionHistoryDto(
+    Guid Id,
+    string ExceptionCode,
+    string IssueCategory,
+    string CategoryLabel,
+    string Sku,
+    string Product,
+    int Qty,
+    string Unit,
+    string Supplier,
+    string Location,
+    string Reason,
+    string ExpiryDate,
+    string ReportedBy,
+    string ReportedByName,
+    string DecidedBy,
+    string DecidedByName,
+    string DecisionStatus,
+    string Notes,
+    string DateLabel,
+    DateTimeOffset RecordedAtUtc);
+
+public sealed record StockAdjustmentHistoryDto(
+    Guid Id,
+    string AdjustmentCode,
+    string Sku,
+    string Product,
+    string Location,
+    int RecordedQty,
+    int CountedQty,
+    int Variance,
+    string Reason,
+    string Date,
+    string ReportedBy,
+    string ReportedByName,
+    string ActionBy,
+    string ActionByName,
+    string ActionType,
+    string Status,
+    DateTimeOffset RecordedAtUtc);
+
+public sealed record ProductExpiryRuleDto(
+    string Sku,
+    int ThresholdDays,
+    string UpdatedBy,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record ExceptionDispositionDto(
+    string Id,
+    string DispositionType,
+    string ExceptionId,
+    string Sku,
+    string ProductName,
+    int Qty,
+    decimal OriginalUnitPriceLkr,
+    int DiscountPercent,
+    decimal DiscountedUnitPriceLkr,
+    string TargetOrOrganization,
+    string Reason,
+    string Notes,
+    string ExpiryDate,
+    string CreatedAt,
+    string Status,
+    DateTimeOffset? CreatedAtUtc = null,
+    string? MeasureLabel = null);
+
+public sealed record RegularPurchaseScheduleDto(
+    string Id,
+    string ItemSku,
+    string ItemName,
+    decimal Quantity,
+    string Unit,
+    int FrequencyDays,
+    string LastDeliveryStatus,
+    string LastDeliveryDate,
+    string PurchasingOfficer,
+    string PurchasingStatus,
+    string Notes,
+    string UpdatedBy);
 
 public sealed record WarehouseAssigneeDto(string Username, string DisplayName);
 
@@ -244,8 +327,7 @@ public sealed record SupplyAdjustmentRequestDto(
     string EffectiveDate,
     string Reason,
     string RequestedBy,
-    string Status
-);
+    string Status);
 
 public sealed record SopChecklistItemDto(
     string Code,
@@ -253,8 +335,7 @@ public sealed record SopChecklistItemDto(
     string Description,
     bool IsChecked,
     string UpdatedBy,
-    string UpdatedAt
-);
+    string UpdatedAt);
 
 public sealed record ReplenishmentRequestDto(
     string Id,
@@ -263,8 +344,7 @@ public sealed record ReplenishmentRequestDto(
     string Date,
     string To,
     string Status,
-    string Notes
-);
+    string Notes);
 
 public sealed record GoodsReceiptDto(
     string Ref,
@@ -274,16 +354,14 @@ public sealed record GoodsReceiptDto(
     string Qty,
     string Date,
     string ReceivedBy,
-    string Status
-);
+    string Status);
 
 public sealed record InboundPurchaseOrderLineDto(
     string ProductCode,
     string ProductName,
     string Unit,
     int OrderedQty,
-    int ReceivedQty
-);
+    int ReceivedQty);
 
 public sealed record InboundPurchaseOrderDto(
     Guid Id,
@@ -293,8 +371,7 @@ public sealed record InboundPurchaseOrderDto(
     string WarehouseName,
     string? ExpectedDeliveryDate,
     string? Notes,
-    IReadOnlyList<InboundPurchaseOrderLineDto> Lines
-);
+    IReadOnlyList<InboundPurchaseOrderLineDto> Lines);
 
 public sealed record KpiRevisionRequestDto(
     Guid Id,
@@ -305,8 +382,7 @@ public sealed record KpiRevisionRequestDto(
     string Reason,
     string RequestedBy,
     string Status,
-    string CreatedAt
-);
+    string CreatedAt);
 
 public sealed record WarehouseReportDayDto(string Day, int Received, int Dispatched);
 
@@ -329,13 +405,39 @@ public sealed record WarehouseReportsDto(
     decimal ExceptionExposureLkr,
     IReadOnlyList<WarehouseReportDayDto> MovementSeries,
     IReadOnlyList<WarehouseReportCategoryDto> CategoryBreakdown,
-    IReadOnlyList<WarehouseReportSnapshotDto> Snapshots
-);
+    IReadOnlyList<WarehouseReportSnapshotDto> Snapshots);
+
+public sealed class ApproveBranchRequestInput
+{
+    [MaxLength(120)]
+    public string? AssignedStaff { get; set; }
+}
 
 public sealed class RejectBranchRequestInput
 {
     [Required, MaxLength(500)]
     public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class AdjustBranchRequestQuantityLineInput
+{
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Quantity { get; set; }
+}
+
+public sealed class AdjustBranchRequestQuantityInput
+{
+    [Required, MinLength(1), MaxLength(50)]
+    public List<AdjustBranchRequestQuantityLineInput> Items { get; set; } = new();
+
+    [Required, MaxLength(200)]
+    public string Reason { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
 }
 
 public sealed class CreatePickingListInput
@@ -352,7 +454,7 @@ public sealed class AssignPickingStaffInput
 
 public sealed class ConfirmPickedQtyInput
 {
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int PickedQty { get; set; }
 
     [MaxLength(128)]
@@ -376,10 +478,10 @@ public sealed class CreateStockAdjustmentInput
     [Required, MaxLength(160)]
     public string Location { get; set; } = string.Empty;
 
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int RecordedQty { get; set; }
 
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int CountedQty { get; set; }
 
     [Required, MaxLength(80)]
@@ -406,7 +508,7 @@ public sealed class CreateWarehouseExceptionInput
     [MaxLength(24)]
     public string Severity { get; set; } = "Medium";
 
-    [Range(1, WarehouseLimits.MaximumQuantity)]
+    [Range(1, 1_000_000)]
     public int Qty { get; set; }
 
     [MaxLength(64)]
@@ -423,6 +525,46 @@ public sealed class CreateWarehouseExceptionInput
 
     [MaxLength(160)]
     public string? Location { get; set; }
+
+    [MaxLength(24)]
+    public string? Unit { get; set; }
+
+    [MaxLength(80)]
+    public string? Department { get; set; }
+
+    [MaxLength(120)]
+    public string? Reason { get; set; }
+}
+
+public sealed class ExceptionDecisionInput
+{
+    [MaxLength(500)]
+    public string? Note { get; set; }
+}
+
+public sealed class WriteOffExpiredExceptionInput
+{
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Qty { get; set; }
+
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
+
+    [MaxLength(200)]
+    public string? Reason { get; set; }
+
+    [MaxLength(64)]
+    public string? Source { get; set; }
+
+    [MaxLength(500)]
+    public string? Note { get; set; }
+
+    public bool Reject { get; set; }
+
+    public bool DeferRemovalToExceptionsRegister { get; set; }
 }
 
 public sealed class ExceptionTextInput
@@ -452,6 +594,12 @@ public sealed class CreateStaffTaskInput
     public string? ReferenceCode { get; set; }
 }
 
+public sealed class DispatchDecisionInput
+{
+    [MaxLength(500)]
+    public string? Reason { get; set; }
+}
+
 public sealed class CreateRelocationTaskInput
 {
     [Required, MaxLength(64)]
@@ -460,7 +608,7 @@ public sealed class CreateRelocationTaskInput
     [Required, MaxLength(80)]
     public string DestLocationCode { get; set; } = string.Empty;
 
-    [Range(1, WarehouseLimits.MaximumQuantity)]
+    [Range(1, 1_000_000)]
     public int Qty { get; set; }
 
     [Required, MaxLength(120)]
@@ -523,54 +671,26 @@ public sealed class StartChatInput
 
 public sealed class UpdateUserProfileInput
 {
-    [MaxLength(80)]
-    public string FirstName { get; set; } = string.Empty;
-
-    [MaxLength(80)]
-    public string MiddleName { get; set; } = string.Empty;
-
-    [MaxLength(80)]
-    public string LastName { get; set; } = string.Empty;
-
-    [MaxLength(120)]
-    public string DisplayName { get; set; } = string.Empty;
-
-    [MaxLength(160)]
-    public string Email { get; set; } = string.Empty;
-
-    [MaxLength(40)]
-    public string Phone { get; set; } = string.Empty;
-
-    [MaxLength(300)]
-    public string Address { get; set; } = string.Empty;
-
-    [MaxLength(80)]
-    public string City { get; set; } = string.Empty;
-
-    [MaxLength(80)]
-    public string Province { get; set; } = string.Empty;
-
-    [MaxLength(32)]
-    public string Birth { get; set; } = string.Empty;
-
-    [MaxLength(32)]
-    public string Nic { get; set; } = string.Empty;
-
-    [MaxLength(24)]
-    public string Gender { get; set; } = string.Empty;
-
-    [MaxLength(80)]
-    public string HomeTown { get; set; } = string.Empty;
-
-    [MaxLength(16)]
-    public string Age { get; set; } = string.Empty;
+    [MaxLength(80)] public string FirstName { get; set; } = string.Empty;
+    [MaxLength(80)] public string MiddleName { get; set; } = string.Empty;
+    [MaxLength(80)] public string LastName { get; set; } = string.Empty;
+    [MaxLength(120)] public string DisplayName { get; set; } = string.Empty;
+    [MaxLength(160)] public string Email { get; set; } = string.Empty;
+    [MaxLength(40)] public string Phone { get; set; } = string.Empty;
+    [MaxLength(300)] public string Address { get; set; } = string.Empty;
+    [MaxLength(80)] public string City { get; set; } = string.Empty;
+    [MaxLength(80)] public string Province { get; set; } = string.Empty;
+    [MaxLength(32)] public string Birth { get; set; } = string.Empty;
+    [MaxLength(32)] public string Nic { get; set; } = string.Empty;
+    [MaxLength(24)] public string Gender { get; set; } = string.Empty;
+    [MaxLength(80)] public string HomeTown { get; set; } = string.Empty;
+    [MaxLength(16)] public string Age { get; set; } = string.Empty;
     public string Photo { get; set; } = string.Empty;
 }
 
 public sealed class UpdateWarehousePreferencesInput
 {
-    [MaxLength(16)]
-    public string? ThemePreference { get; set; }
+    [MaxLength(16)] public string? ThemePreference { get; set; }
     public bool? NotificationsEnabled { get; set; }
 }
 
@@ -589,6 +709,33 @@ public sealed class CreateReplenishmentRequestInput
     public string? Notes { get; set; }
 }
 
+public sealed class UpsertRegularPurchaseInput
+{
+    [Required, MaxLength(64)]
+    public string ItemSku { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string ItemName { get; set; } = string.Empty;
+
+    [Range(0.01, 1_000_000)]
+    public decimal Quantity { get; set; }
+
+    [Required, MaxLength(24)]
+    public string Unit { get; set; } = "units";
+
+    [Range(1, 3650)]
+    public int FrequencyDays { get; set; } = 7;
+
+    [MaxLength(32)]
+    public string LastDeliveryStatus { get; set; } = "Scheduled";
+
+    [MaxLength(32)]
+    public string? LastDeliveryDate { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
 public sealed class ReceiveInboundLineInput
 {
     [Required, MaxLength(64)]
@@ -597,10 +744,10 @@ public sealed class ReceiveInboundLineInput
     [Required, MaxLength(200)]
     public string ProductName { get; set; } = string.Empty;
 
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int OrderedQty { get; set; }
 
-    [Range(1, WarehouseLimits.MaximumQuantity)]
+    [Range(1, 1_000_000)]
     public int ReceivedQty { get; set; }
 
     [MaxLength(64)]
@@ -618,7 +765,7 @@ public sealed class ReceiveInboundGoodsInput
     [MaxLength(500)]
     public string? Notes { get; set; }
 
-    [Required, MinLength(1), NoEmptyItems]
+    [Required, MinLength(1)]
     public List<ReceiveInboundLineInput> Lines { get; set; } = new();
 }
 
@@ -656,4 +803,50 @@ public sealed class CreateSupplyAdjustmentInput
 
     [Required, MaxLength(500)]
     public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class UpsertProductExpiryRuleInput
+{
+    [Range(1, 3650)]
+    public int ThresholdDays { get; set; }
+}
+
+public sealed class CreateExceptionDispositionInput
+{
+    [Required, MaxLength(24)]
+    public string DispositionType { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string ExceptionId { get; set; } = string.Empty;
+
+    [Required, MaxLength(64)]
+    public string Sku { get; set; } = string.Empty;
+
+    [Required, MaxLength(200)]
+    public string ProductName { get; set; } = string.Empty;
+
+    [Range(1, 1_000_000)]
+    public int Qty { get; set; }
+
+    public decimal OriginalUnitPriceLkr { get; set; }
+
+    [Range(0, 100)]
+    public int DiscountPercent { get; set; }
+
+    [Required, MaxLength(160)]
+    public string TargetOrOrganization { get; set; } = string.Empty;
+
+    [MaxLength(240)]
+    public string? Reason { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
+
+    [MaxLength(80)]
+    public string? MeasureLabel { get; set; }
+
+    public bool? DeductWarehouseStock { get; set; }
 }

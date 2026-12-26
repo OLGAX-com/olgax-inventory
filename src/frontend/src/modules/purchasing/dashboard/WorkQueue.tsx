@@ -4,10 +4,14 @@ import { countLabel, type getWorkspaceCounts } from '../utils/realDashboard'
 export function WorkQueue({
   counts,
   lowStock,
+  pendingReplenishments,
+  regularSchedulesCount,
   navigate,
 }: {
   counts: ReturnType<typeof getWorkspaceCounts>
   lowStock?: number
+  pendingReplenishments?: number
+  regularSchedulesCount?: number
   navigate: (route: PurchasingRoute) => void
 }) {
   const queue = [
@@ -29,6 +33,26 @@ export function WorkQueue({
       note: 'Compare warehouse availability',
       screen: 'P02',
     },
+    ...(pendingReplenishments !== undefined
+      ? [
+          {
+            label: 'Warehouse replenishments',
+            value: pendingReplenishments,
+            note: 'Requests submitted by warehouse',
+            screen: 'P02',
+          } as const,
+        ]
+      : []),
+    ...(regularSchedulesCount !== undefined
+      ? [
+          {
+            label: 'Regular purchasing schedules',
+            value: regularSchedulesCount,
+            note: 'Recurring warehouse deliveries',
+            screen: 'P02',
+          } as const,
+        ]
+      : []),
     {
       label: 'Pending receipts',
       value: counts.pendingReceipts,

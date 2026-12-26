@@ -47,6 +47,8 @@ export function RealDraftDashboard({
 }) {
   const { month, search, supplierId } = filters
   const [lowStock, setLowStock] = useState<number>()
+  const [pendingReplenishments, setPendingReplenishments] = useState<number>()
+  const [regularSchedulesCount, setRegularSchedulesCount] = useState<number>()
   useEffect(() => {
     let active = true
     service
@@ -56,6 +58,25 @@ export function RealDraftDashboard({
       })
       .catch(() => {
         if (active) setLowStock(undefined)
+      })
+    service
+      .getReplenishmentRequests?.()
+      .then((rows) => {
+        if (active)
+          setPendingReplenishments(
+            rows.filter((r) => r.status === 'Pending' || r.status === 'In Progress').length,
+          )
+      })
+      .catch(() => {
+        if (active) setPendingReplenishments(undefined)
+      })
+    service
+      .getRegularPurchases?.()
+      .then((rows) => {
+        if (active) setRegularSchedulesCount(rows.length)
+      })
+      .catch(() => {
+        if (active) setRegularSchedulesCount(undefined)
       })
     return () => {
       active = false
@@ -130,7 +151,13 @@ export function RealDraftDashboard({
           onFiltersChange={onFiltersChange}
           navigate={navigate}
         />
-        <WorkQueue counts={counts} lowStock={lowStock} navigate={navigate} />
+        <WorkQueue
+          counts={counts}
+          lowStock={lowStock}
+          pendingReplenishments={pendingReplenishments}
+          regularSchedulesCount={regularSchedulesCount}
+          navigate={navigate}
+        />
       </div>
       <ActionBar
         title="Purchase order monitoring"

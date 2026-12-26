@@ -22,7 +22,7 @@ public record EntryInput(
 
 public record ReviewInput(string Status, Guid? ExpectedVersion = null);
 
-public record RequestLine(Guid SkuId, [Range(1, int.MaxValue)] int Quantity);
+public record RequestLine(Guid? SkuId, [Range(1, int.MaxValue)] int Quantity, [MaxLength(64)] string? Sku = null);
 
 public record WarehouseRequest(
     Guid DestinationId,

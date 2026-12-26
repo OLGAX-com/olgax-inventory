@@ -27,6 +27,57 @@ public sealed class PurchaseOrdersController(
     [HttpGet("branch-requests")]
     public Task<BranchDemand[]> GetRequests(CancellationToken ct) => demand.RequestsAsync(ct);
 
+    [HttpGet("replenishment-requests")]
+    public Task<WarehouseReplenishmentDemand[]> GetReplenishmentRequests(CancellationToken ct) =>
+        demand.ReplenishmentsAsync(ct);
+
+    [HttpGet("regular-purchases")]
+    public Task<WarehouseRegularPurchaseDemand[]> GetRegularPurchases(CancellationToken ct) =>
+        demand.RegularPurchasesAsync(ct);
+
+    [HttpPost("regular-purchases/{id:guid}/status")]
+    public async Task<ActionResult<WarehouseRegularPurchaseDemand>> UpdateRegularPurchaseStatus(
+        Guid id,
+        [FromBody] UpdateReplenishmentStatusRequest request,
+        CancellationToken ct
+    )
+    {
+        var result = await demand.UpdateRegularPurchaseStatusAsync(id, request.Status, CurrentUserId(), ct);
+        return result.Outcome switch
+        {
+            ReplenishmentStatusUpdateOutcome.Updated => Ok(result.Schedule),
+            ReplenishmentStatusUpdateOutcome.NotFound => NotFound(),
+            _ => ValidationErrors(
+                new Dictionary<string, string[]> { ["status"] = ["Status must be In Progress or Approved."] }
+            ),
+        };
+    }
+
+    [HttpPost("replenishment-requests/{id:guid}/status")]
+    public async Task<ActionResult<WarehouseReplenishmentDemand>> UpdateReplenishmentStatus(
+        Guid id,
+        [FromBody] UpdateReplenishmentStatusRequest request,
+        CancellationToken ct
+    )
+    {
+        var result = await demand.UpdateReplenishmentStatusAsync(id, request.Status, CurrentUserId(), ct);
+        return result.Outcome switch
+        {
+            ReplenishmentStatusUpdateOutcome.Updated => Ok(result.Replenishment),
+            ReplenishmentStatusUpdateOutcome.NotFound => NotFound(),
+            ReplenishmentStatusUpdateOutcome.AlreadyReceived => Conflict(
+                new ProblemDetails
+                {
+                    Status = 409,
+                    Title = "This replenishment request has already been received by the warehouse.",
+                }
+            ),
+            _ => ValidationErrors(
+                new Dictionary<string, string[]> { ["status"] = ["Status must be In Progress or Approved."] }
+            ),
+        };
+    }
+
     [HttpGet("receipts")]
     public async Task<ActionResult<IReadOnlyList<PurchasingWarehouseReceiptResponse>>> GetWarehouseReceipts(
         CancellationToken cancellationToken

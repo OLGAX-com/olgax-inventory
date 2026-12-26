@@ -264,6 +264,16 @@ export interface PurchasingWorkspaceService {
   getWarehouseReceipts?(): Promise<PurchasingWarehouseReceipt[]>
   getBranchRequests?(): Promise<BranchDemand[]>
   getStockPositions?(): Promise<PurchasingStockPosition[]>
+  getReplenishmentRequests?(): Promise<PurchasingReplenishmentRequest[]>
+  updateReplenishmentStatus?(
+    id: string,
+    status: 'In Progress' | 'Approved',
+  ): Promise<PurchasingReplenishmentRequest>
+  getRegularPurchases?(): Promise<PurchasingRegularPurchase[]>
+  updateRegularPurchaseStatus?(
+    id: string,
+    status: 'In Progress' | 'Approved',
+  ): Promise<PurchasingRegularPurchase>
 }
 export type PurchasingWarehouseReceipt = {
   id: string
@@ -283,6 +293,36 @@ export type BranchDemand = {
   createdUtc: string
   status: string
   lines: { sku: string; product: string; quantity: number }[]
+}
+export type PurchasingReplenishmentRequest = {
+  id: string
+  replenishmentCode: string
+  warehouseCode: string
+  warehouseName: string
+  itemsSummary: string
+  quantitiesSummary: string
+  dateLabel: string
+  purchasingOfficer: string
+  status: string
+  notes: string
+  createdAtUtc: string
+}
+export type PurchasingRegularPurchase = {
+  id: string
+  scheduleCode: string
+  warehouseCode: string
+  warehouseName: string
+  itemSku: string
+  itemName: string
+  quantity: number
+  unit: string
+  frequencyDays: number
+  lastDeliveryStatus: string
+  lastDeliveryDate: string
+  purchasingOfficer: string
+  purchasingStatus: string
+  notes: string
+  updatedAtUtc: string
 }
 export type PurchasingStockPosition = {
   id: string
