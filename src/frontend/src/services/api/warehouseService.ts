@@ -98,6 +98,8 @@ export type BranchRequestApi = {
   branchName: string
   branchCode: string
   requestedDate: string
+  approvedAt?: string
+  approvedAtUtc?: string
   items: { sku: string; name: string; qty: number }[]
   totalUnits: number
   priority: 'Urgent' | 'Standard' | 'Low'
@@ -128,6 +130,12 @@ export type PickingTaskApi = {
   fefoCompliant: boolean
   packingSlipId?: string
   discrepancyNote?: string
+  startedAt?: string
+  startedAtUtc?: string
+  completedAt?: string
+  completedAtUtc?: string
+  dispatchedAt?: string
+  dispatchedAtUtc?: string
 }
 
 export type RelocationTaskApi = {
@@ -507,6 +515,37 @@ export type ExceptionDecisionHistoryApi = {
   recordedAtUtc: string
 }
 
+export type ApprovedRequestHistoryApi = {
+  id: string
+  requestCode: string
+  branchCode: string
+  branchName: string
+  itemsSummary: string
+  totalUnits: number
+  approvedBy: string
+  approvedByName: string
+  approvedAtLabel: string
+  approvedAtUtc: string
+}
+
+export type CompletedDispatchHistoryApi = {
+  id: string
+  taskCode: string
+  requestCode: string
+  packingSlipId: string
+  branchCode: string
+  branchName: string
+  sku: string
+  productName: string
+  units: number
+  staffMember: string
+  staffMemberName: string
+  approvedBy: string
+  approvedByName: string
+  completedAtLabel: string
+  completedAtUtc: string
+}
+
 export type WarehouseFullWorkspaceApi = {
   assignableStaff?: { username: string; displayName: string }[]
   overview: WarehouseOverviewApi
@@ -539,6 +578,8 @@ export type WarehouseFullWorkspaceApi = {
   homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
   homeKpiCards?: WarehouseHomeKpiCardApi[]
   inventoryOperations?: WarehouseInventoryOperationApi[]
+  approvedRequestHistory?: ApprovedRequestHistoryApi[]
+  completedDispatchHistory?: CompletedDispatchHistoryApi[]
 }
 
 export type WarehouseInventoryOperationApi = {

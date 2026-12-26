@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  type ApprovedRequestHistoryApi,
+  type CompletedDispatchHistoryApi,
   type CreateExceptionDispositionInput,
   type CreateShelfLocationInput,
   type ExceptionDecisionHistoryApi,
@@ -22,6 +24,7 @@ import {
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
 import {
+  formatWarehouseLocalDateTime,
   loadDemoProductHistoryEntries,
   loadDemoScannedInventorySync,
   parseUnitPriceNumber,
@@ -75,6 +78,8 @@ export type BranchRequest = {
   branchName: string
   branchCode: string
   requestedDate: string
+  approvedAt?: string
+  approvedAtUtc?: string
   items: { sku: string; name: string; qty: number }[]
   totalUnits: number
   priority: 'Urgent' | 'Standard' | 'Low'
@@ -115,6 +120,12 @@ export type PickingTask = {
   fefoCompliant: boolean
   packingSlipId?: string
   discrepancyNote?: string
+  startedAt?: string
+  startedAtUtc?: string
+  completedAt?: string
+  completedAtUtc?: string
+  dispatchedAt?: string
+  dispatchedAtUtc?: string
 }
 
 export type StockAdjustment = {
@@ -1622,6 +1633,8 @@ export type WarehouseStore = {
   exceptionDispositions?: ExceptionDispositionApi[]
   adjustmentHistory?: StockAdjustmentHistoryApi[]
   exceptionDecisionHistory?: ExceptionDecisionHistoryApi[]
+  approvedRequestHistory?: ApprovedRequestHistoryApi[]
+  completedDispatchHistory?: CompletedDispatchHistoryApi[]
   homePriorities?: WarehouseHomePriorityApi[]
   homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
   homeKpiCards?: WarehouseHomeKpiCardApi[]
@@ -2263,6 +2276,39 @@ export function WarehouseProvider({
       syncError: '',
       username,
       notificationsEnabled,
+      approvedRequestHistory: requests
+        .filter((r) => r.status === 'Approved' || r.status === 'Dispatched')
+        .map((r) => ({
+          id: r.id,
+          requestCode: r.id,
+          branchCode: r.branchCode,
+          branchName: r.branchName,
+          itemsSummary: r.items.map((i) => `${i.name} (${i.qty})`).join(', '),
+          totalUnits: r.totalUnits,
+          approvedBy: 'sahiru.sheyan',
+          approvedByName: profile.displayName,
+          approvedAtLabel: r.approvedAt || r.requestedDate,
+          approvedAtUtc: r.approvedAtUtc || new Date().toISOString(),
+        })),
+      completedDispatchHistory: pickingTasks
+        .filter((t) => t.status === 'Completed')
+        .map((t) => ({
+          id: t.id,
+          taskCode: t.id,
+          requestCode: t.requestId,
+          packingSlipId: t.packingSlipId || t.id,
+          branchCode: t.branchCode,
+          branchName: t.branchName,
+          sku: t.sku,
+          productName: t.productName,
+          units: t.approvedQty,
+          staffMember: t.assignedStaff,
+          staffMemberName: t.assignedStaff,
+          approvedBy: 'sahiru.sheyan',
+          approvedByName: profile.displayName,
+          completedAtLabel: t.dispatchedAt || t.completedAt || 'Completed',
+          completedAtUtc: t.dispatchedAtUtc || t.completedAtUtc || new Date().toISOString(),
+        })),
 
       refreshWarehouse: async () => {
         const synced = loadDemoScannedInventorySync()
@@ -2321,8 +2367,14 @@ export function WarehouseProvider({
       },
 
       approveBranchRequest(requestId, assignedStaff) {
+        const approvedIso = new Date().toISOString()
+        const approvedLabel = formatWarehouseLocalDateTime(approvedIso)
         setRequests((prev) =>
-          prev.map((r) => (r.id === requestId ? { ...r, status: 'Approved' } : r))
+          prev.map((r) =>
+            r.id === requestId
+              ? { ...r, status: 'Approved', approvedAt: approvedLabel, approvedAtUtc: approvedIso }
+              : r
+          )
         )
         const target = requests.find((r) => r.id === requestId)
         if (target) {
@@ -2361,7 +2413,12 @@ export function WarehouseProvider({
             const newTasks: PickingTask[] = target.items.map((item, idx) => {
               const matchedProd = products.find((p) => p.sku === item.sku)
               const department = matchedProd ? matchedProd.zone.split('·')[0].trim() : 'Zone C · Grocery & Dry Products'
-              const assignedStaffName = assignedStaff || staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name || 'Roshan Silva'
+              const assignedStaffName =
+                assignedStaff === '@pool'
+                  ? '@pool'
+                  : assignedStaff ||
+                    staff.find((s) => s.zone.toLowerCase().includes(department.toLowerCase().slice(0, 6)))?.name ||
+                    '@pool'
               return {
                 id: `PKL-${target.id.replace('BREQ-', '')}-${String(idx + 1).padStart(2, '0')}`,
                 requestId: target.id,
@@ -2430,8 +2487,14 @@ export function WarehouseProvider({
       },
 
       startPickingTask(taskId) {
+        const startedIso = new Date().toISOString()
+        const startedLabel = formatWarehouseLocalDateTime(startedIso)
         setPickingTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, status: 'In Progress' } : t))
+          prev.map((t) =>
+            t.id === taskId
+              ? { ...t, status: 'In Progress', startedAt: t.startedAt || startedLabel, startedAtUtc: t.startedAtUtc || startedIso }
+              : t
+          )
         )
       },
 
@@ -2476,19 +2539,31 @@ export function WarehouseProvider({
 
       completePackingTask(taskId) {
         const slipId = nextDemoCode('PSL-', pickingTasks.map((t) => t.packingSlipId), 1001, 4)
+        const completedIso = new Date().toISOString()
+        const completedLabel = formatWarehouseLocalDateTime(completedIso)
         setPickingTasks((prev) =>
           prev.map((t) =>
             t.id === taskId
-              ? { ...t, status: 'Packed', packingSlipId: t.packingSlipId || slipId }
+              ? { ...t, status: 'Packed', packingSlipId: t.packingSlipId || slipId, completedAt: completedLabel, completedAtUtc: completedIso }
               : t
           )
         )
       },
 
       markReadyForDispatch(taskId) {
+        const completedIso = new Date().toISOString()
+        const completedLabel = formatWarehouseLocalDateTime(completedIso)
         setPickingTasks((prev) =>
           prev.map((t) =>
-            t.id === taskId ? { ...t, status: 'Ready for Dispatch', discrepancyNote: undefined } : t
+            t.id === taskId
+              ? {
+                  ...t,
+                  status: 'Ready for Dispatch',
+                  discrepancyNote: undefined,
+                  completedAt: t.completedAt || completedLabel,
+                  completedAtUtc: t.completedAtUtc || completedIso,
+                }
+              : t
           )
         )
       },
@@ -2525,12 +2600,25 @@ export function WarehouseProvider({
       },
 
       completeFulfillmentTask(taskId) {
-        setPickingTasks((prev) =>
-          prev.map((t) => {
-            if (t.id !== taskId) return t
-            return { ...t, status: 'Completed' }
-          })
+        const dispatchedIso = new Date().toISOString()
+        const dispatchedLabel = formatWarehouseLocalDateTime(dispatchedIso)
+        const completedTask = pickingTasks.find((t) => t.id === taskId)
+        const nextTasks = pickingTasks.map((t) =>
+          t.id === taskId
+            ? { ...t, status: 'Completed' as const, dispatchedAt: dispatchedLabel, dispatchedAtUtc: dispatchedIso }
+            : t
         )
+        setPickingTasks(nextTasks)
+        if (completedTask) {
+          const allReqCompleted = nextTasks
+            .filter((t) => t.requestId === completedTask.requestId)
+            .every((t) => t.status === 'Completed')
+          if (allReqCompleted) {
+            setRequests((prev) =>
+              prev.map((r) => (r.id === completedTask.requestId ? { ...r, status: 'Dispatched' } : r))
+            )
+          }
+        }
       },
 
       rejectBranchRequest(requestId, reason) {

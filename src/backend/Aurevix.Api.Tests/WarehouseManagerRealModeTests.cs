@@ -453,7 +453,10 @@ public sealed class WarehouseManagerRealModeTests
         using var client = await Login(factory, await factory.CreateUserAsync("WarehouseManager"));
         const string approval = Root + "requests/BREQ-1048/approve";
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(approval, null)).StatusCode);
-        Assert.Equal("Pending", (await Load(client)).Requests.Single(r => r.Id == "BREQ-1048").Status);
+        var pendingBeforeApprove = (await Load(client)).Requests.Single(r => r.Id == "BREQ-1048");
+        Assert.Equal("Pending", pendingBeforeApprove.Status);
+        Assert.Null(pendingBeforeApprove.ApprovedAt);
+        Assert.Null(pendingBeforeApprove.ApprovedAtUtc);
         await factory.MutateAsync(async (db, _) =>
         {
             db.WarehouseStockItems.Single(i => i.Sku == "SKU-M01").StockQty = 60;
@@ -461,10 +464,16 @@ public sealed class WarehouseManagerRealModeTests
         });
         (await client.PostAsync(approval, null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync(approval, null)).StatusCode);
-        var tasks = (await Load(client)).PickingTasks.Where(item => item.RequestId == "BREQ-1048").ToList();
+        var afterApproveWorkspace = await Load(client);
+        var approvedReq = afterApproveWorkspace.Requests.Single(r => r.Id == "BREQ-1048");
+        Assert.False(string.IsNullOrWhiteSpace(approvedReq.ApprovedAt));
+        Assert.NotNull(approvedReq.ApprovedAtUtc);
+        var tasks = afterApproveWorkspace.PickingTasks.Where(item => item.RequestId == "BREQ-1048").ToList();
         Assert.Equal(3, tasks.Count);
         foreach (var task in tasks)
         {
+            Assert.Null(task.StartedAt);
+            Assert.Null(task.CompletedAt);
             var path = Root + $"picking-tasks/{task.Id}/";
             (await client.PostAsync(path + "start", null)).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path + "confirm-qty",
@@ -472,8 +481,20 @@ public sealed class WarehouseManagerRealModeTests
             (await client.PostAsJsonAsync(path + "confirm-qty", new { pickedQty = task.ApprovedQty })).EnsureSuccessStatusCode();
             foreach (var stage in new[] { "verify", "start-packing", "complete-packing", "ready-dispatch", "complete" })
                 (await client.PostAsync(path + stage, null)).EnsureSuccessStatusCode();
-            var state = (await Load(client)).Requests.Single(r => r.Id == "BREQ-1048").Status;
-            Assert.Equal(task == tasks.Last() ? "Dispatched" : "Approved", state);
+            var afterTaskWorkspace = await Load(client);
+            var completedTask = afterTaskWorkspace.PickingTasks.Single(t => t.Id == task.Id);
+            Assert.False(string.IsNullOrWhiteSpace(completedTask.StartedAt));
+            Assert.NotNull(completedTask.StartedAtUtc);
+            Assert.False(string.IsNullOrWhiteSpace(completedTask.CompletedAt));
+            Assert.NotNull(completedTask.CompletedAtUtc);
+            Assert.False(string.IsNullOrWhiteSpace(completedTask.DispatchedAt));
+            Assert.NotNull(completedTask.DispatchedAtUtc);
+            Assert.Contains(afterTaskWorkspace.ApprovedRequestHistory!, h => h.RequestCode == "BREQ-1048");
+            Assert.Contains(afterTaskWorkspace.CompletedDispatchHistory!, h => h.TaskCode == task.Id && h.RequestCode == "BREQ-1048");
+            var reqState = afterTaskWorkspace.Requests.Single(r => r.Id == "BREQ-1048");
+            Assert.Equal(task == tasks.Last() ? "Dispatched" : "Approved", reqState.Status);
+            Assert.Equal(approvedReq.ApprovedAt, reqState.ApprovedAt);
+            Assert.Equal(approvedReq.ApprovedAtUtc, reqState.ApprovedAtUtc);
         }
     }
 

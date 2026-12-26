@@ -853,3 +853,283 @@ internal static class WarehouseExceptionDecisionHistorySchema
             ON "WarehouseExceptionDecisionHistories" ("WarehouseCode", "RecordedAtUtc");
             """, ct);
 }
+
+/// <summary>
+/// Permanent audit ledger of approved branch requests (retained beyond the 2-day active window).
+/// </summary>
+public sealed class WarehouseApprovedRequestHistoryRecord
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string RequestCode { get; set; } = string.Empty;
+    public string BranchCode { get; set; } = string.Empty;
+    public string BranchName { get; set; } = string.Empty;
+    public string ItemsSummary { get; set; } = string.Empty;
+    public int TotalUnits { get; set; }
+    public string ApprovedBy { get; set; } = string.Empty;
+    public string ApprovedAtLabel { get; set; } = string.Empty;
+    public DateTimeOffset ApprovedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset RecordedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Permanent audit ledger of completed branch dispatches (retained beyond the 2-day active window).
+/// </summary>
+public sealed class WarehouseCompletedDispatchHistoryRecord
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string TaskCode { get; set; } = string.Empty;
+    public string RequestCode { get; set; } = string.Empty;
+    public string PackingSlipId { get; set; } = string.Empty;
+    public string BranchCode { get; set; } = string.Empty;
+    public string BranchName { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public int Units { get; set; }
+    public string StaffMember { get; set; } = string.Empty;
+    public string ApprovedBy { get; set; } = string.Empty;
+    public string CompletedAtLabel { get; set; } = string.Empty;
+    public DateTimeOffset CompletedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset RecordedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+internal static class WarehouseFulfillmentHistorySchema
+{
+    public static Task EnsureTablesAsync(ApplicationDbContext db, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return Task.CompletedTask;
+        if (db.Database.IsNpgsql())
+        {
+            return db.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE IF NOT EXISTS "WarehouseApprovedRequestHistories" (
+                    "Id" uuid NOT NULL,
+                    "WarehouseCode" character varying(32) NOT NULL,
+                    "RequestCode" character varying(32) NOT NULL,
+                    "BranchCode" character varying(32) NOT NULL,
+                    "BranchName" character varying(160) NOT NULL,
+                    "ItemsSummary" character varying(500) NOT NULL,
+                    "TotalUnits" integer NOT NULL,
+                    "ApprovedBy" character varying(120) NOT NULL,
+                    "ApprovedAtLabel" character varying(64) NOT NULL,
+                    "ApprovedAtUtc" timestamp with time zone NOT NULL,
+                    "RecordedAtUtc" timestamp with time zone NOT NULL,
+                    CONSTRAINT "PK_WarehouseApprovedRequestHistories" PRIMARY KEY ("Id")
+                );
+                CREATE INDEX IF NOT EXISTS "IX_WarehouseApprovedRequestHistories_WarehouseCode_ApprovedAtUtc"
+                ON "WarehouseApprovedRequestHistories" ("WarehouseCode", "ApprovedAtUtc");
+
+                CREATE TABLE IF NOT EXISTS "WarehouseCompletedDispatchHistories" (
+                    "Id" uuid NOT NULL,
+                    "WarehouseCode" character varying(32) NOT NULL,
+                    "TaskCode" character varying(32) NOT NULL,
+                    "RequestCode" character varying(32) NOT NULL,
+                    "PackingSlipId" character varying(32) NOT NULL,
+                    "BranchCode" character varying(32) NOT NULL,
+                    "BranchName" character varying(160) NOT NULL,
+                    "Sku" character varying(64) NOT NULL,
+                    "ProductName" character varying(200) NOT NULL,
+                    "Units" integer NOT NULL,
+                    "StaffMember" character varying(120) NOT NULL,
+                    "ApprovedBy" character varying(120) NOT NULL,
+                    "CompletedAtLabel" character varying(64) NOT NULL,
+                    "CompletedAtUtc" timestamp with time zone NOT NULL,
+                    "RecordedAtUtc" timestamp with time zone NOT NULL,
+                    CONSTRAINT "PK_WarehouseCompletedDispatchHistories" PRIMARY KEY ("Id")
+                );
+                CREATE INDEX IF NOT EXISTS "IX_WarehouseCompletedDispatchHistories_WarehouseCode_CompletedAtUtc"
+                ON "WarehouseCompletedDispatchHistories" ("WarehouseCode", "CompletedAtUtc");
+                """, ct);
+        }
+
+        return db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseApprovedRequestHistories" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "WarehouseCode" TEXT NOT NULL,
+                "RequestCode" TEXT NOT NULL,
+                "BranchCode" TEXT NOT NULL,
+                "BranchName" TEXT NOT NULL,
+                "ItemsSummary" TEXT NOT NULL,
+                "TotalUnits" INTEGER NOT NULL,
+                "ApprovedBy" TEXT NOT NULL,
+                "ApprovedAtLabel" TEXT NOT NULL,
+                "ApprovedAtUtc" TEXT NOT NULL,
+                "RecordedAtUtc" TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_WarehouseApprovedRequestHistories_WarehouseCode_ApprovedAtUtc"
+            ON "WarehouseApprovedRequestHistories" ("WarehouseCode", "ApprovedAtUtc");
+
+            CREATE TABLE IF NOT EXISTS "WarehouseCompletedDispatchHistories" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "WarehouseCode" TEXT NOT NULL,
+                "TaskCode" TEXT NOT NULL,
+                "RequestCode" TEXT NOT NULL,
+                "PackingSlipId" TEXT NOT NULL,
+                "BranchCode" TEXT NOT NULL,
+                "BranchName" TEXT NOT NULL,
+                "Sku" TEXT NOT NULL,
+                "ProductName" TEXT NOT NULL,
+                "Units" INTEGER NOT NULL,
+                "StaffMember" TEXT NOT NULL,
+                "ApprovedBy" TEXT NOT NULL,
+                "CompletedAtLabel" TEXT NOT NULL,
+                "CompletedAtUtc" TEXT NOT NULL,
+                "RecordedAtUtc" TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_WarehouseCompletedDispatchHistories_WarehouseCode_CompletedAtUtc"
+            ON "WarehouseCompletedDispatchHistories" ("WarehouseCode", "CompletedAtUtc");
+            """, ct);
+    }
+
+    public static async Task InsertApprovedRequestAsync(
+        ApplicationDbContext db,
+        WarehouseApprovedRequestHistoryRecord record,
+        CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "WarehouseApprovedRequestHistories"
+                ("Id", "WarehouseCode", "RequestCode", "BranchCode", "BranchName", "ItemsSummary",
+                 "TotalUnits", "ApprovedBy", "ApprovedAtLabel", "ApprovedAtUtc", "RecordedAtUtc")
+            VALUES
+                ({record.Id}, {record.WarehouseCode}, {record.RequestCode}, {record.BranchCode}, {record.BranchName}, {record.ItemsSummary},
+                 {record.TotalUnits}, {record.ApprovedBy}, {record.ApprovedAtLabel}, {record.ApprovedAtUtc}, {record.RecordedAtUtc})
+            """, ct);
+    }
+
+    public static async Task InsertCompletedDispatchAsync(
+        ApplicationDbContext db,
+        WarehouseCompletedDispatchHistoryRecord record,
+        CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "WarehouseCompletedDispatchHistories"
+                ("Id", "WarehouseCode", "TaskCode", "RequestCode", "PackingSlipId", "BranchCode", "BranchName",
+                 "Sku", "ProductName", "Units", "StaffMember", "ApprovedBy", "CompletedAtLabel", "CompletedAtUtc", "RecordedAtUtc")
+            VALUES
+                ({record.Id}, {record.WarehouseCode}, {record.TaskCode}, {record.RequestCode}, {record.PackingSlipId}, {record.BranchCode}, {record.BranchName},
+                 {record.Sku}, {record.ProductName}, {record.Units}, {record.StaffMember}, {record.ApprovedBy}, {record.CompletedAtLabel}, {record.CompletedAtUtc}, {record.RecordedAtUtc})
+            """, ct);
+    }
+
+    public static async Task<List<WarehouseApprovedRequestHistoryRecord>> ReadApprovedRequestsAsync(
+        ApplicationDbContext db,
+        string warehouseCode,
+        CancellationToken ct)
+    {
+        var result = new List<WarehouseApprovedRequestHistoryRecord>();
+        if (!db.Database.IsRelational()) return result;
+
+        var conn = db.Database.GetDbConnection();
+        var openedHere = conn.State != System.Data.ConnectionState.Open;
+        if (openedHere) await conn.OpenAsync(ct);
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT "Id", "WarehouseCode", "RequestCode", "BranchCode", "BranchName", "ItemsSummary",
+                       "TotalUnits", "ApprovedBy", "ApprovedAtLabel", "ApprovedAtUtc", "RecordedAtUtc"
+                FROM "WarehouseApprovedRequestHistories"
+                WHERE "WarehouseCode" = @wh
+                ORDER BY "ApprovedAtUtc" DESC
+                """;
+            var p = cmd.CreateParameter();
+            p.ParameterName = "@wh";
+            p.Value = warehouseCode;
+            cmd.Parameters.Add(p);
+
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                result.Add(new WarehouseApprovedRequestHistoryRecord
+                {
+                    Id = reader.GetFieldValue<object>(0) is Guid g ? g : Guid.Parse(reader.GetString(0)),
+                    WarehouseCode = reader.GetString(1),
+                    RequestCode = reader.GetString(2),
+                    BranchCode = reader.GetString(3),
+                    BranchName = reader.GetString(4),
+                    ItemsSummary = reader.GetString(5),
+                    TotalUnits = reader.GetInt32(6),
+                    ApprovedBy = reader.GetString(7),
+                    ApprovedAtLabel = reader.GetString(8),
+                    ApprovedAtUtc = ReadDateTimeOffset(reader, 9),
+                    RecordedAtUtc = ReadDateTimeOffset(reader, 10),
+                });
+            }
+        }
+        finally
+        {
+            if (openedHere) await conn.CloseAsync();
+        }
+        return result;
+    }
+
+    public static async Task<List<WarehouseCompletedDispatchHistoryRecord>> ReadCompletedDispatchesAsync(
+        ApplicationDbContext db,
+        string warehouseCode,
+        CancellationToken ct)
+    {
+        var result = new List<WarehouseCompletedDispatchHistoryRecord>();
+        if (!db.Database.IsRelational()) return result;
+
+        var conn = db.Database.GetDbConnection();
+        var openedHere = conn.State != System.Data.ConnectionState.Open;
+        if (openedHere) await conn.OpenAsync(ct);
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT "Id", "WarehouseCode", "TaskCode", "RequestCode", "PackingSlipId", "BranchCode", "BranchName",
+                       "Sku", "ProductName", "Units", "StaffMember", "ApprovedBy", "CompletedAtLabel", "CompletedAtUtc", "RecordedAtUtc"
+                FROM "WarehouseCompletedDispatchHistories"
+                WHERE "WarehouseCode" = @wh
+                ORDER BY "CompletedAtUtc" DESC
+                """;
+            var p = cmd.CreateParameter();
+            p.ParameterName = "@wh";
+            p.Value = warehouseCode;
+            cmd.Parameters.Add(p);
+
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                result.Add(new WarehouseCompletedDispatchHistoryRecord
+                {
+                    Id = reader.GetFieldValue<object>(0) is Guid g ? g : Guid.Parse(reader.GetString(0)),
+                    WarehouseCode = reader.GetString(1),
+                    TaskCode = reader.GetString(2),
+                    RequestCode = reader.GetString(3),
+                    PackingSlipId = reader.GetString(4),
+                    BranchCode = reader.GetString(5),
+                    BranchName = reader.GetString(6),
+                    Sku = reader.GetString(7),
+                    ProductName = reader.GetString(8),
+                    Units = reader.GetInt32(9),
+                    StaffMember = reader.GetString(10),
+                    ApprovedBy = reader.GetString(11),
+                    CompletedAtLabel = reader.GetString(12),
+                    CompletedAtUtc = ReadDateTimeOffset(reader, 13),
+                    RecordedAtUtc = ReadDateTimeOffset(reader, 14),
+                });
+            }
+        }
+        finally
+        {
+            if (openedHere) await conn.CloseAsync();
+        }
+        return result;
+    }
+
+    private static DateTimeOffset ReadDateTimeOffset(System.Data.Common.DbDataReader reader, int ordinal)
+    {
+        var raw = reader.GetValue(ordinal);
+        return raw switch
+        {
+            DateTimeOffset dto => dto,
+            DateTime dt => new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Utc)),
+            string s => DateTimeOffset.Parse(s, System.Globalization.CultureInfo.InvariantCulture),
+            _ => DateTimeOffset.UtcNow,
+        };
+    }
+}

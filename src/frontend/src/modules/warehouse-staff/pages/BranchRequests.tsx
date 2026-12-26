@@ -30,15 +30,22 @@ export function BranchRequests() {
     pickingPacking: tasks.filter((t) => t.status === 'In Progress' || t.status === 'Picked' || t.status === 'Packing').length,
     finalCheck: tasks.filter((t) => t.status === 'Packed').length,
     dispatchedOrDone: tasks.filter((t) => t.status === 'Ready for Dispatch' || t.status === 'On Hold' || t.status === 'Completed').length,
+    rejected: tasks.filter((t) => t.status === 'Rejected').length,
   }), [tasks])
+
+  const rejectedTasks = useMemo(
+    () => tasks.filter((t) => t.status === 'Rejected'),
+    [tasks]
+  )
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase()
     return tasks.filter((task) => {
+      if (task.status === 'Rejected') return false
       if (stage === 'pending' && task.status !== 'Pending' && task.status !== 'Discrepancy') return false
       if (stage === 'active' && !['In Progress', 'Picked', 'Packing'].includes(task.status)) return false
       if (stage === 'summary' && task.status !== 'Packed') return false
-      if (stage === 'dispatch' && !['Ready for Dispatch', 'On Hold', 'Rejected'].includes(task.status)) return false
+      if (stage === 'dispatch' && !['Ready for Dispatch', 'On Hold'].includes(task.status)) return false
       if (stage === 'completed' && task.status !== 'Completed') return false
 
       if (!q) return true
@@ -89,7 +96,7 @@ export function BranchRequests() {
         title="Branch Fulfillment Queue"
         description={
           isRealMode
-            ? 'Requests approved by the Warehouse Manager and assigned to your shift. Changes sync immediately to Warehouse Manager.'
+            ? 'Requests approved by the Warehouse Manager. Open requests can be claimed here; whichever staff member starts picking is recorded in Picking & Packing.'
             : 'Demo · Practice picking, packing, final summary review, and dispatch handoff.'
         }
       >
@@ -129,7 +136,7 @@ export function BranchRequests() {
             <strong>No approved branch requests match this stage.</strong>
             <p>
               {isRealMode
-                ? 'When the Warehouse Manager approves a branch request and assigns it to you, it appears here ready for picking.'
+                ? 'When the Warehouse Manager approves a branch request and releases it to the warehouse floor, it appears here ready for picking.'
                 : 'Try switching filter tabs to inspect other fulfillment stages.'}
             </p>
           </div>
@@ -143,6 +150,57 @@ export function BranchRequests() {
                 onNotice={setNotice}
               />
             ))}
+          </div>
+        )}
+      </WarehouseStaffPanel>
+
+      <WarehouseStaffPanel
+        title={`Rejected by Warehouse Manager (${counts.rejected})`}
+        description="Dispatches rejected at the manager review stage. Review the rejection reason before re-staging or clarifying."
+      >
+        {!rejectedTasks.length ? (
+          <div className="ws-branch-empty">
+            <strong>No rejected dispatches.</strong>
+            <p>Dispatches rejected by the Warehouse Manager from Ready for Dispatch will appear here with the reason.</p>
+          </div>
+        ) : (
+          <div className="ws-table-container">
+            <table className="ws-table">
+              <thead>
+                <tr>
+                  <th>Picking ID</th>
+                  <th>Request ID</th>
+                  <th>Branch</th>
+                  <th>Product &amp; SKU</th>
+                  <th>Qty</th>
+                  <th>Rejection Reason</th>
+                  <th>Date &amp; Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rejectedTasks.map((task) => (
+                  <tr key={task.id}>
+                    <td><strong>{task.id}</strong></td>
+                    <td>{task.requestId}</td>
+                    <td>
+                      <strong>{task.branchName}</strong>
+                      <div style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>{task.branchCode}</div>
+                    </td>
+                    <td>
+                      <strong>{task.productName}</strong>
+                      <div style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>SKU: {task.sku}</div>
+                    </td>
+                    <td><strong>{task.approvedQty} units</strong></td>
+                    <td>{task.discrepancyNote || 'Rejected by Warehouse Manager'}</td>
+                    <td>{task.completedAt || task.startedAt || 'Recorded'}</td>
+                    <td>
+                      <span className="ws-pill ws-pill--red">Rejected</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </WarehouseStaffPanel>
