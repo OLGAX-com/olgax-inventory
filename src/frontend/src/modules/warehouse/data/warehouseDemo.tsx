@@ -15,6 +15,9 @@ import {
   type UpsertRegularPurchaseInput,
   type WarehouseReportsApi,
   type WarehouseStockEntryApi,
+  type WarehouseHomePriorityApi,
+  type WarehouseHomeSupportingMetricsApi,
+  type WarehouseHomeKpiCardApi,
   type WarehouseSummaryApi,
 } from '../../../services/api/warehouseService'
 import {
@@ -1618,6 +1621,9 @@ export type WarehouseStore = {
   exceptionDispositions?: ExceptionDispositionApi[]
   adjustmentHistory?: StockAdjustmentHistoryApi[]
   exceptionDecisionHistory?: ExceptionDecisionHistoryApi[]
+  homePriorities?: WarehouseHomePriorityApi[]
+  homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
+  homeKpiCards?: WarehouseHomeKpiCardApi[]
   isRealMode: boolean
   realSummary: WarehouseSummaryApi | null
   shelfLocations: WarehouseShelfRow[]
@@ -2244,6 +2250,9 @@ export function WarehouseProvider({
       kpiRevisionRequests,
       supplyAdjustments,
       regularPurchases,
+      homePriorities: undefined,
+      homeSupportingMetrics: undefined,
+      homeKpiCards: undefined,
       isRealMode: false,
       realSummary: null,
       shelfLocations,

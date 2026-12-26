@@ -7,7 +7,7 @@ import { WarehousePaginationBar } from '../components/WarehousePaginationBar'
 import { ExceptionDispositionModal } from '../components/ExceptionDispositionModal'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
-  buildAutoExpiryAlerts,
+  buildExceptionRegisterRows,
   evaluateProductExpiryMonitoring,
   formatThresholdWindowLabel,
   loadExceptionDispositions,
@@ -182,11 +182,6 @@ export function ExceptionsPage() {
     }
   }, [isRealMode, localDispositions, backendDispositions])
 
-  const autoExpiryAlerts = useMemo(
-    () => buildAutoExpiryAlerts(products, effectiveExpiryRules),
-    [products, effectiveExpiryRules]
-  )
-
   const allDispositionRefs = useMemo(
     () => [
       ...effectiveDispositions.quickDeals,
@@ -197,63 +192,10 @@ export function ExceptionsPage() {
     [effectiveDispositions]
   )
 
-  const combinedExceptions = useMemo<UnifiedExceptionRow[]>(() => {
-    const productBySku = new Map(products.map((p) => [p.sku.toUpperCase(), p]))
-    const isSuppressed = (row: UnifiedExceptionRow) => {
-      const skuUpper = row.sku.toUpperCase()
-      const prod = productBySku.get(skuUpper)
-      const rowExpiry = isAutoExpiryCase(row) ? row.expiryDate : (prod?.expiry || row.reportedDate || '')
-      const prodUpdatedMs = prod?.addedAt ? Date.parse(prod.addedAt) : NaN
-      const excCreatedMs =
-        !isAutoExpiryCase(row) && row.createdAtUtc ? Date.parse(row.createdAtUtc) : NaN
-
-      return allDispositionRefs.some((ref) => {
-        const sameId = Boolean(ref.exceptionId) && ref.exceptionId === row.id
-        const sameBatch =
-          ref.sku.toUpperCase() === skuUpper &&
-          (!ref.expiryDate || ref.expiryDate === '—' || !rowExpiry || ref.expiryDate === rowExpiry)
-        if (!sameId && !sameBatch) return false
-
-        // Never let an older disposition hide a newer manual exception report.
-        if (!sameId && ref.createdAtUtc && Number.isFinite(excCreatedMs)) {
-          const dispMs = Date.parse(ref.createdAtUtc)
-          if (Number.isFinite(dispMs) && excCreatedMs > dispMs) return false
-        }
-
-        // If new stock for this SKU was scanned/restocked strictly after this disposition, allow fresh alerts.
-        if (ref.createdAtUtc && Number.isFinite(prodUpdatedMs) && (prod?.stock ?? 0) > 0) {
-          const dispMs = Date.parse(ref.createdAtUtc)
-          if (Number.isFinite(dispMs) && prodUpdatedMs > dispMs) return false
-        }
-        return true
-      })
-    }
-
-    const visibleAutoExpiryAlerts = autoExpiryAlerts.filter((a) => !isSuppressed(a))
-    const visibleAutoSkus = new Set(visibleAutoExpiryAlerts.map((a) => a.sku.toUpperCase()))
-    const eligibleManualExceptions = exceptions
-      .filter((e) => {
-        const isNearExpiryExc = e.type === 'Near Expiry' || e.type === 'Expiry within 48h'
-        const isExpiredExc =
-          !isNearExpiryExc &&
-          /expir|overdue|shelf.?life/i.test(`${e.type} ${e.reason || ''} ${e.notes}`)
-        if (!isNearExpiryExc && !isExpiredExc) return false
-        if (isExpiredExc) {
-          // Staff-submitted expired reports enter Exception Register only after Manager approval,
-          // and only if the system isn't already listing this product in Exception Register.
-          if (e.status !== 'Approved') return false
-          if ((e.actionRequired || '').includes('Direct write-off completed')) return false
-        } else {
-          if (e.status !== 'Open' && e.status !== 'Investigating' && e.status !== 'Approved') return false
-        }
-        if (visibleAutoSkus.has(e.sku.toUpperCase())) return false
-        return true
-      })
-      .map((e) => ({ ...e, isAutoExpiry: false as const }))
-      .filter((e) => !isSuppressed(e))
-
-    return [...eligibleManualExceptions, ...visibleAutoExpiryAlerts]
-  }, [autoExpiryAlerts, exceptions, allDispositionRefs, products])
+  const combinedExceptions = useMemo<UnifiedExceptionRow[]>(
+    () => buildExceptionRegisterRows(products, exceptions, effectiveExpiryRules, allDispositionRefs),
+    [products, exceptions, effectiveExpiryRules, allDispositionRefs]
+  )
 
   const zoneOptions = useMemo(() => {
     const list = new Set<string>()

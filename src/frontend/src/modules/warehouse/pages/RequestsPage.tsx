@@ -1272,7 +1272,7 @@ export function RequestsPage() {
       </section>
 
       {/* Section 4: Stock Sent to Branches */}
-      <section ref={stockSentSectionRef} className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-requests-dispatched" ref={stockSentSectionRef} className="wm-card wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Sent to Branches</h3>

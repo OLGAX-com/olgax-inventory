@@ -28,6 +28,7 @@ export type SharedNotificationsProps = {
   onClearAll?: () => void
   onChat?: () => void
   onOpen?: () => void
+  openTriggerRef?: { current: (() => void) | null }
   busy?: boolean
   extra?: ReactNode
   buttonClassName?: string
@@ -44,6 +45,7 @@ export function SharedNotifications({
   onClearAll,
   onChat,
   onOpen,
+  openTriggerRef,
   busy = false,
   extra,
   buttonClassName = '',
@@ -51,6 +53,8 @@ export function SharedNotifications({
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const onOpenRef = useRef(onOpen)
   const id = useId()
   const chatCount = useContext(ChatUnreadContext)
   const unreadChat = onChat ? chatCount : 0
@@ -62,6 +66,20 @@ export function SharedNotifications({
     setOpen(false)
     if (focus) trigger.current?.focus()
   }
+  useEffect(() => {
+    onOpenRef.current = onOpen
+  })
+  useEffect(() => {
+    if (!openTriggerRef) return
+    openTriggerRef.current = () => {
+      onOpenRef.current?.()
+      setOpen(true)
+      window.requestAnimationFrame(() => closeBtnRef.current?.focus())
+    }
+    return () => {
+      openTriggerRef.current = null
+    }
+  }, [openTriggerRef])
   useEffect(() => {
     if (!open) return
     const outside = (event: Event) => {
@@ -120,6 +138,7 @@ export function SharedNotifications({
               <p>{subtitle}</p>
             </div>
             <button
+              ref={closeBtnRef}
               type="button"
               className="portal-notification-close"
               aria-label="Close notifications"

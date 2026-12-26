@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildWarehouseAlerts } from '../src/modules/warehouse/components/home/warehouseAlerts.ts'
+import {
+  buildWarehouseAlerts,
+  buildWarehousePriorities,
+  countTodayMovementLogRows,
+} from '../src/modules/warehouse/components/home/warehouseAlerts.ts'
 import {
   filterShelves,
   noShelfFilters,
@@ -112,4 +116,41 @@ test('a report category also matches the category of the storage zone', () => {
   assert.equal(productsInCategory([product], [zone], zone.category).length, 1)
   assert.equal(productsInCategory([product], [zone], 'Unknown').length, 0)
   assert.equal(productsInCategory([product], [zone], allCategories).length, 1)
+})
+
+test('warehouse home priorities map directly to low stock, incoming branch requests, inbound POs, and exception register', () => {
+  const priorities = buildWarehousePriorities({
+    lowStockCount: 4,
+    pendingBranchRequestsCount: 2,
+    inboundPoCount: 3,
+    pendingInboundPoCount: 1,
+    goodsReceiptsCount: 5,
+    exceptionRegisterCount: 6,
+  })
+  assert.deepEqual(
+    priorities.map((p) => ({
+      key: p.key,
+      page: p.page,
+      section: p.section,
+      statusFilter: p.statusFilter ?? null,
+      count: p.count,
+    })),
+    [
+      { key: 'low-stock', page: 'inventory', section: 'inventory-table', statusFilter: 'Low Stock', count: 4 },
+      { key: 'branch-requests', page: 'requests', section: 'requests-incoming', statusFilter: null, count: 2 },
+      { key: 'inbound-orders', page: 'requests', section: 'requests-inbound', statusFilter: null, count: 3 },
+      { key: 'exceptions', page: 'exceptions', section: 'exceptions-register', statusFilter: null, count: 6 },
+    ],
+  )
+})
+
+test('today movement log counter counts only Sri Lanka today rows matching Stock Movement History', () => {
+  const refDate = new Date('2026-12-26T09:00:00Z') // 2026-12-26 14:30 IST
+  const logs = [
+    { type: 'Receipt', createdAt: '2026-12-26T02:00:00Z' }, // 07:30 IST Dec 26
+    { type: 'Stock', createdAt: '2026-12-25T20:00:00Z' }, // 01:30 IST Dec 26
+    { type: 'Dispatch', createdAt: '2026-12-25T18:00:00Z' }, // 23:30 IST Dec 25 (yesterday in SL)
+  ]
+  assert.equal(countTodayMovementLogRows(logs, true, refDate), 2)
+  assert.equal(countTodayMovementLogRows(logs, false, refDate), 1)
 })

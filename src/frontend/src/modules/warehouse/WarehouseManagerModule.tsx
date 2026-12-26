@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { Session } from '../../services/auth'
+import { scrollToTargetSection } from '../shared/navigation/sectionFocus'
 import { WarehouseRealProvider } from './data/WarehouseRealProvider'
 import { WarehouseProvider } from './data/warehouseDemo'
 import type { WarehousePage } from './data/warehouseStore'
@@ -74,8 +75,32 @@ export function WarehouseManagerModule({
   const [page, setPage] = useState<WarehousePage>('home')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [chatTargetId, setChatTargetId] = useState<string | undefined>(undefined)
+  const [inventoryNav, setInventoryNav] = useState<{ key: number; statusFilter: string }>({
+    key: 0,
+    statusFilter: 'All',
+  })
+  const notificationOpenRef = useRef<(() => void) | null>(null)
 
   const username = session?.user.username ?? ''
+
+  const handleNavigate = (
+    targetPage: WarehousePage,
+    options?: { section?: string; statusFilter?: string }
+  ) => {
+    setChatTargetId(undefined)
+    if (targetPage === 'inventory') {
+      if (options?.statusFilter) {
+        setInventoryNav((prev) => ({ key: prev.key + 1, statusFilter: options.statusFilter! }))
+      } else {
+        setInventoryNav((prev) => (prev.statusFilter === 'All' ? prev : { key: prev.key + 1, statusFilter: 'All' }))
+      }
+    }
+    setPage(targetPage)
+    setMobileOpen(false)
+    if (options?.section) {
+      scrollToTargetSection('wm-section-', options.section)
+    }
+  }
 
   const handleNavigateToChat = (chatId: string) => {
     setChatTargetId(chatId)
@@ -97,11 +122,7 @@ export function WarehouseManagerModule({
         {/* Left Navigation Sidebar */}
         <WarehouseSidebar
           activePage={page}
-          onNavigate={(targetPage) => {
-            setChatTargetId(undefined)
-            setPage(targetPage)
-            setMobileOpen(false)
-          }}
+          onNavigate={(targetPage) => handleNavigate(targetPage)}
           onLogout={handleLogout}
           mobileOpen={mobileOpen}
           onMobileClose={() => setMobileOpen(false)}
@@ -115,11 +136,8 @@ export function WarehouseManagerModule({
             theme={currentTheme}
             onThemeChange={applyThemeLocal}
             onLogout={handleLogout}
-            onNavigate={(targetPage) => {
-              setChatTargetId(undefined)
-              setPage(targetPage)
-              setMobileOpen(false)
-            }}
+            onNavigate={(targetPage) => handleNavigate(targetPage)}
+            notificationOpenRef={notificationOpenRef}
             mobileOpen={mobileOpen}
             onMenuClick={() => setMobileOpen(true)}
           />
@@ -127,8 +145,19 @@ export function WarehouseManagerModule({
           {/* Active Page View */}
           <main className="wm-main">
             {session.mode === 'demo' && <div className="wm-demo-label">Demo mode · Simulated warehouse activity</div>}
-            {page === 'home' && <HomePage onNavigate={setPage} />}
-            {page === 'inventory' && <InventoryPage onNavigate={setPage} />}
+            {page === 'home' && (
+              <HomePage
+                onNavigate={handleNavigate}
+                onOpenNotifications={() => notificationOpenRef.current?.()}
+              />
+            )}
+            {page === 'inventory' && (
+              <InventoryPage
+                key={inventoryNav.key}
+                initialStatusFilter={inventoryNav.statusFilter}
+                onNavigate={handleNavigate}
+              />
+            )}
             {page === 'requests' && <RequestsPage />}
             {page === 'adjustments' && <AdjustmentsPage />}
             {page === 'locations' && <LocationsPage />}

@@ -665,7 +665,7 @@ export function HistoryPage() {
 
       {/* Section 1: Stock Movement History */}
       {(typeTab === 'All' || typeTab === 'Stock Movements') && (
-        <section className="wm-card">
+        <section id="wm-section-history-movements" className="wm-card wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
           <div className="wm-card-head">
             <div>
               <h3 className="wm-card-title">

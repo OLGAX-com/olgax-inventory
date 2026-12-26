@@ -17,13 +17,19 @@ import type { WarehouseStockEntryApi } from '../../../services/api/warehouseServ
 /**
  * Warehouse Manager Inventory console for reviewing live shelf balances, expiry specs, reorder levels, and history.
  */
-export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
+export function InventoryPage({
+  onNavigate,
+  initialStatusFilter,
+}: {
+  onNavigate?: (p: WarehousePage) => void
+  initialStatusFilter?: string
+}) {
   const { products, isRealMode, realSummary, refreshWarehouse, updateReorderLevel, fetchStockHistory, syncLoading, syncError } = useWarehouse()
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [selectedZone, setSelectedZone] = useState('All')
-  const [statusFilter, setStatusFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState(() => initialStatusFilter || 'All')
   const [selectedProduct, setSelectedProduct] = useState<WarehouseProduct | null>(null)
   const [drawerTab, setDrawerTab] = useState<'details' | 'history'>('details')
   const [editingReorder, setEditingReorder] = useState(false)
@@ -250,7 +256,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
       </div>
 
       {/* Central Warehouse Inventory Card */}
-      <section className="wm-card">
+      <section id="wm-section-inventory-table" className="wm-card wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
         <div className="wm-card-head">
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Central Warehouse Inventory</h3>

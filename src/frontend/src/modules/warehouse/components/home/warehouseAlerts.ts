@@ -79,3 +79,126 @@ export function buildWarehouseAlerts({
   )
   return alerts
 }
+
+export type WarehousePriorityItem = {
+  key: 'low-stock' | 'branch-requests' | 'inbound-orders' | 'exceptions'
+  icon: string
+  title: string
+  subtitle: string
+  count: number
+  page: WarehousePage
+  section: string
+  statusFilter?: string
+  actionLabel: string
+}
+
+/**
+ * Builds the four Warehouse Priorities entries for HomePage linking directly to:
+ * 1) Low Stock Items -> Central Warehouse Inventory filtered to Low Stock
+ * 2) Branch Requests -> Requests -> Branch Incoming Requests
+ * 3) Inbound Purchase Orders -> Requests -> Received Inventory & Inbound Purchase Orders
+ * 4) Exception Register -> Exceptions -> Exception Register
+ */
+export function buildWarehousePriorities({
+  lowStockCount,
+  pendingBranchRequestsCount,
+  inboundPoCount,
+  pendingInboundPoCount,
+  goodsReceiptsCount,
+  exceptionRegisterCount,
+}: {
+  lowStockCount: number
+  pendingBranchRequestsCount: number
+  inboundPoCount: number
+  pendingInboundPoCount: number
+  goodsReceiptsCount: number
+  exceptionRegisterCount: number
+}): WarehousePriorityItem[] {
+  const inboundTotal = inboundPoCount > 0 ? inboundPoCount : goodsReceiptsCount
+  return [
+    {
+      key: 'low-stock',
+      icon: '/figma-assets/warehouse/alert-variance.svg',
+      title: `Low Stock Items (${lowStockCount})`,
+      subtitle:
+        lowStockCount > 0
+          ? `${lowStockCount} SKU${lowStockCount === 1 ? '' : 's'} below reorder level`
+          : 'All stock levels above reorder threshold',
+      count: lowStockCount,
+      page: 'inventory',
+      section: 'inventory-table',
+      statusFilter: 'Low Stock',
+      actionLabel: 'View',
+    },
+    {
+      key: 'branch-requests',
+      icon: '/figma-assets/warehouse/alert-adj.svg',
+      title: `Branch Requests (${pendingBranchRequestsCount})`,
+      subtitle:
+        pendingBranchRequestsCount > 0
+          ? `${pendingBranchRequestsCount} awaiting review in incoming queue`
+          : 'No pending branch requests',
+      count: pendingBranchRequestsCount,
+      page: 'requests',
+      section: 'requests-incoming',
+      actionLabel: 'Review',
+    },
+    {
+      key: 'inbound-orders',
+      icon: '/figma-assets/warehouse/alert-po.svg',
+      title: `Inbound Purchase Orders (${inboundTotal})`,
+      subtitle:
+        inboundPoCount > 0
+          ? `${pendingInboundPoCount} pending arrival · ${goodsReceiptsCount} receipts logged`
+          : `${goodsReceiptsCount} receipts from Purchasing`,
+      count: inboundTotal,
+      page: 'requests',
+      section: 'requests-inbound',
+      actionLabel: 'View',
+    },
+    {
+      key: 'exceptions',
+      icon: '/figma-assets/warehouse/alert-fragile.svg',
+      title: `Exception Register (${exceptionRegisterCount})`,
+      subtitle:
+        exceptionRegisterCount > 0
+          ? `${exceptionRegisterCount} near-expiry / expired items`
+          : 'No active expiry exceptions',
+      count: exceptionRegisterCount,
+      page: 'exceptions',
+      section: 'exceptions-register',
+      actionLabel: 'View',
+    },
+  ]
+}
+
+/** Formats a Date or ISO instant into YYYY-MM-DD in Sri Lanka Standard Time (UTC+05:30). */
+export function toSriLankaDateKey(value: Date | string): string | null {
+  const dt = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(dt.getTime())) return null
+  const sl = new Date(dt.getTime() + 330 * 60_000)
+  const y = sl.getUTCFullYear()
+  const m = String(sl.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(sl.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/**
+ * Counts today's rows matching the HistoryPage Stock Movement History / Recent warehouse activity table
+ * using Sri Lanka local calendar date (UTC+05:30).
+ */
+export function countTodayMovementLogRows(
+  logs: Array<{ type?: string; createdAt?: string; timestamp?: string }>,
+  isRealMode: boolean,
+  referenceDate: Date = new Date()
+): number {
+  const todayKey = toSriLankaDateKey(referenceDate)
+  if (!todayKey) return 0
+  return logs.filter((log) => {
+    if (!isRealMode && log.type !== 'Receipt' && log.type !== 'Dispatch') return false
+    const rawDate = log.createdAt || log.timestamp
+    if (!rawDate) return false
+    if (!isRealMode && rawDate.startsWith('Today')) return true
+    return toSriLankaDateKey(rawDate) === todayKey
+  }).length
+}
