@@ -33,6 +33,15 @@ export type WarehouseShelfLocationApi = {
   assignedProductSummary: string
   assignedSkuSummary: string
   version: number
+  assignedProductName?: string | null
+  assignedProductSku?: string | null
+  assignedProductQty?: number
+  assignedAtUtc?: string | null
+  assignedProductExpiry?: string | null
+  assignedProductUnitPrice?: string | null
+  assignedProductSupplier?: string | null
+  assignedProductBarcode?: string | null
+  recentEntries?: WarehouseStockEntryApi[] | null
 }
 
 export type WarehouseStockItemApi = {
@@ -91,6 +100,7 @@ export type WarehouseOverviewApi = {
   shelfLocations: WarehouseShelfLocationApi[]
   inventory: WarehouseStockItemApi[]
   recentLogs: WarehouseAuditLogApi[]
+  locationStaff?: { username: string; displayName: string }[] | null
 }
 
 export type BranchRequestApi = {
@@ -591,6 +601,16 @@ export type CreateShelfLocationInput = {
   assignedStaff: string
 }
 
+export type CreateZoneWithLocationsInput = {
+  zoneLetter?: string
+  zoneName: string
+  category?: string
+  totalRacks: number
+  shelvesPerRack: number
+  temperature?: string
+  assignedStaff: string
+}
+
 export type UpdateWarehouseStockInput = {
   stockQty: number
   bin?: string
@@ -726,6 +746,13 @@ export const warehouseService = {
       method: 'POST',
       body: JSON.stringify(payload),
     }, 'Failed to create storage location.')
+  },
+
+  createZoneWithLocations(accessToken: string, payload: CreateZoneWithLocationsInput): Promise<WarehouseOverviewApi> {
+    return apiRequest('/api/warehouse/zones/locations', accessToken, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, 'Failed to create storage zone and shelf locations.')
   },
 
   updateShelfLocation(

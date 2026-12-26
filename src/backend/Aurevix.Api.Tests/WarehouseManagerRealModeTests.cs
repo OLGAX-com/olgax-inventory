@@ -649,11 +649,14 @@ public sealed class WarehouseManagerRealModeTests
 
         var afterCatalog = await Load(manager);
         Assert.Equal(10, afterCatalog.Overview.Zones.Count);
-        Assert.Equal(35, afterCatalog.Overview.ShelfLocations.Count);
+        Assert.All(afterCatalog.Overview.Zones, z => Assert.Equal(21, z.TotalShelves));
+        Assert.Equal(210, afterCatalog.Overview.ShelfLocations.Count);
+        Assert.Equal("A-R01-S01", afterCatalog.Overview.ShelfLocations[0].LocationCode);
+        Assert.Equal("J-R07-S03", afterCatalog.Overview.ShelfLocations[^1].LocationCode);
         Assert.Equal(27, afterCatalog.Overview.Inventory.Count);
-        Assert.Equal(35, afterCatalog.Overview.Summary.TotalShelves);
+        Assert.Equal(210, afterCatalog.Overview.Summary.TotalShelves);
         Assert.Equal(25, afterCatalog.Overview.Summary.OccupiedShelves);
-        Assert.Equal(10, afterCatalog.Overview.Summary.AvailableShelves);
+        Assert.Equal(185, afterCatalog.Overview.Summary.AvailableShelves);
 
         var scanCreate = await staff.PostAsJsonAsync(Root + "inventory/scan-add", new CreateScannedStockItemRequest
         {
@@ -663,7 +666,7 @@ public sealed class WarehouseManagerRealModeTests
             Category = "Grocery & Dry Products",
             Supplier = "Lanka Produce Co.",
             ZoneCode = "ZONE-C",
-            LocationCode = "C-R07-S11",
+            LocationCode = "C-R07-S03",
             StockQty = 40,
             ReorderLevel = 15,
             BatchNumber = "SCN-01",
@@ -687,7 +690,13 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal("SKU-SCAN-901", afterScanAdd.Overview.Inventory[0].Sku);
         Assert.Contains(afterScanAdd.Overview.Inventory, i => i.Sku == "SKU-SCAN-901" && i.Barcode == "4790999888777" && i.StockQty == 40);
         Assert.Equal(26, afterScanAdd.Overview.Summary.OccupiedShelves);
-        Assert.Equal(9, afterScanAdd.Overview.Summary.AvailableShelves);
+        Assert.Equal(184, afterScanAdd.Overview.Summary.AvailableShelves);
+        var updatedShelf = afterScanAdd.Overview.ShelfLocations.Single(s => s.LocationCode == "C-R07-S03");
+        Assert.Equal("Occupied", updatedShelf.Status);
+        Assert.Equal("Scanned Coconut Milk 400ml", updatedShelf.AssignedProductName);
+        Assert.Equal(40, updatedShelf.AssignedProductQty);
+        Assert.NotNull(updatedShelf.AssignedAtUtc);
+        Assert.NotEmpty(updatedShelf.RecentEntries!);
 
         // Restocking an existing SKU via staff scan updates UpdatedAtUtc and promotes it above previous entries
         var existingR25 = afterScanAdd.Overview.Inventory.First(i => i.Sku == "SKU-R25");
@@ -711,7 +720,7 @@ public sealed class WarehouseManagerRealModeTests
             Barcode = "4790999888999",
             Name = "Scanned Coconut Milk 400ml",
             ZoneCode = "ZONE-C",
-            LocationCode = "C-R07-S11",
+            LocationCode = "C-R07-S03",
             StockQty = 15,
             ReorderLevel = 15,
             ExpiryDate = "2027-10-15",
@@ -799,14 +808,14 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(Root + "relocations", new CreateRelocationTaskInput
         {
             Sku = "SKU-SCAN-901",
-            DestLocationCode = "B-R02-S04",
+            DestLocationCode = "B-R02-S03",
             Qty = 10,
             AssignedStaff = "@" + staffUser.UserName,
         })).StatusCode);
         (await manager.PostAsJsonAsync(Root + "relocations", new CreateRelocationTaskInput
         {
             Sku = "SKU-SCAN-901",
-            DestLocationCode = "B-R02-S04",
+            DestLocationCode = "B-R02-S03",
             Qty = 10,
             AssignedStaff = "@" + staffUser.UserName,
         })).EnsureSuccessStatusCode();
@@ -840,6 +849,29 @@ public sealed class WarehouseManagerRealModeTests
 
         (await manager.GetAsync(Root + "kpi/dashboard?preset=weekly")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.GetAsync(Root + "kpi/dashboard?preset=custom&from=2026-12-10&to=2026-12-01")).StatusCode);
+
+        // Active WarehouseStaff users appear in Overview.LocationStaff and can be assigned when creating a new zone
+        Assert.Contains(afterExcNote.Overview.LocationStaff!, s => s.Username == staffUser.UserName);
+        var createZoneResp = await manager.PostAsJsonAsync(Root + "zones/locations", new CreateZoneWithLocationsRequest
+        {
+            ZoneName = "Spices & Condiments",
+            TotalRacks = 2,
+            ShelvesPerRack = 3,
+            Temperature = "18°C Cool Dry",
+            AssignedStaff = "@" + staffUser.UserName,
+        });
+        createZoneResp.EnsureSuccessStatusCode();
+        var afterZoneK = await createZoneResp.Content.ReadFromJsonAsync<WarehouseOverviewDto>();
+        Assert.NotNull(afterZoneK);
+        var zoneK = Assert.Single(afterZoneK!.Zones, z => z.Code == "ZONE-K");
+        Assert.Equal(6, zoneK.TotalShelves);
+        Assert.Equal("18°C Cool Dry", zoneK.Temperature);
+        var zoneKShelves = afterZoneK.ShelfLocations.Where(s => s.ZoneCode == "ZONE-K").ToList();
+        Assert.Equal(6, zoneKShelves.Count);
+        Assert.Equal("K-R01-S01", zoneKShelves[0].LocationCode);
+        Assert.Equal("K-R02-S03", zoneKShelves[^1].LocationCode);
+        var expectedStaffDisplay = string.IsNullOrWhiteSpace(staffUser.FullName) ? staffUser.UserName : staffUser.FullName;
+        Assert.All(zoneKShelves, s => Assert.Equal(expectedStaffDisplay, s.AssignedStaff));
     }
 
     [Fact]

@@ -10,8 +10,10 @@ export const PURCHASING_MANAGER_NAME = 'Sakith Wijesinghe'
 
 /** Supported row-count options across paginated warehouse tables (default 4). */
 export const PAGINATION_ROW_OPTIONS = [4, 8, 12, 20] as const
+export const LOCATION_PAGINATION_ROW_OPTIONS = [4, 8, 12, 21] as const
 export const DEFAULT_TABLE_ROWS = 4
 export const DEFAULT_INVENTORY_ROWS = 8
+export const DEFAULT_LOCATION_ROWS = 21
 
 /** Branch destinations available for near-expiry or damaged clearance Quick Deals. */
 export const BRANCH_DESTINATION_OPTIONS = [

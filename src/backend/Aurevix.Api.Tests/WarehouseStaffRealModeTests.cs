@@ -298,14 +298,14 @@ public sealed class WarehouseStaffRealModeTests
         {
             stockQty = 20,
             item.Version,
-            bin = "C-R07-S11",
+            bin = "C-R07-S03",
             zoneCode = "ZONE-C",
         };
         (await again.PatchAsJsonAsync(path, update)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await again.PatchAsJsonAsync(path, update)).StatusCode);
         var current = (await Load(manager)).Overview.Inventory.Single(i => i.Sku == item.Sku);
         Assert.Equal(20, current.StockQty);
-        Assert.Equal("Bin C11", current.Bin);
+        Assert.Equal("Bin C21", current.Bin);
         (
             await again.PostAsJsonAsync(
                 Root + "adjustments",
