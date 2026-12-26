@@ -40,7 +40,7 @@ export function AllZonesModal({
           <div>
             <h2>Central Warehouse — All {zones.length} Storage Zones</h2>
             <p className="wm-modal-sub">
-              Pallet capacity, temperature standards and aisle assignments (WH_001)
+              Shelf capacity, temperature standards and aisle assignments (WH_001)
             </p>
           </div>
         </div>
@@ -61,6 +61,7 @@ export function AllZonesModal({
             const totalShelves = zone.totalShelves ?? zoneShelves.length
             const occupiedShelves = zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
             const availableShelves = zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
+            const shelfCapacityPct = totalShelves > 0 ? Math.round((occupiedShelves / totalShelves) * 100) : 0
             const zoneKey = zone.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')
             return (
             <div key={zone.id} className={`wm-zone-card wm-zone-tint--${zoneKey}`}>
@@ -86,19 +87,19 @@ export function AllZonesModal({
                 <div className="wm-zone-progress-labels">
                   <span>Capacity Utilization</span>
                   <strong>
-                    {zone.occupiedPallets} / {zone.totalCapacity} pallets ({zone.capacityPercent}%)
+                    {occupiedShelves} / {totalShelves} shelves ({shelfCapacityPct}%)
                   </strong>
                 </div>
                 <div className="wm-progress-bar">
                   <div
                     className={`wm-progress-fill ${
-                      zone.capacityPercent >= 90
+                      shelfCapacityPct >= 90
                         ? 'wm-progress-fill--red'
-                        : zone.capacityPercent >= 80
+                        : shelfCapacityPct >= 80
                         ? 'wm-progress-fill--amber'
                         : 'wm-progress-fill--blue'
                     }`}
-                    style={{ width: `${zone.capacityPercent}%` }}
+                    style={{ width: `${shelfCapacityPct}%` }}
                   />
                 </div>
               </div>

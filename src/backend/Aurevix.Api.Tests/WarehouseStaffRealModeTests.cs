@@ -300,14 +300,14 @@ public sealed class WarehouseStaffRealModeTests
         {
             stockQty = 20,
             item.Version,
-            bin = "C-R07-S11",
+            bin = "C-R07-S03",
             zoneCode = "ZONE-C",
         };
         (await again.PatchAsJsonAsync(path, update)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await again.PatchAsJsonAsync(path, update)).StatusCode);
         var current = (await Load(manager)).Overview.Inventory.Single(i => i.Sku == item.Sku);
         Assert.Equal(20, current.StockQty);
-        Assert.Equal("Bin C11", current.Bin);
+        Assert.Equal("Bin C21", current.Bin);
         (
             await again.PostAsJsonAsync(
                 Root + "adjustments",
@@ -378,5 +378,46 @@ public sealed class WarehouseStaffRealModeTests
         (await again.PostAsJsonAsync(receive, receipt)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await again.PostAsJsonAsync(receive, receipt)).StatusCode);
         Assert.Equal(23, (await Load(manager)).Overview.Inventory.Single(i => i.Sku == item.Sku).StockQty);
+    }
+
+    [Fact]
+    public async Task OpenPoolApprovalIsClaimedByFirstStaffMemberWhoStartsPicking()
+    {
+        using var factory = new AuthenticationFactory();
+        var claimer = await factory.CreateUserAsync("WarehouseStaff");
+        var peer = await factory.CreateUserAsync("WarehouseStaff");
+        var supervisor = await factory.CreateUserAsync("WarehouseManager");
+        using var manager = await Login(factory, supervisor);
+        using var staffA = await Login(factory, claimer);
+        using var staffB = await Login(factory, peer);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<WarehouseWorkspaceService>().EnsureBaselineSeededAsync(default);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await WarehouseWorkflowTestData.EnsureSeededAsync(db, default);
+            foreach (var item in db.WarehouseStockItems)
+            {
+                item.ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1));
+                if (item.Sku == "SKU-M01") item.StockQty = 60;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        (await manager.PostAsJsonAsync(Root + "requests/BREQ-1048/approve", new { assignedStaff = "@pool" })).EnsureSuccessStatusCode();
+        var tasksA = (await Load(staffA)).PickingTasks.Where(t => t.RequestId == "BREQ-1048").ToList();
+        var tasksB = (await Load(staffB)).PickingTasks.Where(t => t.RequestId == "BREQ-1048").ToList();
+        Assert.Equal(3, tasksA.Count);
+        Assert.Equal(3, tasksB.Count);
+
+        var firstTask = tasksA[0];
+        Assert.Equal(HttpStatusCode.NotFound, (await staffA.PostAsJsonAsync(Root + $"picking-tasks/{firstTask.Id}/confirm-qty", new { pickedQty = 1, firstTask.Barcode })).StatusCode);
+
+        (await staffA.PostAsync(Root + $"picking-tasks/{firstTask.Id}/start", null)).EnsureSuccessStatusCode();
+        var claimed = (await Load(manager)).PickingTasks.Single(t => t.Id == firstTask.Id);
+        Assert.Equal("@" + claimer.UserName, claimed.AssignedStaff);
+        Assert.Equal("In Progress", claimed.Status);
+        Assert.DoesNotContain((await Load(staffB)).PickingTasks, t => t.Id == firstTask.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await staffB.PostAsync(Root + $"picking-tasks/{firstTask.Id}/start", null)).StatusCode);
     }
 }

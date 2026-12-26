@@ -35,7 +35,16 @@ public sealed record WarehouseShelfLocationDto(
     string AssignedStaff,
     string AssignedProductSummary,
     string AssignedSkuSummary,
-    int Version);
+    int Version,
+    string? AssignedProductName = null,
+    string? AssignedProductSku = null,
+    int AssignedProductQty = 0,
+    DateTimeOffset? AssignedAtUtc = null,
+    string? AssignedProductExpiry = null,
+    string? AssignedProductUnitPrice = null,
+    string? AssignedProductSupplier = null,
+    string? AssignedProductBarcode = null,
+    IReadOnlyList<WarehouseStockEntryDto>? RecentEntries = null);
 
 public sealed record WarehouseStockItemDto(
     Guid Id,
@@ -89,7 +98,8 @@ public sealed record WarehouseOverviewDto(
     IReadOnlyList<WarehouseZoneDto> Zones,
     IReadOnlyList<WarehouseShelfLocationDto> ShelfLocations,
     IReadOnlyList<WarehouseStockItemDto> Inventory,
-    IReadOnlyList<WarehouseAuditLogDto> RecentLogs);
+    IReadOnlyList<WarehouseAuditLogDto> RecentLogs,
+    IReadOnlyList<WarehouseAssigneeDto>? LocationStaff = null);
 
 public sealed class CreateShelfLocationRequest
 {
@@ -111,6 +121,32 @@ public sealed class CreateShelfLocationRequest
 
     [MaxLength(32)]
     public string? Bin { get; set; }
+
+    [Required]
+    [MaxLength(120)]
+    public string AssignedStaff { get; set; } = string.Empty;
+}
+
+public sealed class CreateZoneWithLocationsRequest
+{
+    [MaxLength(16)]
+    public string? ZoneLetter { get; set; }
+
+    [Required]
+    [MaxLength(120)]
+    public string ZoneName { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string? Category { get; set; }
+
+    [Range(1, 20)]
+    public int TotalRacks { get; set; } = 7;
+
+    [Range(1, 10)]
+    public int ShelvesPerRack { get; set; } = 3;
+
+    [MaxLength(64)]
+    public string? Temperature { get; set; }
 
     [Required]
     [MaxLength(120)]

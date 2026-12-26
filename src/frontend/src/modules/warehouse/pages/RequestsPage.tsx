@@ -28,6 +28,7 @@ const dispatchRows = [
 
 const QUANTITY_CHANGE_REASONS = [
   'Low stock in central warehouse',
+  'Overstock in central warehouse (sending extra)',
   'Damaged stock in storage',
   'Expired batch removed',
   'Partial allocation for branch balance',
@@ -556,7 +557,7 @@ export function RequestsPage() {
   const staffAssigneeOptions = isRealMode
     ? assignableStaff.map((member) => ({ value: `@${member.username}`, label: `${member.displayName} (@${member.username})` }))
     : staff.map((member) => ({ value: member.name, label: `${member.name} · ${member.zone}` }))
-  const effectiveApproveAssignee = approveAssignee || staffAssigneeOptions[0]?.value || ''
+  const effectiveApproveAssignee = approveAssignee || '@pool'
 
   const handleApprove = async (req: BranchRequest) => {
     const assignee = effectiveApproveAssignee || undefined
@@ -565,7 +566,11 @@ export function RequestsPage() {
     setApproveAssignee('')
     setConfirmationNotice({
       title: 'Branch Request Approved',
-      desc: `Approved ${req.totalUnits} units for ${req.branchName} (${req.id}).${assignee ? ` Assigned to ${assignee} for picking & packing.` : ' Added to Picking & Packing.'}`,
+      desc: `Approved ${req.totalUnits} units for ${req.branchName} (${req.id}).${
+        assignee && assignee !== '@pool'
+          ? ` Assigned to ${assignee} for picking & packing.`
+          : ' Released to Warehouse Staff queue for picking & packing.'
+      }`,
     })
   }
 
@@ -656,7 +661,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Total Stock SKUs</span>
             <img src="/figma-assets/warehouse/kpi-total-skus.svg" alt="" className="wm-metric-figma-icon" />
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.length : '442'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(products.length).padStart(2, '0') : '442'}</span></div>
           <span className="wm-metric-foot">Product variants recorded in the warehouse</span>
         </div>
 
@@ -665,7 +670,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">In Stock</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.filter(p => p.status === 'In Stock').length : '411'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(products.filter(p => p.status === 'In Stock').length).padStart(2, '0') : '411'}</span></div>
           <span className="wm-metric-foot">SKUs with adequate stock</span>
         </div>
 
@@ -674,7 +679,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Low Stock</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--amber"><WarehouseIcon name="exceptions" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.filter(p => p.status === 'Low Stock').length : '26'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(products.filter(p => p.status === 'Low Stock').length).padStart(2, '0') : '26'}</span></div>
           <span className="wm-metric-foot">Below reorder threshold</span>
         </div>
 
@@ -683,7 +688,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Out of Stock</span>
             <img src="/figma-assets/warehouse/kpi-out-stock.svg" alt="" className="wm-metric-figma-icon" />
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? products.filter(p => p.stock === 0).length : '05'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(products.filter(p => p.stock === 0).length).padStart(2, '0') : '05'}</span></div>
           <span className="wm-metric-foot">SKUs with zero available stock</span>
         </div>
 
@@ -697,7 +702,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Branch Requests</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="request" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(isRealMode ? pendingCount : pendingCount + 10)}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{String(isRealMode ? pendingCount : pendingCount + 10).padStart(2, '0')}</span></div>
           <span className="wm-metric-foot">Incoming requests from branches</span>
         </button>
 
@@ -711,7 +716,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Replenishment Requests</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="staff" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? replenishments.length : '30'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(replenishments.length).padStart(2, '0') : '30'}</span></div>
           <span className="wm-metric-foot">{isRealMode ? 'Recorded for purchasing' : 'Sent to Purchasing Manager'}</span>
         </button>
 
@@ -725,7 +730,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Received Inventory</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--green"><WarehouseIcon name="box" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? goodsReceipts.length : '05'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(goodsReceipts.length).padStart(2, '0') : '05'}</span></div>
           <span className="wm-metric-foot">Stock received via Purchasing Manager</span>
         </button>
 
@@ -739,7 +744,7 @@ export function RequestsPage() {
             <span className="wm-metric-title">Stock Sent</span>
             <span className="wm-metric-svg-icon wm-metric-svg-icon--blue"><WarehouseIcon name="locations" size={22} /></span>
           </div>
-          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? displayDispatches.length : '09'}</span></div>
+          <div className="wm-metric-val-row"><span className="wm-metric-val">{isRealMode ? String(displayDispatches.length).padStart(2, '0') : '09'}</span></div>
           <span className="wm-metric-foot">Dispatched to branch destinations</span>
         </button>
       </div>
@@ -1401,9 +1406,9 @@ export function RequestsPage() {
                   value={effectiveApproveAssignee}
                   onChange={(e) => setApproveAssignee(e.target.value)}
                 >
-                  {staffAssigneeOptions.length === 0 && (
-                    <option value="">Unassigned (assign in Picking &amp; Packing)</option>
-                  )}
+                  <option value="@pool">
+                    Open to Warehouse Staff (First staff member to pick on Staff Page)
+                  </option>
                   {staffAssigneeOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}

@@ -54,3 +54,16 @@ export function checkScannedBarcode(task: PickingTask, code: string, now: Date):
 export function isValidPickedQuantity(quantity: number, task: PickingTask): boolean {
   return Number.isInteger(quantity) && quantity > 0 && quantity <= task.remainingQty
 }
+
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
+
+/**
+ * Keeps Approved Requests and Completed Requests visible for 2 days (48h) before
+ * rolling off the active operational tables while remaining permanently in History.
+ */
+export function isWithinLastTwoDays(isoTimestamp?: string, nowMs = Date.now()): boolean {
+  if (!isoTimestamp || !isoTimestamp.trim()) return true
+  const parsed = Date.parse(isoTimestamp)
+  if (Number.isNaN(parsed)) return true
+  return nowMs - parsed <= TWO_DAYS_MS
+}

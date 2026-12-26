@@ -7,6 +7,7 @@ namespace Aurevix.Api.Modules.Warehouse.Domain;
 internal static class WarehouseDefaults
 {
     public const string DefaultWarehouseCode = "WH_001";
+    public const string OpenPoolAssignee = "@pool";
     public const string FacilityName = "Central Warehouse";
     public const string PurchasingManagerName = "Sakith Wijesinghe";
     public const double SriLankaUtcOffsetHours = 5.5;

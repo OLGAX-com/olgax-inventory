@@ -78,6 +78,15 @@ function mapOverviewToShelves(overview: WarehouseOverviewApi): WarehouseShelfRow
     status: s.status,
     staff: s.assignedStaff,
     version: s.version,
+    productName: s.assignedProductName ?? undefined,
+    productSku: s.assignedProductSku ?? undefined,
+    productQty: typeof s.assignedProductQty === 'number' ? s.assignedProductQty : undefined,
+    assignedAtUtc: s.assignedAtUtc ?? undefined,
+    expiryDate: s.assignedProductExpiry ?? undefined,
+    unitPrice: s.assignedProductUnitPrice ?? undefined,
+    supplier: s.assignedProductSupplier ?? undefined,
+    barcode: s.assignedProductBarcode ?? undefined,
+    recentEntries: s.recentEntries ?? undefined,
   }))
 }
 
@@ -247,6 +256,15 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
     return {
       username, isRealMode: true, realSummary: overview.summary, syncLoading: syncing, syncError,
       assignableStaff: workspace.assignableStaff ?? [],
+      locationStaff: (() => {
+        const merged = [...(overview.locationStaff ?? []), ...(workspace.assignableStaff ?? [])]
+        const byUser = new Map<string, { username: string; displayName: string }>()
+        for (const item of merged) {
+          const key = item.username.trim().toLowerCase()
+          if (key && !byUser.has(key)) byUser.set(key, item)
+        }
+        return Array.from(byUser.values())
+      })(),
       products: mapOverviewToProducts(overview), zones: mapOverviewToZones(overview),
       shelfLocations: mapOverviewToShelves(overview), logs: mapOverviewToLogs(overview),
       requests: workspace.requests, pickingTasks: workspace.pickingTasks, adjustments: workspace.adjustments,
@@ -274,10 +292,13 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       inventoryOperations: workspace.inventoryOperations ?? [],
       staffDutySchedules: workspace.staffDutySchedules ?? [],
       staffCounts: workspace.staffCounts ?? null,
+      approvedRequestHistory: workspace.approvedRequestHistory ?? [],
+      completedDispatchHistory: workspace.completedDispatchHistory ?? [],
       refreshWarehouse: () => reload(), fetchReports,
       initializeZones: () => save(() => api.initializeZones(token)),
       initializeLocationCatalog: () => save(() => api.initializeLocationCatalog(token)),
       addShelfLocation: input => save(() => api.createShelfLocation(token, input)),
+      createZoneWithLocations: input => save(() => api.createZoneWithLocations(token, input)),
       updateShelfLocation: (id, input) => save(() => api.updateShelfLocation(token, id, input)),
       saveStaffDutySchedule: (targetUsername, input) => save(() => api.saveStaffDutySchedule(token, targetUsername, input)),
       createStaffTask: input => save(() => api.createStaffTask(token, input)),

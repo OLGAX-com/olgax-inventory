@@ -9,6 +9,8 @@ type WarehousePaginationBarProps = {
   rowsPerPage: number
   /** Plural noun displayed after total count (e.g. "activities", "corrections"). */
   label: string
+  /** Optional custom page size options list (defaults to PAGINATION_ROW_OPTIONS). */
+  pageSizeOptions?: readonly number[]
   /** Callback invoked when navigating to a different page. */
   onPageChange: (next: number) => void
   /** Callback invoked when the user changes rows-per-page selection. */
@@ -16,13 +18,14 @@ type WarehousePaginationBarProps = {
 }
 
 /**
- * Shared table pagination bar with rows-per-page selector (4, 8, 12, 20) and Previous/Next controls.
+ * Shared table pagination bar with selectable rows-per-page and Previous/Next controls.
  */
 export function WarehousePaginationBar({
   total,
   page,
   rowsPerPage,
   label,
+  pageSizeOptions = PAGINATION_ROW_OPTIONS,
   onPageChange,
   onRowsPerPageChange,
 }: WarehousePaginationBarProps) {
@@ -43,7 +46,7 @@ export function WarehousePaginationBar({
           value={rowsPerPage}
           onChange={(e) => onRowsPerPageChange(Number(e.target.value))}
         >
-          {PAGINATION_ROW_OPTIONS.map((opt) => (
+          {pageSizeOptions.map((opt) => (
             <option key={opt} value={opt}>
               {opt}
             </option>

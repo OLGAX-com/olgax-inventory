@@ -14,7 +14,9 @@ public sealed record BranchRequestDto(
     string Priority,
     string Status,
     string DestinationBay,
-    string? Remarks);
+    string? Remarks,
+    string? ApprovedAt = null,
+    DateTimeOffset? ApprovedAtUtc = null);
 
 public sealed record PickingTaskDto(
     string Id,
@@ -37,7 +39,13 @@ public sealed record PickingTaskDto(
     int Progress,
     bool FefoCompliant,
     string? PackingSlipId,
-    string? DiscrepancyNote);
+    string? DiscrepancyNote,
+    string? StartedAt = null,
+    DateTimeOffset? StartedAtUtc = null,
+    string? CompletedAt = null,
+    DateTimeOffset? CompletedAtUtc = null,
+    string? DispatchedAt = null,
+    DateTimeOffset? DispatchedAtUtc = null);
 
 public sealed record RelocationTaskDto(
     string Id,
@@ -240,12 +248,43 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<WarehouseHomeKpiCardDto>? HomeKpiCards = null,
     IReadOnlyList<WarehouseInventoryOperationDto>? InventoryOperations = null,
     IReadOnlyList<StaffDutyScheduleDto>? StaffDutySchedules = null,
-    StaffSummaryCountsDto? StaffCounts = null);
+    StaffSummaryCountsDto? StaffCounts = null,
+    IReadOnlyList<ApprovedRequestHistoryDto>? ApprovedRequestHistory = null,
+    IReadOnlyList<CompletedDispatchHistoryDto>? CompletedDispatchHistory = null);
 
 public sealed record StaffSummaryCountsDto(
     int TotalStaff,
     int WarehouseManagers,
     int WarehouseStaff);
+
+public sealed record ApprovedRequestHistoryDto(
+    Guid Id,
+    string RequestCode,
+    string BranchCode,
+    string BranchName,
+    string ItemsSummary,
+    int TotalUnits,
+    string ApprovedBy,
+    string ApprovedByName,
+    string ApprovedAtLabel,
+    DateTimeOffset ApprovedAtUtc);
+
+public sealed record CompletedDispatchHistoryDto(
+    Guid Id,
+    string TaskCode,
+    string RequestCode,
+    string PackingSlipId,
+    string BranchCode,
+    string BranchName,
+    string Sku,
+    string ProductName,
+    int Units,
+    string StaffMember,
+    string StaffMemberName,
+    string ApprovedBy,
+    string ApprovedByName,
+    string CompletedAtLabel,
+    DateTimeOffset CompletedAtUtc);
 
 public sealed record WarehouseHomePriorityDto(
     string Key,
