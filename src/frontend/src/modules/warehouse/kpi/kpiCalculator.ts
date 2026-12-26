@@ -8,16 +8,8 @@ import type {
   KpiStatus,
 } from './kpiTypes'
 
-export function safeDivide(
-  numerator: number | null | undefined,
-  denominator: number | null | undefined,
-): number | null {
-  if (
-    numerator === null ||
-    numerator === undefined ||
-    denominator === null ||
-    denominator === undefined
-  ) {
+export function safeDivide(numerator: number | null | undefined, denominator: number | null | undefined): number | null {
+  if (numerator === null || numerator === undefined || denominator === null || denominator === undefined) {
     return null
   }
   if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
@@ -163,7 +155,7 @@ export function computeAchievementPct(value: number | null, def: KpiDefinition):
 export function computeKpiMetric(
   def: KpiDefinition,
   inputs: KpiOperationalInputs | null,
-  missingReason?: string,
+  missingReason?: string
 ): KpiComputedMetric {
   const currentValue = inputs ? calculateRawKpiValue(def.code, inputs) : null
   const status = evaluateKpiStatus(currentValue, def)
@@ -173,7 +165,8 @@ export function computeKpiMetric(
   let deltaImproved: boolean | null = null
   if (currentValue !== null && def.previousValue !== null) {
     deltaValue = round2(currentValue - def.previousValue)
-    deltaImproved = def.direction === 'higher_is_better' ? deltaValue >= 0 : deltaValue <= 0
+    deltaImproved =
+      def.direction === 'higher_is_better' ? deltaValue >= 0 : deltaValue <= 0
   }
 
   return {
@@ -184,28 +177,25 @@ export function computeKpiMetric(
     deltaImproved,
     status,
     statusLabel: statusDisplayLabel(status),
-    missingReason:
-      currentValue === null
-        ? missingReason || 'Source records unavailable for selected period'
-        : undefined,
+    missingReason: currentValue === null ? missingReason || 'Source records unavailable for selected period' : undefined,
   }
 }
 
 export function computeOverallScore(metrics: KpiComputedMetric[]): number | null {
-  const activeMeasured = metrics.filter((m) => m.definition.active && m.achievementPct !== null)
+  const activeMeasured = metrics.filter(
+    (m) => m.definition.active && m.achievementPct !== null
+  )
   if (activeMeasured.length === 0) return null
 
   const totalWeight = activeMeasured.reduce((acc, m) => acc + Math.max(0, m.definition.weight), 0)
   if (totalWeight <= 0) {
-    const avg =
-      activeMeasured.reduce((acc, m) => acc + Math.min(100, m.achievementPct || 0), 0) /
-      activeMeasured.length
+    const avg = activeMeasured.reduce((acc, m) => acc + Math.min(100, m.achievementPct || 0), 0) / activeMeasured.length
     return round2(avg)
   }
 
   const weighted = activeMeasured.reduce(
     (acc, m) => acc + Math.min(100, m.achievementPct || 0) * Math.max(0, m.definition.weight),
-    0,
+    0
   )
   return round2(weighted / totalWeight)
 }
@@ -213,7 +203,7 @@ export function computeOverallScore(metrics: KpiComputedMetric[]): number | null
 export function generateKpiAlerts(
   metrics: KpiComputedMetric[],
   overallScore: number | null,
-  nearExpiryBatchCount: number,
+  nearExpiryBatchCount: number
 ): KpiAlert[] {
   const alerts: KpiAlert[] = []
   const byCode = new Map(metrics.map((m) => [m.definition.code, m]))
@@ -222,7 +212,7 @@ export function generateKpiAlerts(
     code: KpiCode,
     title: string,
     targetPage: KpiAlert['targetPage'],
-    extraDetail?: string,
+    extraDetail?: string
   ) => {
     const m = byCode.get(code)
     if (!m || !m.definition.active || m.currentValue === null) return

@@ -4,14 +4,14 @@ import type {
   StorageZone,
   WarehouseException as ManagerException,
   WarehouseProduct as ManagerProduct,
-} from '../types/warehouseTypes'
+} from '../data/warehouseStore'
 import type {
   RelocationTask,
   WarehouseActivity,
   WarehouseException as StaffException,
   WarehouseProduct as StaffProduct,
   WarehouseTask,
-} from '../../warehouse-staff/types/warehouseStaffTypes'
+} from '../../warehouse-staff/data/warehouseStaffDemo'
 import type { KpiOperationalInputs } from './kpiTypes'
 import { belongsToZone } from '../data/demoRules.ts'
 
@@ -20,7 +20,7 @@ export function deriveManagerKpiInputs(
   requests: BranchRequest[],
   adjustments: StockAdjustment[],
   zones: StorageZone[],
-  exceptions: ManagerException[],
+  exceptions: ManagerException[]
 ): { inputs: KpiOperationalInputs; nearExpiryBatches: number } {
   const totalSkus = Math.max(1, products.length)
   const availableSkus = products.filter((p) => p.stock > 0 && p.status !== 'Quarantined').length
@@ -34,9 +34,7 @@ export function deriveManagerKpiInputs(
   const accuratelyCountedItems = Math.max(0, totalCountedItems - varianceAbsUnits)
 
   const eligibleOrders = Math.max(1, requests.length + 18)
-  const pendingOrRejected = requests.filter(
-    (r) => r.status === 'Pending' || r.status === 'Rejected',
-  ).length
+  const pendingOrRejected = requests.filter((r) => r.status === 'Pending' || r.status === 'Rejected').length
   const fulfilledOrders = Math.max(0, eligibleOrders - pendingOrRejected)
 
   const totalDemandLines = Math.max(1, requests.reduce((acc, r) => acc + r.items.length, 0) + 60)
@@ -60,9 +58,7 @@ export function deriveManagerKpiInputs(
   const laborHours = 8.0
 
   return {
-    nearExpiryBatches: exceptions.filter(
-      (e) => e.type === 'Expiry within 48h' && e.status !== 'Resolved',
-    ).length,
+    nearExpiryBatches: exceptions.filter((e) => e.type === 'Expiry within 48h' && e.status !== 'Resolved').length,
     inputs: {
       accuratelyCountedItems,
       totalCountedItems,
@@ -123,7 +119,7 @@ export function deriveStaffKpiInputs(
   tasks: WarehouseTask[],
   activities: WarehouseActivity[],
   exceptions: StaffException[],
-  relocations: RelocationTask[],
+  relocations: RelocationTask[]
 ): { inputs: KpiOperationalInputs; nearExpiryBatches: number } {
   const totalSkus = Math.max(1, products.length)
   const availableSkus = products.filter((p) => p.stock > 0 && p.status !== 'Quarantined').length
@@ -151,8 +147,7 @@ export function deriveStaffKpiInputs(
   const laborHours = 7.5
 
   return {
-    nearExpiryBatches: exceptions.filter((e) => e.type === 'Near Expiry' && e.status !== 'Resolved')
-      .length,
+    nearExpiryBatches: exceptions.filter((e) => e.type === 'Near Expiry' && e.status !== 'Resolved').length,
     inputs: {
       accuratelyCountedItems,
       totalCountedItems,

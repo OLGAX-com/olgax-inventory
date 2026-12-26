@@ -1,5 +1,4 @@
 using System.Globalization;
-using Aurevix.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,26 +6,23 @@ namespace Aurevix.Api.Modules.Warehouse.Kpi;
 
 [ApiController]
 [Route("api/warehouse/kpi")]
-[Authorize(Roles = SystemRoles.Admin + "," + SystemRoles.WarehouseUsers)]
+[Authorize(Roles = "Admin,WarehouseManager,WarehouseStaff")]
 public sealed class WarehouseKpiController(
     WarehouseKpiCalculationService kpiService,
-    WarehouseLiveKpiService liveKpiService
-) : ControllerBase
+    WarehouseLiveKpiService liveKpiService) : ControllerBase
 {
     /// <summary>
     /// Returns live computed Warehouse KPI dashboard from PostgreSQL warehouse tables.
     /// </summary>
     [HttpGet("dashboard")]
     public async Task<ActionResult<KpiDashboardResponseDto>> GetDashboard(
-        [FromQuery] string warehouseId = WarehouseCodes.Central,
+        [FromQuery] string warehouseId = "WH_001",
         [FromQuery] string? preset = null,
         [FromQuery] string? from = null,
         [FromQuery] string? to = null,
-        CancellationToken ct = default
-    )
+        CancellationToken ct = default)
     {
-        if (warehouseId != WarehouseCodes.Central)
-            return BadRequest(new { message = "Unknown warehouse." });
+        if (warehouseId != "WH_001") return BadRequest(new { message = "Unknown warehouse." });
 
         DateOnly? fromDate = null;
         DateOnly? toDate = null;
@@ -56,7 +52,7 @@ public sealed class WarehouseKpiController(
     }
 
     [HttpPost("targets")]
-    [Authorize(Roles = SystemRoles.Admin + "," + SystemRoles.WarehouseManager)]
+    [Authorize(Roles = "Admin,WarehouseManager")]
     public ActionResult<KpiDefinitionDto> UpsertTarget([FromBody] KpiUpsertRequest request)
     {
         if (!ModelState.IsValid)
@@ -69,7 +65,7 @@ public sealed class WarehouseKpiController(
     }
 
     [HttpPatch("targets/{id}/status")]
-    [Authorize(Roles = SystemRoles.Admin + "," + SystemRoles.WarehouseManager)]
+    [Authorize(Roles = "Admin,WarehouseManager")]
     public ActionResult<KpiDefinitionDto> ToggleStatus(string id, [FromBody] KpiToggleRequest request)
     {
         var updated = kpiService.SetDefinitionActive(id, request.Active);

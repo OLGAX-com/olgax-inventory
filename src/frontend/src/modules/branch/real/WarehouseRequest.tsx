@@ -12,6 +12,12 @@ export function WarehouseRequest({ data, save }: { data: Workspace; save: SaveBr
   const [destination, setDestination] = useState('')
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState<{ warehouse: string; lines: StockLine[] } | null>(null)
+  const hasWarehouseCatalog = Array.isArray(data.warehouseCatalog)
+  const warehouseProducts = hasWarehouseCatalog
+    ? (data.warehouseCatalog ?? []).filter(
+        (item) => item.warehouseId === destination && item.status === 'Active',
+      )
+    : activeProducts(data)
   const isIncomplete =
     !destination || !lines.length || lines.some((line) => !line.sku || line.quantity < 1)
 
@@ -22,10 +28,16 @@ export function WarehouseRequest({ data, save }: { data: Workspace; save: SaveBr
     if (problem) return
     const saved = await save('warehouse-requests', 'POST', {
       destinationId: destination,
-      lines: lines.map((line) => ({
-        skuId: productBySku(data, line.sku)?.id,
-        quantity: line.quantity,
-      })),
+      lines: lines.map((line) => {
+        const whMatch = (data.warehouseCatalog ?? []).find(
+          (p) => p.warehouseId === destination && p.sku === line.sku,
+        )
+        return {
+          skuId: whMatch?.skuId ?? productBySku(data, line.sku)?.id ?? null,
+          sku: line.sku,
+          quantity: line.quantity,
+        }
+      }),
     })
     if (!saved) return
     const warehouse = data.warehouses.find((item) => item.id === destination)
@@ -41,7 +53,10 @@ export function WarehouseRequest({ data, save }: { data: Workspace; save: SaveBr
           <select
             required
             value={destination}
-            onChange={(event) => setDestination(event.target.value)}
+            onChange={(event) => {
+              setDestination(event.target.value)
+              setLines([emptyRequestLine])
+            }}
           >
             <option value="">Select warehouse</option>
             {data.warehouses.map((warehouse) => (
@@ -51,7 +66,16 @@ export function WarehouseRequest({ data, save }: { data: Workspace; save: SaveBr
             ))}
           </select>
         </label>
-        <RequestLines lines={lines} setLines={setLines} products={activeProducts(data)} />
+        <RequestLines
+          lines={lines}
+          setLines={setLines}
+          products={warehouseProducts.map((p) => ({ sku: p.sku, name: p.name }))}
+        />
+        {hasWarehouseCatalog && destination && warehouseProducts.length === 0 && (
+          <p className="bp-feedback" role="status">
+            No stocked warehouse SKU products found in the selected warehouse yet.
+          </p>
+        )}
         {error && (
           <p className="bp-feedback" role="alert">
             {error}

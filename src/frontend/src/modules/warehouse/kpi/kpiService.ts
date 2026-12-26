@@ -15,6 +15,8 @@ import {
   generateKpiAlerts,
 } from './kpiCalculator'
 
+const KPI_TARGETS_STORAGE_KEY = 'aurevix-warehouse-kpi-targets-v1'
+
 export const defaultKpiDefinitions: KpiDefinition[] = [
   {
     id: 'kpi-01',
@@ -306,6 +308,25 @@ export const defaultKpiDefinitions: KpiDefinition[] = [
   },
 ]
 
+export function loadSavedKpiDefinitions(): KpiDefinition[] {
+  try {
+    const raw = window.localStorage.getItem(KPI_TARGETS_STORAGE_KEY)
+    if (!raw) return defaultKpiDefinitions
+    const parsed = JSON.parse(raw) as KpiDefinition[]
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultKpiDefinitions
+  } catch {
+    return defaultKpiDefinitions
+  }
+}
+
+export function saveKpiDefinitions(defs: KpiDefinition[]): void {
+  try {
+    window.localStorage.setItem(KPI_TARGETS_STORAGE_KEY, JSON.stringify(defs))
+  } catch {
+    // optional browser storage
+  }
+}
+
 export function buildTrendSeries(filter: KpiDateFilter): KpiTrendPoint[] {
   const labelsByPreset: Record<KpiDateFilter['preset'], string[]> = {
     daily: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
@@ -343,34 +364,32 @@ export function buildDemoDashboard(
   definitions: KpiDefinition[],
   inputs: KpiOperationalInputs,
   filter: KpiDateFilter,
-  nearExpiryBatchCount: number,
+  nearExpiryBatchCount: number
 ): KpiDashboardResponse {
   // Apply subtle deterministic period adjustments so date filter changes visibly recalculate
   const periodAdjust =
     filter.preset === 'daily'
       ? 1.0
       : filter.preset === 'weekly'
-        ? 0.992
-        : filter.preset === 'monthly'
-          ? 0.985
-          : filter.preset === 'quarterly'
-            ? 0.978
-            : filter.preset === 'yearly'
-              ? 0.97
-              : 0.99
+      ? 0.992
+      : filter.preset === 'monthly'
+      ? 0.985
+      : filter.preset === 'quarterly'
+      ? 0.978
+      : filter.preset === 'yearly'
+      ? 0.97
+      : 0.99
 
   const scopedInputs: KpiOperationalInputs = {
     ...inputs,
     accuratelyCountedItems: Math.round(inputs.accuratelyCountedItems * periodAdjust),
     fullyFulfilledOrders: Math.round(inputs.fullyFulfilledOrders * periodAdjust),
     onTimeDispatches: Math.round(inputs.onTimeDispatches * periodAdjust),
-    totalProcessedOrders: Math.round(
-      inputs.totalProcessedOrders * (filter.preset === 'daily' ? 1 : 1.04),
-    ),
+    totalProcessedOrders: Math.round(inputs.totalProcessedOrders * (filter.preset === 'daily' ? 1 : 1.04)),
   }
 
   const scopedDefs = definitions.filter(
-    (d) => filter.warehouseId === 'ALL' || d.warehouseId === filter.warehouseId,
+    (d) => filter.warehouseId === 'ALL' || d.warehouseId === filter.warehouseId
   )
 
   const metrics: KpiComputedMetric[] = scopedDefs.map((def) => computeKpiMetric(def, scopedInputs))
@@ -398,7 +417,7 @@ export function buildDemoDashboard(
 export async function fetchRealKpiDashboard(
   token: string,
   filter: KpiDateFilter,
-  onExpired?: () => void,
+  onExpired?: () => void
 ): Promise<KpiDashboardResponse> {
   if (!token) throw new Error('Sign in to load warehouse KPIs.')
   const params = new URLSearchParams({
@@ -426,73 +445,38 @@ export function exportKpiReportCsv(
   metrics: KpiComputedMetric[],
   trends: KpiTrendPoint[],
   inputs: KpiOperationalInputs | undefined,
-  warehouseLabel: string,
+  warehouseLabel: string
 ): void {
   const rows: string[][] = []
-  rows.push([
-    'AUREVIX Warehouse KPI Report',
-    reportType.replaceAll('_', ' ').toUpperCase(),
-    warehouseLabel,
-  ])
+  rows.push(['AUREVIX Warehouse KPI Report', reportType.replaceAll('_', ' ').toUpperCase(), warehouseLabel])
   rows.push(['Generated At', new Date().toISOString(), ''])
   rows.push([])
 
   if (reportType === 'stock_movement') {
     rows.push(['Period', 'Received Units', 'Dispatched Units', 'Space Utilization %'])
     trends.forEach((t) =>
-      rows.push([
-        t.label,
-        String(t.receivedUnits),
-        String(t.dispatchedUnits),
-        `${t.spaceUtilization}%`,
-      ]),
+      rows.push([t.label, String(t.receivedUnits), String(t.dispatchedUnits), `${t.spaceUtilization}%`])
     )
   } else if (reportType === 'wastage_and_shrinkage') {
     rows.push(['Period', 'Wastage Value (LKR)', 'Expired Value (LKR)', 'Handled Value (LKR)'])
     trends.forEach((t) =>
-      rows.push([
-        t.label,
-        formatLkr(t.wastageLkr),
-        formatLkr(t.expiredLkr),
-        inputs ? formatLkr(inputs.totalHandledInventoryValueLkr) : '—',
-      ]),
+      rows.push([t.label, formatLkr(t.wastageLkr), formatLkr(t.expiredLkr), inputs ? formatLkr(inputs.totalHandledInventoryValueLkr) : '—'])
     )
   } else {
     const filtered =
       reportType === 'inventory_accuracy'
         ? metrics.filter((m) => m.definition.category === 'Accuracy')
         : reportType === 'warehouse_productivity'
-          ? metrics.filter(
-              (m) =>
-                m.definition.code === 'warehouse_productivity' ||
-                m.definition.code === 'order_processing_time',
-            )
-          : reportType === 'supplier_delivery_performance'
-            ? metrics.filter(
-                (m) =>
-                  m.definition.code === 'supplier_ontime' ||
-                  m.definition.code === 'receiving_accuracy',
-              )
-            : reportType === 'order_fulfillment'
-              ? metrics.filter((m) => m.definition.category === 'Fulfillment')
-              : reportType === 'warehouse_capacity_utilization'
-                ? metrics.filter(
-                    (m) =>
-                      m.definition.code === 'space_utilization' ||
-                      m.definition.code === 'dead_stock',
-                  )
-                : metrics
+        ? metrics.filter((m) => m.definition.code === 'warehouse_productivity' || m.definition.code === 'order_processing_time')
+        : reportType === 'supplier_delivery_performance'
+        ? metrics.filter((m) => m.definition.code === 'supplier_ontime' || m.definition.code === 'receiving_accuracy')
+        : reportType === 'order_fulfillment'
+        ? metrics.filter((m) => m.definition.category === 'Fulfillment')
+        : reportType === 'warehouse_capacity_utilization'
+        ? metrics.filter((m) => m.definition.code === 'space_utilization' || m.definition.code === 'dead_stock')
+        : metrics
 
-    rows.push([
-      'KPI Name',
-      'Category',
-      'Current',
-      'Target',
-      'Achievement %',
-      'Previous',
-      'Status',
-      'Formula',
-    ])
+    rows.push(['KPI Name', 'Category', 'Current', 'Target', 'Achievement %', 'Previous', 'Status', 'Formula'])
     filtered.forEach((m) => {
       rows.push([
         m.definition.name,
@@ -508,16 +492,7 @@ export function exportKpiReportCsv(
   }
 
   const csvContent = rows
-    .map((r) =>
-      r
-        .map(
-          (cell) =>
-            `"${String(cell)
-              .replace(/^(\s*[=+\-@])/, "'$1")
-              .replaceAll('"', '""')}"`,
-        )
-        .join(','),
-    )
+    .map((r) => r.map((cell) => `"${String(cell).replace(/^(\s*[=+\-@])/, "'$1").replaceAll('"', '""')}"`).join(','))
     .join('\n')
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -535,13 +510,12 @@ export function exportKpiReportPdf(
   reportType: KpiReportType,
   metrics: KpiComputedMetric[],
   overallScore: number | null,
-  warehouseLabel: string,
+  warehouseLabel: string
 ): boolean {
   const win = window.open('', '_blank', 'width=960,height=720')
   if (!win) return false
 
-  const escape = (value: string) =>
-    value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const rowsHtml = metrics
     .map(
       (m) => `
@@ -552,7 +526,7 @@ export function exportKpiReportPdf(
         <td>${escape(formatKpiValue(m.definition.targetValue, m.definition.unit))}</td>
         <td>${m.achievementPct === null ? '—' : `${m.achievementPct.toFixed(1)}%`}</td>
         <td>${escape(m.statusLabel)}</td>
-      </tr>`,
+      </tr>`
     )
     .join('')
 

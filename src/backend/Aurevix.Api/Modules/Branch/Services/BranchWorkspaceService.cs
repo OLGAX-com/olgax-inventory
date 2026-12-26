@@ -102,9 +102,56 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             ? await db
                 .Locations.Where(x => x.Type == "Warehouse" && x.Status == "Active")
                 .OrderBy(x => x.Name)
-                .Select(x => new { x.Id, x.Name })
+                .Select(x => new { x.Id, x.Name, x.Code })
                 .ToListAsync(ct)
             : [];
+        var warehouseCatalog = new List<object>();
+        if (manager && warehouses.Count > 0)
+        {
+            var warehouseCodes = warehouses.Select(w => w.Code).ToArray();
+            var stockItems = await db
+                .WarehouseStockItems.AsNoTracking()
+                .Where(s => warehouseCodes.Contains(s.WarehouseCode) && !s.IsQuarantined)
+                .OrderBy(s => s.Name)
+                .ThenBy(s => s.Sku)
+                .ToListAsync(ct);
+            var activeProductSkus = await (
+                from sku in db.ProductSkus.AsNoTracking()
+                join product in db.Products.AsNoTracking() on sku.ProductId equals product.Id
+                where product.Status == "Active"
+                select new { sku.Id, sku.NormalizedSku }
+            ).ToListAsync(ct);
+            var skuByNormalized = activeProductSkus
+                .GroupBy(s => s.NormalizedSku, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var wh in warehouses)
+            {
+                foreach (var stock in stockItems.Where(s => s.WarehouseCode == wh.Code))
+                {
+                    Guid? matchedSkuId = stock.MasterProductSkuId;
+                    if (
+                        matchedSkuId is null
+                        && !string.IsNullOrWhiteSpace(stock.NormalizedSku)
+                        && skuByNormalized.TryGetValue(stock.NormalizedSku, out var foundSkuId)
+                    )
+                        matchedSkuId = foundSkuId;
+
+                    warehouseCatalog.Add(
+                        new
+                        {
+                            warehouseId = wh.Id,
+                            skuId = matchedSkuId,
+                            sku = stock.Sku,
+                            name = stock.Name,
+                            category = stock.Category,
+                            stockQty = stock.StockQty,
+                            status = "Active",
+                        }
+                    );
+                }
+            }
+        }
         return new
         {
             member,
@@ -112,7 +159,8 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             catalog,
             members,
             entries,
-            warehouses,
+            warehouses = warehouses.Select(w => new { w.Id, w.Name }),
+            warehouseCatalog,
         };
     }
 }

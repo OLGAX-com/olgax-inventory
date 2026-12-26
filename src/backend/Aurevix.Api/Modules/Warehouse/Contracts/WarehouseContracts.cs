@@ -19,8 +19,7 @@ public sealed record WarehouseZoneDto(
     int TotalShelves,
     int OccupiedShelves,
     int AvailableShelves,
-    int Version
-);
+    int Version);
 
 public sealed record WarehouseShelfLocationDto(
     Guid Id,
@@ -36,8 +35,7 @@ public sealed record WarehouseShelfLocationDto(
     string AssignedStaff,
     string AssignedProductSummary,
     string AssignedSkuSummary,
-    int Version
-);
+    int Version);
 
 public sealed record WarehouseStockItemDto(
     Guid Id,
@@ -62,8 +60,7 @@ public sealed record WarehouseStockItemDto(
     string ManagerStatus,
     string StaffStorageStatus,
     DateTimeOffset UpdatedAtUtc,
-    int Version
-);
+    int Version);
 
 public sealed record WarehouseAuditLogDto(
     Guid Id,
@@ -72,8 +69,9 @@ public sealed record WarehouseAuditLogDto(
     string Detail,
     string Actor,
     string Location,
-    DateTimeOffset CreatedAtUtc
-);
+    DateTimeOffset CreatedAtUtc,
+    string? EventCode = null,
+    string? ActorName = null);
 
 public sealed record WarehouseSummaryDto(
     int TotalSkus,
@@ -84,16 +82,14 @@ public sealed record WarehouseSummaryDto(
     int TotalShelves,
     int OccupiedShelves,
     int AvailableShelves,
-    int ActiveZones
-);
+    int ActiveZones);
 
 public sealed record WarehouseOverviewDto(
     WarehouseSummaryDto Summary,
     IReadOnlyList<WarehouseZoneDto> Zones,
     IReadOnlyList<WarehouseShelfLocationDto> ShelfLocations,
     IReadOnlyList<WarehouseStockItemDto> Inventory,
-    IReadOnlyList<WarehouseAuditLogDto> RecentLogs
-);
+    IReadOnlyList<WarehouseAuditLogDto> RecentLogs);
 
 public sealed class CreateShelfLocationRequest
 {
@@ -137,7 +133,7 @@ public sealed class UpdateShelfLocationRequest
 
 public sealed class UpdateWarehouseStockRequest
 {
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int StockQty { get; set; }
 
     [MaxLength(32)]
@@ -157,9 +153,75 @@ public sealed class UpdateWarehouseStockRequest
     [MaxLength(200)]
     public string? Reason { get; set; }
 
+    [MaxLength(32)]
+    public string? ExpiryDate { get; set; }
+
+    [MaxLength(120)]
+    public string? Category { get; set; }
+
+    [Range(0, 1_000_000)]
+    public decimal? UnitPriceLkr { get; set; }
+
+    [MaxLength(120)]
+    public string? BrandName { get; set; }
+
+    [MaxLength(160)]
+    public string? Manufacturer { get; set; }
+
+    [MaxLength(64)]
+    public string? NetWeight { get; set; }
+
+    [MaxLength(120)]
+    public string? Variant { get; set; }
+
+    [MaxLength(120)]
+    public string? CountryOfRegistration { get; set; }
+
+    [MaxLength(120)]
+    public string? Department { get; set; }
+
+    [MaxLength(64)]
+    public string? BatchNumber { get; set; }
+
     [Range(1, int.MaxValue)]
     public int? Version { get; set; }
 }
+
+public sealed class UpdateReorderLevelRequest
+{
+    [Range(0, 1_000_000)]
+    public int ReorderLevel { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int? Version { get; set; }
+}
+
+public sealed record WarehouseStockEntryDto(
+    Guid Id,
+    string Sku,
+    string Barcode,
+    string ProductName,
+    string EntryType,
+    int AddedQty,
+    int StockBefore,
+    int StockAfter,
+    decimal UnitPriceLkr,
+    string UnitPriceFormatted,
+    decimal TotalPriceLkr,
+    string TotalPriceFormatted,
+    string ExpiryDate,
+    string ZoneCode,
+    string LocationSummary,
+    string Actor,
+    string Notes,
+    DateTimeOffset RecordedAtUtc,
+    string? BrandName = null,
+    string? Manufacturer = null,
+    string? NetWeight = null,
+    string? Variant = null,
+    string? CountryOfRegistration = null,
+    string? Department = null,
+    string? BatchNumber = null);
 
 public sealed class CreateScannedStockItemRequest
 {
@@ -188,10 +250,10 @@ public sealed class CreateScannedStockItemRequest
     [MaxLength(40)]
     public string? LocationCode { get; set; }
 
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int StockQty { get; set; }
 
-    [Range(0, WarehouseLimits.MaximumQuantity)]
+    [Range(0, 1_000_000)]
     public int ReorderLevel { get; set; } = 25;
 
     [MaxLength(64)]
@@ -202,4 +264,22 @@ public sealed class CreateScannedStockItemRequest
 
     [Range(0, 10_000_000)]
     public decimal UnitPriceLkr { get; set; }
+
+    [MaxLength(120)]
+    public string? BrandName { get; set; }
+
+    [MaxLength(160)]
+    public string? Manufacturer { get; set; }
+
+    [MaxLength(64)]
+    public string? NetWeight { get; set; }
+
+    [MaxLength(120)]
+    public string? Variant { get; set; }
+
+    [MaxLength(120)]
+    public string? CountryOfRegistration { get; set; }
+
+    [MaxLength(120)]
+    public string? Department { get; set; }
 }

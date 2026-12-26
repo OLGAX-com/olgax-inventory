@@ -1,13 +1,10 @@
-import { matchesSearch } from '../../../utils/search'
-import { zoneShelfTotals } from './locations/shelfFilter'
 import { useState } from 'react'
-import { useWarehouse } from '../data/warehouseStore'
-import type {
-  WarehouseProduct,
-  WarehouseException,
-  StorageZone,
-  StockAdjustment,
-} from '../types/warehouseTypes'
+import {
+  useWarehouse,
+  type WarehouseProduct,
+  type WarehouseException,
+  type StorageZone,
+} from '../data/warehouseStore'
 
 // 1. All 10 Storage Zones Popup (Figma 1917:3575 / 1917:3638)
 export function AllZonesModal({
@@ -20,7 +17,12 @@ export function AllZonesModal({
   const { zones, shelfLocations } = useWarehouse()
   const [filter, setFilter] = useState('')
 
-  const filtered = zones.filter((z) => matchesSearch(filter, [z.name, z.category, z.code]))
+  const filtered = zones.filter(
+    (z) =>
+      z.name.toLowerCase().includes(filter.toLowerCase()) ||
+      z.category.toLowerCase().includes(filter.toLowerCase()) ||
+      z.code.toLowerCase().includes(filter.toLowerCase())
+  )
 
   return (
     <div
@@ -55,89 +57,86 @@ export function AllZonesModal({
 
         <div className="wm-zones-popup-grid">
           {filtered.map((zone) => {
-            const shelves = zoneShelfTotals(zone, shelfLocations)
+            const zoneShelves = shelfLocations.filter((s) => s.zoneCode === zone.code || s.zoneName === zone.name)
+            const totalShelves = zone.totalShelves ?? zoneShelves.length
+            const occupiedShelves = zone.occupiedShelves ?? zoneShelves.filter((s) => s.status === 'Occupied').length
+            const availableShelves = zone.availableShelves ?? zoneShelves.filter((s) => s.status === 'Available').length
+            const zoneKey = zone.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')
             return (
-              <div key={zone.id} className="wm-zone-card">
-                <div className="wm-zone-card-head">
-                  <div>
-                    <strong>
-                      {zone.emoji ? `${zone.emoji} ` : ''}
-                      {zone.name}
-                    </strong>
-                    <small>{zone.category}</small>
-                  </div>
-                  <span
-                    className={`wm-status-pill ${
-                      zone.status === 'Critical'
-                        ? 'wm-status-pill--error'
-                        : zone.status === 'Near Capacity'
-                          ? 'wm-status-pill--warning'
-                          : 'wm-status-pill--active'
-                    }`}
-                  >
-                    {zone.status}
-                  </span>
+            <div key={zone.id} className={`wm-zone-card wm-zone-tint--${zoneKey}`}>
+              <div className="wm-zone-card-head">
+                <div>
+                  <strong>{zone.emoji ? `${zone.emoji} ` : ''}{zone.name}</strong>
+                  <small>{zone.category}</small>
                 </div>
-
-                <div className="wm-zone-progress-wrap">
-                  <div className="wm-zone-progress-labels">
-                    <span>Capacity Utilization</span>
-                    <strong>
-                      {zone.occupiedPallets} / {zone.totalCapacity} pallets ({zone.capacityPercent}
-                      %)
-                    </strong>
-                  </div>
-                  <div className="wm-progress-bar">
-                    <div
-                      className={`wm-progress-fill ${
-                        zone.capacityPercent >= 90
-                          ? 'wm-progress-fill--red'
-                          : zone.capacityPercent >= 80
-                            ? 'wm-progress-fill--amber'
-                            : 'wm-progress-fill--blue'
-                      }`}
-                      style={{ width: `${zone.capacityPercent}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="wm-zone-meta-grid">
-                  <div>
-                    <span>Aisles:</span>
-                    <strong>{zone.aisles}</strong>
-                  </div>
-                  <div>
-                    <span>Temperature:</span>
-                    <strong>{zone.temperature}</strong>
-                  </div>
-                  <div>
-                    <span>Shelves (Total / Occ / Avail):</span>
-                    <strong>
-                      {shelves.total} total · {shelves.occupied} occupied · {shelves.available}{' '}
-                      available
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Staff Assigned:</span>
-                    <strong>{zone.assignedStaff}</strong>
-                  </div>
-                </div>
-
-                <p className="wm-zone-desc">{zone.description}</p>
-
-                {onSelectZone && (
-                  <button
-                    type="button"
-                    className="wm-btn wm-btn--outline wm-btn--sm"
-                    onClick={() => {
-                      onSelectZone(zone)
-                      onClose()
-                    }}
-                  >
-                    Filter Inventory by {zone.code} →
-                  </button>
-                )}
+                <span
+                  className={`wm-status-pill ${
+                    zone.status === 'Critical'
+                      ? 'wm-status-pill--error'
+                      : zone.status === 'Near Capacity'
+                      ? 'wm-status-pill--warning'
+                      : 'wm-status-pill--active'
+                  }`}
+                >
+                  {zone.status}
+                </span>
               </div>
+
+              <div className="wm-zone-progress-wrap">
+                <div className="wm-zone-progress-labels">
+                  <span>Capacity Utilization</span>
+                  <strong>
+                    {zone.occupiedPallets} / {zone.totalCapacity} pallets ({zone.capacityPercent}%)
+                  </strong>
+                </div>
+                <div className="wm-progress-bar">
+                  <div
+                    className={`wm-progress-fill ${
+                      zone.capacityPercent >= 90
+                        ? 'wm-progress-fill--red'
+                        : zone.capacityPercent >= 80
+                        ? 'wm-progress-fill--amber'
+                        : 'wm-progress-fill--blue'
+                    }`}
+                    style={{ width: `${zone.capacityPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="wm-zone-meta-grid">
+                <div>
+                  <span>Aisles:</span>
+                  <strong>{zone.aisles}</strong>
+                </div>
+                <div>
+                  <span>Temperature:</span>
+                  <strong>{zone.temperature}</strong>
+                </div>
+                <div>
+                  <span>Shelves (Total / Occ / Avail):</span>
+                  <strong>{totalShelves} total · {occupiedShelves} occupied · {availableShelves} available</strong>
+                </div>
+                <div>
+                  <span>Staff Assigned:</span>
+                  <strong>{zone.assignedStaff}</strong>
+                </div>
+              </div>
+
+              <p className="wm-zone-desc">{zone.description}</p>
+
+              {onSelectZone && (
+                <button
+                  type="button"
+                  className="wm-btn wm-btn--outline wm-btn--sm"
+                  onClick={() => {
+                    onSelectZone(zone)
+                    onClose()
+                  }}
+                >
+                  Filter Inventory by {zone.code} →
+                </button>
+              )}
+            </div>
             )
           })}
         </div>
@@ -164,9 +163,7 @@ export function NewAdjustmentModal({
   const [selectedSku, setSelectedSku] = useState(initialProduct?.sku || products[0]?.sku || '')
   const product = products.find((p) => p.sku === selectedSku) || products[0]
   const [countedQty, setCountedQty] = useState(product ? String(product.stock) : '0')
-  const [reason, setReason] = useState<
-    'Cycle count discrepancy' | 'Damaged goods' | 'Packaging tear' | 'Spillage' | 'Missing items'
-  >('Cycle count discrepancy')
+  const [reason, setReason] = useState<string>('Cycle count discrepancy')
   const [reporter, setReporter] = useState(isRealMode ? username : 'Sahiru Sheyan')
 
   const parsedCount = parseInt(countedQty, 10) || 0
@@ -175,21 +172,17 @@ export function NewAdjustmentModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!product) return
-    if (!countedQty.trim() || !Number.isSafeInteger(Number(countedQty)) || Number(countedQty) < 0)
-      return
-    if (
-      (await createStockAdjustment({
-        sku: product.sku,
-        product: product.name,
-        location: `${product.zone} · ${product.bin}`,
-        recordedQty: product.stock,
-        countedQty: parsedCount,
-        variance,
-        reason,
-        reportedBy: reporter,
-      })) === false
-    )
-      return
+    if (!countedQty.trim() || !Number.isSafeInteger(Number(countedQty)) || Number(countedQty) < 0) return
+    if (await createStockAdjustment({
+      sku: product.sku,
+      product: product.name,
+      location: `${product.zone} · ${product.bin}`,
+      recordedQty: product.stock,
+      countedQty: parsedCount,
+      variance,
+      reason,
+      reportedBy: reporter,
+    }) === false) return
     onClose()
   }
 
@@ -284,10 +277,14 @@ export function NewAdjustmentModal({
             ADJUSTMENT REASON *
             <select
               value={reason}
-              onChange={(e) => setReason(e.target.value as StockAdjustment['reason'])}
+              onChange={(e) => setReason(e.target.value)}
               className="wm-select"
             >
               <option value="Cycle count discrepancy">Cycle count discrepancy</option>
+              <option value="Damaged by Supplier">Damaged by Supplier (Inbound)</option>
+              <option value="Damaged Inside Warehouse">Damaged Inside Warehouse</option>
+              <option value="Expired by Supplier">Expired by Supplier (Inbound)</option>
+              <option value="Expired Inside Warehouse">Expired Inside Warehouse</option>
               <option value="Damaged goods">Damaged goods</option>
               <option value="Packaging tear">Packaging tear</option>
               <option value="Spillage">Spillage</option>
@@ -299,8 +296,7 @@ export function NewAdjustmentModal({
             REPORTED BY
             <input
               type="text"
-              value={reporter}
-              readOnly={isRealMode}
+              value={reporter} readOnly={isRealMode}
               onChange={(e) => setReporter(e.target.value)}
               className="wm-input"
             />
@@ -331,11 +327,11 @@ export function ResolveExceptionModal({
   const { resolveException, isRealMode } = useWarehouse()
   const [resolutionType, setResolutionType] = useState('Credit memo from supplier')
   const [notes, setNotes] = useState(
-    isRealMode ? '' : 'Inspected by Warehouse Manager. Items moved to quarantine disposal bin.',
+    isRealMode ? '' : 'Inspected by Warehouse Manager. Items moved to quarantine disposal bin.'
   )
 
   const handleResolve = async () => {
-    if ((await resolveException(exception.id, `${resolutionType} — ${notes}`)) === false) return
+    if (await resolveException(exception.id, `${resolutionType} — ${notes}`) === false) return
     onClose()
   }
 
@@ -390,12 +386,8 @@ export function ResolveExceptionModal({
               className="wm-select"
             >
               <option value="Credit memo from supplier">Credit memo from supplier</option>
-              <option value="Transferred to markdown clearance">
-                Transferred to markdown clearance
-              </option>
-              <option value="Discarded / Bio-waste quarantine">
-                Discarded / Bio-waste quarantine
-              </option>
+              <option value="Transferred to markdown clearance">Transferred to markdown clearance</option>
+              <option value="Discarded / Bio-waste quarantine">Discarded / Bio-waste quarantine</option>
               <option value="Re-packed and verified OK">Re-packed and verified OK</option>
             </select>
           </label>
@@ -425,6 +417,95 @@ export function ResolveExceptionModal({
 }
 
 // 4. Start New Chat Modal (Figma 751:3197 / 815:4016)
+export function StartChatModal({
+  onClose,
+  onChatSelected,
+}: {
+  onClose: () => void
+  onChatSelected: (chatId: string) => void
+}) {
+  const { startNewChat } = useWarehouse()
+  const [query, setQuery] = useState('')
+
+  const candidates = [
+    { name: 'Sandeepa Dilmina', username: '@sandeepa.dilmina', role: 'Branch Manager · Moratuwa' },
+    { name: 'Amaya Nawarathne', username: '@amaya.supplier', role: 'Primary Supplier · Lanka Dairy' },
+    { name: 'Kapila Gamage', username: '@kapila.gamage', role: 'Warehouse Staff · Shift Lead' },
+    { name: 'Nuwan Kumara', username: '@nuwan.produce', role: 'Produce Quality Checker' },
+    { name: 'Dinuki Perera', username: '@demo.dinuki', role: 'Purchasing Manager' },
+    { name: 'Nethmi Perera', username: '@nethmi.admin', role: 'Operations Administrator' },
+  ]
+
+  const filtered = candidates.filter(
+    (c) =>
+      c.name.toLowerCase().includes(query.toLowerCase()) ||
+      c.username.toLowerCase().includes(query.toLowerCase()) ||
+      c.role.toLowerCase().includes(query.toLowerCase())
+  )
+
+  return (
+    <div
+      className="wm-modal-scrim"
+      role="presentation"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="wm-modal-card" role="dialog" aria-label="Start Conversation">
+        <button type="button" className="wm-modal-close" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+
+        <div className="wm-modal-title-row">
+          <div className="wm-modal-icon-badge">💬</div>
+          <div>
+            <h2>Find User & Start Private Chat</h2>
+            <p className="wm-modal-sub">
+              Message branch managers, suppliers or warehouse shift staff.
+            </p>
+          </div>
+        </div>
+
+        <div className="wm-search-wrap" style={{ margin: '14px 0' }}>
+          <input
+            type="text"
+            placeholder="Search by name, role or username…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="wm-input"
+            autoFocus
+          />
+        </div>
+
+        <div className="wm-chat-candidates-list">
+          {filtered.map((user) => (
+            <div
+              key={user.username}
+              className="wm-chat-candidate-row"
+              onClick={() => {
+                const id = startNewChat(user.name, user.username, user.role)
+                onChatSelected(id)
+                onClose()
+              }}
+            >
+              <div className="wm-avatar-circle">
+                {user.name
+                  .split(' ')
+                  .map((w) => w[0])
+                  .slice(0, 2)
+                  .join('')}
+              </div>
+              <div className="wm-candidate-info">
+                <strong>{user.name}</strong>
+                <small>{user.role}</small>
+              </div>
+              <span className="wm-candidate-action">Message →</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // 5. Generic Feedback / Success Confirmation Modal
 export function WarehouseConfirmModal({
   title,

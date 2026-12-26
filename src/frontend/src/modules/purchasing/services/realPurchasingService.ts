@@ -3,6 +3,8 @@ import type {
   LowStockOpportunity,
   LowStockSupplierChoice,
   PurchasingStockPosition,
+  PurchasingRegularPurchase,
+  PurchasingReplenishmentRequest,
   DraftInput,
   PurchaseOrder,
   PurchaseOrderRevision,
@@ -285,6 +287,22 @@ export function createRealPurchasingService(token: string): PurchasingWorkspaceS
       )
     },
     getBranchRequests: () => api<BranchDemand[]>(token, '/branch-requests'),
+    getReplenishmentRequests: () =>
+      api<PurchasingReplenishmentRequest[]>(token, '/replenishment-requests'),
+    updateReplenishmentStatus: (id, status) =>
+      api<PurchasingReplenishmentRequest>(
+        token,
+        `/replenishment-requests/${encodeURIComponent(id)}/status`,
+        { method: 'POST', body: JSON.stringify({ status }) },
+      ),
+    getRegularPurchases: () =>
+      api<PurchasingRegularPurchase[]>(token, '/regular-purchases'),
+    updateRegularPurchaseStatus: (id, status) =>
+      api<PurchasingRegularPurchase>(
+        token,
+        `/regular-purchases/${encodeURIComponent(id)}/status`,
+        { method: 'POST', body: JSON.stringify({ status }) },
+      ),
     async getWarehouseReceipts() {
       return api<PurchasingWarehouseReceipt[]>(token, '/receipts')
     },
