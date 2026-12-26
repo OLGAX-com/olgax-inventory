@@ -853,3 +853,46 @@ internal static class WarehouseExceptionDecisionHistorySchema
             ON "WarehouseExceptionDecisionHistories" ("WarehouseCode", "RecordedAtUtc");
             """, ct);
 }
+
+/// <summary>
+/// Persisted per-staff working hours, weekly working days, and manager-assigned duties.
+/// </summary>
+public sealed class WarehouseStaffDutySchedule
+{
+    public Guid Id { get; set; }
+    public string WarehouseCode { get; set; } = "WH_001";
+    public string StaffUsername { get; set; } = string.Empty;
+    public string StaffId { get; set; } = string.Empty;
+    public string StaffName { get; set; } = string.Empty;
+    public string WorkingHours { get; set; } = "08:00 AM - 05:00 PM";
+    public int WorkDaysPerWeek { get; set; } = 5;
+    public string WorkingDays { get; set; } = "Mon, Tue, Wed, Thu, Fri";
+    public string AssignedDutiesJson { get; set; } = "[]";
+    public string UpdatedBy { get; set; } = string.Empty;
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public int Version { get; set; } = 1;
+}
+
+internal static class WarehouseStaffDutyScheduleSchema
+{
+    public static Task EnsureTableAsync(ApplicationDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "WarehouseStaffDutySchedules" (
+                "Id" uuid NOT NULL,
+                "WarehouseCode" character varying(32) NOT NULL,
+                "StaffUsername" character varying(120) NOT NULL,
+                "StaffId" character varying(64) NOT NULL,
+                "StaffName" character varying(160) NOT NULL,
+                "WorkingHours" character varying(80) NOT NULL,
+                "WorkDaysPerWeek" integer NOT NULL,
+                "WorkingDays" character varying(120) NOT NULL,
+                "AssignedDutiesJson" character varying(4000) NOT NULL DEFAULT '[]',
+                "UpdatedBy" character varying(120) NOT NULL,
+                "UpdatedAtUtc" timestamp with time zone NOT NULL,
+                "Version" integer NOT NULL DEFAULT 1,
+                CONSTRAINT "PK_WarehouseStaffDutySchedules" PRIMARY KEY ("Id")
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_WarehouseStaffDutySchedules_WarehouseCode_StaffUsername"
+            ON "WarehouseStaffDutySchedules" ("WarehouseCode", "StaffUsername");
+            """, ct);
+}

@@ -96,6 +96,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<WarehouseExceptionDecisionHistoryRecord> WarehouseExceptionDecisionHistories =>
         Set<WarehouseExceptionDecisionHistoryRecord>();
     public DbSet<WarehouseAuditCodeRecord> WarehouseAuditCodes => Set<WarehouseAuditCodeRecord>();
+    public DbSet<WarehouseStaffDutySchedule> WarehouseStaffDutySchedules =>
+        Set<WarehouseStaffDutySchedule>();
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatParticipant> ChatParticipants => Set<ChatParticipant>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -249,6 +251,20 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             entity.Property(x => x.Notes).HasMaxLength(500).IsRequired();
             entity.Property(x => x.DateLabel).HasMaxLength(48).IsRequired();
             entity.HasIndex(x => new { x.WarehouseCode, x.RecordedAtUtc });
+        });
+
+        builder.Entity<WarehouseStaffDutySchedule>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WarehouseCode).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.StaffUsername).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.StaffId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.StaffName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.WorkingHours).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.WorkingDays).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.AssignedDutiesJson).HasMaxLength(4000).IsRequired();
+            entity.Property(x => x.UpdatedBy).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.WarehouseCode, x.StaffUsername }).IsUnique();
         });
     }
 

@@ -47,6 +47,8 @@ public sealed class WarehouseStaffRealModeTests
         Assert.Empty(empty.Profile.AssignedZones);
         Assert.Empty(empty.Notifications);
         Assert.Empty(empty.Staff);
+        Assert.Empty(empty.StaffDutySchedules ?? []);
+        Assert.Null(empty.StaffCounts);
         Assert.Empty(empty.AssignableStaff!);
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(Root + "reports")).StatusCode);
 

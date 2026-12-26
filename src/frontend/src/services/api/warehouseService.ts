@@ -539,6 +539,42 @@ export type WarehouseFullWorkspaceApi = {
   homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
   homeKpiCards?: WarehouseHomeKpiCardApi[]
   inventoryOperations?: WarehouseInventoryOperationApi[]
+  staffDutySchedules?: StaffDutyScheduleApi[]
+  staffCounts?: StaffSummaryCountsApi | null
+}
+
+export type StaffSummaryCountsApi = {
+  totalStaff: number
+  warehouseManagers: number
+  warehouseStaff: number
+}
+
+export type StaffLiveDutyItemApi = {
+  sourcePage: string
+  summary: string
+  status: string
+}
+
+export type StaffDutyScheduleApi = {
+  staffId: string
+  username: string
+  name: string
+  role: string
+  workingHours: string
+  workDaysPerWeek: number
+  workingDays: string[]
+  assignedDuties: string[]
+  liveDuties: StaffLiveDutyItemApi[]
+  updatedBy: string
+  updatedAtUtc?: string | null
+  version: number
+}
+
+export type UpdateStaffDutyScheduleInput = {
+  workingHours: string
+  workDaysPerWeek: number
+  workingDays: string[]
+  assignedDuties: string[]
 }
 
 export type WarehouseInventoryOperationApi = {
@@ -1199,6 +1235,17 @@ export const warehouseService = {
   ): Promise<ExceptionDispositionApi> {
     return apiRequest('/api/warehouse/exception-dispositions', accessToken, {
       method: 'POST',
+      body: JSON.stringify(input),
+    })
+  },
+
+  saveStaffDutySchedule(
+    accessToken: string,
+    username: string,
+    input: UpdateStaffDutyScheduleInput
+  ): Promise<StaffDutyScheduleApi> {
+    return apiRequest(`/api/warehouse/staff/${encodeURIComponent(username)}/duty-schedule`, accessToken, {
+      method: 'PUT',
       body: JSON.stringify(input),
     })
   },

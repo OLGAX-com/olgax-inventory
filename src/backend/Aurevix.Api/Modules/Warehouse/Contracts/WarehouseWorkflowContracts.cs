@@ -238,7 +238,14 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<WarehouseHomePriorityDto>? HomePriorities = null,
     WarehouseHomeSupportingMetricsDto? HomeSupportingMetrics = null,
     IReadOnlyList<WarehouseHomeKpiCardDto>? HomeKpiCards = null,
-    IReadOnlyList<WarehouseInventoryOperationDto>? InventoryOperations = null);
+    IReadOnlyList<WarehouseInventoryOperationDto>? InventoryOperations = null,
+    IReadOnlyList<StaffDutyScheduleDto>? StaffDutySchedules = null,
+    StaffSummaryCountsDto? StaffCounts = null);
+
+public sealed record StaffSummaryCountsDto(
+    int TotalStaff,
+    int WarehouseManagers,
+    int WarehouseStaff);
 
 public sealed record WarehouseHomePriorityDto(
     string Key,
@@ -890,4 +897,38 @@ public sealed class CreateExceptionDispositionInput
     public string? MeasureLabel { get; set; }
 
     public bool? DeductWarehouseStock { get; set; }
+}
+
+public sealed record StaffLiveDutyItemDto(
+    string SourcePage,
+    string Summary,
+    string Status);
+
+public sealed record StaffDutyScheduleDto(
+    string StaffId,
+    string Username,
+    string Name,
+    string Role,
+    string WorkingHours,
+    int WorkDaysPerWeek,
+    IReadOnlyList<string> WorkingDays,
+    IReadOnlyList<string> AssignedDuties,
+    IReadOnlyList<StaffLiveDutyItemDto> LiveDuties,
+    string UpdatedBy,
+    DateTimeOffset? UpdatedAtUtc,
+    int Version);
+
+public sealed class UpdateStaffDutyScheduleInput
+{
+    [Required, MaxLength(80)]
+    public string WorkingHours { get; set; } = "08:00 AM - 05:00 PM";
+
+    [Range(1, 7)]
+    public int WorkDaysPerWeek { get; set; } = 5;
+
+    [Required, MinLength(1), MaxLength(7)]
+    public List<string> WorkingDays { get; set; } = new();
+
+    [MaxLength(20)]
+    public List<string> AssignedDuties { get; set; } = new();
 }
