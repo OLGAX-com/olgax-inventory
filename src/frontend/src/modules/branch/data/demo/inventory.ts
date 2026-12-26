@@ -14,6 +14,7 @@ const sampleItem = (
     name,
     category,
     quantity,
+    threshold,
     status,
     notes: status === 'Available' ? '—' : 'Replenishment needed',
   }

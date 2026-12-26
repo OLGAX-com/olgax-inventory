@@ -4,6 +4,7 @@ using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Modules.Branch;
@@ -29,6 +30,20 @@ public sealed class BranchProfileController(ApplicationDbContext db, BranchWorks
         var details =
             member.ProfileDetails == null ? null : JsonSerializer.Deserialize<PersonalDetails>(member.ProfileDetails);
         return Ok(new { details, displayName = member.FullName ?? member.UserName });
+    }
+
+    // A Settings rename must preserve the photo, personal details and registered email.
+    [HttpPatch]
+    [EnableRateLimiting(AuthenticationPolicies.ProfileUpdateRateLimit)]
+    public async Task<IActionResult> UpdateName(BranchDisplayName input, CancellationToken ct)
+    {
+        var member = await Member.Include(x => x.User).SingleOrDefaultAsync(ct);
+        if (member is null)
+            return Forbid();
+
+        member.User.FullName = input.DisplayName.Trim();
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     [HttpPut, RequestSizeLimit(7500000)]

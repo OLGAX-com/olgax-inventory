@@ -1097,6 +1097,7 @@ try {
   await supplierPage(supplier, 'Settings')
   await supplier.getByRole('button', { name: /Dark/ }).click()
   await supplier.locator('.portal-chrome--dark').waitFor()
+  await supplier.getByText('Workspace preferences', { exact: true }).click()
   const notificationSwitch = supplier.locator('.av-settings-notifications input[type="checkbox"]')
   let preferenceResponse = supplier.waitForResponse(
     (response) =>
@@ -1108,6 +1109,7 @@ try {
   await supplier.reload()
   await supplier.locator('.portal-sidebar').waitFor()
   await supplierPage(supplier, 'Settings')
+  await supplier.getByText('Workspace preferences', { exact: true }).click()
   await notificationSwitch.waitFor()
   assert.equal(
     await notificationSwitch.isChecked(),
@@ -1124,6 +1126,7 @@ try {
   await supplier.reload()
   await supplier.locator('.portal-sidebar').waitFor()
   await supplierPage(supplier, 'Settings')
+  await supplier.getByText('Workspace preferences', { exact: true }).click()
   await notificationSwitch.waitFor()
   assert.equal(
     await notificationSwitch.isChecked(),

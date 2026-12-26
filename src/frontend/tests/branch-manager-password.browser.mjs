@@ -42,6 +42,8 @@ try {
       })
     } else if (url.pathname === '/api/auth/me') {
       await route.fulfill({ json: user })
+    } else if (url.pathname === '/api/auth/me/settings') {
+      await route.fulfill({ json: { ...user, fullName: 'Manager Test', email: 'M@example.test' } })
     } else if (url.pathname === '/api/branch/workspace') {
       await route.fulfill({ json: workspace() })
     } else if (url.pathname === '/api/branch/settings' && request.method() === 'PUT') {

@@ -19,6 +19,13 @@ import {
   staffExceptions,
   staffScanProducts,
 } from '../src/modules/branch/services/branchViews.ts'
+import {
+  filterInventory,
+  inventoryCsvRows,
+  inventoryPage,
+  stockCounts,
+} from '../src/modules/branch/services/inventory.ts'
+import { csvText } from '../src/utils/csv.ts'
 import { chartCeiling, dailyCounts } from '../src/modules/branch/services/stockTrend.ts'
 import type { RealSession } from '../src/services/auth.ts'
 
@@ -234,4 +241,58 @@ test('a lost connection gives a clear message', async (t) => {
     throw new TypeError('Failed to fetch')
   })
   await assert.rejects(branchApi(session, 'workspace'), /Could not reach the branch service/)
+})
+
+test('inventory totals use only recorded branch stock and its own reorder level', () => {
+  const catalog = Array.from({ length: 24 }, (_, i) => ({
+    ...workspace.catalog[0],
+    id: String(i),
+    name: 'Item ' + i,
+    sku: 'BV-' + i,
+    category: i % 2 ? 'Coffee' : 'Dry goods',
+  }))
+  const stocks = catalog.slice(0, 23).map(({ id }, i) => ({
+    skuId: id,
+    quantity: i,
+    threshold: 4,
+    version: 'v',
+  }))
+  const items = inventoryItems({
+    ...workspace,
+    catalog,
+    stocks,
+    warehouseCatalog: [
+      {
+        warehouseId: 'WH',
+        skuId: '23',
+        sku: 'BV-23',
+        name: 'Warehouse only',
+        category: 'Coffee',
+        stockQty: 410,
+        status: 'Active',
+      },
+    ],
+  })
+  assert.equal(items.length, 23)
+  assert.deepEqual(stockCounts(items), { Available: 18, 'Low stock': 4, 'Out of stock': 1 })
+  assert.equal(items[4].threshold, 4)
+  assert.equal(items[4].status, 'Low stock')
+  assert.equal(items[5].status, 'Available')
+  assert.deepEqual(inventoryItems({ ...workspace, stocks: [] }), [])
+  const filters = { search: ' COFFEE ', category: 'Coffee', status: 'Available' }
+  const filtered = filterInventory(items, filters)
+  assert.equal(filtered.length, 9)
+  assert.equal(filterInventory(items, { ...filters, search: 'bv-21' })[0].name, 'Item 21')
+  assert.equal(filterInventory(items, { ...filters, search: 'Item 2' }).length, 1)
+  assert.equal(filterInventory(items, { ...filters, status: 'Out of stock' }).length, 0)
+  assert.equal(inventoryPage(filtered, 1, 8).rows.length, 8)
+  const last = inventoryPage(filtered, 9, 8)
+  assert.equal(last.current, 2)
+  assert.equal(last.rows.length, 1)
+  assert.equal(inventoryPage(filtered, 1, 12).pages, 1)
+  assert.equal(inventoryPage([], 5, 8).current, 1)
+  const csv = csvText(inventoryCsvRows(filtered))
+  assert.equal(csv.split('\r\n').length, 10)
+  assert.match(csv, /BV-21/)
+  assert.doesNotMatch(csv, /BV-23|BV-20|Warehouse only|410/)
 })

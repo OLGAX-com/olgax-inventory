@@ -59,7 +59,7 @@ function DemoBranchManagerModule({
             {page === 'home' ? (
               <HomePage onNavigate={setPage} />
             ) : page === 'inventory' ? (
-              <InventoryPage />
+              <InventoryPage workspace="demo" />
             ) : page === 'requests' ? (
               <RequestsPage />
             ) : page === 'history' ? (

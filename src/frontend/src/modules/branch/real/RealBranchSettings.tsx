@@ -23,11 +23,12 @@ export function RealBranchSettings({
     (manager ? 'Branch Manager' : 'Branch Staff')
   const theme = data.member.theme
   const setTheme = async (value: 'light' | 'dark') => {
-    await save('settings', 'PUT', { theme: value })
+    if (!(await save('settings', 'PUT', { theme: value })))
+      throw new Error('Appearance could not be saved.')
   }
   const adapter: SharedSettingsAdapter = {
     account: [
-      { key: 'name', label: 'Full name', value: displayName, readOnly: true },
+      { key: 'name', label: 'Full name', value: displayName, required: true },
       {
         key: 'username',
         label: 'Username',
@@ -42,6 +43,10 @@ export function RealBranchSettings({
         readOnly: true,
       },
     ],
+    onSaveAccount: async ({ name }) => {
+      if (!(await save('personal-details', 'PATCH', { displayName: name })))
+        throw new Error('Your name could not be saved.')
+    },
     theme: {
       value: theme,
       options: ['light', 'dark'],

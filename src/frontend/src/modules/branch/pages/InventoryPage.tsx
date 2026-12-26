@@ -1,158 +1,244 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { downloadCsv } from '../../../utils/csv'
-import { matchesSearch } from '../../../utils/search'
+import { BranchHomeIcon } from '../components/BranchHomeIcon'
+import { branchDisplayName } from '../components/branchDisplayName'
+import { demoBranch } from '../data/demoBranch'
+import {
+  filterInventory,
+  inventoryCsvRows,
+  inventoryPage,
+  stockCounts,
+  stockLabels,
+  type InventoryFilters,
+} from '../services/inventory'
 import { BranchIcon } from '../components/BranchIcon'
-import { BranchOverview } from '../components/BranchOverview'
 import { InventoryTable } from '../components/inventory/InventoryTable'
 import { ProductDetails } from '../components/inventory/ProductDetails'
 import { Pager } from '../components/ui/BranchUI'
 import { demoInventory } from '../data/demo/inventory'
 import type { Workspace } from '../real/branchApi'
-import { inventoryItems, productBySku, stockOf } from '../services/branchViews'
+import { inventoryItems, productBySku, type InventoryItem } from '../services/branchViews'
 import '../styles/inventory.css'
 
-const rowsPerPage = 10
+const initialFilters: InventoryFilters = { search: '', category: '', status: '' }
 
-/** With a workspace the page shows live branch stock. Without it, it shows the sample stock. */
-export function InventoryPage({ workspace }: { workspace?: Workspace }) {
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const [detailSku, setDetailSku] = useState('')
-
-  const items = workspace ? inventoryItems(workspace) : demoInventory
-  const branch = workspace?.member.name ?? 'Moratuwa Branch'
-  const visible = items.filter(
-    (item) =>
-      matchesSearch(search, [item.name, item.category, item.sku, item.status, item.notes]) &&
-      (!category || item.category === category) &&
-      (!status || item.status === status),
+function InventorySummary({ items }: { items: InventoryItem[] }) {
+  const counts = useMemo(() => stockCounts(items), [items])
+  const cards = [
+    {
+      label: 'Total Stock SKUs',
+      value: items.length,
+      tone: 'blue',
+      note: 'SKUs recorded at this branch',
+      icon: <BranchHomeIcon name="products" size={34} />,
+    },
+    {
+      label: 'In Stock',
+      value: counts.Available,
+      tone: 'green',
+      note: 'Above the reorder level',
+      icon: <BranchIcon name="inventory" size={24} />,
+    },
+    {
+      label: 'Low Stock',
+      value: counts['Low stock'],
+      tone: 'amber',
+      note: 'At or below the reorder level',
+      icon: <BranchIcon name="exceptions" size={24} />,
+    },
+    {
+      label: 'Out of Stock',
+      value: counts['Out of stock'],
+      tone: 'red',
+      note: 'No units available',
+      icon: <BranchHomeIcon name="out-stock" size={32} />,
+    },
+  ]
+  return (
+    <section aria-label="Branch stock summary" className="bmi-metrics">
+      {cards.map((card) => (
+        <article className="bmi-metric" key={card.label} data-tone={card.tone}>
+          <div>
+            <h2>{card.label}</h2>
+            <span aria-hidden="true">{card.icon}</span>
+          </div>
+          <strong>{card.value}</strong>
+          <small>{card.note}</small>
+        </article>
+      ))}
+    </section>
   )
-  const pages = Math.max(1, Math.ceil(visible.length / rowsPerPage))
-  const current = Math.min(page, pages)
-  const shown = visible.slice((current - 1) * rowsPerPage, current * rowsPerPage)
-  const selected = workspace && productBySku(workspace, detailSku)
+}
 
-  const clearFilters = () => {
-    setSearch('')
-    setStatus('')
-    setCategory('')
+// Demo is an explicit choice. An empty or still-loading workspace must never select demo products.
+export function InventoryPage({ workspace }: { workspace: Workspace | 'demo' }) {
+  const demo = workspace === 'demo'
+  const branch = demo ? demoBranch.name : branchDisplayName(workspace.member.name)
+  const items = useMemo(
+    () => (workspace === 'demo' ? demoInventory : inventoryItems(workspace)),
+    [workspace],
+  )
+  const categories = useMemo(() => [...new Set(items.map((item) => item.category))].sort(), [items])
+  const [filters, setFilters] = useState(initialFilters)
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(8)
+  const [detailSku, setDetailSku] = useState('')
+  const selected = items.find((item) => item.sku === detailSku)
+  const filtered = useMemo(() => filterInventory(items, filters), [items, filters])
+  const { current, pages, offset, rows } = inventoryPage(filtered, page, size)
+  const hasFilters = Boolean(filters.search || filters.category || filters.status)
+
+  function updateFilters(changes: Partial<InventoryFilters>) {
+    setFilters((previous) => ({ ...previous, ...changes }))
     setPage(1)
   }
+
   const exportItems = () =>
-    downloadCsv(workspace ? 'branch-inventory.csv' : 'aurevix-moratuwa-inventory-demo.csv', [
-      ['Item', 'Category', 'SKU', 'Stock status', 'Branch stock (units)', 'Notes'],
-      ...visible.map((item) => [
-        item.name,
-        item.category,
-        item.sku,
-        item.status,
-        item.quantity,
-        item.notes,
-      ]),
-    ])
+    downloadCsv(
+      demo ? 'aurevix-moratuwa-inventory-demo.csv' : 'branch-inventory.csv',
+      inventoryCsvRows(filtered),
+    )
 
   return (
-    <div className="bm-home bm-inventory-page" aria-label="Branch Manager Inventory Dashboard">
-      <BranchOverview workspace={workspace} />
-      <section className="bm-inventory-card" aria-label="Branch inventory stock table">
-        <div className="bm-inventory-toolbar">
-          <div className="bm-inventory-heading">
-            <h2>Branch inventory</h2>
-            <p>Item-level stock</p>
-          </div>
-          <div className="bm-inventory-controls">
-            <label className="bm-inventory-search">
-              <BranchIcon name="search" size={20} />
-              <input
-                aria-label="Search inventory items"
-                placeholder="Search items..."
-                type="search"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  setPage(1)
-                }}
-              />
-            </label>
-            {workspace && (
-              <select
-                className="bm-inventory-location"
-                aria-label="Inventory category"
-                value={category}
-                onChange={(event) => {
-                  setCategory(event.target.value)
-                  setPage(1)
-                }}
-              >
-                <option value="">All categories</option>
-                {[...new Set(items.map((item) => item.category))].sort().map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            )}
-            <select
-              className="bm-inventory-location"
-              aria-label="Branch location"
-              value={branch}
-              disabled
-            >
-              <option>{branch}</option>
-            </select>
-            <button
-              className="bm-inventory-export"
-              type="button"
-              onClick={exportItems}
-              title="Export currently displayed inventory rows as CSV"
-            >
-              <DownloadIcon /> Export CSV
-            </button>
-          </div>
+    <div className="bm-inventory-page" aria-label="Branch Manager Inventory Dashboard">
+      <header className="bmi-heading">
+        <div>
+          <BranchIcon name="inventory" size={15} />
+          {branch}
+          {demo && ' · Demo data'}
         </div>
-        {status && (
-          <div className="bm-inventory-active-filter" role="status">
-            Showing: {status}
-            <button type="button" onClick={() => setStatus('')}>
-              Clear status filter <span aria-hidden="true">×</span>
-            </button>
+        <h1>Branch Inventory</h1>
+        <p>
+          Monitor and manage product availability, stock levels and inventory movements across your
+          assigned branch.
+        </p>
+      </header>
+      <InventorySummary items={items} />
+      <section className="bmi-card" aria-label="Branch inventory stock table">
+        <div className="bmi-card-head">
+          <div>
+            <h2>Branch Inventory</h2>
+            <p>Real-time stock availability and product information for your branch.</p>
           </div>
+          <button
+            type="button"
+            className="bmi-button"
+            disabled={!filtered.length}
+            onClick={exportItems}
+          >
+            <DownloadIcon /> Export CSV
+          </button>
+        </div>
+        {!demo && items.length < workspace.stocks.length && (
+          <p role="alert">
+            Stock records without product details are excluded from this view and export.
+          </p>
         )}
-        <InventoryTable
-          label={(workspace ? branch : branch + ' demo') + ' inventory'}
-          items={shown}
-          statusFilter={status}
-          onStatusClick={(clicked) => {
-            setStatus(status === clicked ? '' : clicked)
-            setPage(1)
-          }}
-          onItemClick={workspace && setDetailSku}
-          onClearFilters={clearFilters}
-        />
-        <footer className="bm-inventory-footer">
-          <span className="bm-inventory-green-dot" aria-hidden="true" />
-          {workspace ? (
-            visible.length + ' items shown'
-          ) : (
-            <>
-              {visible.length} sample {visible.length === 1 ? 'item' : 'items'} shown · Summary
-              covers 438 SKUs · Pending approval: 3 damaged items
-            </>
-          )}
+        <div className="bmi-fields">
+          <label>
+            Search inventory
+            <span className="bmi-search">
+              <BranchIcon name="search" size={16} />
+              <input
+                type="search"
+                placeholder="Search by product, SKU or category"
+                value={filters.search}
+                onChange={(event) => updateFilters({ search: event.target.value })}
+              />
+            </span>
+          </label>
+          <label>
+            Category
+            <select
+              value={filters.category}
+              onChange={(event) => updateFilters({ category: event.target.value })}
+            >
+              <option value="">All categories</option>
+              {categories.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="bmi-strip">
+          <span>Stock Status</span>
+          <div role="group" aria-label="Stock status" className="bmi-tabs">
+            <button
+              type="button"
+              aria-pressed={!filters.status}
+              onClick={() => updateFilters({ status: '' })}
+            >
+              All
+            </button>
+            {Object.entries(stockLabels).map(([status, label]) => (
+              <button
+                type="button"
+                key={status}
+                aria-pressed={filters.status === status}
+                onClick={() => updateFilters({ status })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="bmi-clear"
+            disabled={!hasFilters}
+            onClick={() => updateFilters(initialFilters)}
+          >
+            Clear filters
+          </button>
+        </div>
+        {rows.length ? (
+          <InventoryTable
+            label={branch + ' inventory'}
+            items={rows}
+            statusFilter={filters.status}
+            onStatusClick={(status) =>
+              updateFilters({ status: status === filters.status ? '' : status })
+            }
+            onItemClick={setDetailSku}
+          />
+        ) : (
+          <p className="bmi-empty" role="status">
+            {items.length
+              ? 'No inventory items match these filters.'
+              : 'No inventory records to display for this branch.'}
+          </p>
+        )}
+        <footer className="bmi-footer">
+          <span aria-live="polite">
+            Showing {rows.length ? offset + 1 : 0}–{offset + rows.length} of {filtered.length} SKUs
+          </span>
+          <label>
+            Rows per page
+            <select
+              value={size}
+              onChange={(event) => {
+                setSize(Number(event.target.value))
+                setPage(1)
+              }}
+            >
+              {[8, 12, 24].map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <Pager
+            page={current}
+            pages={pages}
+            label={`Page ${current} of ${pages}`}
+            onChange={setPage}
+          />
         </footer>
       </section>
-      {pages > 1 && (
-        <Pager
-          page={current}
-          pages={pages}
-          label={`Page ${current} of ${pages}`}
-          onChange={setPage}
-        />
-      )}
       {selected && (
         <ProductDetails
-          product={selected}
-          stock={stockOf(workspace, selected.id)}
+          item={selected}
+          product={demo ? undefined : productBySku(workspace, selected.sku)}
           onClose={() => setDetailSku('')}
         />
       )}
@@ -173,7 +259,7 @@ function DownloadIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M4 7h16M7 11h10M10 15h4" />
+      <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
     </svg>
   )
 }

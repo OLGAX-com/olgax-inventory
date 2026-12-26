@@ -286,6 +286,9 @@ test('security panel renders accessible verification, cooldown, retry, and succe
       }),
     )
   assert.match(render({}), /Not verified.*e\*\*\*@example.test.*Send Verification Code/)
+  const registered = render({ registeredEmail: 'Mixed.Case@Example.test' })
+  assert.match(registered, /Not verified.*Mixed\.Case@Example\.test.*Send Verification Code/)
+  assert.doesNotMatch(registered, /Email Verified/)
   assert.match(render({}), /Confirm registered email \(optional\)/)
   assert.doesNotMatch(render({}), /disabled="">Send Verification Code/)
   assert.match(
@@ -339,10 +342,10 @@ test('security panel renders accessible verification, cooldown, retry, and succe
   assert.match(render({ action: 'sending' }), /Sending your verification code.*disabled=""/)
   const input = render({ status: pending, code: '01234' })
   assert.match(input, /Code sent.*Six-digit verification code.*one-time-code/)
-  assert.match(input, /disabled="">Verify Email.*disabled="">Resend Code in 35s/)
+  assert.match(input, /disabled="">Verify Email.*disabled="">Resend Verification Code in 35s/)
   const ready = render({ status: { ...pending, resendCooldownSeconds: 0 }, code: '012345' })
   assert.doesNotMatch(ready, /disabled=/)
-  assert.match(ready, /Verify Email.*Resend Code/)
+  assert.match(ready, /Verify Email.*Resend Verification Code/)
   assert.match(
     render({ status: pending, action: 'verifying' }),
     /Verifying your code.*aria-busy="true"/,

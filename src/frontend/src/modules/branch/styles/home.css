@@ -963,3 +963,39 @@
     font-size: 9px;
   }
 }
+
+/* Live workspace overview. Keep the existing summary, trends and priority cards. */
+.bm-home--dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1600px;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.bm-home--dashboard .bm-dashboard-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: clamp(16px, 3cqw, 28px);
+  background: linear-gradient(125deg, var(--bm-surface), var(--bm-tint));
+  border: 1px solid var(--bm-border);
+  border-radius: 18px;
+  align-items: stretch;
+}
+.bm-home--dashboard .bm-dashboard-hero-copy { flex: 1 1 420px; min-width: 0; display: grid; align-content: center; gap: 12px; }
+.bm-home--dashboard .bm-dashboard-eyebrow { color: var(--bm-blue); font-size: 11px; font-weight: 700; letter-spacing: .09em; }
+.bm-home--dashboard .bm-dashboard-hero h1 { font-size: clamp(25px, 3.2cqw, 38px); line-height: 1.16; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.bm-home--dashboard .bm-dashboard-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--bm-muted); }
+.bm-home--dashboard .bm-dashboard-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 10px; margin-top: 6px; }
+.bm-home--dashboard .bm-dashboard-detail { display: flex; gap: 9px; min-width: 0; align-items: center; border: 1px solid var(--bm-border); background: var(--bm-surface); padding: 10px; border-radius: 11px; }
+.bm-home--dashboard .bm-dashboard-detail-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 9px; background: var(--bm-panel); }
+.bm-home--dashboard .bm-dashboard-detail > div { min-width: 0; display: grid; gap: 4px; }
+.bm-home--dashboard .bm-dashboard-detail > div > span { color: var(--bm-muted); font-size: 11px; }
+.bm-home--dashboard .bm-dashboard-detail strong { font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.bm-home--dashboard .bm-dashboard-visual { flex: 1 1 310px; min-width: 0; margin: 0; position: relative; border-radius: 13px; overflow: hidden; min-height: 220px; aspect-ratio: 16 / 9; background: var(--bm-panel); }
+.bm-home--dashboard .bm-dashboard-visual img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+@container (max-width: 760px) {
+  .bm-home--dashboard .bm-dashboard-visual { min-height: 160px; max-height: 240px; }
+  .bm-home--dashboard .bm-dashboard-hero { gap: 14px; }
+}

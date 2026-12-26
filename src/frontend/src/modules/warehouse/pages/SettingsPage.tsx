@@ -29,7 +29,7 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
       onChange: async value => {
         const nextTheme = value as 'light' | 'dark'
         if (!isRealMode) return onThemeChange(nextTheme)
-        await updatePreferences({ themePreference: nextTheme }).catch(() => { /* Provider shows the error. */ })
+        await updatePreferences({ themePreference: nextTheme })
       },
     },
     notifications: {
@@ -48,7 +48,7 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
             supported: false,
           }],
       onChange: isRealMode
-        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }).catch(() => { /* Provider shows the error. */ }) }
+        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }) }
         : undefined,
     },
     password: isRealMode
@@ -65,7 +65,7 @@ export function SettingsPage({ theme, onThemeChange }: { theme: 'light' | 'dark'
         },
     onSaveAccount: async values => {
       const displayName = values.name?.trim() ?? ''
-      const email = values.email?.trim() ?? ''
+      const email = isRealMode ? profile.email : values.email?.trim() ?? ''
       if (!displayName || (!isRealMode && !email.includes('@'))) throw new Error('Enter a valid name and email address.')
       await updateProfile({ ...profile, name: displayName, displayName, email })
     },

@@ -10,6 +10,7 @@ import { BranchManagerModule } from './modules/branch'
 import { BranchStaffModule } from './modules/branch-staff'
 import { PurchasingModule, RealPurchasingModule } from './modules/purchasing'
 import { ChatSession } from './modules/shared/chat/ChatSession'
+import { SettingsAccess } from './modules/shared/settings/useSettingsAccount'
 import { EmailVerificationContext } from './modules/shared/settings/emailVerificationContext'
 import { SupplierModule } from './modules/supplier'
 import { WarehouseManagerPortal } from './modules/warehouse'
@@ -41,9 +42,13 @@ function PortalServices({
       ),
     [session, replace, end],
   )
+  const access = useMemo(
+    () => (session.mode === 'real' ? { session, expire: () => end(session, 'expired') } : null),
+    [session, end],
+  )
   const portal = (
     <EmailVerificationContext.Provider value={adapter}>
-      {children}
+      <SettingsAccess.Provider value={access}>{children}</SettingsAccess.Provider>
     </EmailVerificationContext.Provider>
   )
   return session.mode === 'real' ? <ChatSession session={session}>{portal}</ChatSession> : portal
@@ -131,7 +136,12 @@ function App() {
     onPasswordChanged: () => endSession(session, 'passwordChanged'),
   }
   const withServices = (portal: ReactElement) => (
-    <PortalServices session={session} replace={acceptSession} end={endSession}>
+    <PortalServices
+      key={session.user.id}
+      session={session}
+      replace={acceptSession}
+      end={endSession}
+    >
       {portal}
     </PortalServices>
   )

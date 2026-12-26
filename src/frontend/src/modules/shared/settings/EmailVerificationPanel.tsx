@@ -6,6 +6,7 @@ import type { EmailVerificationAdapter, EmailVerificationStatus } from './types'
 
 type Action = 'sending' | 'verifying'
 type SecurityViewProps = {
+  registeredEmail?: string
   status: EmailVerificationStatus | null
   action: Action | null
   code: string
@@ -49,11 +50,12 @@ function emailLabel({ emailRegistered, codePending }: EmailVerificationStatus) {
 }
 
 function sendLabel({ resendCooldownSeconds, codePending }: EmailVerificationStatus) {
-  if (resendCooldownSeconds > 0) return `Resend Code in ${resendCooldownSeconds}s`
-  return codePending ? 'Resend Code' : 'Send Verification Code'
+  if (resendCooldownSeconds > 0) return `Resend Verification Code in ${resendCooldownSeconds}s`
+  return codePending ? 'Resend Verification Code' : 'Send Verification Code'
 }
 
 export function EmailVerificationContent({
+  registeredEmail,
   status,
   action,
   code,
@@ -78,7 +80,7 @@ export function EmailVerificationContent({
           <h2 id="sp-email-heading">Email &amp; Security</h2>
           <p>Use your verified work email to recover your password.</p>
         </div>
-        {status?.maskedEmail && (
+        {status && (
           <span role="status" className={`sp-email-badge${verified ? ' is-verified' : ''}`}>
             <span aria-hidden="true">{verified ? '✓' : '○'}</span>
             {verified ? 'Email Verified' : 'Not verified'}
@@ -92,7 +94,7 @@ export function EmailVerificationContent({
           <strong>
             {verified
               ? (status.verifiedEmail ?? status.maskedEmail)
-              : (status.maskedEmail ?? 'Not provided')}
+              : (status.emailRegistered && registeredEmail) || status.maskedEmail || 'Not provided'}
           </strong>
         </div>
       )}
@@ -169,7 +171,15 @@ export function EmailVerificationContent({
 }
 
 /** Loads the verification state of the signed-in user and sends or checks the email code. */
-export function EmailVerificationPanel({ adapter }: { adapter: EmailVerificationAdapter }) {
+export function EmailVerificationPanel({
+  adapter,
+  registeredEmail,
+  onVerified,
+}: {
+  adapter: EmailVerificationAdapter
+  registeredEmail?: string
+  onVerified?: (address: string) => void
+}) {
   const [status, setStatus] = useState<EmailVerificationStatus | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [action, setAction] = useState<Action | null>(null)
@@ -227,7 +237,10 @@ export function EmailVerificationPanel({ adapter }: { adapter: EmailVerification
           resendCooldownSeconds: result.resendCooldownSeconds,
         })
       } else {
-        setStatus(await adapter.verify(code, address))
+        const nextStatus = await adapter.verify(code, address)
+        setStatus(nextStatus)
+        if (nextStatus.emailRegistered && nextStatus.emailConfirmed && nextStatus.verifiedEmail)
+          onVerified?.(nextStatus.verifiedEmail)
         setEmail('')
       }
       setCode('')
@@ -246,6 +259,7 @@ export function EmailVerificationPanel({ adapter }: { adapter: EmailVerification
 
   return (
     <EmailVerificationContent
+      registeredEmail={registeredEmail}
       status={status}
       code={code}
       email={email}

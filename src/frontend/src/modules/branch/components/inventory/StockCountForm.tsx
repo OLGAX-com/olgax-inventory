@@ -17,6 +17,7 @@ export function StockCountForm({ data, save }: { data: Workspace; save: SaveBran
   const [draft, setDraft] = useState(emptyCount)
   const [error, setError] = useState('')
   const product = productById(data, draft.skuId)
+  const recorded = stockOf(data, draft.skuId)
   const change = (values: Partial<typeof emptyCount>) =>
     setDraft((current) => ({ ...current, ...values }))
 
@@ -71,7 +72,7 @@ export function StockCountForm({ data, save }: { data: Workspace; save: SaveBran
           {product && (
             <p>
               {product.category} · {product.barcode || product.sku} ·{' '}
-              {stockOf(data, product.id)?.quantity ?? 0} units on hand
+              {recorded ? recorded.quantity + ' units on hand' : 'No count recorded'}
             </p>
           )}
           <label>

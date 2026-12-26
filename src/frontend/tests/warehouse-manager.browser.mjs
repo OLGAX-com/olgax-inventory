@@ -115,6 +115,8 @@ try {
     if (req.headers().authorization !== 'Bearer ' + token)
       errors.push('Missing authorization on ' + path)
     if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/auth/me/settings')
+      return route.fulfill({json: { ...user, fullName: profile.displayName, email: profile.email }})
     if (path === '/api/warehouse/picking-tasks/TEST-PICK/assign') {
       if (req.postDataJSON().staffName !== '@test-operator')
         errors.push('Expected an Identity username')
@@ -250,7 +252,7 @@ try {
     await page.locator('#sp-email-heading').waitFor()
     assert.equal(await page.locator('input[type=email]').first().isEditable(), false)
     await page.getByRole('button', { name: 'Send Verification Code' }).click()
-    await page.getByRole('button', { name: /Resend Code in/ }).waitFor()
+    await page.getByRole('button', { name: /Resend Verification Code in/ }).waitFor()
     await page.getByLabel('Six-digit verification code').fill(code)
     const refreshed = page.waitForResponse(
       (response) =>
@@ -262,6 +264,7 @@ try {
     assert.ok((await refreshed).ok())
     await page.locator('.sp-email-badge.is-verified').waitFor()
     assert.equal(await page.locator('.sp-email-address strong').textContent(), profile.email)
+    await page.getByText('Workspace preferences', { exact: true }).click()
     const toggle = page.locator('.sp-notification-settings [role=switch]')
     await toggle.click()
     await page.getByText('Preference conflict', { exact: false }).first().waitFor()

@@ -112,6 +112,32 @@ public class AuthController(
     [Authorize]
     public IActionResult GetCurrentUser() => sessions.CurrentUser is { } user ? Ok(user) : Unauthorized();
 
+    // Identity fields are private to Settings and do not belong in session replies.
+    [HttpGet("me/settings")]
+    [Authorize]
+    public async Task<IActionResult> GetMySettings(CancellationToken ct)
+    {
+        if (sessions.CurrentUser is not { } actor)
+            return Unauthorized();
+
+        var profile = await database.Users
+            .AsNoTracking()
+            .Where(user => user.Id == actor.Id && user.IsActive && user.AccountSetup == AccountSetupState.Complete)
+            .Select(user => new { user.FullName, user.Email })
+            .SingleOrDefaultAsync(ct);
+        if (profile is null)
+            return Unauthorized();
+
+        return Ok(new
+        {
+            actor.Id,
+            actor.Username,
+            actor.Roles,
+            fullName = profile.FullName ?? "",
+            email = profile.Email ?? "",
+        });
+    }
+
     [HttpPost("logout"), AllowSetup]
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)

@@ -27,7 +27,7 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
       supported: true,
       onChange: async value => {
         const nextTheme = value as 'light' | 'dark'
-        if (isRealMode) await updatePreferences({ themePreference: nextTheme }).catch(() => {})
+        if (isRealMode) await updatePreferences({ themePreference: nextTheme })
         else onThemeChange(nextTheme)
       },
     },
@@ -47,7 +47,7 @@ export function Settings({ theme, onThemeChange }: { theme: 'light' | 'dark'; on
             supported: false,
           }],
       onChange: isRealMode
-        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }).catch(() => {}) }
+        ? async (_key, enabled) => { await updatePreferences({ notificationsEnabled: enabled }) }
         : undefined,
     },
     password: isRealMode

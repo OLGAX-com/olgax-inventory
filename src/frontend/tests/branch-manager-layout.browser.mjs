@@ -1,6 +1,6 @@
 // Start Vite in real mode. All API requests are intercepted in this test context.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 
@@ -42,6 +42,7 @@ const pages = [
 try {
   for (const [width, theme] of [
     [1440, 'light'],
+    [1280, 'dark'],
     [820, 'dark'],
     [390, 'dark'],
   ]) {
@@ -83,6 +84,25 @@ try {
             },
           })
         }
+        if (path === '/api/auth/me') return route.fulfill({ json: user })
+        if (path === '/api/auth/me/settings')
+          return route.fulfill({
+            json: { ...user, fullName: 'Test Manager', email: 'Manager@Example.test' },
+          })
+        if (path === '/api/auth/email-verification/me')
+          return route.fulfill({
+            json: {
+              maskedEmail: 'M***@Example.test',
+              emailConfirmed: true,
+              codePending: false,
+              resendCooldownSeconds: 0,
+              emailRegistered: true,
+              verifiedEmail: 'Manager@Example.test',
+            },
+          })
+        if (path === '/api/chat/conversations') return route.fulfill({ json: [] })
+        if (path === '/api/chat/contacts')
+          return route.fulfill({ json: { items: [], hasMore: false } })
         if (path === '/api/branch/workspace')
           return unavailable
             ? route.fulfill({ status: 503 })
@@ -133,16 +153,24 @@ try {
       })
       await page.goto(base.href)
       const shell = page.locator('.bm-shell--' + theme)
-      await shell.getByRole('button', { name: 'Refresh', exact: true }).waitFor()
+      await shell.getByText('Branch ID: QA', { exact: true }).waitFor()
+      await shell.getByRole('heading', { name: 'Layout test branch', exact: true }).waitFor()
       for (const label of pages) {
         const menu = shell.getByRole('button', { name: 'Open navigation' })
         if (await menu.isVisible()) await menu.click()
         await shell.locator('nav').getByRole('button', { name: label, exact: true }).click()
         const main = shell.locator('main')
+        assert.equal(await shell.getByRole('button', { name: 'Refresh', exact: true }).count(), 0)
+        assert.equal(await main.getByText('Real Mode', { exact: true }).count(), 0)
         if (label === 'Profile') await main.getByLabel('Monthly salary', { exact: true }).waitFor()
-        if (label === 'Settings')
+        if (label === 'Settings') {
           await main.getByRole('heading', { name: 'Change password', exact: true }).waitFor()
-        if (preview && !['Chat', 'Profile', 'Settings'].includes(label))
+          const email = main.locator('.sp-settings-fields input[type=email]')
+          assert.equal(await email.inputValue(), 'Manager@Example.test')
+          assert.equal(await email.isEditable(), false)
+          await main.locator('.sp-email-badge.is-verified').waitFor()
+        }
+        if (preview && !['Chat', 'Profile', 'Settings', 'Inventory'].includes(label))
           await main.getByText('Preview data', { exact: true }).waitFor()
         else assert.equal(await main.getByText('Preview data', { exact: true }).count(), 0)
         assert.equal(await main.getByText('Moratuwa Branch', { exact: true }).count(), 0)
@@ -151,7 +179,31 @@ try {
           'Overflow at ' + width + ' on ' + label,
         )
         if (label === 'Inventory') {
-          await main.getByRole('button', { name: 'Test product 1', exact: true }).click()
+          assert.deepEqual(await main.locator('.bmi-metric strong').allTextContents(), [
+            '12',
+            '9',
+            '2',
+            '1',
+          ])
+          await main.getByRole('button', { name: 'Next', exact: true }).click()
+          await main.getByText('Page 2 of 2').waitFor()
+          await main.getByRole('searchbox', { name: 'Search inventory' }).fill('TEST-')
+          await main.getByText('Page 1 of 2').waitFor()
+          const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            main.getByRole('button', { name: 'Export CSV' }).click(),
+          ])
+          const csv = await readFile(await download.path(), 'utf8')
+          assert.equal(csv.split('\r\n').length, 13)
+          assert.match(csv, /TEST-11/)
+          await main.locator('.bmi-fields select').selectOption('Dry goods')
+          await main.getByRole('button', { name: 'Low Stock', exact: true }).click()
+          assert.equal(await main.locator('tbody tr').count(), 1)
+          await main.getByRole('button', { name: 'Clear filters' }).click()
+          await main
+            .getByRole('button', { name: 'View details for Test product 1', exact: true })
+            .click()
+          await main.getByRole('dialog').getByText('Out of Stock', { exact: true }).waitFor()
           await main
             .getByRole('dialog', { name: 'Product details' })
             .getByRole('button', { name: 'Close' })
@@ -164,16 +216,22 @@ try {
           })
       }
       unavailable = true
-      await shell.getByRole('button', { name: 'Refresh', exact: true }).click()
-      await shell.getByRole('alert').waitFor()
+      await page.reload()
+      await page.locator('.bm-shell main').getByRole('alert').waitFor()
       assert.equal(await shell.locator('.bm-preview-panel').count(), 0)
+      unavailable = false
+      await page
+        .locator('.bm-shell main')
+        .getByRole('button', { name: 'Reload', exact: true })
+        .click()
+      await shell.getByText('Branch ID: QA', { exact: true }).waitFor()
       assert.deepEqual(failures, [])
     } finally {
       await context.close()
     }
   }
   console.log(
-    'Verified ten destinations, both themes, three viewport sizes and workspace error handling.',
+    'Verified ten destinations, both themes, four viewport sizes and workspace error handling.',
   )
 } finally {
   await browser.close()

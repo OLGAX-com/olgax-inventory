@@ -53,7 +53,7 @@ export function BranchWorkspace({
   const navigate = (nextPage: string) => {
     if (manager) setMenuOpen(false)
     setPage(nextPage)
-    clearMessages()
+    if (data) clearMessages()
   }
 
   const notifications = (
@@ -132,18 +132,20 @@ export function BranchWorkspace({
         {!data && !error && <p role="status">Loading branch workspace…</p>}
         {data && (
           <>
-            {manager && Preview && (
+            {manager && page !== 'inventory' && Preview && (
               <span className="bm-preview-indicator">
                 Development preview · sample panels are labelled
               </span>
             )}
-            <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
-              Refresh
-            </button>
+            {!manager && (
+              <button className="branch-refresh" disabled={busy} onClick={() => void refresh()}>
+                Refresh
+              </button>
+            )}
             <fieldset className="branch-content" disabled={busy}>
               {openPage()}
             </fieldset>
-            {manager && Preview && (
+            {manager && page !== 'inventory' && Preview && (
               <Suspense fallback={<p role="status">Loading preview…</p>}>
                 <Preview key={page} page={page} />
               </Suspense>

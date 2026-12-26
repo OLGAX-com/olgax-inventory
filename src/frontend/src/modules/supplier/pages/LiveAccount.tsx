@@ -49,7 +49,7 @@ export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' 
           options: ['light', 'dark'],
           supported: true,
           onChange: (value) =>
-            portal.profile({ theme: value === 'dark' ? 'dark' : 'light' }).catch(() => undefined),
+            portal.profile({ theme: value === 'dark' ? 'dark' : 'light' }),
         },
         notifications: {
           items: [
@@ -62,7 +62,7 @@ export function LiveAccount({ portal, page }: { portal: Portal; page: 'profile' 
             },
           ],
           onChange: (_, enabled) =>
-            portal.profile({ notifications: enabled }).catch(() => undefined),
+            portal.profile({ notifications: enabled }),
         },
         password: { supported: true, changePassword: portal.password, signsOut: true },
       }}
