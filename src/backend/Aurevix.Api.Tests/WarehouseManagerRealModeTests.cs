@@ -1120,4 +1120,141 @@ public sealed class WarehouseManagerRealModeTests
             h.IssueCategory == "Damaged" &&
             h.DecisionStatus == "Approved");
     }
+
+    [Fact]
+    public async Task HomePrioritiesLinkToLowStockBranchRequestsInboundOrdersAndExceptionRegister()
+    {
+        using var factory = new AuthenticationFactory();
+        var user = await factory.CreateUserAsync("WarehouseManager");
+        using var manager = await Login(factory, user);
+        await factory.MutateAsync(async (db, _) =>
+        {
+            var zone = new WarehouseZone
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = "WH_001",
+                Code = "ZONE-A",
+                NormalizedCode = "ZONE-A",
+                Name = "Zone A · Fruits",
+                Category = "Fruits",
+                Emoji = "🍎",
+                TotalCapacity = 100,
+                OccupiedPallets = 10,
+                Temperature = "4°C",
+                Aisles = "A1",
+                AssignedStaff = "Staff",
+                Status = "Normal",
+                Description = "Zone",
+            };
+            db.WarehouseZones.Add(zone);
+            db.WarehouseStockItems.Add(new WarehouseStockItem
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = "WH_001",
+                Sku = "SKU-LOW1",
+                NormalizedSku = "SKU-LOW1",
+                Barcode = "4790001001001",
+                Name = "Low Stock Mango",
+                Category = "Fruits",
+                ZoneId = zone.Id,
+                Rack = "A-R01",
+                Bin = "Bin A01",
+                StockQty = 3,
+                ReorderLevel = 10,
+                ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5)),
+                Supplier = "Highland Farms",
+                Version = 1,
+            });
+            db.WarehouseBranchRequests.Add(new WarehouseBranchRequest
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = "WH_001",
+                RequestCode = "BREQ-HOME-1",
+                BranchName = "Moratuwa Branch",
+                BranchCode = "BR-01",
+                RequestedDateLabel = "Today",
+                TotalUnits = 5,
+                Priority = "High",
+                Status = "Pending",
+                DestinationBay = "Bay 1",
+                Remarks = "",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            db.WarehouseAuditLogs.AddRange(
+                new WarehouseAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = "WH_001",
+                    Type = "Receipt",
+                    Reference = "RCV-TODAY",
+                    Detail = "Received today",
+                    Actor = "Staff",
+                    Location = "Zone A",
+                    CreatedAtUtc = DateTimeOffset.UtcNow,
+                },
+                new WarehouseAuditLog
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = "WH_001",
+                    Type = "Dispatch",
+                    Reference = "DSP-YESTERDAY",
+                    Detail = "Dispatched yesterday",
+                    Actor = "Staff",
+                    Location = "Bay 1",
+                    CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-2),
+                });
+            await db.SaveChangesAsync();
+        });
+
+        var workspace = await Load(manager);
+        Assert.NotNull(workspace.HomePriorities);
+        Assert.Equal(4, workspace.HomePriorities.Count);
+
+        var lowStock = Assert.Single(workspace.HomePriorities, p => p.Key == "low-stock");
+        Assert.Equal(1, lowStock.Count);
+        Assert.Equal("inventory", lowStock.TargetPage);
+        Assert.Equal("inventory-table", lowStock.TargetSection);
+        Assert.Equal("Low Stock", lowStock.TargetFilter);
+
+        var branchRequests = Assert.Single(workspace.HomePriorities, p => p.Key == "branch-requests");
+        Assert.Equal(1, branchRequests.Count);
+        Assert.Equal("requests", branchRequests.TargetPage);
+        Assert.Equal("requests-incoming", branchRequests.TargetSection);
+
+        var inboundOrders = Assert.Single(workspace.HomePriorities, p => p.Key == "inbound-orders");
+        Assert.Equal("requests", inboundOrders.TargetPage);
+        Assert.Equal("requests-inbound", inboundOrders.TargetSection);
+
+        var exceptions = Assert.Single(workspace.HomePriorities, p => p.Key == "exceptions");
+        Assert.Equal(1, exceptions.Count);
+        Assert.Equal("exceptions", exceptions.TargetPage);
+        Assert.Equal("exceptions-register", exceptions.TargetSection);
+
+        Assert.NotNull(workspace.HomeSupportingMetrics);
+        Assert.Equal(1, workspace.HomeSupportingMetrics.TodayMovementsCount);
+        Assert.Equal(1, workspace.HomeSupportingMetrics.BranchesServedCount);
+        Assert.Equal("history:history-movements", workspace.HomeSupportingMetrics.MovementsTarget);
+        Assert.Equal("chat:private-chat", workspace.HomeSupportingMetrics.QuickChatTarget);
+        Assert.Equal("requests:requests-dispatched", workspace.HomeSupportingMetrics.BranchesServedTarget);
+
+        Assert.NotNull(workspace.HomeKpiCards);
+        Assert.Equal(
+            new[] { ("total-skus", "All"), ("in-stock", "In Stock"), ("low-stock", "Low Stock"), ("out-of-stock", "Out of Stock") },
+            workspace.HomeKpiCards.Select(c => (c.Key, c.TargetFilter)).ToArray());
+        Assert.All(workspace.HomeKpiCards, c =>
+        {
+            Assert.Equal("inventory", c.TargetPage);
+            Assert.Equal("inventory-table", c.TargetSection);
+        });
+
+        Assert.NotNull(workspace.InventoryOperations);
+        Assert.Equal(
+            new[]
+            {
+                ("request-stock", "Request Stock", "requests", "requests-replenishment"),
+                ("stock-correction", "Stock Correction", "adjustments", "adjustments-corrections"),
+                ("storage-locations", "Storage Locations", "locations", "locations-zones"),
+            },
+            workspace.InventoryOperations.Select(o => (o.Key, o.Title, o.TargetPage, o.TargetSection)).ToArray());
+    }
 }

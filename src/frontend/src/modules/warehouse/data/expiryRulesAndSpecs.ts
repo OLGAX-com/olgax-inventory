@@ -865,3 +865,105 @@ export function resolveMeasureToStockAndLabel(
   return { stockUnitsToDeduct, measureLabel }
 }
 
+export type RegisterDispositionRef = {
+  exceptionId?: string
+  sku: string
+  expiryDate?: string
+  createdAtUtc?: string
+}
+
+export type RegisterManualExceptionInput = {
+  id: string
+  sku: string
+  type: string
+  reason?: string
+  notes: string
+  status: string
+  reportedDate: string
+  actionRequired?: string
+  createdAtUtc?: string
+}
+
+/**
+ * Resolves the unified Exception Register rows (auto near-expiry / overdue items merged with
+ * eligible manual near-expiry & approved-expired records, excluding handled dispositions).
+ * Shared cleanly between ExceptionsPage and Home Priorities summary counts.
+ */
+export function buildExceptionRegisterRows<TManual extends RegisterManualExceptionInput>(
+  products: Array<{
+    sku: string
+    name: string
+    zone: string
+    rack: string
+    bin: string
+    stock: number
+    expiry: string
+    barcode?: string
+    status?: string
+    addedAt?: string
+  }>,
+  exceptions: TManual[],
+  rules: NearExpiryRuleConfig,
+  dispositionRefs: RegisterDispositionRef[],
+  referenceDate: Date = new Date()
+): Array<AutoExpiryAlertRecord | (TManual & { isAutoExpiry: false })> {
+  const autoExpiryAlerts = buildAutoExpiryAlerts(products, rules, referenceDate)
+  const productBySku = new Map(products.map((p) => [p.sku.toUpperCase(), p]))
+
+  const isSuppressed = (row: AutoExpiryAlertRecord | (TManual & { isAutoExpiry: false })) => {
+    const skuUpper = row.sku.toUpperCase()
+    const prod = productBySku.get(skuUpper)
+    const rowExpiry =
+      'isAutoExpiry' in row && row.isAutoExpiry === true
+        ? row.expiryDate
+        : prod?.expiry || row.reportedDate || ''
+    const prodUpdatedMs = prod?.addedAt ? Date.parse(prod.addedAt) : NaN
+    const excCreatedMs =
+      !('isAutoExpiry' in row && row.isAutoExpiry === true) && row.createdAtUtc
+        ? Date.parse(row.createdAtUtc)
+        : NaN
+
+    return dispositionRefs.some((ref) => {
+      const sameId = Boolean(ref.exceptionId) && ref.exceptionId === row.id
+      const sameBatch =
+        ref.sku.toUpperCase() === skuUpper &&
+        (!ref.expiryDate || ref.expiryDate === '—' || !rowExpiry || ref.expiryDate === rowExpiry)
+      if (!sameId && !sameBatch) return false
+
+      if (!sameId && ref.createdAtUtc && Number.isFinite(excCreatedMs)) {
+        const dispMs = Date.parse(ref.createdAtUtc)
+        if (Number.isFinite(dispMs) && excCreatedMs > dispMs) return false
+      }
+
+      if (ref.createdAtUtc && Number.isFinite(prodUpdatedMs) && (prod?.stock ?? 0) > 0) {
+        const dispMs = Date.parse(ref.createdAtUtc)
+        if (Number.isFinite(dispMs) && prodUpdatedMs > dispMs) return false
+      }
+      return true
+    })
+  }
+
+  const visibleAutoExpiryAlerts = autoExpiryAlerts.filter((a) => !isSuppressed(a))
+  const visibleAutoSkus = new Set(visibleAutoExpiryAlerts.map((a) => a.sku.toUpperCase()))
+
+  const eligibleManualExceptions = exceptions
+    .filter((e) => {
+      const isNearExpiryExc = e.type === 'Near Expiry' || e.type === 'Expiry within 48h'
+      const isExpiredExc =
+        !isNearExpiryExc && /expir|overdue|shelf.?life/i.test(`${e.type} ${e.reason || ''} ${e.notes}`)
+      if (!isNearExpiryExc && !isExpiredExc) return false
+      if (isExpiredExc) {
+        if (e.status !== 'Approved') return false
+        if ((e.actionRequired || '').includes('Direct write-off completed')) return false
+      } else {
+        if (e.status !== 'Open' && e.status !== 'Investigating' && e.status !== 'Approved') return false
+      }
+      if (visibleAutoSkus.has(e.sku.toUpperCase())) return false
+      return true
+    })
+    .map((e) => ({ ...e, isAutoExpiry: false as const }))
+    .filter((e) => !isSuppressed(e))
+
+  return [...eligibleManualExceptions, ...visibleAutoExpiryAlerts]
+}
+

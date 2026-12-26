@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState, type KeyboardEvent } from 'react'
+import { ChatUnreadContext } from '../../shared/chat/chatSessionContext'
+import { parsePageAndSectionTarget } from '../../shared/navigation/sectionFocus'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseProduct } from '../data/warehouseStore'
@@ -8,24 +10,48 @@ import {
   type MovementPeriodKey,
 } from '../data/stockMovementAggregator'
 
+import {
+  buildWarehousePriorities,
+  countTodayMovementLogRows,
+  type WarehousePriorityItem,
+} from '../components/home/warehouseAlerts'
+import {
+  buildExceptionRegisterRows,
+  loadExceptionDispositions,
+  loadNearExpiryRules,
+  type NearExpiryRuleConfig,
+} from '../data/expiryRulesAndSpecs'
+
 /**
- * Warehouse Manager Home dashboard summarizing stock KPIs, request-driven movement charts, and live alerts.
+ * Warehouse Manager Home dashboard summarizing stock KPIs, request-driven movement charts, and live priorities.
  */
-export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
+export function HomePage({
+  onNavigate,
+  onOpenNotifications,
+}: {
+  onNavigate: (p: WarehousePage, options?: { section?: string; statusFilter?: string }) => void
+  onOpenNotifications?: () => void
+}) {
   const {
     products,
     requests,
-    adjustments,
     exceptions,
     logs,
     replenishments = [],
     goodsReceipts = [],
     inboundPurchaseOrders = [],
     regularPurchases = [],
+    expiryRules: backendExpiryRules = [],
+    exceptionDispositions: backendDispositions = [],
+    homePriorities: backendHomePriorities = [],
+    homeSupportingMetrics,
+    homeKpiCards = [],
+    conversations,
     zones,
     isRealMode,
     realSummary,
   } = useWarehouse()
+  const sharedChatUnreadCount = useContext(ChatUnreadContext)
   const [period, setPeriod] = useState<MovementPeriodKey>('10d')
   const [customStartDate, setCustomStartDate] = useState<string>(() => {
     const d = new Date()
@@ -41,54 +67,109 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
   } | null>(null)
 
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending').length
+  const inStockCount = products.filter((p) => p.status === 'In Stock').length
   const lowStockCount = products.filter((p) => p.status === 'Low Stock').length
   const outOfStockCount = products.filter((p) => p.stock === 0).length
 
-  const realAlerts = useMemo(() => {
-    if (!isRealMode) return []
-    const items: Array<{ key: string; icon: string; title: string; meta: string; page: WarehousePage }> = []
-    if (inboundPurchaseOrders.length > 0 || replenishments.length > 0) {
-      items.push({
-        key: 'inbound',
-        icon: '/figma-assets/warehouse/alert-po.svg',
-        title: inboundPurchaseOrders.length > 0
-          ? `Inbound POs Tracked (${inboundPurchaseOrders.length})`
-          : `Replenishments Queued (${replenishments.length})`,
-        meta: replenishments[0]?.date || 'Accepted purchase orders',
-        page: 'requests',
-      })
+  const effectiveExpiryRules = useMemo<NearExpiryRuleConfig>(() => {
+    const base = loadNearExpiryRules()
+    if (!isRealMode) return base
+    const mergedDays = { ...base.productDays }
+    for (const r of backendExpiryRules) {
+      mergedDays[r.sku] = r.thresholdDays
     }
-    const openExc = exceptions.filter((e) => e.status !== 'Resolved')
-    items.push({
-      key: 'exceptions',
-      icon: '/figma-assets/warehouse/alert-fragile.svg',
-      title: openExc.length > 0 ? `${openExc.length} Open Exceptions` : 'No Open Exceptions',
-      meta: openExc[0]?.reportedDate || 'All resolved',
-      page: 'exceptions',
-    })
-    const pendingAdj = adjustments.filter((a) => a.status === 'Pending Review')
-    items.push({
-      key: 'adjustments',
-      icon: '/figma-assets/warehouse/alert-adj.svg',
-      title: pendingAdj.length > 0 ? `${pendingAdj.length} Stock Adjustments Pending` : 'No pending counts',
-      meta: pendingAdj[0]?.date || 'No pending adjustments',
-      page: 'adjustments',
-    })
-    items.push({
-      key: 'requests',
-      icon: '/figma-assets/warehouse/alert-variance.svg',
-      title: pendingRequestsCount > 0 ? `${pendingRequestsCount} Branch Requests Awaiting Review` : 'All Branch Requests Reviewed',
-      meta: requests[0]?.requestedDate || 'Up to date',
-      page: 'requests',
-    })
-    return items
-  }, [isRealMode, inboundPurchaseOrders.length, replenishments, exceptions, adjustments, pendingRequestsCount, requests])
+    return { ...base, productDays: mergedDays }
+  }, [isRealMode, backendExpiryRules])
 
-  const reviewedCounts = adjustments.filter(a => a.status === 'Approved')
-  const liveAccuracyPct = reviewedCounts.length
-    ? `${(reviewedCounts.filter(a => a.variance === 0).length * 100 / reviewedCounts.length).toFixed(1)}%`
-    : '—'
-  const liveBranchesCount = new Set(requests.map((r) => r.branchCode).filter(Boolean)).size
+  const effectiveDispositionRefs = useMemo(() => {
+    if (!isRealMode) {
+      const local = loadExceptionDispositions()
+      return [...local.quickDeals, ...local.disposals, ...local.returns, ...local.charities]
+    }
+    return backendDispositions.map((d) => ({
+      exceptionId: d.exceptionId,
+      sku: d.sku,
+      expiryDate: d.expiryDate,
+      createdAtUtc: d.createdAtUtc,
+    }))
+  }, [isRealMode, backendDispositions])
+
+  const exceptionRegisterCount = useMemo(
+    () =>
+      buildExceptionRegisterRows(products, exceptions, effectiveExpiryRules, effectiveDispositionRefs)
+        .length,
+    [products, exceptions, effectiveExpiryRules, effectiveDispositionRefs]
+  )
+
+  const priorityItems = useMemo<WarehousePriorityItem[]>(() => {
+    const lowStockPriorityCount = isRealMode
+      ? (realSummary?.lowStockCount ?? lowStockCount)
+      : lowStockCount
+    const pendingInboundPoCount = inboundPurchaseOrders.filter(
+      (po) => po.status !== 'Received'
+    ).length
+    const built = buildWarehousePriorities({
+      lowStockCount: lowStockPriorityCount,
+      pendingBranchRequestsCount: pendingRequestsCount,
+      inboundPoCount: inboundPurchaseOrders.length,
+      pendingInboundPoCount,
+      goodsReceiptsCount: goodsReceipts.length,
+      exceptionRegisterCount,
+    })
+    if (!isRealMode || backendHomePriorities.length === 0) return built
+    const byKey = new Map(backendHomePriorities.map((p) => [p.key, p]))
+    return built.map((item) => {
+      const remote = byKey.get(item.key)
+      if (!remote) return item
+      return {
+        ...item,
+        page: (remote.targetPage as WarehousePage) || item.page,
+        section: remote.targetSection || item.section,
+        statusFilter: remote.targetFilter ?? item.statusFilter,
+      }
+    })
+  }, [
+    isRealMode,
+    realSummary?.lowStockCount,
+    lowStockCount,
+    pendingRequestsCount,
+    inboundPurchaseOrders,
+    goodsReceipts.length,
+    exceptionRegisterCount,
+    backendHomePriorities,
+  ])
+
+  const clientTodayMovementsCount = useMemo(
+    () => countTodayMovementLogRows(logs, isRealMode),
+    [logs, isRealMode]
+  )
+  const todayMovementsCount = isRealMode
+    ? (homeSupportingMetrics?.todayMovementsCount ?? clientTodayMovementsCount)
+    : clientTodayMovementsCount
+  const liveBranchesCount =
+    isRealMode && homeSupportingMetrics
+      ? homeSupportingMetrics.branchesServedCount
+      : new Set(requests.map((r) => r.branchCode || r.branchName).filter(Boolean)).size
+  const unreadChatCount = isRealMode
+    ? Math.max(sharedChatUnreadCount, homeSupportingMetrics?.unreadChatMessagesCount ?? 0)
+    : conversations.filter((c) => c.online).length
+  const activeChatCount = isRealMode
+    ? (homeSupportingMetrics?.activeChatsCount ?? 0)
+    : conversations.length
+
+  const navigateTarget = (rawTarget: string | undefined, fallbackPage: WarehousePage, fallbackSection: string) => {
+    const parsed = rawTarget
+      ? parsePageAndSectionTarget(rawTarget, ['history', 'chat', 'requests'] as const, fallbackPage)
+      : { page: fallbackPage, section: fallbackSection }
+    onNavigate(parsed.page, { section: parsed.section || fallbackSection })
+  }
+
+  const handleCardKeyDown = (e: KeyboardEvent, action: () => void) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      action()
+    }
+  }
 
   const selectedZone =
     selectedDepartment === 'All' ? null : zones.find((z) => z.id === selectedDepartment)
@@ -148,6 +229,14 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
     ? (realSummary?.totalSkus ?? products.length)
     : 442
 
+  const inStockDisplay = selectedZone
+    ? deptFilteredProducts.filter((p: WarehouseProduct) => p.status === 'In Stock').length
+    : isRealMode
+    ? (realSummary?.inStockCount ?? inStockCount)
+    : inStockCount > 0
+    ? inStockCount
+    : 411
+
   const lowStockDisplay = selectedZone
     ? deptFilteredProducts.filter((p: WarehouseProduct) => p.status === 'Low Stock').length
     : isRealMode
@@ -164,17 +253,14 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
     ? outOfStockCount
     : 5
 
-  const pendingRequestsDisplay = selectedZone
-    ? requests.filter(
-        (r) =>
-          r.status === 'Pending' &&
-          r.items.some((item) => deptFilteredProducts.some((p: WarehouseProduct) => p.sku === item.sku))
-      ).length
-    : isRealMode
-    ? pendingRequestsCount
-    : pendingRequestsCount > 0
-    ? pendingRequestsCount
-    : 8
+  const kpiCardTargetMap = new Map(homeKpiCards.map((c) => [c.key, c]))
+  const navigateInventoryKpi = (key: string, defaultFilter: string) => {
+    const remote = kpiCardTargetMap.get(key)
+    onNavigate((remote?.targetPage as WarehousePage) || 'inventory', {
+      section: remote?.targetSection || 'inventory-table',
+      statusFilter: remote?.targetFilter || defaultFilter,
+    })
+  }
 
   return (
     <div className="wm-page wm-fade-in">
@@ -268,12 +354,12 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         )}
       </div>
 
-      {/* 2. Top Summary KPI Metrics (Figma 572:2590 / 670:2598) */}
+      {/* 2. Top Summary KPI Metrics (Total SKUs -> In Stock -> Low Stock -> Out of Stock) */}
       <div className="wm-metrics-grid">
         <button
           type="button"
           className="wm-metric-card wm-home-kpi wm-metric-card--blue wm-metric-card--clickable"
-          onClick={() => onNavigate('inventory')}
+          onClick={() => navigateInventoryKpi('total-skus', 'All')}
         >
           <div className="wm-metric-head">
             <span className="wm-metric-title">
@@ -286,21 +372,46 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{totalSkusDisplay}</span>
+            <span className="wm-metric-val">{String(totalSkusDisplay).padStart(2, '0')}</span>
             {!isRealMode && <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↑ 11%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
             </div>}
           </div>
           <span className="wm-metric-foot">
-            {selectedZone ? `Active items in ${selectedZone.category}` : 'Product variants in stock'}
+            {selectedZone ? `Active items in ${selectedZone.category}` : 'Product variants recorded'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="wm-metric-card wm-home-kpi wm-metric-card--green wm-metric-card--clickable"
+          onClick={() => navigateInventoryKpi('in-stock', 'In Stock')}
+        >
+          <div className="wm-metric-head">
+            <span className="wm-metric-title">
+              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} In Stock` : 'In Stock'}
+            </span>
+            <span className="wm-metric-svg-icon wm-metric-svg-icon--green">
+              <WarehouseIcon name="box" size={24} />
+            </span>
+          </div>
+          <div className="wm-metric-val-row">
+            <span className="wm-metric-val">{String(inStockDisplay).padStart(2, '0')}</span>
+            {!isRealMode && <div className="wm-metric-trend-block">
+              <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↑ 6%</span>
+              <span className="wm-metric-trend-sub">vs last month</span>
+            </div>}
+          </div>
+          <span className="wm-metric-foot">
+            {selectedZone ? `Adequate stock in ${selectedZone.category}` : 'SKUs with adequate stock'}
           </span>
         </button>
 
         <button
           type="button"
           className="wm-metric-card wm-home-kpi wm-metric-card--amber wm-metric-card--clickable"
-          onClick={() => onNavigate('inventory')}
+          onClick={() => navigateInventoryKpi('low-stock', 'Low Stock')}
         >
           <div className="wm-metric-head">
             <span className="wm-metric-title">
@@ -313,7 +424,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             />
           </div>
           <div className="wm-metric-val-row">
-            <span className="wm-metric-val">{String(lowStockDisplay)}</span>
+            <span className="wm-metric-val">{String(lowStockDisplay).padStart(2, '0')}</span>
             {!isRealMode && <div className="wm-metric-trend-block">
               <span className="wm-metric-trend-pct wm-metric-trend-pct--bad">↑ 8%</span>
               <span className="wm-metric-trend-sub">vs last month</span>
@@ -327,7 +438,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
         <button
           type="button"
           className="wm-metric-card wm-home-kpi wm-metric-card--red wm-metric-card--clickable"
-          onClick={() => onNavigate('inventory')}
+          onClick={() => navigateInventoryKpi('out-of-stock', 'Out of Stock')}
         >
           <div className="wm-metric-head">
             <span className="wm-metric-title">
@@ -349,36 +460,7 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             </div>}
           </div>
           <span className="wm-metric-foot">
-            {selectedZone ? `Zero inventory in ${selectedZone.category}` : 'Product variants in stock'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="wm-metric-card wm-home-kpi wm-metric-card--purple wm-metric-card--clickable"
-          onClick={() => onNavigate('requests')}
-        >
-          <div className="wm-metric-head">
-            <span className="wm-metric-title">
-              {selectedZone ? `${selectedZone.name.split('·')[0].trim()} Orders` : 'Pending Branch Requests'}
-            </span>
-            <img
-              src="/figma-assets/warehouse/kpi-pending-req.svg"
-              alt=""
-              className="wm-metric-figma-icon"
-            />
-          </div>
-          <div className="wm-metric-val-row">
-            <span className="wm-metric-val">
-              {String(pendingRequestsDisplay).padStart(2, '0')}
-            </span>
-            {!isRealMode && <div className="wm-metric-trend-block">
-              <span className="wm-metric-trend-pct wm-metric-trend-pct--good">↓ 12%</span>
-              <span className="wm-metric-trend-sub">vs last month</span>
-            </div>}
-          </div>
-          <span className="wm-metric-foot">
-            {selectedZone ? `Orders awaiting ${selectedZone.name.split('·')[0].trim()} picking` : 'Awaiting warehouse dispatch'}
+            {selectedZone ? `Zero inventory in ${selectedZone.category}` : 'Zero available stock'}
           </span>
         </button>
       </div>
@@ -516,135 +598,57 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           </div>
         </section>
 
-        <section className="wm-card" aria-label="Warehouse Alerts & Approvals">
+        <section className="wm-card" aria-label="Warehouse Priorities">
           <div>
-            <h3 style={{ fontSize: '19px', fontWeight: 600 }}>Warehouse Alerts & Approvals</h3>
-            <button
-              type="button"
-              className="wm-link-btn"
-              style={{ marginTop: '4px', fontSize: '11px' }}
-              onClick={() => onNavigate('exceptions')}
-            >
-              View All
-            </button>
+            <h3 style={{ fontSize: '19px', fontWeight: 600 }}>Warehouse Priorities</h3>
           </div>
 
           <div className="wm-alerts-stack">
-            {isRealMode ? (
-              realAlerts.map((alert) => (
-                <button
-                  key={alert.key}
-                  type="button"
-                  className="wm-alert-tile"
-                  onClick={() => onNavigate(alert.page)}
-                >
-                  <img src={alert.icon} alt="" className="wm-alert-tile-icon" />
-                  <div className="wm-alert-tile-body">
-                    <strong>{alert.title}</strong>
-                    <small>
-                      <WarehouseIcon name="clock" size={11} /> {alert.meta}
-                    </small>
-                  </div>
-                  <span className="wm-alert-review-tag">Review</span>
-                </button>
-              ))
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="wm-alert-tile"
-                  onClick={() => onNavigate('requests')}
-                >
-                  <img
-                    src="/figma-assets/warehouse/alert-po.svg"
-                    alt=""
-                    className="wm-alert-tile-icon"
-                  />
-                  <div className="wm-alert-tile-body">
-                    <strong>Purchase Order Confirmed</strong>
-                    <small>
-                      <WarehouseIcon name="clock" size={11} /> 5 min ago
-                    </small>
-                  </div>
-                  <span className="wm-alert-review-tag">Review</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="wm-alert-tile"
-                  onClick={() => onNavigate('exceptions')}
-                >
-                  <img
-                    src="/figma-assets/warehouse/alert-fragile.svg"
-                    alt=""
-                    className="wm-alert-tile-icon"
-                  />
-                  <div className="wm-alert-tile-body">
-                    <strong>Damaged Goods Reported</strong>
-                    <small>
-                      <WarehouseIcon name="clock" size={11} /> 18 min ago
-                    </small>
-                  </div>
-                  <span className="wm-alert-review-tag">Review</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="wm-alert-tile"
-                  onClick={() => onNavigate('adjustments')}
-                >
-                  <img
-                    src="/figma-assets/warehouse/alert-adj.svg"
-                    alt=""
-                    className="wm-alert-tile-icon"
-                  />
-                  <div className="wm-alert-tile-body">
-                    <strong>Warehouse Adjustments</strong>
-                    <small>
-                      <WarehouseIcon name="clock" size={11} /> 45 min ago
-                    </small>
-                  </div>
-                  <span className="wm-alert-review-tag">Review</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="wm-alert-tile"
-                  onClick={() => onNavigate('adjustments')}
-                >
-                  <img
-                    src="/figma-assets/warehouse/alert-variance.svg"
-                    alt=""
-                    className="wm-alert-tile-icon"
-                  />
-                  <div className="wm-alert-tile-body">
-                    <strong>Stock Count Variances</strong>
-                    <small>
-                      <WarehouseIcon name="clock" size={11} /> 1 h ago
-                    </small>
-                  </div>
-                  <span className="wm-alert-review-tag">Review</span>
-                </button>
-              </>
-            )}
+            {priorityItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className="wm-alert-tile"
+                onClick={() =>
+                  onNavigate(item.page, {
+                    section: item.section,
+                    statusFilter: item.statusFilter,
+                  })
+                }
+              >
+                <img src={item.icon} alt="" className="wm-alert-tile-icon" />
+                <div className="wm-alert-tile-body">
+                  <strong>{item.title}</strong>
+                  <small>
+                    <WarehouseIcon name="clock" size={11} /> {item.subtitle}
+                  </small>
+                </div>
+                <span className="wm-alert-review-tag">{item.actionLabel}</span>
+              </button>
+            ))}
           </div>
 
           <button
             type="button"
             className="wm-btn wm-btn--primary wm-btn--full"
-            onClick={() => onNavigate('exceptions')}
+            onClick={() => onOpenNotifications?.()}
           >
-            <WarehouseIcon name="arrowUpRight" size={17} />
-            <span>View All Alerts</span>
+            <WarehouseIcon name="bell" size={17} />
+            <span>View All Notifications</span>
           </button>
         </section>
       </div>
 
-      {/* 4. Bottom Supporting Metrics (Figma 572:2489) */}
+      {/* 4. Bottom Supporting Metrics */}
       <div className="wm-supporting-grid">
         <div
           className="wm-supporting-card"
-          onClick={() => onNavigate('history')}
+          onClick={() => navigateTarget(homeSupportingMetrics?.movementsTarget, 'history', 'history-movements')}
+          onKeyDown={(e) =>
+            handleCardKeyDown(e, () =>
+              navigateTarget(homeSupportingMetrics?.movementsTarget, 'history', 'history-movements')
+            )
+          }
           role="button"
           tabIndex={0}
         >
@@ -656,10 +660,12 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
           <div className="wm-supporting-body">
             <h4>Today&apos;s Movements</h4>
             <div className="wm-supporting-val-row">
-              <span className="wm-supporting-val wm-supporting-val--olive">{isRealMode ? logs.length : 87}</span>
+              <span className="wm-supporting-val wm-supporting-val--olive">
+                {String(todayMovementsCount).padStart(2, '0')}
+              </span>
               <div className="wm-supporting-delta">
-                <strong>{isRealMode ? 'Live' : '↑ 10%'}</strong>
-                <small>{isRealMode ? 'logged events' : 'than yesterday'}</small>
+                <strong>{isRealMode ? (homeSupportingMetrics?.todayDateLabel || 'Today') : 'Today'}</strong>
+                <small>movement table rows</small>
               </div>
             </div>
           </div>
@@ -667,22 +673,27 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
 
         <div
           className="wm-supporting-card"
-          onClick={() => onNavigate('reports')}
+          onClick={() => navigateTarget(homeSupportingMetrics?.quickChatTarget, 'chat', 'private-chat')}
+          onKeyDown={(e) =>
+            handleCardKeyDown(e, () =>
+              navigateTarget(homeSupportingMetrics?.quickChatTarget, 'chat', 'private-chat')
+            )
+          }
           role="button"
           tabIndex={0}
         >
-          <img
-            src="/figma-assets/warehouse/metric-accuracy.svg"
-            alt=""
-            className="wm-supporting-icon"
-          />
+          <span className="wm-supporting-icon-badge" aria-hidden="true">
+            <WarehouseIcon name="chat" size={20} />
+          </span>
           <div className="wm-supporting-body">
-            <h4>Stock Accuracy</h4>
+            <h4>Quick Chat</h4>
             <div className="wm-supporting-val-row">
-              <span className="wm-supporting-val wm-supporting-val--teal">{isRealMode ? liveAccuracyPct : '98.4%'}</span>
+              <span className="wm-supporting-val wm-supporting-val--teal">
+                {String(unreadChatCount > 0 ? unreadChatCount : activeChatCount).padStart(2, '0')}
+              </span>
               <div className="wm-supporting-delta">
-                <strong>{isRealMode ? 'Approved counts' : '↑ 22%'}</strong>
-                <small>{isRealMode ? 'without variance' : 'within 7 days'}</small>
+                <strong>{unreadChatCount > 0 ? 'Unread' : 'Private Chat'}</strong>
+                <small>{unreadChatCount > 0 ? 'new private messages' : 'open direct chat'}</small>
               </div>
             </div>
           </div>
@@ -690,7 +701,12 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
 
         <div
           className="wm-supporting-card"
-          onClick={() => onNavigate('requests')}
+          onClick={() => navigateTarget(homeSupportingMetrics?.branchesServedTarget, 'requests', 'requests-dispatched')}
+          onKeyDown={(e) =>
+            handleCardKeyDown(e, () =>
+              navigateTarget(homeSupportingMetrics?.branchesServedTarget, 'requests', 'requests-dispatched')
+            )
+          }
           role="button"
           tabIndex={0}
         >
@@ -703,11 +719,11 @@ export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => voi
             <h4>Branches Served</h4>
             <div className="wm-supporting-val-row">
               <span className="wm-supporting-val wm-supporting-val--teal">
-                {isRealMode ? String(liveBranchesCount).padStart(2, '0') : '06'}
+                {String(liveBranchesCount).padStart(2, '0')}
               </span>
               <div className="wm-supporting-delta">
-                <strong>{isRealMode ? 'Active' : '↑ 20%'}</strong>
-                <small>{isRealMode ? 'branch hubs' : 'new branches'}</small>
+                <strong>Active</strong>
+                <small>stock sent to branches</small>
               </div>
             </div>
           </div>

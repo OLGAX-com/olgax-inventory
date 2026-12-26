@@ -511,13 +511,265 @@ public sealed partial class WarehouseWorkflowService(
                 h.RecordedAtUtc))
             .ToList();
 
+        var homePriorities = manager
+            ? BuildHomePriorities(
+                overview,
+                requests,
+                inboundPurchaseOrders,
+                goodsReceipts,
+                exceptionsRaw,
+                expiryRules,
+                exceptionDispositions)
+            : [];
+
+        var homeSupportingMetrics = manager
+            ? await BuildHomeSupportingMetricsAsync(currentUsername, requests, ct)
+            : null;
+
+        var homeKpiCards = manager
+            ? BuildHomeKpiCards(overview.Summary)
+            : [];
+
+        var inventoryOperations = manager
+            ? BuildInventoryOperations(replenishments, adjustments, overview.Zones)
+            : [];
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
             supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions,
-            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory);
+            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory, homePriorities, homeSupportingMetrics, homeKpiCards, inventoryOperations);
+    }
+
+    private static IReadOnlyList<WarehouseInventoryOperationDto> BuildInventoryOperations(
+        IReadOnlyList<ReplenishmentRequestDto> replenishments,
+        IReadOnlyList<StockAdjustmentDto> adjustments,
+        IReadOnlyList<WarehouseZoneDto> zones)
+    {
+        var openReplenishments = replenishments.Count(r => !string.Equals(r.Status, "Received", StringComparison.OrdinalIgnoreCase));
+        var pendingCorrections = adjustments.Count(a => string.Equals(a.Status, "Pending Review", StringComparison.OrdinalIgnoreCase));
+        return
+        [
+            new WarehouseInventoryOperationDto(
+                "request-stock",
+                "Request Stock",
+                "Request products from Purchasing Manager",
+                "requests",
+                "requests-replenishment",
+                openReplenishments),
+            new WarehouseInventoryOperationDto(
+                "stock-correction",
+                "Stock Correction",
+                "Review stock correction requests & counts",
+                "adjustments",
+                "adjustments-corrections",
+                pendingCorrections),
+            new WarehouseInventoryOperationDto(
+                "storage-locations",
+                "Storage Locations",
+                "View storage zone overview & bin capacities",
+                "locations",
+                "locations-zones",
+                zones.Count),
+        ];
+    }
+
+    private static IReadOnlyList<WarehouseHomeKpiCardDto> BuildHomeKpiCards(WarehouseSummaryDto summary) =>
+    [
+        new WarehouseHomeKpiCardDto(
+            "total-skus",
+            "Total Stock SKUs",
+            summary.TotalSkus,
+            "inventory",
+            "inventory-table",
+            "All",
+            "blue"),
+        new WarehouseHomeKpiCardDto(
+            "in-stock",
+            "In Stock",
+            summary.InStockCount,
+            "inventory",
+            "inventory-table",
+            "In Stock",
+            "green"),
+        new WarehouseHomeKpiCardDto(
+            "low-stock",
+            "Low Stock Items",
+            summary.LowStockCount,
+            "inventory",
+            "inventory-table",
+            "Low Stock",
+            "amber"),
+        new WarehouseHomeKpiCardDto(
+            "out-of-stock",
+            "Out of Stock",
+            summary.OutOfStockCount,
+            "inventory",
+            "inventory-table",
+            "Out of Stock",
+            "red"),
+    ];
+
+    private async Task<WarehouseHomeSupportingMetricsDto> BuildHomeSupportingMetricsAsync(
+        string currentUsername,
+        IReadOnlyList<BranchRequestDto> requests,
+        CancellationToken ct)
+    {
+        var slOffset = TimeSpan.FromHours(5.5);
+        var slNow = DateTimeOffset.UtcNow.ToOffset(slOffset);
+        var slToday = DateOnly.FromDateTime(slNow.DateTime);
+
+        var auditCreatedDates = await db.WarehouseAuditLogs
+            .AsNoTracking()
+            .Where(l => l.WarehouseCode == DefaultWarehouseCode)
+            .Select(l => l.CreatedAtUtc)
+            .ToListAsync(ct);
+        var todayMovementsCount = auditCreatedDates.Count(
+            dt => DateOnly.FromDateTime(dt.ToOffset(slOffset).DateTime) == slToday);
+
+        var currentUserId = await db.Users
+            .AsNoTracking()
+            .Where(u => u.UserName == currentUsername)
+            .Select(u => u.Id)
+            .SingleOrDefaultAsync(ct);
+        var activeChatsCount = string.IsNullOrWhiteSpace(currentUserId)
+            ? 0
+            : await db.ChatParticipants.AsNoTracking().CountAsync(p => p.UserId == currentUserId, ct);
+        var unreadChatMessagesCount = string.IsNullOrWhiteSpace(currentUserId)
+            ? 0
+            : await (
+                from message in db.ChatMessages.AsNoTracking()
+                join participant in db.ChatParticipants.AsNoTracking()
+                    on message.ConversationId equals participant.ConversationId
+                where participant.UserId == currentUserId
+                    && message.Sequence > participant.LastReadSequence
+                    && message.Sequence > participant.ClearedThroughSequence
+                    && message.SenderUserId != currentUserId
+                select message.Id
+            ).CountAsync(ct);
+
+        var branchesServedCount = requests
+            .Select(r => string.IsNullOrWhiteSpace(r.BranchCode) ? r.BranchName : r.BranchCode)
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+        return new WarehouseHomeSupportingMetricsDto(
+            todayMovementsCount,
+            slToday.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            activeChatsCount,
+            unreadChatMessagesCount,
+            branchesServedCount,
+            "history:history-movements",
+            "chat:private-chat",
+            "requests:requests-dispatched");
+    }
+
+    private static IReadOnlyList<WarehouseHomePriorityDto> BuildHomePriorities(
+        WarehouseOverviewDto overview,
+        IReadOnlyList<BranchRequestDto> requests,
+        IReadOnlyList<InboundPurchaseOrderDto> inboundPurchaseOrders,
+        IReadOnlyList<GoodsReceiptDto> goodsReceipts,
+        IReadOnlyList<WarehouseExceptionRecord> exceptionsRaw,
+        IReadOnlyList<ProductExpiryRuleDto> expiryRules,
+        IReadOnlyList<ExceptionDispositionDto> exceptionDispositions)
+    {
+        var lowStockCount = overview.Summary.LowStockCount;
+        var pendingBranchRequests = requests.Count(r => string.Equals(r.Status, "Pending", StringComparison.OrdinalIgnoreCase));
+        var pendingInboundCount = inboundPurchaseOrders.Count(po => !string.Equals(po.Status, "Received", StringComparison.OrdinalIgnoreCase));
+        var inboundCount = inboundPurchaseOrders.Count > 0 ? inboundPurchaseOrders.Count : goodsReceipts.Count;
+
+        var ruleDaysBySku = expiryRules.ToDictionary(r => r.Sku, r => r.ThresholdDays, StringComparer.OrdinalIgnoreCase);
+        var disposedSkus = exceptionDispositions
+            .Select(d => d.Sku)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5).AddMinutes(30));
+
+        var autoExpirySkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in overview.Inventory)
+        {
+            if (item.StockQty <= 0 || string.IsNullOrWhiteSpace(item.ExpiryDate) || disposedSkus.Contains(item.Sku))
+                continue;
+            if (!DateOnly.TryParse(item.ExpiryDate, System.Globalization.CultureInfo.InvariantCulture, out var expiryDate))
+                continue;
+
+            var thresholdDays = ruleDaysBySku.GetValueOrDefault(item.Sku, 30);
+            var daysRemaining = expiryDate.DayNumber - today.DayNumber;
+            if (daysRemaining <= thresholdDays)
+                autoExpirySkus.Add(item.Sku);
+        }
+
+        var manualRegisterCount = exceptionsRaw.Count(e =>
+        {
+            if (disposedSkus.Contains(e.Sku) || autoExpirySkus.Contains(e.Sku))
+                return false;
+
+            var isNearExpiry = string.Equals(e.ExceptionType, "Near Expiry", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(e.ExceptionType, "Expiry within 48h", StringComparison.OrdinalIgnoreCase);
+            var isExpired = !isNearExpiry &&
+                (e.ExceptionType.Contains("expir", StringComparison.OrdinalIgnoreCase) ||
+                 e.Notes.Contains("expir", StringComparison.OrdinalIgnoreCase));
+            if (!isNearExpiry && !isExpired)
+                return false;
+
+            if (isExpired)
+                return string.Equals(e.ManagerStatus, "Approved", StringComparison.OrdinalIgnoreCase) &&
+                       !(e.ActionRequired ?? string.Empty).Contains("Direct write-off completed", StringComparison.OrdinalIgnoreCase);
+
+            return e.ManagerStatus is "Open" or "Investigating" or "Approved";
+        });
+
+        var exceptionRegisterCount = autoExpirySkus.Count + manualRegisterCount;
+
+        return
+        [
+            new WarehouseHomePriorityDto(
+                "low-stock",
+                $"Low Stock Items ({lowStockCount})",
+                lowStockCount > 0
+                    ? $"{lowStockCount} SKU{(lowStockCount == 1 ? string.Empty : "s")} below reorder threshold"
+                    : "All SKUs above reorder threshold",
+                lowStockCount,
+                "inventory",
+                "inventory-table",
+                "Low Stock",
+                lowStockCount > 0 ? "amber" : "green"),
+            new WarehouseHomePriorityDto(
+                "branch-requests",
+                $"Branch Requests ({pendingBranchRequests})",
+                pendingBranchRequests > 0
+                    ? $"{pendingBranchRequests} awaiting review in incoming queue"
+                    : "Incoming branch queue cleared",
+                pendingBranchRequests,
+                "requests",
+                "requests-incoming",
+                null,
+                pendingBranchRequests > 0 ? "blue" : "green"),
+            new WarehouseHomePriorityDto(
+                "inbound-orders",
+                $"Inbound Purchase Orders ({inboundCount})",
+                inboundPurchaseOrders.Count > 0
+                    ? $"{pendingInboundCount} pending arrival · {goodsReceipts.Count} receipts logged"
+                    : $"{goodsReceipts.Count} goods receipts from Purchasing",
+                inboundCount,
+                "requests",
+                "requests-inbound",
+                null,
+                pendingInboundCount > 0 ? "blue" : "green"),
+            new WarehouseHomePriorityDto(
+                "exceptions",
+                $"Exception Register ({exceptionRegisterCount})",
+                exceptionRegisterCount > 0
+                    ? $"{exceptionRegisterCount} near-expiry or expired items"
+                    : "No active expiry exceptions",
+                exceptionRegisterCount,
+                "exceptions",
+                "exceptions-register",
+                null,
+                exceptionRegisterCount > 0 ? "red" : "green"),
+        ];
     }
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct, string? assignedStaff = null)

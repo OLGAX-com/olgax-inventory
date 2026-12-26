@@ -535,6 +535,51 @@ export type WarehouseFullWorkspaceApi = {
   adjustmentHistory?: StockAdjustmentHistoryApi[]
   scanIntakeHistory?: WarehouseStockEntryApi[]
   exceptionDecisionHistory?: ExceptionDecisionHistoryApi[]
+  homePriorities?: WarehouseHomePriorityApi[]
+  homeSupportingMetrics?: WarehouseHomeSupportingMetricsApi
+  homeKpiCards?: WarehouseHomeKpiCardApi[]
+  inventoryOperations?: WarehouseInventoryOperationApi[]
+}
+
+export type WarehouseInventoryOperationApi = {
+  key: string
+  title: string
+  subtitle: string
+  targetPage: string
+  targetSection: string
+  count: number
+}
+
+export type WarehouseHomeKpiCardApi = {
+  key: string
+  title: string
+  count: number
+  targetPage: string
+  targetSection: string
+  targetFilter: string
+  tone: string
+}
+
+export type WarehouseHomeSupportingMetricsApi = {
+  todayMovementsCount: number
+  todayDateLabel: string
+  activeChatsCount: number
+  unreadChatMessagesCount: number
+  branchesServedCount: number
+  movementsTarget: string
+  quickChatTarget: string
+  branchesServedTarget: string
+}
+
+export type WarehouseHomePriorityApi = {
+  key: string
+  title: string
+  subtitle: string
+  count: number
+  targetPage: string
+  targetSection: string
+  targetFilter?: string | null
+  tone: string
 }
 
 export type CreateShelfLocationInput = {

@@ -234,7 +234,48 @@ public sealed record WarehouseFullWorkspaceDto(
     IReadOnlyList<ExceptionDispositionDto>? ExceptionDispositions = null,
     IReadOnlyList<StockAdjustmentHistoryDto>? AdjustmentHistory = null,
     IReadOnlyList<WarehouseStockEntryDto>? ScanIntakeHistory = null,
-    IReadOnlyList<ExceptionDecisionHistoryDto>? ExceptionDecisionHistory = null);
+    IReadOnlyList<ExceptionDecisionHistoryDto>? ExceptionDecisionHistory = null,
+    IReadOnlyList<WarehouseHomePriorityDto>? HomePriorities = null,
+    WarehouseHomeSupportingMetricsDto? HomeSupportingMetrics = null,
+    IReadOnlyList<WarehouseHomeKpiCardDto>? HomeKpiCards = null,
+    IReadOnlyList<WarehouseInventoryOperationDto>? InventoryOperations = null);
+
+public sealed record WarehouseHomePriorityDto(
+    string Key,
+    string Title,
+    string Subtitle,
+    int Count,
+    string TargetPage,
+    string TargetSection,
+    string? TargetFilter,
+    string Tone);
+
+public sealed record WarehouseHomeKpiCardDto(
+    string Key,
+    string Title,
+    int Count,
+    string TargetPage,
+    string TargetSection,
+    string TargetFilter,
+    string Tone);
+
+public sealed record WarehouseInventoryOperationDto(
+    string Key,
+    string Title,
+    string Subtitle,
+    string TargetPage,
+    string TargetSection,
+    int Count);
+
+public sealed record WarehouseHomeSupportingMetricsDto(
+    int TodayMovementsCount,
+    string TodayDateLabel,
+    int ActiveChatsCount,
+    int UnreadChatMessagesCount,
+    int BranchesServedCount,
+    string MovementsTarget,
+    string QuickChatTarget,
+    string BranchesServedTarget);
 
 public sealed record ExceptionDecisionHistoryDto(
     Guid Id,

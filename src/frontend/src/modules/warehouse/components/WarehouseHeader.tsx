@@ -15,7 +15,7 @@ const ALL_WAREHOUSE_PAGES: readonly WarehousePage[] = [
  * navigation + automatic dismiss, theme switcher, and profile actions.
  */
 export function WarehouseHeader({
-  username, theme, onThemeChange, onLogout, onNavigate, onMenuClick, mobileOpen,
+  username, theme, onThemeChange, onLogout, onNavigate, onMenuClick, mobileOpen, notificationOpenRef,
 }: {
   username: string
   theme: 'light' | 'dark'
@@ -24,6 +24,7 @@ export function WarehouseHeader({
   onNavigate: (p: WarehousePage) => void
   onMenuClick: () => void
   mobileOpen?: boolean
+  notificationOpenRef?: { current: (() => void) | null }
 }) {
   const { profile, isRealMode, updatePreferences, products, notifications,
     markAllNotificationsRead, dismissNotification, notificationsEnabled, syncError } = useWarehouse()
@@ -61,7 +62,7 @@ export function WarehouseHeader({
         },
         onDismiss: () => { void updateNotifications(() => dismissNotification(n.id)) } }))}
       notice={notificationError || (syncError ? 'Warehouse updates could not be refreshed.' : isRealMode && !notificationsEnabled ? 'Warehouse notifications are turned off in Settings.' : undefined)}
-      busy={notificationBusy} onMarkAllRead={() => { void updateNotifications(markAllNotificationsRead) }} onOpen={closeAccount} onChat={() => navigate('chat')} />}
+      busy={notificationBusy} openTriggerRef={notificationOpenRef} onMarkAllRead={() => { void updateNotifications(markAllNotificationsRead) }} onOpen={closeAccount} onChat={() => navigate('chat')} />}
     themeLabel={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
     accountLabel="User profile menu"
     search={{ value: searchQuery, onChange: setSearchQuery, label: 'Global warehouse search', shortcut: 's',

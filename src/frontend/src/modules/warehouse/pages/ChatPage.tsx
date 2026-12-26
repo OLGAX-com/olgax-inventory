@@ -8,9 +8,20 @@ export function ChatPage({ session, initialChatId, onExpired }: {
   initialChatId?: string
   onExpired?: () => void
 }) {
-  if (session.mode === 'real') return <SharedPrivateChatPage session={session}
-    search="" contactSearch={initialChatId} onReauthenticate={onExpired} />
-  return <DemoChat initialChatId={initialChatId} />
+  return (
+    <div id="wm-section-private-chat" className="wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
+      {session.mode === 'real' ? (
+        <SharedPrivateChatPage
+          session={session}
+          search=""
+          contactSearch={initialChatId}
+          onReauthenticate={onExpired}
+        />
+      ) : (
+        <DemoChat initialChatId={initialChatId} />
+      )}
+    </div>
+  )
 }
 
 function DemoChat({ initialChatId }: { initialChatId?: string }) {
