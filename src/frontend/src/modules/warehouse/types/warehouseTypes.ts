@@ -45,6 +45,8 @@ export type BranchRequest = {
   branchName: string
   branchCode: string
   requestedDate: string
+  approvedAt?: string
+  approvedAtUtc?: string
   items: { sku: string; name: string; qty: number }[]
   totalUnits: number
   priority: 'Urgent' | 'Standard' | 'Low'
@@ -83,6 +85,12 @@ export type PickingTask = {
   fefoCompliant: boolean
   packingSlipId?: string
   discrepancyNote?: string
+  startedAt?: string
+  startedAtUtc?: string
+  completedAt?: string
+  completedAtUtc?: string
+  dispatchedAt?: string
+  dispatchedAtUtc?: string
 }
 
 export type StockAdjustment = {

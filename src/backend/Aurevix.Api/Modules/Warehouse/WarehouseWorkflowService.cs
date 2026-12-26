@@ -27,6 +27,7 @@ public sealed partial class WarehouseWorkflowService(
         await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, DefaultWarehouseCode, ct);
         await EnsureFulfillmentSamplesAsync(currentUsername, currentRole, ct);
         await EnsureAdjustmentHistorySchemaAsync(ct);
+        await EnsureFulfillmentHistorySchemaAsync(ct);
         await workspaceService.EnsureStockEntrySchemaAsync(ct);
 
         var manager = currentRole == "WarehouseManager";
@@ -49,56 +50,149 @@ public sealed partial class WarehouseWorkflowService(
             return (item.Sku, item.ProductName);
         }
 
+        var pickingRaw = (await db.WarehousePickingTasks
+            .AsNoTracking()
+            .Where(t => t.WarehouseCode == DefaultWarehouseCode &&
+                        (manager || t.AssignedStaff == WarehouseDefaults.OpenPoolAssignee || assignments.Contains(t.AssignedStaff)))
+            .ToListAsync(ct))
+            .OrderByDescending(t => t.UpdatedAtUtc)
+            .ToList();
+
+        var dispatchAuditEntries = await db.WarehouseAuditLogs
+            .AsNoTracking()
+            .Where(l => l.WarehouseCode == DefaultWarehouseCode && l.Type == "Dispatch")
+            .Select(l => new { l.Reference, l.Detail, l.CreatedAtUtc })
+            .ToListAsync(ct);
+
+        var approvalUtcByRequestCode = manager
+            ? dispatchAuditEntries
+                .Where(l => !string.IsNullOrWhiteSpace(l.Reference) &&
+                            l.Detail.StartsWith("Approved dispatch", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(l => l.Reference, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Max(x => x.CreatedAtUtc), StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+
+        var pickingStartedUtcByTaskCode = dispatchAuditEntries
+            .Where(l => !string.IsNullOrWhiteSpace(l.Reference) &&
+                        l.Detail.Contains("(start ->", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(l => l.Reference, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Min(x => x.CreatedAtUtc), StringComparer.OrdinalIgnoreCase);
+
+        var pickingCompletedUtcByTaskCode = dispatchAuditEntries
+            .Where(l => !string.IsNullOrWhiteSpace(l.Reference) &&
+                        (l.Detail.Contains("(submit_dispatch ->", StringComparison.OrdinalIgnoreCase) ||
+                         l.Detail.Contains("(ready_dispatch ->", StringComparison.OrdinalIgnoreCase) ||
+                         l.Detail.Contains("(complete_packing ->", StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(l => l.Reference, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Max(x => x.CreatedAtUtc), StringComparer.OrdinalIgnoreCase);
+
+        var pickingCreatedUtcByRequestCode = pickingRaw
+            .Where(t => !string.IsNullOrWhiteSpace(t.RequestCode))
+            .GroupBy(t => t.RequestCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Min(t => t.UpdatedAtUtc), StringComparer.OrdinalIgnoreCase);
+
         var requests = (await db.WarehouseBranchRequests
             .AsNoTracking()
             .Include(r => r.Items)
             .Where(r => manager && r.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct))
             .OrderByDescending(r => r.CreatedAtUtc)
-            .Select(r => new BranchRequestDto(
-                r.RequestCode,
-                r.BranchName,
-                r.BranchCode,
-                r.RequestedDateLabel,
-                r.Items.Select(i =>
+            .Select(r =>
+            {
+                DateTimeOffset? approvedAtUtc = null;
+                if (string.Equals(r.Status, "Approved", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(r.Status, "Dispatched", StringComparison.OrdinalIgnoreCase))
                 {
-                    var resolved = DisplayItem(i);
-                    return new BranchRequestItemDto(resolved.Sku, resolved.Name, i.Quantity);
-                }).ToList(),
-                r.TotalUnits,
-                r.Priority,
-                r.Status,
-                r.DestinationBay,
-                r.Remarks))
+                    if (approvalUtcByRequestCode.TryGetValue(r.RequestCode, out var auditApprovedUtc))
+                    {
+                        approvedAtUtc = auditApprovedUtc;
+                    }
+                    else if (pickingCreatedUtcByRequestCode.TryGetValue(r.RequestCode, out var pickingCreatedUtc))
+                    {
+                        approvedAtUtc = pickingCreatedUtc;
+                    }
+                    else
+                    {
+                        approvedAtUtc = r.CreatedAtUtc;
+                    }
+                }
+
+                return new BranchRequestDto(
+                    r.RequestCode,
+                    r.BranchName,
+                    r.BranchCode,
+                    r.RequestedDateLabel,
+                    r.Items.Select(i =>
+                    {
+                        var resolved = DisplayItem(i);
+                        return new BranchRequestItemDto(resolved.Sku, resolved.Name, i.Quantity);
+                    }).ToList(),
+                    r.TotalUnits,
+                    r.Priority,
+                    r.Status,
+                    r.DestinationBay,
+                    r.Remarks,
+                    approvedAtUtc.HasValue ? FormatSriLankaDateTime(approvedAtUtc.Value) : null,
+                    approvedAtUtc);
+            })
             .ToList();
 
-        var picking = (await db.WarehousePickingTasks
-            .AsNoTracking()
-            .Where(t => t.WarehouseCode == DefaultWarehouseCode && (manager || assignments.Contains(t.AssignedStaff)))
-            .ToListAsync(ct))
-            .OrderByDescending(t => t.UpdatedAtUtc)
-            .Select(t => new PickingTaskDto(
-                t.TaskCode,
-                t.RequestCode,
-                t.BranchName,
-                t.BranchCode,
-                t.Department,
-                t.AssignedStaff,
-                t.ProductName,
-                t.Sku,
-                t.Barcode,
-                t.BatchNumber,
-                t.ExpiryDate,
-                t.StorageLocation,
-                t.RackShelf,
-                t.ApprovedQty,
-                t.PickedQty,
-                t.RemainingQty,
-                t.Status,
-                t.Progress,
-                t.FefoCompliant,
-                t.PackingSlipId,
-                t.DiscrepancyNote))
+        var pickingDispatchedUtcByTaskCode = dispatchAuditEntries
+            .Where(l => !string.IsNullOrWhiteSpace(l.Reference) &&
+                        l.Detail.Contains("(complete -> Completed)", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(l => l.Reference, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Max(x => x.CreatedAtUtc), StringComparer.OrdinalIgnoreCase);
+
+        var picking = pickingRaw
+            .Select(t =>
+            {
+                DateTimeOffset? startedAtUtc = pickingStartedUtcByTaskCode.TryGetValue(t.TaskCode, out var sUtc)
+                    ? sUtc
+                    : t.Status is not "Pending"
+                    ? t.UpdatedAtUtc
+                    : null;
+
+                DateTimeOffset? completedAtUtc = pickingCompletedUtcByTaskCode.TryGetValue(t.TaskCode, out var cUtc)
+                    ? cUtc
+                    : t.Status is "Packed" or "Ready for Dispatch" or "On Hold" or "Completed"
+                    ? t.UpdatedAtUtc
+                    : null;
+
+                DateTimeOffset? dispatchedAtUtc = pickingDispatchedUtcByTaskCode.TryGetValue(t.TaskCode, out var dUtc)
+                    ? dUtc
+                    : t.Status == "Completed"
+                    ? t.UpdatedAtUtc
+                    : null;
+
+                return new PickingTaskDto(
+                    t.TaskCode,
+                    t.RequestCode,
+                    t.BranchName,
+                    t.BranchCode,
+                    t.Department,
+                    t.AssignedStaff,
+                    t.ProductName,
+                    t.Sku,
+                    t.Barcode,
+                    t.BatchNumber,
+                    t.ExpiryDate,
+                    t.StorageLocation,
+                    t.RackShelf,
+                    t.ApprovedQty,
+                    t.PickedQty,
+                    t.RemainingQty,
+                    t.Status,
+                    t.Progress,
+                    t.FefoCompliant,
+                    t.PackingSlipId,
+                    t.DiscrepancyNote,
+                    startedAtUtc.HasValue ? FormatSriLankaDateTime(startedAtUtc.Value) : null,
+                    startedAtUtc,
+                    completedAtUtc.HasValue ? FormatSriLankaDateTime(completedAtUtc.Value) : null,
+                    completedAtUtc,
+                    dispatchedAtUtc.HasValue ? FormatSriLankaDateTime(dispatchedAtUtc.Value) : null,
+                    dispatchedAtUtc);
+            })
             .ToList();
 
         var relocations = (await db.WarehouseRelocationTasks
@@ -534,13 +628,21 @@ public sealed partial class WarehouseWorkflowService(
             ? BuildInventoryOperations(replenishments, adjustments, overview.Zones)
             : [];
 
+        var approvedRequestHistory = manager
+            ? await LoadApprovedRequestHistoryAsync(requests, ct)
+            : [];
+        var completedDispatchHistory = manager
+            ? await LoadCompletedDispatchHistoryAsync(picking, ct)
+            : [];
+
         return new WarehouseFullWorkspaceDto(
             overview, requests, picking, relocations, staffTasks, adjustments,
             exceptions, instructions, scorecards, findings, staffMembers,
             notifications, conversations, profile,
             replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests,
             supplyAdjustments, sopChecklist, assignees, regularPurchases, expiryRules, exceptionDispositions,
-            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory, homePriorities, homeSupportingMetrics, homeKpiCards, inventoryOperations);
+            adjustmentHistory, scanIntakeHistory, exceptionDecisionHistory, homePriorities, homeSupportingMetrics, homeKpiCards, inventoryOperations,
+            approvedRequestHistory, completedDispatchHistory);
     }
 
     private static IReadOnlyList<WarehouseInventoryOperationDto> BuildInventoryOperations(
@@ -783,7 +885,7 @@ public sealed partial class WarehouseWorkflowService(
         RequireState(req.Items.Count != 0 && req.Items.All(line => line.Quantity > 0), "Check the request lines.");
         string? resolvedAssignee = null;
         if (!string.IsNullOrWhiteSpace(assignedStaff))
-            resolvedAssignee = await ResolveAssigneeAsync(assignedStaff, ct);
+            resolvedAssignee = await ResolveAssigneeAsync(assignedStaff, ct, allowOpenPool: true);
 
         req.Status = "Approved";
         req.Version++;
@@ -824,6 +926,29 @@ public sealed partial class WarehouseWorkflowService(
         AddAudit("Dispatch", requestCode, $"Approved dispatch of {req.TotalUnits} units to {req.BranchName}.", actor, req.DestinationBay);
         AddNotification("All", $"Branch Request {requestCode} Approved", $"{req.TotalUnits} units queued for picking to {req.BranchName}.", "blue", "◈", "#2563eb", "requests:dispatch");
         await db.SaveChangesAsync(ct);
+
+        await EnsureFulfillmentHistorySchemaAsync(ct);
+        var approvedAtUtc = DateTimeOffset.UtcNow;
+        var itemsSummary = Limit(
+            string.Join(", ", req.Items.Select(i => $"{i.ProductName} ({i.Quantity})")),
+            WarehouseDefaults.MaxAuditDetailLength);
+        await WarehouseFulfillmentHistorySchema.InsertApprovedRequestAsync(
+            db,
+            new WarehouseApprovedRequestHistoryRecord
+            {
+                Id = Guid.NewGuid(),
+                WarehouseCode = DefaultWarehouseCode,
+                RequestCode = req.RequestCode,
+                BranchCode = req.BranchCode,
+                BranchName = req.BranchName,
+                ItemsSummary = itemsSummary,
+                TotalUnits = req.TotalUnits,
+                ApprovedBy = actor,
+                ApprovedAtLabel = FormatSriLankaDateTime(approvedAtUtc),
+                ApprovedAtUtc = approvedAtUtc,
+                RecordedAtUtc = approvedAtUtc,
+            },
+            ct);
     }
 
     public async Task RejectBranchRequestAsync(string requestCode, string reason, string actor, CancellationToken ct)
@@ -972,7 +1097,7 @@ public sealed partial class WarehouseWorkflowService(
             ?? throw new WarehouseNotFoundException($"Branch request '{requestCode}' was not found.");
 
         RequireState(req.Status == "Approved", "Approve the request before creating a picking list.");
-        if (!string.IsNullOrWhiteSpace(assignedStaff)) assignedStaff = await ResolveAssigneeAsync(assignedStaff, ct);
+        if (!string.IsNullOrWhiteSpace(assignedStaff)) assignedStaff = await ResolveAssigneeAsync(assignedStaff, ct, allowOpenPool: true);
         if (await db.WarehousePickingTasks.AnyAsync(p => p.WarehouseCode == DefaultWarehouseCode && p.RequestCode == requestCode, ct))
             return;
 
@@ -1028,9 +1153,11 @@ public sealed partial class WarehouseWorkflowService(
             .Select(g => g.Single().Name).Append("@" + username).ToArray();
     }
 
-    private async Task<string> ResolveAssigneeAsync(string name, CancellationToken ct)
+    private async Task<string> ResolveAssigneeAsync(string name, CancellationToken ct, bool allowOpenPool = false)
     {
         var key = name.Trim();
+        if (allowOpenPool && string.Equals(key, WarehouseDefaults.OpenPoolAssignee, StringComparison.OrdinalIgnoreCase))
+            return WarehouseDefaults.OpenPoolAssignee;
         if (!key.StartsWith('@'))
         {
             var mapped = await db.WarehouseStaffMembers.AsNoTracking()
@@ -1045,10 +1172,13 @@ public sealed partial class WarehouseWorkflowService(
         return "@" + user.UserName;
     }
 
-    private async Task EnsureAssignedAsync(string owner, string actor, string role, CancellationToken ct)
+    private async Task EnsureAssignedAsync(string owner, string actor, string role, CancellationToken ct, bool allowOpenPool = false)
     {
         if (role == "WarehouseManager") return;
-        if (!(await AssignmentKeysAsync(actor, ct)).Contains(owner))
+        var keys = await AssignmentKeysAsync(actor, ct);
+        if (allowOpenPool && string.Equals(owner, WarehouseDefaults.OpenPoolAssignee, StringComparison.OrdinalIgnoreCase) && keys.Length > 0)
+            return;
+        if (!keys.Contains(owner))
             throw new WarehouseNotFoundException("Assigned work was not found.");
     }
 
@@ -1088,7 +1218,7 @@ public sealed partial class WarehouseWorkflowService(
         var task = await db.WarehousePickingTasks
             .SingleOrDefaultAsync(t => t.WarehouseCode == DefaultWarehouseCode && t.TaskCode == taskCode, ct)
             ?? throw new WarehouseNotFoundException($"Picking task '{taskCode}' was not found.");
-        await EnsureAssignedAsync(task.AssignedStaff, actor, role, ct);
+        await EnsureAssignedAsync(task.AssignedStaff, actor, role, ct, allowOpenPool: action == "start");
 
         var allowed = action switch
         {
@@ -1099,16 +1229,20 @@ public sealed partial class WarehouseWorkflowService(
             "complete_packing" or "reopen_packing" => (action == "complete_packing" && task.Status == "Packing") ||
                                                        (action == "reopen_packing" && task.Status == "Packed"),
             "ready_dispatch" or "submit_dispatch" => task.Status == "Packed",
-            "hold_dispatch" or "reject_dispatch" or "complete" => task.Status is "Ready for Dispatch" or "On Hold",
+            "hold_dispatch" or "reject_dispatch" or "complete" => task.Status is "Packed" or "Ready for Dispatch" or "On Hold" ||
+                                                                   (task.Status is "Picked" or "Packing" && task.Progress >= 100),
             _ => false,
         };
         RequireState(allowed, "The task is not at the required stage. Refresh and review its status.");
+        WarehouseCompletedDispatchHistoryRecord? pendingCompletedHistory = null;
         switch (action)
         {
             case "assign":
                 task.AssignedStaff = await ResolveAssigneeAsync(staffName!, ct);
                 break;
             case "start":
+                if (string.Equals(task.AssignedStaff, WarehouseDefaults.OpenPoolAssignee, StringComparison.OrdinalIgnoreCase))
+                    task.AssignedStaff = "@" + actor;
                 task.Status = "In Progress";
                 break;
             case "confirm_qty":
@@ -1225,6 +1359,25 @@ public sealed partial class WarehouseWorkflowService(
                     req.Status = "Dispatched";
                     await SyncLinkedBranchEntriesAsync(req, "Dispatched", creditBranchStock: true, ct);
                 }
+                var completedAtUtc = DateTimeOffset.UtcNow;
+                pendingCompletedHistory = new WarehouseCompletedDispatchHistoryRecord
+                {
+                    Id = Guid.NewGuid(),
+                    WarehouseCode = DefaultWarehouseCode,
+                    TaskCode = task.TaskCode,
+                    RequestCode = task.RequestCode,
+                    PackingSlipId = string.IsNullOrWhiteSpace(task.PackingSlipId) ? task.TaskCode : task.PackingSlipId,
+                    BranchCode = task.BranchCode,
+                    BranchName = task.BranchName,
+                    Sku = task.Sku,
+                    ProductName = task.ProductName,
+                    Units = task.ApprovedQty,
+                    StaffMember = task.AssignedStaff,
+                    ApprovedBy = actor,
+                    CompletedAtLabel = FormatSriLankaDateTime(completedAtUtc),
+                    CompletedAtUtc = completedAtUtc,
+                    RecordedAtUtc = completedAtUtc,
+                };
                 break;
             default:
                 throw new WarehouseValidationException("action", "Unsupported picking task action.");
@@ -1234,6 +1387,12 @@ public sealed partial class WarehouseWorkflowService(
         task.Version++;
         AddAudit("Dispatch", taskCode, $"Picking task {taskCode} updated ({action} -> {task.Status}).", actor, task.StorageLocation);
         await db.SaveChangesAsync(ct);
+
+        if (pendingCompletedHistory is not null)
+        {
+            await EnsureFulfillmentHistorySchemaAsync(ct);
+            await WarehouseFulfillmentHistorySchema.InsertCompletedDispatchAsync(db, pendingCompletedHistory, ct);
+        }
     }
 
     public async Task ConfirmRelocationAsync(string taskCode, string actor, CancellationToken ct, string role)
@@ -2489,6 +2648,147 @@ public sealed partial class WarehouseWorkflowService(
             staff?.Shift ?? (placeholder ? "" : entity.ShiftHours), staff?.Zone ?? (placeholder ? "" : entity.AssignedZones),
             placeholder ? "" : entity.JoinedDate, entity.PhotoDataUrl, entity.ThemePreference, entity.NotificationsEnabled)
             { IsActive = user.IsActive };
+    }
+
+    private Task EnsureFulfillmentHistorySchemaAsync(CancellationToken ct) =>
+        WarehouseFulfillmentHistorySchema.EnsureTablesAsync(db, ct);
+
+    private async Task<IReadOnlyList<ApprovedRequestHistoryDto>> LoadApprovedRequestHistoryAsync(
+        IReadOnlyList<BranchRequestDto> requests,
+        CancellationToken ct)
+    {
+        var stored = await WarehouseFulfillmentHistorySchema.ReadApprovedRequestsAsync(db, DefaultWarehouseCode, ct);
+
+        var existingCodes = stored
+            .Select(h => h.RequestCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var combined = stored
+            .Select(h => new
+            {
+                h.Id,
+                h.RequestCode,
+                h.BranchCode,
+                h.BranchName,
+                h.ItemsSummary,
+                h.TotalUnits,
+                h.ApprovedBy,
+                h.ApprovedAtLabel,
+                h.ApprovedAtUtc,
+            })
+            .ToList();
+
+        foreach (var req in requests.Where(r =>
+                     (string.Equals(r.Status, "Approved", StringComparison.OrdinalIgnoreCase) ||
+                      string.Equals(r.Status, "Dispatched", StringComparison.OrdinalIgnoreCase)) &&
+                     !existingCodes.Contains(r.Id)))
+        {
+            var fallbackUtc = req.ApprovedAtUtc ?? DateTimeOffset.UtcNow;
+            combined.Add(new
+            {
+                Id = Guid.NewGuid(),
+                RequestCode = req.Id,
+                req.BranchCode,
+                req.BranchName,
+                ItemsSummary = Limit(string.Join(", ", req.Items.Select(i => $"{i.Name} ({i.Qty})")), WarehouseDefaults.MaxAuditDetailLength),
+                req.TotalUnits,
+                ApprovedBy = "Warehouse Manager",
+                ApprovedAtLabel = req.ApprovedAt ?? FormatSriLankaDateTime(fallbackUtc),
+                ApprovedAtUtc = fallbackUtc,
+            });
+        }
+
+        var ordered = combined.OrderByDescending(x => x.ApprovedAtUtc).ToList();
+        var names = await ResolveDisplayNamesAsync(ordered.Select(x => x.ApprovedBy), ct);
+        return ordered
+            .Select(x => new ApprovedRequestHistoryDto(
+                x.Id,
+                x.RequestCode,
+                x.BranchCode,
+                x.BranchName,
+                x.ItemsSummary,
+                x.TotalUnits,
+                x.ApprovedBy,
+                names.GetValueOrDefault(x.ApprovedBy, x.ApprovedBy),
+                x.ApprovedAtLabel,
+                x.ApprovedAtUtc))
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<CompletedDispatchHistoryDto>> LoadCompletedDispatchHistoryAsync(
+        IReadOnlyList<PickingTaskDto> pickingTasks,
+        CancellationToken ct)
+    {
+        var stored = await WarehouseFulfillmentHistorySchema.ReadCompletedDispatchesAsync(db, DefaultWarehouseCode, ct);
+
+        var existingTaskCodes = stored
+            .Select(h => h.TaskCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var combined = stored
+            .Select(h => new
+            {
+                h.Id,
+                h.TaskCode,
+                h.RequestCode,
+                h.PackingSlipId,
+                h.BranchCode,
+                h.BranchName,
+                h.Sku,
+                h.ProductName,
+                h.Units,
+                h.StaffMember,
+                h.ApprovedBy,
+                h.CompletedAtLabel,
+                h.CompletedAtUtc,
+            })
+            .ToList();
+
+        foreach (var task in pickingTasks.Where(t =>
+                     string.Equals(t.Status, "Completed", StringComparison.OrdinalIgnoreCase) &&
+                     !existingTaskCodes.Contains(t.Id)))
+        {
+            var fallbackUtc = task.DispatchedAtUtc ?? task.CompletedAtUtc ?? DateTimeOffset.UtcNow;
+            combined.Add(new
+            {
+                Id = Guid.NewGuid(),
+                TaskCode = task.Id,
+                RequestCode = task.RequestId,
+                PackingSlipId = string.IsNullOrWhiteSpace(task.PackingSlipId) ? task.Id : task.PackingSlipId,
+                task.BranchCode,
+                task.BranchName,
+                task.Sku,
+                task.ProductName,
+                Units = task.ApprovedQty,
+                StaffMember = task.AssignedStaff,
+                ApprovedBy = "Warehouse Manager",
+                CompletedAtLabel = task.DispatchedAt ?? task.CompletedAt ?? FormatSriLankaDateTime(fallbackUtc),
+                CompletedAtUtc = fallbackUtc,
+            });
+        }
+
+        var ordered = combined.OrderByDescending(x => x.CompletedAtUtc).ToList();
+        var names = await ResolveDisplayNamesAsync(
+            ordered.Select(x => x.StaffMember).Concat(ordered.Select(x => x.ApprovedBy)),
+            ct);
+        return ordered
+            .Select(x => new CompletedDispatchHistoryDto(
+                x.Id,
+                x.TaskCode,
+                x.RequestCode,
+                x.PackingSlipId,
+                x.BranchCode,
+                x.BranchName,
+                x.Sku,
+                x.ProductName,
+                x.Units,
+                x.StaffMember,
+                names.GetValueOrDefault(x.StaffMember, x.StaffMember),
+                x.ApprovedBy,
+                names.GetValueOrDefault(x.ApprovedBy, x.ApprovedBy),
+                x.CompletedAtLabel,
+                x.CompletedAtUtc))
+            .ToList();
     }
 
     private static bool ValidPhoto(string photo)

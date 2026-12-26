@@ -11,6 +11,8 @@ import { formatWarehouseLocalDateTime, loadExceptionDispositions } from '../data
 type HistoryTab =
   | 'All'
   | 'Stock Movements'
+  | 'Approved Requests'
+  | 'Completed Requests'
   | 'Stock Corrections'
   | 'Damaged Products'
   | 'Expired Products'
@@ -64,9 +66,13 @@ export function HistoryPage() {
     logs,
     adjustments,
     exceptions,
+    requests,
+    pickingTasks,
     exceptionDispositions = [],
     adjustmentHistory = [],
     exceptionDecisionHistory = [],
+    approvedRequestHistory = [],
+    completedDispatchHistory = [],
     isRealMode,
     staff,
     profile,
@@ -80,6 +86,10 @@ export function HistoryPage() {
 
   const [activityRowsPerPage, setActivityRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [activityPage, setActivityPage] = useState(1)
+  const [approvedReqRowsPerPage, setApprovedReqRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
+  const [approvedReqPage, setApprovedReqPage] = useState(1)
+  const [completedDispRowsPerPage, setCompletedDispRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
+  const [completedDispPage, setCompletedDispPage] = useState(1)
   const [correctionRowsPerPage, setCorrectionRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [correctionPage, setCorrectionPage] = useState(1)
   const [damagedRowsPerPage, setDamagedRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
@@ -485,6 +495,115 @@ export function HistoryPage() {
 
   const pagedExceptions = paginateRows(filteredExceptions, exceptionPage, exceptionRowsPerPage)
 
+  const approvedRequestHistoryRows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const base =
+      approvedRequestHistory.length > 0
+        ? approvedRequestHistory.map((h) => ({
+            id: h.id,
+            requestCode: h.requestCode,
+            branchName: h.branchName,
+            branchCode: h.branchCode,
+            itemsSummary: h.itemsSummary,
+            totalUnits: h.totalUnits,
+            approvedBy: resolveDisplayByIdentifier(h.approvedBy, h.approvedByName),
+            dateLabel: h.approvedAtUtc ? formatWarehouseLocalDateTime(h.approvedAtUtc) : h.approvedAtLabel,
+            approvedAtUtc: h.approvedAtUtc,
+          }))
+        : requests
+            .filter((r) => r.status === 'Approved' || r.status === 'Dispatched')
+            .map((r) => ({
+              id: r.id,
+              requestCode: r.id,
+              branchName: r.branchName,
+              branchCode: r.branchCode,
+              itemsSummary: r.items.map((i) => `${i.name} (${i.qty})`).join(', '),
+              totalUnits: r.totalUnits,
+              approvedBy: profile.displayName || 'Warehouse Manager',
+              dateLabel: r.approvedAtUtc
+                ? formatWarehouseLocalDateTime(r.approvedAtUtc)
+                : r.approvedAt || r.requestedDate,
+              approvedAtUtc: r.approvedAtUtc || '',
+            }))
+
+    return base.filter((row) => {
+      const mSearch =
+        q === '' ||
+        row.requestCode.toLowerCase().includes(q) ||
+        row.branchName.toLowerCase().includes(q) ||
+        row.branchCode.toLowerCase().includes(q) ||
+        row.itemsSummary.toLowerCase().includes(q) ||
+        row.approvedBy.toLowerCase().includes(q)
+      return mSearch && matchesRange(row.approvedAtUtc)
+    })
+  }, [approvedRequestHistory, requests, search, matchesRange, resolveDisplayByIdentifier, profile.displayName])
+
+  const pagedApprovedRequestHistory = paginateRows(
+    approvedRequestHistoryRows,
+    approvedReqPage,
+    approvedReqRowsPerPage
+  )
+
+  const completedDispatchHistoryRows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const base =
+      completedDispatchHistory.length > 0
+        ? completedDispatchHistory.map((h) => ({
+            id: h.id,
+            packingSlipId: h.packingSlipId,
+            taskCode: h.taskCode,
+            requestCode: h.requestCode,
+            branchName: h.branchName,
+            branchCode: h.branchCode,
+            sku: h.sku,
+            productName: h.productName,
+            units: h.units,
+            staffMember: resolveDisplayByIdentifier(h.staffMember, h.staffMemberName),
+            approvedBy: resolveDisplayByIdentifier(h.approvedBy, h.approvedByName),
+            dateLabel: h.completedAtUtc ? formatWarehouseLocalDateTime(h.completedAtUtc) : h.completedAtLabel,
+            completedAtUtc: h.completedAtUtc,
+          }))
+        : pickingTasks
+            .filter((t) => t.status === 'Completed')
+            .map((t) => ({
+              id: t.id,
+              packingSlipId: t.packingSlipId || t.id,
+              taskCode: t.id,
+              requestCode: t.requestId,
+              branchName: t.branchName,
+              branchCode: t.branchCode,
+              sku: t.sku,
+              productName: t.productName,
+              units: t.approvedQty,
+              staffMember: resolveDisplayByIdentifier(t.assignedStaff),
+              approvedBy: profile.displayName || 'Warehouse Manager',
+              dateLabel: t.dispatchedAtUtc
+                ? formatWarehouseLocalDateTime(t.dispatchedAtUtc)
+                : t.dispatchedAt || t.completedAt || 'Completed',
+              completedAtUtc: t.dispatchedAtUtc || t.completedAtUtc || '',
+            }))
+
+    return base.filter((row) => {
+      const mSearch =
+        q === '' ||
+        row.packingSlipId.toLowerCase().includes(q) ||
+        row.taskCode.toLowerCase().includes(q) ||
+        row.requestCode.toLowerCase().includes(q) ||
+        row.branchName.toLowerCase().includes(q) ||
+        row.productName.toLowerCase().includes(q) ||
+        row.sku.toLowerCase().includes(q) ||
+        row.staffMember.toLowerCase().includes(q) ||
+        row.approvedBy.toLowerCase().includes(q)
+      return mSearch && matchesRange(row.completedAtUtc)
+    })
+  }, [completedDispatchHistory, pickingTasks, search, matchesRange, resolveDisplayByIdentifier, profile.displayName])
+
+  const pagedCompletedDispatchHistory = paginateRows(
+    completedDispatchHistoryRows,
+    completedDispPage,
+    completedDispRowsPerPage
+  )
+
   const exportLogs =
     !isRealMode || typeTab === 'All'
       ? filteredLogs
@@ -496,6 +615,8 @@ export function HistoryPage() {
 
   const resetAllPages = () => {
     setActivityPage(1)
+    setApprovedReqPage(1)
+    setCompletedDispPage(1)
     setCorrectionPage(1)
     setDamagedPage(1)
     setExpiredPage(1)
@@ -607,6 +728,8 @@ export function HistoryPage() {
               [
                 'All',
                 'Stock Movements',
+                'Approved Requests',
+                'Completed Requests',
                 'Stock Corrections',
                 'Damaged Products',
                 'Expired Products',
@@ -1369,6 +1492,142 @@ export function HistoryPage() {
             onRowsPerPageChange={(next) => {
               setExceptionRowsPerPage(next)
               setExceptionPage(1)
+            }}
+          />
+        </section>
+      )}
+
+      {/* Section 11: Approved Branch Requests History */}
+      {(typeTab === 'All' || typeTab === 'Approved Requests') && (
+        <section id="wm-section-history-approved" className="wm-card wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
+          <div className="wm-card-head">
+            <div>
+              <h3 className="wm-card-title">Approved Requests History</h3>
+              <p>Permanent ledger of all approved branch requisitions, quantities, and approval timestamps (retained beyond the 2-day queue window).</p>
+            </div>
+          </div>
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Destination Branch</th>
+                  <th>Products Approved</th>
+                  <th>Units Approved</th>
+                  <th>Approved By</th>
+                  <th>Approved Date &amp; Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {approvedRequestHistoryRows.length === 0 ? (
+                  <tr>
+                    <td className="wm-empty-cell" colSpan={7}>
+                      No approved request history records match this view.
+                    </td>
+                  </tr>
+                ) : (
+                  pagedApprovedRequestHistory.map((row) => (
+                    <tr key={row.id}>
+                      <td><strong>{row.requestCode}</strong></td>
+                      <td>
+                        <strong>{row.branchName}</strong>
+                        <small className="wm-d-block wm-td-muted">{row.branchCode}</small>
+                      </td>
+                      <td>{row.itemsSummary || '—'}</td>
+                      <td><strong>{row.totalUnits} units</strong></td>
+                      <td>{row.approvedBy}</td>
+                      <td className="wm-td-muted">{row.dateLabel}</td>
+                      <td>{renderDecisionBadge('Approved')}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <WarehousePaginationBar
+            total={approvedRequestHistoryRows.length}
+            page={approvedReqPage}
+            rowsPerPage={approvedReqRowsPerPage}
+            label="approved requests"
+            onPageChange={setApprovedReqPage}
+            onRowsPerPageChange={(next) => {
+              setApprovedReqRowsPerPage(next)
+              setApprovedReqPage(1)
+            }}
+          />
+        </section>
+      )}
+
+      {/* Section 12: Completed Branch Dispatches History */}
+      {(typeTab === 'All' || typeTab === 'Completed Requests') && (
+        <section id="wm-section-history-completed" className="wm-card wm-section-anchor" style={{ scrollMarginTop: '16px' }}>
+          <div className="wm-card-head">
+            <div>
+              <h3 className="wm-card-title">Completed Requests History</h3>
+              <p>Permanent ledger of completed branch dispatches, delivered quantities, assigned staff, and completion timestamps.</p>
+            </div>
+          </div>
+          <div className="wm-table-wrap">
+            <table className="wm-table">
+              <thead>
+                <tr>
+                  <th>Packing Slip / Picking ID</th>
+                  <th>Request ID</th>
+                  <th>Destination Branch</th>
+                  <th>Product &amp; SKU</th>
+                  <th>Units Delivered</th>
+                  <th>Staff Member</th>
+                  <th>Approved By</th>
+                  <th>Completed Date &amp; Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {completedDispatchHistoryRows.length === 0 ? (
+                  <tr>
+                    <td className="wm-empty-cell" colSpan={9}>
+                      No completed dispatch history records match this view.
+                    </td>
+                  </tr>
+                ) : (
+                  pagedCompletedDispatchHistory.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <strong>{row.packingSlipId}</strong>
+                        {row.packingSlipId !== row.taskCode && (
+                          <small className="wm-d-block wm-td-muted">{row.taskCode}</small>
+                        )}
+                      </td>
+                      <td>{row.requestCode}</td>
+                      <td>
+                        <strong>{row.branchName}</strong>
+                        <small className="wm-d-block wm-td-muted">{row.branchCode}</small>
+                      </td>
+                      <td>
+                        <strong>{row.productName}</strong>
+                        <small className="wm-d-block wm-td-muted">SKU: {row.sku}</small>
+                      </td>
+                      <td><strong>{row.units} units</strong></td>
+                      <td>{row.staffMember}</td>
+                      <td>{row.approvedBy}</td>
+                      <td className="wm-td-muted">{row.dateLabel}</td>
+                      <td>{renderDecisionBadge('Resolved')}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <WarehousePaginationBar
+            total={completedDispatchHistoryRows.length}
+            page={completedDispPage}
+            rowsPerPage={completedDispRowsPerPage}
+            label="completed dispatches"
+            onPageChange={setCompletedDispPage}
+            onRowsPerPageChange={(next) => {
+              setCompletedDispRowsPerPage(next)
+              setCompletedDispPage(1)
             }}
           />
         </section>
