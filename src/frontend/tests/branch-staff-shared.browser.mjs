@@ -100,6 +100,8 @@ try {
                   })
                 : json({}, 401)
             if (path === '/api/auth/me') return json(user)
+            if (path === '/api/auth/me/settings')
+              return json({ ...user, fullName: member.fullName, email: details.email })
             if (path === '/api/branch/workspace')
               return json({
                 member,
@@ -217,7 +219,7 @@ try {
         )
         assert.equal(
           await page
-            .locator('.sp-settings-page .sp-button-primary')
+            .locator('.sp-password-form .sp-button-primary')
             .evaluate((el) => getComputedStyle(el).backgroundColor),
           'rgb(37, 99, 235)',
         )

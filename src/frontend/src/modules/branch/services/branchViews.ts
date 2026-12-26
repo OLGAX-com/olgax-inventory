@@ -12,6 +12,7 @@ export type InventoryItem = {
   category: string
   sku: string
   status: ReturnType<typeof stockStatus>
+  threshold: number
   quantity: number
   notes: string
 }
@@ -42,8 +43,9 @@ const localTime = (utc: string) => new Date(utc).toLocaleString()
 
 /** Joins each stock row with its product and skips products that left the catalogue. */
 function stockedProducts(data: Workspace) {
+  const catalog = new Map(data.catalog.map((product) => [product.id, product]))
   return data.stocks.flatMap((stock) => {
-    const product = productById(data, stock.skuId)
+    const product = catalog.get(stock.skuId)
     return product ? [{ product, stock }] : []
   })
 }
@@ -56,6 +58,7 @@ export const inventoryItems = (data: Workspace): InventoryItem[] =>
     sku: product.sku,
     category: product.category,
     quantity: stock.quantity,
+    threshold: stock.threshold,
     status: stockStatus(stock),
     notes: stockNote(stock),
   }))

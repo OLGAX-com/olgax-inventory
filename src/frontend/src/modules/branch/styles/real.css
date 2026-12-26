@@ -142,9 +142,6 @@
 .bm-real-manager .bm-item-dialog::backdrop {
   background: #0f172a80;
 }
-.bm-real-manager .bm-inventory-controls {
-  flex-wrap: wrap;
-}
 .bm-real-manager .bp-request-name strong {
   overflow-wrap: anywhere;
 }
@@ -153,19 +150,11 @@
 }
 @media (max-width: 760px) {
   .bm-real-manager .bp-title,
-  .bm-real-manager .bp-panel-head,
-  .bm-real-manager .bm-inventory-toolbar {
+  .bm-real-manager .bp-panel-head {
     flex-wrap: wrap;
   }
   .bm-real-manager .bp-title-tag {
     white-space: normal;
-  }
-  .bm-real-manager .bm-inventory-controls {
-    width: 100%;
-  }
-  .bm-real-manager .bm-inventory-controls > * {
-    min-width: 0;
-    max-width: 100%;
   }
   .bm-real-manager .bp-toolbar :is(input, select) {
     max-width: 100%;

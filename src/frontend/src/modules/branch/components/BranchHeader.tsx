@@ -1,3 +1,4 @@
+import { branchDisplayName } from './branchDisplayName'
 import type { ReactNode } from 'react'
 import { SharedTopbar } from '../../shared/navigation/SharedTopbar'
 import { usePortalPageSearch } from '../../shared/navigation/usePortalPageSearch'
@@ -29,7 +30,7 @@ export function BranchHeader({
   const search = usePortalPageSearch(branchNavigation, onNavigate, 'Search branch pages')
   return (
     <SharedTopbar
-      title={branchName ?? 'Moratuwa Branch'}
+      title={branchName ? branchDisplayName(branchName) : 'Moratuwa Branch'}
       subtitle="Multi-branch inventory management"
       role="Branch Manager"
       username={username}

@@ -114,7 +114,7 @@ test('manager operational screens render the assigned branch and keep examples s
     throw new Error('Rendering must not perform mutations')
   }
   for (const [page, title] of Object.entries({
-    inventory: 'Branch inventory',
+    inventory: 'Branch Inventory',
     requests: 'Staff stock requests',
     history: 'Branch activity',
     exceptions: 'Quick staff messages',
@@ -129,7 +129,30 @@ test('manager operational screens render the assigned branch and keep examples s
     assert.match(html, /Named test branch/)
     assert.doesNotMatch(html, /Moratuwa|DEVELOPMENT SAMPLE|PV-REQ-|Preview data/)
   }
-  assert.match(render(element(HomePage, { workspace: data })), /Recent activity/)
+  const home = render(element(HomePage, { workspace: data }))
+  assert.match(home, /Recent activity/)
+  assert.match(home, /Branch ID: BR-T/)
+  assert.doesNotMatch(home, /Real Mode|Refresh|moratuwa-branch-illustration/i)
+  const moratuwa = render(
+    element(HomePage, {
+      workspace: { ...data, member: { ...data.member, name: 'Moratuwa Test Branch' } },
+    }),
+  )
+  assert.match(moratuwa, /<h1>Moratuwa Branch<\/h1>/)
+  assert.match(moratuwa, /moratuwa-branch-illustration/)
+  assert.match(moratuwa, /Branch ID: BR-T/)
+  const empty = render(
+    element(BranchWorkflow, {
+      data: { ...data, stocks: [] },
+      page: 'inventory',
+      manager: true,
+      actor: 'm',
+      save: fail,
+    }),
+  )
+  assert.match(empty, /No inventory records/)
+  assert.match(empty, /Physical stock count/)
+  assert.doesNotMatch(empty, /SKU-001|Moratuwa|View details for/)
   assert.match(render(element(HomePage, {})), /DEMO DATA/)
   for (const page of [
     'home',

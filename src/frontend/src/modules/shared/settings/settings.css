@@ -1,0 +1,57 @@
+/* Keep the portal's theme variables and typeface, including native form controls. */
+.sp-settings-page[data-settings-theme] {
+  font-family: Inter, Arial, sans-serif;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 1300px);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.sp-settings-page[data-settings-theme] :is(input, select, button, h1, h2) {
+  font-family: inherit;
+}
+
+.sp-settings-page[data-settings-theme] .sp-settings-fields input {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sp-settings-page[data-settings-theme]
+  :is(.sp-settings-fields label, .sp-settings-section, .sp-password-field) {
+  min-width: 0;
+}
+
+.sp-settings-extra > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--bm-blue, #2563eb);
+}
+
+.sp-settings-extra[open] > summary {
+  margin-bottom: 12px;
+}
+.sp-settings-section > .sp-settings-extra {
+  margin: 12px 0;
+}
+.sp-settings-page[data-settings-theme] .sp-settings-actions {
+  margin-top: 12px;
+}
+.sp-settings-page[data-settings-theme='dark'] .sp-settings-extra > summary {
+  color: #93c5fd;
+}
+.sp-settings-page[data-settings-theme='dark'] .sp-settings-themes button.is-selected {
+  background: #1b355d;
+  border-color: #60a5fa;
+}
+
+@media (max-width: 560px) {
+  .sp-settings-page[data-settings-theme] .sp-settings-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-settings-page[data-settings-theme] .sp-settings-themes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Aurevix.Api.Modules.Branch;
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BranchDisplayName([Required, MaxLength(120)] string DisplayName);
+
 public record PersonalDetails(
     [MaxLength(120)] string FirstName,
     [MaxLength(120)] string MiddleName,

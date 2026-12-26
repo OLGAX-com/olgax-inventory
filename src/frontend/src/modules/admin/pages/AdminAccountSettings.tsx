@@ -26,6 +26,7 @@ import {
   settingsDirty,
   validatePassword,
   validateSettings,
+  validateRealProfile,
 } from '../utils/settings'
 import '../styles/settings.css'
 
@@ -104,7 +105,7 @@ export function AdminAccountSettings({
     setSaving(true)
     setErrors({})
     try {
-      throwIfInvalid(validateSettings(next))
+      throwIfInvalid(real ? validateRealProfile(next.profile) : validateSettings(next))
       setData(await service.saveSettings(next))
       onDraftChange(null)
       if (!real) setConfirmation(true)

@@ -1,3 +1,5 @@
+import { branchDisplayName } from './branchDisplayName'
+import { stockStatus } from '../services/branchRules'
 import { pendingRequests } from '../real/managerRecords'
 import { demoBranch } from '../data/demoBranch'
 import { BranchHomeIcon, type BranchHomeIconName } from './BranchHomeIcon'
@@ -19,9 +21,8 @@ export function BranchOverview({
 }: { workspace?: Workspace; summary?: boolean } = {}) {
   const manager =
     workspace?.members.find((x) => x.roles.includes('BranchManager'))?.name ?? 'Unavailable'
-  const low =
-    workspace?.stocks.filter((x) => x.quantity > 0 && x.quantity <= x.threshold).length ?? 0
-  const out = workspace?.stocks.filter((x) => x.quantity === 0).length ?? 0
+  const low = workspace?.stocks.filter((x) => stockStatus(x) === 'Low stock').length ?? 0
+  const out = workspace?.stocks.filter((x) => stockStatus(x) === 'Out of stock').length ?? 0
   const pending = workspace ? pendingRequests(workspace) : 0
   const liveMetrics = workspace ? [workspace.stocks.length, low, out, pending] : []
   const liveFields = workspace
@@ -37,55 +38,92 @@ export function BranchOverview({
         { label: 'Opening Hours', value: 'Unavailable', icon: 'clock' as const },
       ]
     : demoFields
-  const name = workspace?.member.name ?? demoBranch.name
+  const name = workspace ? branchDisplayName(workspace.member.name) : demoBranch.name
   const code = workspace?.member.code ?? demoBranch.code
   return (
     <>
-      <section className="bm-branch-banner" aria-label={`${name} information`}>
-        <div className="bm-banner-photo-wrap">
-          <BranchHomeIcon name="shield" size={15} className="bm-banner-shield" />
-          {!workspace ? (
-            <div className="bm-branch-photo" role="img" aria-label="Branch storefront sample image">
-              <img
-                src="/branch-assets/moratuwa-branch.png"
-                alt="Branch storefront sample"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none'
-                }}
-              />
-              <span className="bm-branch-photo-fallback">
-                <span>AUREVIX</span>
-                {name}
-              </span>
+      {summary && workspace ? (
+        <section className="bm-dashboard-hero" aria-label={name + ' information'}>
+          <div className="bm-dashboard-hero-copy">
+            <span className="bm-dashboard-eyebrow">BRANCH WORKSPACE</span>
+            <h1>{name}</h1>
+            <div className="bm-dashboard-meta">Branch ID: {code}</div>
+            <div className="bm-dashboard-details">
+              {liveFields
+                .filter((field) => field.value !== 'Unavailable')
+                .map((field) => (
+                  <div key={field.label} className="bm-dashboard-detail">
+                    <span className="bm-dashboard-detail-icon">
+                      <BranchHomeIcon name={field.icon} size={22} />
+                    </span>
+                    <div>
+                      <span>{field.label}</span>
+                      <strong>{field.value}</strong>
+                    </div>
+                  </div>
+                ))}
             </div>
-          ) : (
-            <div className="bm-branch-photo bm-company-photo">
-              <img src="/figma-assets/aurevix-logo.png" alt="AUREVIX" />
-            </div>
-          )}
-        </div>
-        <div className="bm-branch-banner-detail">
-          <div className="bm-branch-title">
-            {summary ? <h1>{name}</h1> : <h2>{name}</h2>}
-            <span className="bm-branch-active">Active</span>
-            {!workspace && summary && <span className="bm-branch-sample">DEMO DATA</span>}
           </div>
-          <div className="bm-branch-id">Branch ID: {code}</div>
-          <div className="bm-branch-attributes">
-            {liveFields.map((field) => (
-              <div className="bm-branch-attribute" key={field.label}>
-                <span className="bm-attribute-icon">
-                  <BranchHomeIcon name={field.icon} size={25} />
-                </span>
-                <span className="bm-attribute-copy">
-                  <strong>{field.label}</strong>
-                  <small>{field.value}</small>
+          {name === 'Moratuwa Branch' && (
+            <figure className="bm-dashboard-visual">
+              <img
+                src="/branch-assets/moratuwa-branch-illustration.webp"
+                alt="Moratuwa Branch illustration"
+              />
+            </figure>
+          )}
+        </section>
+      ) : (
+        <section className="bm-branch-banner" aria-label={`${name} information`}>
+          <div className="bm-banner-photo-wrap">
+            <BranchHomeIcon name="shield" size={15} className="bm-banner-shield" />
+            {!workspace ? (
+              <div
+                className="bm-branch-photo"
+                role="img"
+                aria-label="Branch storefront sample image"
+              >
+                <img
+                  src="/branch-assets/moratuwa-branch.png"
+                  alt="Branch storefront sample"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none'
+                  }}
+                />
+                <span className="bm-branch-photo-fallback">
+                  <span>AUREVIX</span>
+                  {name}
                 </span>
               </div>
-            ))}
+            ) : (
+              <div className="bm-branch-photo bm-company-photo">
+                <img src="/figma-assets/aurevix-logo.png" alt="AUREVIX" />
+              </div>
+            )}
           </div>
-        </div>
-      </section>
+          <div className="bm-branch-banner-detail">
+            <div className="bm-branch-title">
+              {summary ? <h1>{name}</h1> : <h2>{name}</h2>}
+              <span className="bm-branch-active">Active</span>
+              {!workspace && summary && <span className="bm-branch-sample">DEMO DATA</span>}
+            </div>
+            <div className="bm-branch-id">Branch ID: {code}</div>
+            <div className="bm-branch-attributes">
+              {liveFields.map((field) => (
+                <div className="bm-branch-attribute" key={field.label}>
+                  <span className="bm-attribute-icon">
+                    <BranchHomeIcon name={field.icon} size={25} />
+                  </span>
+                  <span className="bm-attribute-copy">
+                    <strong>{field.label}</strong>
+                    <small>{field.value}</small>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
       {summary && (
         <section className="bm-kpi-grid" aria-label="Branch stock summary">
           {demoBranch.metrics.map((metric, index) => (

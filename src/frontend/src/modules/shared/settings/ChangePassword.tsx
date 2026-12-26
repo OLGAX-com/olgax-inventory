@@ -27,6 +27,8 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
   const rules = adapter.rules ?? defaultRules
   const strength = adapter.strength?.(form.new) ?? defaultStrength(form.new)
 
+  const mismatch = form.confirm.length > 0 && form.confirm !== form.new
+
   const update = (name: keyof typeof emptyForm, value: string) => {
     setForm((current) => ({ ...current, [name]: value }))
     if (invalidField === name) {
@@ -103,13 +105,18 @@ export function ChangePassword({ adapter }: { adapter: SharedPasswordAdapter }) 
               value={form[name]}
               onChange={(value) => update(name, value)}
               disabled={busy}
-              invalid={invalidField === name}
+              invalid={invalidField === name || (name === 'confirm' && mismatch)}
               fieldClassName="sp-password-field"
               inputClassName="sp-password-input"
             />
           ))}
         </div>
         <PasswordStrengthIndicator value={form.new} rules={rules} strength={strength} />
+        {mismatch && !error && (
+          <p className="sp-profile-error" role="status">
+            The new passwords do not match.
+          </p>
+        )}
         {error && (
           <p className="sp-profile-error" role="alert">
             {error}

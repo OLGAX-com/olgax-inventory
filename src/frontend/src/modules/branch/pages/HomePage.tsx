@@ -1,3 +1,4 @@
+import { branchDisplayName } from '../components/branchDisplayName'
 import type { Workspace } from '../real/branchApi'
 import { pendingRequests } from '../real/managerRecords'
 import { demoBranch } from '../data/demoBranch'
@@ -51,7 +52,10 @@ export function HomePage({
   const branch = workspace?.member ?? demoBranch
   const numbers = branchNumbers(workspace)
   return (
-    <div className="bm-home" aria-label="Branch Manager Home Dashboard">
+    <div
+      className={workspace ? 'bm-home bm-home--dashboard' : 'bm-home'}
+      aria-label="Branch Manager Home Dashboard"
+    >
       <BranchOverview workspace={workspace} />
       <div className="bm-home-main-grid">
         <InventoryTrendChart entries={workspace?.entries} />
@@ -59,7 +63,7 @@ export function HomePage({
           <header>
             <h2>Branch priorities</h2>
             <p>
-              {branch.name} · {branch.code}
+              {branchDisplayName(branch.name)} · {branch.code}
             </p>
           </header>
           <div className="bm-priority-alert">

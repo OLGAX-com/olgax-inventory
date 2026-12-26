@@ -3,7 +3,9 @@ import { EmailVerificationContext } from './emailVerificationContext'
 import { useContext, useState, type ReactNode } from 'react'
 import { AppearanceOptions } from './AppearanceOptions'
 import { ChangePassword } from './ChangePassword'
-import type { SharedSettingsAdapter } from './types'
+import { settingsFields, useSettingsAccount } from './useSettingsAccount'
+import type { SharedSettingField, SharedSettingsAdapter } from './types'
+import './settings.css'
 
 export function SettingsPage({
   adapter,
@@ -27,27 +29,47 @@ export function SettingsPage({
   saveBar?: { title: string; note: string }
 }) {
   const emailVerification = useContext(EmailVerificationContext)
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(adapter.account.map((field) => [field.key, field.value])),
+  const profile = useSettingsAccount()
+  const fields = profile.account ? settingsFields(adapter, profile.account) : adapter.account
+  const accountHelp = profile.real
+    ? adapter.onSaveAccount
+      ? 'You can update your full name here. Manage your email in Email & Security.'
+      : 'Contact Administration to update your name. Manage your email in Email & Security.'
+    : (adapter.accountDescription ??
+      "Identity fields are managed by this account's authorized service.")
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const values = Object.fromEntries(
+    fields.map((field) => [
+      field.key,
+      !field.readOnly ? (edits[field.key] ?? field.value) : field.value,
+    ]),
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
-  const signature = JSON.stringify(adapter.account.map((field) => [field.key, field.value]))
-  const [previousSignature, setPreviousSignature] = useState(signature)
-  if (previousSignature !== signature) {
-    setPreviousSignature(signature)
-    setValues(Object.fromEntries(adapter.account.map((field) => [field.key, field.value])))
+  const [preference, setPreference] = useState('')
+  const [preferenceError, setPreferenceError] = useState('')
+  const changePreference = async (key: string, change: () => void | Promise<void>) => {
+    if (preference) return
+    setPreference(key)
+    setPreferenceError('')
+    try {
+      await change()
+    } catch {
+      setPreferenceError(key)
+    } finally {
+      setPreference('')
+    }
   }
   const update = (key: string, value: string) => {
     const next = { ...values, [key]: value }
-    setValues(next)
+    if (!adapter.onChangeAccount) setEdits({ ...edits, [key]: value })
     setError('')
     setFeedback('')
     adapter.onChangeAccount?.(next)
   }
   const cancel = () => {
-    setValues(Object.fromEntries(adapter.account.map((field) => [field.key, field.value])))
+    setEdits({})
     setError('')
     setFeedback('')
     adapter.onCancel?.()
@@ -58,7 +80,18 @@ export function SettingsPage({
     setError('')
     setFeedback('')
     try {
-      await adapter.onSaveAccount(values)
+      const writable = fields.filter((field) => !field.readOnly)
+      const changes = Object.fromEntries(writable.map((field) => [field.key, values[field.key]]))
+      const nameField = writable.find((field) => field.key === 'name' || field.key === 'fullName')
+      if (profile.real && nameField) {
+        const name = changes[nameField.key].trim()
+        if (!name || name.length > 120)
+          throw new Error('Enter a full name of up to 120 characters.')
+        changes[nameField.key] = name
+      }
+      await adapter.onSaveAccount(profile.real ? changes : values)
+      if (profile.real && nameField) profile.update({ fullName: changes[nameField.key] })
+      setEdits({})
       setFeedback('Settings saved.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Settings could not be saved.')
@@ -78,7 +111,7 @@ export function SettingsPage({
         <button
           className="sp-button-primary av-settings-save"
           type="button"
-          disabled={saving || adapter.saveDisabled}
+          disabled={saving || profile.loading || profile.failed || adapter.saveDisabled}
           onClick={() => void save()}
         >
           {saving ? 'Saving…' : 'Save Changes'}
@@ -87,12 +120,68 @@ export function SettingsPage({
     </>
   )
 
+  const renderFields = (items: SharedSettingField[]) => (
+    <div className="sp-settings-fields av-settings-profile-fields">
+      {items.map((field) => (
+        <label key={field.key}>
+          {field.label}
+          {field.options ? (
+            <select
+              value={values[field.key] ?? ''}
+              disabled={saving || field.readOnly}
+              aria-invalid={Boolean(field.error)}
+              onChange={(event) => update(field.key, event.target.value)}
+            >
+              {field.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type={field.type ?? 'text'}
+              value={values[field.key] ?? ''}
+              readOnly={field.readOnly}
+              disabled={saving}
+              required={field.required}
+              aria-invalid={Boolean(field.error)}
+              onChange={(event) => update(field.key, event.target.value)}
+            />
+          )}
+          {field.error && <small role="alert">{field.error}</small>}
+        </label>
+      ))}
+    </div>
+  )
+  const feedbackMessage = (
+    <>
+      {error && (
+        <p className="sp-profile-error" role="alert">
+          {error}
+        </p>
+      )}
+      {feedback && (
+        <p className="sp-profile-feedback" role="status">
+          {feedback}
+        </p>
+      )}
+    </>
+  )
+
   return (
-    <section className="sp-settings-page">
+    <section
+      className="sp-settings-page"
+      data-settings-theme={profile.real ? adapter.theme?.value : undefined}
+    >
       <header className="sp-page-heading">
         <div>
-          <h1>{title}</h1>
-          <p>{description}</p>
+          <h1>{profile.real ? 'Settings' : title}</h1>
+          <p>
+            {profile.real
+              ? 'Manage your account information, appearance and password security.'
+              : description}
+          </p>
         </div>
         {tag && <span className="sp-account-tag">{tag}</span>}
       </header>
@@ -121,48 +210,46 @@ export function SettingsPage({
         adapter.state !== 'error' &&
         adapter.state !== 'unavailable' && (
           <>
-            {adapter.account.length > 0 && (
+            {(profile.real || adapter.account.length > 0) && (
               <section className="sp-settings-section">
                 <header>
-                  <h2>{adapter.accountTitle ?? 'Account information'}</h2>
-                  <p>
-                    {adapter.accountDescription ??
-                      "Identity fields are managed by this account's authorized service."}
-                  </p>
+                  <h2>
+                    {profile.real
+                      ? 'Account information'
+                      : (adapter.accountTitle ?? 'Account information')}
+                  </h2>
+                  <p>{accountHelp}</p>
                 </header>
                 {accountSummary}
-                <div className="sp-settings-fields av-settings-profile-fields">
-                  {adapter.account.map((field) => (
-                    <label key={field.key}>
-                      {field.label}
-                      {field.options ? (
-                        <select
-                          value={values[field.key] ?? ''}
-                          disabled={field.readOnly}
-                          aria-invalid={Boolean(field.error)}
-                          onChange={(event) => update(field.key, event.target.value)}
-                        >
-                          {field.options.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type={field.type ?? 'text'}
-                          value={values[field.key] ?? ''}
-                          readOnly={field.readOnly}
-                          required={field.required}
-                          aria-invalid={Boolean(field.error)}
-                          onChange={(event) => update(field.key, event.target.value)}
-                        />
-                      )}
-                      {field.error && <small role="alert">{field.error}</small>}
-                    </label>
-                  ))}
-                </div>
-                {!saveBar && <div className="sp-settings-actions">{saveActions}</div>}
+                {profile.loading ? (
+                  <p role="status">Loading your account…</p>
+                ) : profile.failed ? (
+                  <div className="sp-profile-error" role="alert">
+                    Could not load your account.{' '}
+                    <button className="sp-button-secondary" type="button" onClick={profile.retry}>
+                      Retry
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {renderFields(profile.real ? fields.slice(0, 4) : fields)}
+                    {profile.real && fields.length > 4 && (
+                      <details
+                        className="sp-settings-extra"
+                        open={fields.slice(4).some((field) => !!field.error) || undefined}
+                      >
+                        <summary>
+                          {fields.slice(4).every((field) => field.readOnly)
+                            ? 'Assignment details'
+                            : 'Contact details'}
+                        </summary>
+                        {renderFields(fields.slice(4))}
+                      </details>
+                    )}
+                    {!saveBar && <div className="sp-settings-actions">{saveActions}</div>}
+                    {!saveBar && feedbackMessage}
+                  </>
+                )}
               </section>
             )}
             {adapter.theme && (
@@ -175,7 +262,10 @@ export function SettingsPage({
                   <AppearanceOptions
                     value={adapter.theme.value}
                     options={adapter.theme.options}
-                    onChange={adapter.theme.onChange}
+                    disabled={!!preference}
+                    onChange={(value) =>
+                      changePreference('theme', () => adapter.theme?.onChange?.(value))
+                    }
                     className="sp-settings-themes sp-appearance-settings av-settings-appearance"
                   />
                 ) : (
@@ -183,10 +273,29 @@ export function SettingsPage({
                     Appearance settings are unavailable for this account.
                   </p>
                 )}
+                {preferenceError === 'theme' && (
+                  <p role="alert" className="sp-profile-error">
+                    Appearance could not be saved.
+                  </p>
+                )}
               </section>
             )}
+            {emailVerification && (
+              <EmailVerificationPanel
+                key={emailVerification.accountId}
+                adapter={emailVerification}
+                registeredEmail={profile.account?.email}
+                onVerified={(email) => profile.update({ email })}
+              />
+            )}
+            {adapter.password && <ChangePassword adapter={adapter.password} />}
+            {adapter.extension}
             {adapter.notifications && (
-              <section className="sp-settings-section">
+              <details
+                className="sp-settings-section sp-settings-extra"
+                open={!profile.real || undefined}
+              >
+                <summary>Workspace preferences</summary>
                 <header>
                   <h2>Notification preferences</h2>
                   <p className="av-settings-notification-help">Choose which updates to receive.</p>
@@ -202,40 +311,33 @@ export function SettingsPage({
                         type="checkbox"
                         role="switch"
                         checked={Boolean(item.enabled)}
-                        disabled={!item.supported || !adapter.notifications?.onChange}
-                        onChange={(event) =>
-                          void adapter.notifications?.onChange?.(item.key, event.target.checked)
+                        disabled={
+                          !!preference || !item.supported || !adapter.notifications?.onChange
                         }
+                        onChange={(event) => {
+                          const enabled = event.target.checked
+                          void changePreference('notifications', () =>
+                            adapter.notifications?.onChange?.(item.key, enabled),
+                          )
+                        }}
                       />
                       {!item.supported && <small>Unavailable</small>}
                     </label>
                   ))}
                 </div>
-              </section>
+                {preferenceError === 'notifications' && (
+                  <p role="alert" className="sp-profile-error">
+                    Notification settings could not be saved.
+                  </p>
+                )}
+              </details>
             )}
-            {emailVerification && (
-              <EmailVerificationPanel
-                key={emailVerification.accountId}
-                adapter={emailVerification}
-              />
-            )}
-            {adapter.extension}
-            {adapter.password && <ChangePassword adapter={adapter.password} />}
             {adapter.dirtyMessage && (
               <p className="av-settings-dirty" role="status">
                 {adapter.dirtyMessage}
               </p>
             )}
-            {error && (
-              <p className="sp-profile-error" role="alert">
-                {error}
-              </p>
-            )}
-            {feedback && (
-              <p className="sp-profile-feedback" role="status">
-                {feedback}
-              </p>
-            )}
+            {saveBar && feedbackMessage}
             {saveBar && (
               <footer className="sp-profile-actions">
                 <div>
