@@ -258,11 +258,6 @@ export function pickAvailableShelfForZone<
     return { locationCode: '', status: 'Receiving', autoSelected: false }
   }
 
-  const firstAvailable = usable.find((s) => s.status === 'Available')
-  if (firstAvailable) {
-    return { locationCode: firstAvailable.locationCode, status: firstAvailable.status, autoSelected: true }
-  }
-
   if (preferredCodeOrBin) {
     const existingMatch = usable.find(
       (s) =>
@@ -272,6 +267,11 @@ export function pickAvailableShelfForZone<
     if (existingMatch) {
       return { locationCode: existingMatch.locationCode, status: existingMatch.status, autoSelected: false }
     }
+  }
+
+  const firstAvailable = usable.find((s) => s.status === 'Available')
+  if (firstAvailable) {
+    return { locationCode: firstAvailable.locationCode, status: firstAvailable.status, autoSelected: true }
   }
 
   return { locationCode: usable[0].locationCode, status: usable[0].status, autoSelected: false }

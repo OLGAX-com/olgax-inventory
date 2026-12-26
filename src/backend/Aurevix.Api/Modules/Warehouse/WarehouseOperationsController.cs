@@ -48,6 +48,26 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
         }
     }
 
+    [HttpPost("zones/locations")]
+    [Authorize(Roles = "WarehouseManager")]
+    public async Task<ActionResult<WarehouseOverviewDto>> CreateZoneWithLocations(
+        [FromBody] CreateZoneWithLocationsRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await service.CreateZoneWithLocationsAsync(request, CurrentActorName(), ct));
+        }
+        catch (WarehouseValidationException ex)
+        {
+            ModelState.AddModelError(ex.Field, ex.Message);
+            return BadRequest(new ValidationProblemDetails(ModelState));
+        }
+        catch (WarehouseConflictException ex)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = ex.Message });
+        }
+    }
+
     [HttpPatch("locations/{id:guid}")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<WarehouseShelfLocationDto>> UpdateLocation(

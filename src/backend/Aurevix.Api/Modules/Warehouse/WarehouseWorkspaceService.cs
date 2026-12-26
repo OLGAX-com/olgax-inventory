@@ -27,6 +27,80 @@ public sealed class WarehouseWorkspaceService(
     IHostEnvironment environment)
 {
     private const string DefaultWarehouseCode = WarehouseDefaults.DefaultWarehouseCode;
+    private const int StandardRacksPerZone = 7;
+    private const int StandardShelvesPerRack = 3;
+
+    private static readonly IReadOnlyDictionary<string, string> LegacyShelfReplacements =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["A-R02-S04"] = "A-R02-S03",
+            ["B-R01-S05"] = "B-R01-S03",
+            ["B-R02-S04"] = "B-R02-S03",
+            ["C-R01-S05"] = "C-R01-S03",
+            ["C-R05-S08"] = "C-R05-S03",
+            ["C-R07-S11"] = "C-R07-S03",
+            ["D-R03-S04"] = "D-R03-S03",
+            ["E-R02-S04"] = "E-R02-S03",
+            ["G-R03-S04"] = "G-R03-S03",
+            ["H-R01-S04"] = "H-R01-S03",
+            ["H-R02-S05"] = "H-R02-S03",
+            ["I-R04-S05"] = "I-R04-S03",
+            ["J-R01-S04"] = "J-R01-S03",
+        };
+
+    private static readonly string[] StandardWarehouseStaffNames =
+    [
+        "Kapila Gamage",
+        "Gayan Sooriyabandara",
+    ];
+
+    private static readonly HashSet<string> LegacyShelfStaffNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Nuwan Kumara",
+        "Samantha Fernando",
+        "Nimal Perera",
+        "Roshan Silva",
+        "Dileep Madushan",
+        "Sunil Fernando",
+        "Mahesh Bandara",
+        "Pradeep Ratnayake",
+        "Anura Kumara",
+        "Kasun Thilakarathne",
+        "Chaminda Perera",
+        "Nalin Disanayake",
+        "Dilini Jayasuriya",
+        "Ruwan de Silva",
+        "Kasun Silva",
+    };
+
+    private static readonly HashSet<string> LegacyZoneStaffStrings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Kapila G., Nuwan K.",
+        "Nimal P., Samantha F.",
+        "Roshan S., Dileep M.",
+        "Kapila G.",
+        "Sunil F.",
+        "Mahesh B.",
+        "Pradeep R.",
+        "Anura K.",
+        "Kasun T.",
+        "Nalin D., Chaminda P.",
+        "Kapila Gamage, Gayan Sooriyabandara",
+    };
+
+    private static readonly HashSet<string> BaselineOccupiedShelfCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "A-R01-S03", "A-R02-S01", "A-R02-S03",
+        "B-R01-S02", "B-R01-S03",
+        "C-R01-S03", "C-R02-S03", "C-R04-S02", "C-R05-S03", "C-R06-S01",
+        "D-R02-S01", "D-R03-S02", "D-R03-S03",
+        "E-R01-S02", "E-R02-S01",
+        "F-R01-S01", "F-R01-S03",
+        "G-R03-S01", "G-R03-S03",
+        "H-R01-S03", "H-R02-S02",
+        "I-R04-S02", "I-R04-S03",
+        "J-R01-S01", "J-R01-S03",
+    };
 
     private static readonly string[] AllowedShelfStatuses =
     [
@@ -46,17 +120,25 @@ public sealed class WarehouseWorkspaceService(
     /// <summary>Loads warehouse zones, shelf locations, inventory items, and recent audit activity.</summary>
     public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct, string? activityOwner = null)
     {
+        await EnsureStandardShelfGridIfSeededAsync(ct);
+
         var zones = await db.WarehouseZones
             .AsNoTracking()
             .Where(z => z.WarehouseCode == DefaultWarehouseCode)
             .OrderBy(z => z.SortOrder)
             .ToListAsync(ct);
 
-        var shelves = await db.WarehouseShelfLocations
+        var zoneMap = zones.ToDictionary(z => z.Id);
+
+        var shelves = (await db.WarehouseShelfLocations
             .AsNoTracking()
             .Where(s => s.WarehouseCode == DefaultWarehouseCode)
-            .OrderBy(s => s.LocationCode)
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .OrderBy(s => zoneMap.TryGetValue(s.ZoneId, out var z) ? z.SortOrder : int.MaxValue)
+            .ThenBy(s => s.Rack, StringComparer.Ordinal)
+            .ThenBy(s => s.Shelf, StringComparer.Ordinal)
+            .ThenBy(s => s.LocationCode, StringComparer.Ordinal)
+            .ToList();
 
         var items = (await db.WarehouseStockItems
             .AsNoTracking()
@@ -74,10 +156,22 @@ public sealed class WarehouseWorkspaceService(
             .Take(50)
             .ToList();
 
-        var auditCodes = await EnsureAndResolveAuditCodesAsync(ct);
-        var actorNames = await ResolveActorDisplayNamesAsync(logs.Select(l => l.Actor), ct);
+        await EnsureStockEntrySchemaAsync(ct);
+        var stockEntries = (await db.WarehouseStockEntries
+            .AsNoTracking()
+            .Where(e => e.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct))
+            .OrderByDescending(e => e.RecordedAtUtc)
+            .Take(300)
+            .ToList();
 
-        var zoneMap = zones.ToDictionary(z => z.Id);
+        var auditCodes = await EnsureAndResolveAuditCodesAsync(ct);
+        var actorUsernames = logs.Select(l => l.Actor)
+            .Concat(stockEntries.Select(e => e.Actor)
+                .Where(a => !string.IsNullOrWhiteSpace(a) && !a.Contains("Checked by", StringComparison.Ordinal)));
+        var actorNames = await ResolveActorDisplayNamesAsync(actorUsernames, ct);
+        var supplierBySku = items.ToDictionary(i => i.Sku, i => i.Supplier, StringComparer.OrdinalIgnoreCase);
+
         var zoneDtos = zones.Select(z =>
         {
             var zoneShelves = shelves.Where(s => s.ZoneId == z.Id).ToList();
@@ -110,33 +204,29 @@ public sealed class WarehouseWorkspaceService(
         {
             var z = zoneMap[s.ZoneId];
             var assignedItems = items.Where(i =>
-                i.ShelfLocationId == s.Id ||
-                (i.ZoneId == s.ZoneId &&
-                 string.Equals(i.Bin, s.Bin, StringComparison.OrdinalIgnoreCase) &&
-                 !string.IsNullOrWhiteSpace(s.Bin))).ToList();
+                i.ShelfLocationId.HasValue
+                    ? i.ShelfLocationId == s.Id
+                    : i.ZoneId == s.ZoneId &&
+                      string.Equals(i.Bin, s.Bin, StringComparison.OrdinalIgnoreCase) &&
+                      !string.IsNullOrWhiteSpace(s.Bin))
+                .OrderByDescending(i => i.StockQty > 0 ? 1 : 0)
+                .ThenByDescending(i => i.UpdatedAtUtc)
+                .ToList();
 
-            var productSummary = assignedItems.Count > 0
-                ? string.Join(", ", assignedItems.Select(i => $"{i.Name} · {i.StockQty} units"))
-                : "No stock assigned";
-            var skuSummary = assignedItems.Count > 0
-                ? string.Join(", ", assignedItems.Select(i => i.Sku))
-                : "0 stock · usable shelf";
+            var assignedSkuSet = assignedItems.Select(i => i.Sku).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var shelfRecentEntries = stockEntries
+                .Where(e =>
+                    assignedSkuSet.Contains(e.Sku) ||
+                    e.LocationSummary.EndsWith($"· {s.Bin}", StringComparison.OrdinalIgnoreCase) ||
+                    e.LocationSummary.Contains(s.LocationCode, StringComparison.OrdinalIgnoreCase))
+                .Take(8)
+                .Select(e => ToStockEntryDto(
+                    e,
+                    actorNames.GetValueOrDefault(e.Actor, e.Actor),
+                    supplierBySku.GetValueOrDefault(e.Sku, string.Empty)))
+                .ToList();
 
-            return new WarehouseShelfLocationDto(
-                s.Id,
-                s.LocationCode,
-                s.ZoneId,
-                z.Code,
-                z.Name,
-                z.Category,
-                s.Rack,
-                s.Shelf,
-                s.Bin,
-                s.Status,
-                s.AssignedStaff,
-                productSummary,
-                skuSummary,
-                s.Version);
+            return ToShelfDto(s, z, assignedItems, shelfRecentEntries);
         }).ToList();
 
         var itemDtos = items.Select(i => ToStockDto(i, zoneMap[i.ZoneId])).ToList();
@@ -168,7 +258,9 @@ public sealed class WarehouseWorkspaceService(
             AvailableShelves: availableShelvesTotal,
             ActiveZones: zoneDtos.Count);
 
-        return new WarehouseOverviewDto(summary, zoneDtos, shelfDtos, itemDtos, logDtos);
+        var locationStaff = await GetActiveWarehouseLocationStaffAsync(ct);
+
+        return new WarehouseOverviewDto(summary, zoneDtos, shelfDtos, itemDtos, logDtos, locationStaff);
     }
 
     /// <summary>Lists all configured storage zones for the active warehouse.</summary>
@@ -240,6 +332,8 @@ public sealed class WarehouseWorkspaceService(
             );
         }
 
+        var assignedStaffName = await ResolveAssignedStaffNameAsync(request.AssignedStaff, ct);
+
         var entity = new WarehouseShelfLocation
         {
             Id = Guid.NewGuid(),
@@ -251,7 +345,7 @@ public sealed class WarehouseWorkspaceService(
             Shelf = shelf,
             Bin = bin,
             Status = "Available",
-            AssignedStaff = request.AssignedStaff.Trim(),
+            AssignedStaff = assignedStaffName,
             Version = 1,
         };
 
@@ -270,21 +364,126 @@ public sealed class WarehouseWorkspaceService(
 
         await db.SaveChangesAsync(ct);
 
-        return new WarehouseShelfLocationDto(
-            entity.Id,
-            entity.LocationCode,
-            zone.Id,
-            zone.Code,
-            zone.Name,
-            zone.Category,
-            entity.Rack,
-            entity.Shelf,
-            entity.Bin,
-            entity.Status,
-            entity.AssignedStaff,
-            "No stock assigned",
-            "0 stock · usable shelf",
-            entity.Version);
+        return ToShelfDto(entity, zone, []);
+    }
+
+    /// <summary>Creates a new storage zone after Zones A–J and generates its rack and shelf locations.</summary>
+    public async Task<WarehouseOverviewDto> CreateZoneWithLocationsAsync(
+        CreateZoneWithLocationsRequest request, string actorUsername, CancellationToken ct)
+    {
+        var rawName = request.ZoneName.Trim();
+        if (string.IsNullOrWhiteSpace(rawName))
+            throw new WarehouseValidationException(nameof(request.ZoneName), "Enter a storage zone name.");
+
+        var rawAssignedStaff = request.AssignedStaff.Trim();
+        if (string.IsNullOrWhiteSpace(rawAssignedStaff))
+            throw new WarehouseValidationException(nameof(request.AssignedStaff), "Select an assigned staff member.");
+        var assignedStaff = await ResolveAssignedStaffNameAsync(rawAssignedStaff, ct);
+
+        var existingZones = await db.WarehouseZones
+            .Where(z => z.WarehouseCode == DefaultWarehouseCode)
+            .OrderBy(z => z.SortOrder)
+            .ToListAsync(ct);
+        var existingCodes = existingZones
+            .Select(z => z.NormalizedCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string letter;
+        if (!string.IsNullOrWhiteSpace(request.ZoneLetter))
+        {
+            var cleaned = request.ZoneLetter.Trim().ToUpperInvariant().Replace("ZONE-", string.Empty, StringComparison.Ordinal);
+            if (cleaned.Length != 1 || cleaned[0] < 'A' || cleaned[0] > 'Z')
+                throw new WarehouseValidationException(nameof(request.ZoneLetter), "Zone letter must be a single English letter (A–Z).");
+            if (existingCodes.Contains($"ZONE-{cleaned}"))
+                throw new WarehouseConflictException($"Storage zone 'ZONE-{cleaned}' already exists.");
+            letter = cleaned;
+        }
+        else
+        {
+            letter = Enumerable.Range('K', 'Z' - 'K' + 1)
+                .Select(c => ((char)c).ToString())
+                .FirstOrDefault(l => !existingCodes.Contains($"ZONE-{l}"))
+                ?? throw new WarehouseValidationException(nameof(request.ZoneLetter), "No remaining standard zone letters are available after Zone Z.");
+        }
+
+        var zoneCode = $"ZONE-{letter}";
+        var prefix = $"Zone {letter} · ";
+        var category = !string.IsNullOrWhiteSpace(request.Category)
+            ? request.Category.Trim()
+            : rawName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? rawName[prefix.Length..].Trim()
+            : rawName;
+        var zoneName = rawName.StartsWith($"Zone {letter}", StringComparison.OrdinalIgnoreCase)
+            ? rawName
+            : $"{prefix}{rawName}";
+
+        var nextSortOrder = existingZones.Count > 0 ? existingZones.Max(z => z.SortOrder) + 1 : 1;
+        var rackCount = Math.Clamp(request.TotalRacks, 1, 20);
+        var shelfCount = Math.Clamp(request.ShelvesPerRack, 1, 10);
+        var totalLocations = rackCount * shelfCount;
+        var temperature = string.IsNullOrWhiteSpace(request.Temperature)
+            ? "Ambient 22°C"
+            : request.Temperature.Trim();
+
+        var newZone = Zone(
+            zoneCode,
+            zoneName,
+            category,
+            "📦",
+            Math.Max(20, totalLocations * 2),
+            0,
+            temperature,
+            $"Aisles {letter}01 – {letter}{rackCount:D2}",
+            assignedStaff,
+            "Normal",
+            $"Custom storage bay for {category.ToLowerInvariant()} ({rackCount} racks × {shelfCount} shelves).",
+            nextSortOrder);
+        db.WarehouseZones.Add(newZone);
+
+        var existingLocCodes = (await db.WarehouseShelfLocations
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .Select(s => s.NormalizedLocationCode)
+            .ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        for (var rack = 1; rack <= rackCount; rack++)
+        {
+            for (var shelf = 1; shelf <= shelfCount; shelf++)
+            {
+                var slot = (rack - 1) * shelfCount + shelf;
+                var locationCode = $"{letter}-R{rack:D2}-S{shelf:D2}";
+                if (existingLocCodes.Contains(locationCode))
+                    throw new WarehouseConflictException($"Shelf location '{locationCode}' already exists.");
+
+                var bin = $"Bin {letter}{slot:D2}";
+                if (bin.Length > WarehouseLimits.BinLength)
+                    bin = $"B{letter}{slot:D2}";
+
+                db.WarehouseShelfLocations.Add(Shelf(
+                    locationCode,
+                    newZone,
+                    rack.ToString("D2", CultureInfo.InvariantCulture),
+                    shelf.ToString("D2", CultureInfo.InvariantCulture),
+                    bin,
+                    "Available",
+                    assignedStaff));
+            }
+        }
+
+        db.WarehouseAuditLogs.Add(new WarehouseAuditLog
+        {
+            Id = Guid.NewGuid(),
+            WarehouseCode = DefaultWarehouseCode,
+            Type = "Location",
+            Reference = zoneCode,
+            Detail = $"Created {zoneName} with {totalLocations} shelf locations ({letter}-R01-S01 to {letter}-R{rackCount:D2}-S{shelfCount:D2}) assigned to {assignedStaff}.",
+            Actor = actorUsername,
+            Location = zoneName,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        });
+
+        await db.SaveChangesAsync(ct);
+        return await GetOverviewAsync(ct);
     }
 
     /// <summary>Updates shelf zone assignment, bin status, capacity limits, or product mapping.</summary>
@@ -305,7 +504,7 @@ public sealed class WarehouseWorkspaceService(
             throw new WarehouseConflictException("This shelf location changed in another request. Reload and try again.");
 
         entity.Status = request.Status.Trim();
-        entity.AssignedStaff = request.AssignedStaff.Trim();
+        entity.AssignedStaff = await ResolveAssignedStaffNameAsync(request.AssignedStaff, ct);
         entity.Version++;
 
         db.WarehouseAuditLogs.Add(new WarehouseAuditLog
@@ -322,26 +521,7 @@ public sealed class WarehouseWorkspaceService(
 
         await db.SaveChangesAsync(ct);
 
-        var assignedItems = entity.StockItems.ToList();
-        return new WarehouseShelfLocationDto(
-            entity.Id,
-            entity.LocationCode,
-            entity.ZoneId,
-            entity.Zone.Code,
-            entity.Zone.Name,
-            entity.Zone.Category,
-            entity.Rack,
-            entity.Shelf,
-            entity.Bin,
-            entity.Status,
-            entity.AssignedStaff,
-            assignedItems.Count > 0
-                ? string.Join(", ", assignedItems.Select(i => $"{i.Name} · {i.StockQty} units"))
-                : "No stock assigned",
-            assignedItems.Count > 0
-                ? string.Join(", ", assignedItems.Select(i => i.Sku))
-                : "0 stock · usable shelf",
-            entity.Version);
+        return ToShelfDto(entity, entity.Zone, entity.StockItems.ToList());
     }
 
     /// <summary>Returns all warehouse inventory items ordered by update recency and stock balance.</summary>
@@ -894,6 +1074,21 @@ public sealed class WarehouseWorkspaceService(
                 shelf.Version++;
             }
         }
+        else if (mergeTarget?.ShelfLocationId is null)
+        {
+            shelf = (await db.WarehouseShelfLocations
+                .Where(s => s.WarehouseCode == DefaultWarehouseCode && s.ZoneId == zone.Id && s.Status == "Available")
+                .ToListAsync(ct))
+                .OrderBy(s => s.Rack, StringComparer.Ordinal)
+                .ThenBy(s => s.Shelf, StringComparer.Ordinal)
+                .ThenBy(s => s.LocationCode, StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (shelf is not null && request.StockQty > 0)
+            {
+                shelf.Status = "Occupied";
+                shelf.Version++;
+            }
+        }
 
         DateOnly? parsedExpiry = null;
         if (!string.IsNullOrWhiteSpace(request.ExpiryDate))
@@ -925,6 +1120,22 @@ public sealed class WarehouseWorkspaceService(
                 mergeTarget.BatchNumber = request.BatchNumber.Trim();
             if (shelf is not null)
             {
+                var previousShelfId = mergeTarget.ShelfLocationId;
+                if (previousShelfId.HasValue && previousShelfId.Value != shelf.Id)
+                {
+                    var otherItemsOnPrev = await db.WarehouseStockItems.AnyAsync(
+                        i => i.Id != mergeTarget.Id && i.ShelfLocationId == previousShelfId.Value && i.StockQty > 0, ct);
+                    if (!otherItemsOnPrev)
+                    {
+                        var prevShelf = await db.WarehouseShelfLocations
+                            .SingleOrDefaultAsync(s => s.Id == previousShelfId.Value, ct);
+                        if (prevShelf is not null && prevShelf.Status == "Occupied")
+                        {
+                            prevShelf.Status = "Available";
+                            prevShelf.Version++;
+                        }
+                    }
+                }
                 mergeTarget.ZoneId = zone.Id;
                 mergeTarget.Zone = zone;
                 mergeTarget.ShelfLocationId = shelf.Id;
@@ -1095,6 +1306,8 @@ public sealed class WarehouseWorkspaceService(
             }
         }
 
+        await EnsureStandardShelfGridIfSeededAsync(ct);
+
         var existingShelves = await db.WarehouseShelfLocations
             .Where(s => s.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct);
@@ -1107,6 +1320,12 @@ public sealed class WarehouseWorkspaceService(
                 db.WarehouseShelfLocations.Add(shelf);
                 shelfByCode[shelf.LocationCode] = shelf;
                 addedShelves++;
+            }
+            else if (BaselineOccupiedShelfCodes.Contains(shelf.LocationCode) &&
+                     shelfByCode[shelf.LocationCode].Status == "Available")
+            {
+                shelfByCode[shelf.LocationCode].Status = "Occupied";
+                shelfByCode[shelf.LocationCode].Version++;
             }
         }
 
@@ -1270,16 +1489,16 @@ public sealed class WarehouseWorkspaceService(
 
     private static List<WarehouseZone> CreateBaselineZones() =>
     [
-        Zone("ZONE-A", "Zone A · Fruits & Vegetables", "Fresh Produce", "🍎", 50, 41, "10°C to 12°C", "Aisles A01 – A06", "Kapila G., Nuwan K.", "Near Capacity", "Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.", 1),
-        Zone("ZONE-B", "Zone B · Meat & Seafood", "Cold Storage", "🥩", 40, 28, "0°C to 4°C", "Aisles B01 – B04", "Nimal P., Samantha F.", "Normal", "Strict segregation cold storage for fresh poultry, meat and seafood.", 2),
-        Zone("ZONE-C", "Zone C · Grocery & Dry Products", "Dry Storage", "🌾", 120, 104, "Ambient 22°C", "Aisles C01 – C12", "Roshan S., Dileep M.", "Near Capacity", "Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.", 3),
-        Zone("ZONE-D", "Zone D · Dairy & Chilled Products", "Chilled Storage", "🥛", 45, 32, "2°C to 6°C", "Aisles D01 – D04", "Kapila G.", "Normal", "Fresh milk, yogurts, cheeses and butter pallets with continuous digital data-logging.", 4),
-        Zone("ZONE-E", "Zone E · Frozen Products", "Freezer", "🧊", 35, 32, "-18°C", "Aisles E01 – E03", "Sunil F.", "Critical", "Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.", 5),
-        Zone("ZONE-F", "Zone F · Bakery & Prepared Food", "Bakery Storage", "🥖", 30, 19, "Ambient 20°C", "Aisles F01 – F03", "Mahesh B.", "Normal", "Artisan breads, pastries, prepared food ingredients and bakery packaging materials.", 6),
-        Zone("ZONE-G", "Zone G · Beverages", "Dry / Chilled", "🧃", 60, 42, "Ambient 24°C", "Aisles G01 – G06", "Pradeep R.", "Normal", "Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.", 7),
-        Zone("ZONE-H", "Zone H · Personal Care & Health", "General Storage", "🧴", 40, 22, "Ambient 22°C", "Aisles H01 – H04", "Anura K.", "Normal", "Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.", 8),
-        Zone("ZONE-I", "Zone I · Household Products", "General Storage", "🧼", 50, 38, "Well-ventilated Ambient", "Aisles I01 – I05", "Kasun T.", "Normal", "Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.", 9),
-        Zone("ZONE-J", "Zone J · Other Products", "General Storage", "📦", 60, 46, "Ambient 24°C", "Aisles J01 – J06", "Nalin D., Chaminda P.", "Normal", "General merchandise, seasonal goods, utility crates and miscellaneous retail stock.", 10),
+        Zone("ZONE-A", "Zone A · Fruits & Vegetables", "Fresh Produce", "🍎", 50, 41, "10°C to 12°C", "Aisles A01 – A06", "Kapila Gamage", "Near Capacity", "Chilled ventilation zone for fresh produce, fruits, leafy greens and root vegetables.", 1),
+        Zone("ZONE-B", "Zone B · Meat & Seafood", "Cold Storage", "🥩", 40, 28, "0°C to 4°C", "Aisles B01 – B04", "Gayan Sooriyabandara", "Normal", "Strict segregation cold storage for fresh poultry, meat and seafood.", 2),
+        Zone("ZONE-C", "Zone C · Grocery & Dry Products", "Dry Storage", "🌾", 120, 104, "Ambient 22°C", "Aisles C01 – C12", "Kapila Gamage", "Near Capacity", "Heavy-duty high-bay pallet racking for rice, flours, pulses, spices, sugars and cooking oils.", 3),
+        Zone("ZONE-D", "Zone D · Dairy & Chilled Products", "Chilled Storage", "🥛", 45, 32, "2°C to 6°C", "Aisles D01 – D04", "Gayan Sooriyabandara", "Normal", "Fresh milk, yogurts, cheeses and butter pallets with continuous digital data-logging.", 4),
+        Zone("ZONE-E", "Zone E · Frozen Products", "Freezer", "🧊", 35, 32, "-18°C", "Aisles E01 – E03", "Kapila Gamage", "Critical", "Blast freezer and deep cold holding for frozen fish, poultry, vegetables and ice creams.", 5),
+        Zone("ZONE-F", "Zone F · Bakery & Prepared Food", "Bakery Storage", "🥖", 30, 19, "Ambient 20°C", "Aisles F01 – F03", "Gayan Sooriyabandara", "Normal", "Artisan breads, pastries, prepared food ingredients and bakery packaging materials.", 6),
+        Zone("ZONE-G", "Zone G · Beverages", "Dry / Chilled", "🧃", 60, 42, "Ambient 24°C", "Aisles G01 – G06", "Kapila Gamage", "Normal", "Reinforced pallet racking for soft drinks, teas, coffees, juices and mineral water.", 7),
+        Zone("ZONE-H", "Zone H · Personal Care & Health", "General Storage", "🧴", 40, 22, "Ambient 22°C", "Aisles H01 – H04", "Gayan Sooriyabandara", "Normal", "Secure storage bay for toiletries, skincare, cosmetics, hygiene and health care goods.", 8),
+        Zone("ZONE-I", "Zone I · Household Products", "General Storage", "🧼", 50, 38, "Well-ventilated Ambient", "Aisles I01 – I05", "Kapila Gamage", "Normal", "Isolated storage floor for cleaning supplies, detergents, disinfectants and paper products.", 9),
+        Zone("ZONE-J", "Zone J · Other Products", "General Storage", "📦", 60, 46, "Ambient 24°C", "Aisles J01 – J06", "Gayan Sooriyabandara", "Normal", "General merchandise, seasonal goods, utility crates and miscellaneous retail stock.", 10),
     ];
 
     private static WarehouseZone Zone(
@@ -1306,44 +1525,291 @@ public sealed class WarehouseWorkspaceService(
             Version = 1,
         };
 
-    private static List<WarehouseShelfLocation> CreateBaselineShelves(Dictionary<string, WarehouseZone> zones) =>
-    [
-        Shelf("A-R01-S03", zones["ZONE-A"], "01", "03", "Bin A01", "Occupied", "Kapila Gamage"),
-        Shelf("A-R02-S01", zones["ZONE-A"], "02", "01", "Bin A02", "Occupied", "Nuwan Kumara"),
-        Shelf("A-R02-S04", zones["ZONE-A"], "02", "04", "Bin A04", "Occupied", "Kapila Gamage"),
-        Shelf("A-R03-S02", zones["ZONE-A"], "03", "02", "Bin A03", "Available", "Nuwan Kumara"),
-        Shelf("B-R01-S02", zones["ZONE-B"], "01", "02", "Bin B04", "Occupied", "Samantha Fernando"),
-        Shelf("B-R01-S05", zones["ZONE-B"], "01", "05", "Bin B06", "Occupied", "Nimal Perera"),
-        Shelf("B-R02-S04", zones["ZONE-B"], "02", "04", "Bin B05", "Available", "Nimal Perera"),
-        Shelf("C-R01-S05", zones["ZONE-C"], "01", "05", "Bin C05", "Occupied", "Dileep Madushan"),
-        Shelf("C-R02-S03", zones["ZONE-C"], "02", "03", "Bin C03", "Occupied", "Roshan Silva"),
-        Shelf("C-R04-S02", zones["ZONE-C"], "04", "02", "Bin C02", "Occupied", "Roshan Silva"),
-        Shelf("C-R05-S08", zones["ZONE-C"], "05", "08", "Bin C08", "Occupied", "Dileep Madushan"),
-        Shelf("C-R06-S01", zones["ZONE-C"], "06", "01", "Bin C09", "Occupied", "Roshan Silva"),
-        Shelf("C-R07-S11", zones["ZONE-C"], "07", "11", "Bin C11", "Available", "Dileep Madushan"),
-        Shelf("D-R02-S01", zones["ZONE-D"], "02", "01", "Bin D01", "Occupied", "Kapila Gamage"),
-        Shelf("D-R03-S02", zones["ZONE-D"], "03", "02", "Bin D02", "Occupied", "Kapila Gamage"),
-        Shelf("D-R03-S04", zones["ZONE-D"], "03", "04", "Bin D04", "Occupied", "Nuwan Kumara"),
-        Shelf("D-R04-S03", zones["ZONE-D"], "04", "03", "Bin D03", "Available", "Kapila Gamage"),
-        Shelf("E-R01-S02", zones["ZONE-E"], "01", "02", "Bin E02", "Occupied", "Sunil Fernando"),
-        Shelf("E-R02-S01", zones["ZONE-E"], "02", "01", "Bin E03", "Occupied", "Sunil Fernando"),
-        Shelf("E-R02-S04", zones["ZONE-E"], "02", "04", "Bin E04", "Available", "Sunil Fernando"),
-        Shelf("F-R01-S01", zones["ZONE-F"], "01", "01", "Bin F01", "Occupied", "Mahesh Bandara"),
-        Shelf("F-R01-S03", zones["ZONE-F"], "01", "03", "Bin F02", "Occupied", "Mahesh Bandara"),
-        Shelf("F-R02-S02", zones["ZONE-F"], "02", "02", "Bin F03", "Available", "Mahesh Bandara"),
-        Shelf("G-R03-S01", zones["ZONE-G"], "03", "01", "Bin G01", "Occupied", "Pradeep Ratnayake"),
-        Shelf("G-R03-S04", zones["ZONE-G"], "03", "04", "Bin G02", "Occupied", "Pradeep Ratnayake"),
-        Shelf("G-R04-S01", zones["ZONE-G"], "04", "01", "Bin G03", "Available", "Pradeep Ratnayake"),
-        Shelf("H-R01-S04", zones["ZONE-H"], "01", "04", "Bin H04", "Occupied", "Anura Kumara"),
-        Shelf("H-R02-S02", zones["ZONE-H"], "02", "02", "Bin H05", "Occupied", "Anura Kumara"),
-        Shelf("H-R02-S05", zones["ZONE-H"], "02", "05", "Bin H06", "Available", "Anura Kumara"),
-        Shelf("I-R04-S02", zones["ZONE-I"], "04", "02", "Bin I02", "Occupied", "Kasun Thilakarathne"),
-        Shelf("I-R04-S05", zones["ZONE-I"], "04", "05", "Bin I03", "Occupied", "Kasun Thilakarathne"),
-        Shelf("I-R05-S01", zones["ZONE-I"], "05", "01", "Bin I04", "Available", "Kasun Thilakarathne"),
-        Shelf("J-R01-S01", zones["ZONE-J"], "01", "01", "Bin J01", "Occupied", "Chaminda Perera"),
-        Shelf("J-R01-S04", zones["ZONE-J"], "01", "04", "Bin J02", "Occupied", "Nalin Disanayake"),
-        Shelf("J-R02-S01", zones["ZONE-J"], "02", "01", "Bin J03", "Available", "Chaminda Perera"),
-    ];
+    private static WarehouseStockEntryDto ToStockEntryDto(
+        WarehouseStockEntryRecord e, string actorDisplay, string fallbackSupplier) =>
+        new(
+            e.Id,
+            e.Sku,
+            e.Barcode,
+            e.ProductName,
+            e.EntryType,
+            e.AddedQty,
+            e.StockBefore,
+            e.StockAfter,
+            e.UnitPriceLkr,
+            $"LKR {e.UnitPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+            e.TotalPriceLkr,
+            $"LKR {e.TotalPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}",
+            e.ExpiryDate,
+            e.ZoneCode,
+            e.LocationSummary,
+            actorDisplay,
+            e.Notes,
+            e.RecordedAtUtc,
+            string.IsNullOrWhiteSpace(e.BrandName) ? null : e.BrandName,
+            string.IsNullOrWhiteSpace(e.Manufacturer) ? fallbackSupplier : e.Manufacturer,
+            string.IsNullOrWhiteSpace(e.NetWeight) ? null : e.NetWeight,
+            string.IsNullOrWhiteSpace(e.Variant) ? null : e.Variant,
+            string.IsNullOrWhiteSpace(e.CountryOfRegistration) ? null : e.CountryOfRegistration,
+            string.IsNullOrWhiteSpace(e.Department) ? null : e.Department,
+            string.IsNullOrWhiteSpace(e.BatchNumber) ? null : e.BatchNumber);
+
+    private static WarehouseShelfLocationDto ToShelfDto(
+        WarehouseShelfLocation s,
+        WarehouseZone z,
+        IReadOnlyList<WarehouseStockItem> assignedItems,
+        IReadOnlyList<WarehouseStockEntryDto>? recentEntries = null)
+    {
+        var activeItems = assignedItems.Where(i => i.StockQty > 0).ToList();
+        var displayItems = activeItems;
+
+        var productSummary = displayItems.Count > 0
+            ? string.Join(", ", displayItems.Select(i => $"{i.Name} · {i.StockQty} units"))
+            : "No stock assigned";
+        var skuSummary = displayItems.Count > 0
+            ? string.Join(", ", displayItems.Select(i => i.Sku))
+            : "0 stock · usable shelf";
+        var primary = displayItems.FirstOrDefault();
+
+        return new WarehouseShelfLocationDto(
+            s.Id,
+            s.LocationCode,
+            s.ZoneId,
+            z.Code,
+            z.Name,
+            z.Category,
+            s.Rack,
+            s.Shelf,
+            s.Bin,
+            s.Status,
+            s.AssignedStaff,
+            productSummary,
+            skuSummary,
+            s.Version,
+            displayItems.Count > 0 ? string.Join(", ", displayItems.Select(i => i.Name)) : null,
+            displayItems.Count > 0 ? string.Join(", ", displayItems.Select(i => i.Sku)) : null,
+            displayItems.Sum(i => i.StockQty),
+            primary?.UpdatedAtUtc,
+            primary?.ExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            primary is not null ? $"LKR {primary.UnitPriceLkr.ToString("N0", CultureInfo.InvariantCulture)}" : null,
+            primary?.Supplier,
+            primary?.Barcode,
+            recentEntries);
+    }
+
+    /// <summary>Loads active registered WarehouseStaff accounts authorized for central warehouse location assignments.</summary>
+    private async Task<IReadOnlyList<WarehouseAssigneeDto>> GetActiveWarehouseLocationStaffAsync(CancellationToken ct)
+    {
+        var users = await db.Users
+            .AsNoTracking()
+            .Where(u =>
+                u.IsActive &&
+                u.UserName != null &&
+                u.UserName.Length > 0 &&
+                u.UserName.Length < 120 &&
+                db.UserRoles.Any(ur =>
+                    ur.UserId == u.Id &&
+                    db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "WarehouseStaff")) &&
+                (!db.UserLocationAssignments.Any(a => a.UserId == u.Id) ||
+                 db.UserLocationAssignments.Any(a =>
+                     a.UserId == u.Id &&
+                     db.Locations.Any(l =>
+                         l.Id == a.LocationId &&
+                         l.Status == "Active" &&
+                         (l.Type == "Warehouse" || l.Type == "Storage")))))
+            .OrderBy(u => u.FullName ?? u.UserName)
+            .ToListAsync(ct);
+
+        return users
+            .Select(u => new WarehouseAssigneeDto(
+                u.UserName!,
+                string.IsNullOrWhiteSpace(u.FullName) ? u.UserName! : u.FullName.Trim()))
+            .ToList();
+    }
+
+    private async Task<string> ResolveAssignedStaffNameAsync(string rawStaff, CancellationToken ct)
+    {
+        var trimmed = rawStaff.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return string.Empty;
+
+        var activeStaff = await GetActiveWarehouseLocationStaffAsync(ct);
+        var strippedHandle = trimmed.TrimStart('@');
+        var matched = activeStaff.FirstOrDefault(s =>
+            string.Equals(s.Username, strippedHandle, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(s.DisplayName, trimmed, StringComparison.OrdinalIgnoreCase));
+
+        return matched is not null ? matched.DisplayName : trimmed;
+    }
+
+    private async Task EnsureStandardShelfGridIfSeededAsync(CancellationToken ct)
+    {
+        var zones = await db.WarehouseZones
+            .Where(z => z.WarehouseCode == DefaultWarehouseCode)
+            .OrderBy(z => z.SortOrder)
+            .ToListAsync(ct);
+        if (zones.Count < 10)
+            return;
+
+        var existingShelves = await db.WarehouseShelfLocations
+            .Where(s => s.WarehouseCode == DefaultWarehouseCode)
+            .ToListAsync(ct);
+        if (existingShelves.Count == 0)
+            return;
+
+        var hasLegacyShelves = existingShelves.Any(s => LegacyShelfReplacements.ContainsKey(s.LocationCode));
+        var expectedCanonicalCodes = BuildCanonicalShelfCodes(zones);
+        var existingCodes = existingShelves.Select(s => s.LocationCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missingCanonical = expectedCanonicalCodes.Any(c => !existingCodes.Contains(c));
+        var hasLegacyShelfStaff = existingShelves.Any(s => LegacyShelfStaffNames.Contains(s.AssignedStaff));
+        var hasLegacyZoneStaff = zones.Any(z => LegacyZoneStaffStrings.Contains(z.AssignedStaff));
+
+        if (!hasLegacyShelves && !missingCanonical && !hasLegacyShelfStaff && !hasLegacyZoneStaff)
+            return;
+
+        var zoneById = zones.ToDictionary(z => z.Id);
+        var zoneByCode = zones.ToDictionary(z => z.Code, StringComparer.OrdinalIgnoreCase);
+        var shelfByCode = existingShelves.ToDictionary(s => s.LocationCode, StringComparer.OrdinalIgnoreCase);
+        var usedBinsByZone = zones.ToDictionary(
+            z => z.Id,
+            z => existingShelves
+                .Where(s => s.ZoneId == z.Id && !string.IsNullOrWhiteSpace(s.Bin))
+                .Select(s => s.Bin)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+        foreach (var candidate in CreateBaselineShelves(zoneByCode))
+        {
+            if (shelfByCode.ContainsKey(candidate.LocationCode))
+                continue;
+
+            var zone = zoneById[candidate.ZoneId];
+            var letter = zone.Code.Replace("ZONE-", string.Empty, StringComparison.OrdinalIgnoreCase);
+            var usedBins = usedBinsByZone[zone.Id];
+            if (usedBins.Contains(candidate.Bin))
+            {
+                var nextIdx = 1;
+                string altBin;
+                do
+                {
+                    altBin = $"Bin {letter}{nextIdx:D2}";
+                    nextIdx++;
+                } while (usedBins.Contains(altBin));
+                candidate.Bin = altBin;
+            }
+            usedBins.Add(candidate.Bin);
+            candidate.Status = "Available";
+            db.WarehouseShelfLocations.Add(candidate);
+            shelfByCode[candidate.LocationCode] = candidate;
+        }
+
+        if (hasLegacyShelves)
+        {
+            var legacyShelves = existingShelves
+                .Where(s => LegacyShelfReplacements.ContainsKey(s.LocationCode))
+                .ToList();
+            var legacyIds = legacyShelves.Select(s => s.Id).ToList();
+            var attachedItems = await db.WarehouseStockItems
+                .Where(i => i.WarehouseCode == DefaultWarehouseCode)
+                .ToListAsync(ct);
+
+            foreach (var legacy in legacyShelves)
+            {
+                if (!LegacyShelfReplacements.TryGetValue(legacy.LocationCode, out var canonicalCode) ||
+                    !shelfByCode.TryGetValue(canonicalCode, out var target))
+                    continue;
+
+                var matchingItems = attachedItems.Where(i =>
+                    i.ShelfLocationId == legacy.Id ||
+                    (!i.ShelfLocationId.HasValue && i.ZoneId == legacy.ZoneId &&
+                     string.Equals(i.Bin, legacy.Bin, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+                foreach (var item in matchingItems)
+                {
+                    item.ShelfLocationId = target.Id;
+                    item.Rack = target.Rack;
+                    item.Bin = target.Bin;
+                    item.Version++;
+                }
+
+                if (legacy.Status == "Occupied" || matchingItems.Any(i => i.StockQty > 0))
+                    target.Status = "Occupied";
+                if (!string.IsNullOrWhiteSpace(legacy.AssignedStaff) &&
+                    !LegacyShelfStaffNames.Contains(legacy.AssignedStaff))
+                    target.AssignedStaff = legacy.AssignedStaff;
+                target.Version++;
+
+                db.WarehouseShelfLocations.Remove(legacy);
+            }
+        }
+
+        if (hasLegacyZoneStaff)
+        {
+            foreach (var z in zones.Where(z => LegacyZoneStaffStrings.Contains(z.AssignedStaff)))
+            {
+                z.AssignedStaff = StandardWarehouseStaffNames[(z.SortOrder - 1) % StandardWarehouseStaffNames.Length];
+                z.Version++;
+            }
+        }
+
+        if (hasLegacyShelfStaff)
+        {
+            var slotIndex = 0;
+            foreach (var s in shelfByCode.Values
+                .Where(s => LegacyShelfStaffNames.Contains(s.AssignedStaff))
+                .OrderBy(s => s.LocationCode, StringComparer.Ordinal))
+            {
+                s.AssignedStaff = StandardWarehouseStaffNames[slotIndex % StandardWarehouseStaffNames.Length];
+                s.Version++;
+                slotIndex++;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static bool IsStandardZoneCode(string code) =>
+        code.Length == 6 &&
+        code.StartsWith("ZONE-", StringComparison.OrdinalIgnoreCase) &&
+        char.ToUpperInvariant(code[5]) is >= 'A' and <= 'J';
+
+    private static IReadOnlyList<string> BuildCanonicalShelfCodes(IEnumerable<WarehouseZone> zones)
+    {
+        var codes = new List<string>(10 * StandardRacksPerZone * StandardShelvesPerRack);
+        foreach (var zone in zones.Where(z => IsStandardZoneCode(z.Code)))
+        {
+            var letter = zone.Code.Replace("ZONE-", string.Empty, StringComparison.OrdinalIgnoreCase);
+            for (var rack = 1; rack <= StandardRacksPerZone; rack++)
+            {
+                for (var shelf = 1; shelf <= StandardShelvesPerRack; shelf++)
+                {
+                    codes.Add($"{letter}-R{rack:D2}-S{shelf:D2}");
+                }
+            }
+        }
+        return codes;
+    }
+
+    private static List<WarehouseShelfLocation> CreateBaselineShelves(Dictionary<string, WarehouseZone> zones)
+    {
+        var result = new List<WarehouseShelfLocation>(10 * StandardRacksPerZone * StandardShelvesPerRack);
+        foreach (var zone in zones.Values.Where(z => IsStandardZoneCode(z.Code)).OrderBy(z => z.SortOrder))
+        {
+            var letter = zone.Code.Replace("ZONE-", string.Empty, StringComparison.OrdinalIgnoreCase);
+            for (var rack = 1; rack <= StandardRacksPerZone; rack++)
+            {
+                for (var shelf = 1; shelf <= StandardShelvesPerRack; shelf++)
+                {
+                    var slot = (rack - 1) * StandardShelvesPerRack + shelf;
+                    var locationCode = $"{letter}-R{rack:D2}-S{shelf:D2}";
+                    var bin = $"Bin {letter}{slot:D2}";
+                    var status = BaselineOccupiedShelfCodes.Contains(locationCode) ? "Occupied" : "Available";
+                    var staff = StandardWarehouseStaffNames[(slot - 1) % StandardWarehouseStaffNames.Length];
+                    result.Add(Shelf(locationCode, zone, rack.ToString("D2", CultureInfo.InvariantCulture), shelf.ToString("D2", CultureInfo.InvariantCulture), bin, status, staff));
+                }
+            }
+        }
+        return result;
+    }
 
     private static WarehouseShelfLocation Shelf(
         string code, WarehouseZone zone, string rack, string shelf, string bin, string status, string staff) =>
@@ -1368,33 +1834,33 @@ public sealed class WarehouseWorkspaceService(
     {
         var items = new List<WarehouseStockItem>
         {
-            Item("SKU-APP", "4790123456902", "Crisp Royal Gala Apples (Box 5kg)", "Fruits & Vegetables", "Lanka Agro Fresh", zones["ZONE-A"], shelves["A-R01-S03"], "Cooler A2", "Bin A01", 45, 25, "AP-102", "2026-11-26", 3200m, "Stored"),
-            Item("SKU-CAR", "4790123456901", "Fresh Organic Carrots 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S01"], "Rack 02", "Bin A02", 120, 40, "FV-1811", "2026-12-05", 380m, "Stored"),
-            Item("SKU-TOM", "4790123456908", "Upcountry Red Tomatoes 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S04"], "Rack 02", "Bin A04", 85, 35, "FV-1912", "2026-12-04", 420m, "Stored"),
-            Item("SKU-CHK", "4790123456903", "Freezer Fresh Whole Chicken 1kg", "Meat & Seafood", "Bairaha Farms", zones["ZONE-B"], shelves["B-R01-S02"], "Chiller B1", "Bin B04", 65, 40, "CH-331", "2026-11-29", 1150m, "Stored"),
-            Item("SKU-PRW", "4790123456909", "Fresh Jumbo Prawns 500g", "Meat & Seafood", "Taprobane Seafood", zones["ZONE-B"], shelves["B-R01-S05"], "Chiller B1", "Bin B06", 40, 20, "PR-205", "2026-12-01", 1950m, "Stored"),
-            Item("SKU-R25", "4790123456796", "Keeri Samba Rice 5kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R04-S02"], "Rack 04", "Bin C02", 280, 100, "R-2810", "2027-02-28", 1450m, "Stored"),
-            Item("SKU-SUG", "4790123456864", "White Sugar 1kg Pack", "Grocery & Dry Products", "Lanka Sugar", zones["ZONE-C"], shelves["C-R01-S05"], "Rack 01", "Bin C05", 180, 50, "SU-119", "2027-08-15", 280m, "Stored"),
-            Item("SKU-FLR", "4790123456857", "Prima Superior Wheat Flour 1kg", "Grocery & Dry Products", "Prima Ceylon", zones["ZONE-C"], shelves["C-R05-S08"], "Rack 05", "Bin C08", 110, 50, "FL-402", "2026-12-10", 230m, "Stored"),
-            Item("SKU-OIL", "4790123456840", "Fortune Cooking Oil 1L Bottle", "Grocery & Dry Products", "Ceylon Foods", zones["ZONE-C"], shelves["C-R02-S03"], "Rack 02", "Bin C03", 145, 50, "OL-512", "2027-05-18", 890m, "Stored"),
-            Item("SKU-DHL", "4790123456910", "Red Split Dhal (Mysore) 1kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R06-S01"], "Rack 06", "Bin C09", 195, 60, "DH-310", "2027-07-22", 390m, "Stored"),
-            Item("SKU-BCT", "4790123456771", "Maliban Chocolate Cream Biscuit", "Grocery & Dry Products", "Maliban Biscuits", zones["ZONE-C"], shelves["C-R07-S11"], "Rack 07", "Bin C11", 0, 40, "MC-771", "2027-04-10", 180m, "Awaiting Putaway"),
-            Item("SKU-M01", "4790123456789", "Rich Life Fresh Milk 1L", "Dairy & Chilled Products", "Lanka Dairy Co.", zones["ZONE-D"], shelves["D-R02-S01"], "Rack 02", "Bin D01", 96, 60, "M-2710", "2026-11-28", 390m, "Needs Relocation"),
-            Item("SKU-BTR", "4790123456911", "Highland Salted Butter 200g", "Dairy & Chilled Products", "Milco Lanka", zones["ZONE-D"], shelves["D-R03-S02"], "Rack 03", "Bin D02", 75, 30, "BT-412", "2027-01-20", 850m, "Stored"),
-            Item("SKU-YGT", "4790123456912", "Kotmale Set Yoghurt 80ml (8-pack)", "Dairy & Chilled Products", "Kotmale Holdings", zones["ZONE-D"], shelves["D-R03-S04"], "Rack 03", "Bin D04", 60, 25, "YG-114", "2026-12-09", 560m, "Stored"),
-            Item("SKU-EGG", "4790123456819", "Fresh Farm Brown Eggs (10-pack)", "Dairy & Chilled Products", "Farm Fresh", zones["ZONE-D"], shelves["D-R04-S03"], "Rack 04", "Bin D03", 0, 30, "EG-081", "2026-11-25", 480m, "Awaiting Putaway"),
-            Item("SKU-FSH", "4790123456904", "Ocean Fresh Sailfish Slices 500g", "Frozen Products", "CoolChain Lanka", zones["ZONE-E"], shelves["E-R01-S02"], "Freezer E1", "Bin E02", 48, 30, "SF-204", "2027-01-14", 1400m, "Stored"),
-            Item("SKU-ICE", "4790123456913", "Elephant House Vanilla Ice Cream 1L", "Frozen Products", "Ceylon Cold Stores", zones["ZONE-E"], shelves["E-R02-S01"], "Freezer E2", "Bin E03", 64, 25, "IC-801", "2027-06-15", 980m, "Stored"),
-            Item("SKU-BRD", "4790123456905", "Whole Wheat Sandwich Bread 450g", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S01"], "Rack 01", "Bin F01", 55, 25, "BK-2811", "2026-12-03", 320m, "Stored"),
-            Item("SKU-CRS", "4790123456914", "Butter Croissant (4-pack)", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S03"], "Rack 01", "Bin F02", 38, 20, "CR-1102", "2026-12-02", 640m, "Stored"),
-            Item("SKU-TEA", "4790123456833", "Zesta Premium BOPF Tea 200g", "Beverages", "Hill Country Tea", zones["ZONE-G"], shelves["G-R03-S01"], "Rack 03", "Bin G01", 94, 40, "T-992", "2027-10-12", 460m, "Stored"),
-            Item("SKU-CSD", "4790123456915", "Elephant House Cream Soda 1.5L", "Beverages", "Ceylon Cold Stores", zones["ZONE-G"], shelves["G-R03-S04"], "Rack 03", "Bin G02", 140, 45, "CS-502", "2027-05-10", 420m, "Stored"),
-            Item("SKU-TPT", "4790123456916", "Signal Herbal Toothpaste 160g", "Personal Care & Health", "Unilever Lanka", zones["ZONE-H"], shelves["H-R01-S04"], "Rack 01", "Bin H04", 150, 50, "TP-712", "2028-02-15", 340m, "Stored"),
-            Item("SKU-SHP", "4790123456906", "Kumarika Herbal Shampoo 200ml", "Personal Care & Health", "Hemas Consumer", zones["ZONE-H"], shelves["H-R02-S02"], "Rack 02", "Bin H05", 88, 35, "SH-308", "2028-01-20", 690m, "Stored"),
-            Item("SKU-DET", "4790123456882", "Sunlight Detergent Powder 1kg", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S02"], "Rack 04", "Bin I02", 210, 80, "DT-882", "2028-01-01", 420m, "Stored"),
-            Item("SKU-VIM", "4790123456917", "Vim Dishwash Liquid 500ml", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S05"], "Rack 04", "Bin I03", 130, 50, "VM-204", "2028-03-10", 510m, "Stored"),
-            Item("SKU-CRT", "4790123456907", "Heavy-Duty Storage Crate 20L", "Other Products", "Industrial Packs PLC", zones["ZONE-J"], shelves["J-R01-S01"], "Rack 01", "Bin J01", 42, 15, "CR-0509", "2030-12-31", 1200m, "Stored"),
-            Item("SKU-FOL", "4790123456918", "Kitchen Aluminum Foil Roll 15m", "Other Products", "Lanka Packaging", zones["ZONE-J"], shelves["J-R01-S04"], "Rack 01", "Bin J02", 90, 30, "AF-418", "2029-12-31", 480m, "Stored"),
+            Item("SKU-APP", "4790123456902", "Crisp Royal Gala Apples (Box 5kg)", "Fruits & Vegetables", "Lanka Agro Fresh", zones["ZONE-A"], shelves["A-R01-S03"], shelves["A-R01-S03"].Rack, shelves["A-R01-S03"].Bin, 45, 25, "AP-102", "2026-11-26", 3200m, "Stored"),
+            Item("SKU-CAR", "4790123456901", "Fresh Organic Carrots 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S01"], shelves["A-R02-S01"].Rack, shelves["A-R02-S01"].Bin, 120, 40, "FV-1811", "2026-12-05", 380m, "Stored"),
+            Item("SKU-TOM", "4790123456908", "Upcountry Red Tomatoes 1kg", "Fruits & Vegetables", "Highland Farms", zones["ZONE-A"], shelves["A-R02-S03"], shelves["A-R02-S03"].Rack, shelves["A-R02-S03"].Bin, 85, 35, "FV-1912", "2026-12-04", 420m, "Stored"),
+            Item("SKU-CHK", "4790123456903", "Freezer Fresh Whole Chicken 1kg", "Meat & Seafood", "Bairaha Farms", zones["ZONE-B"], shelves["B-R01-S02"], shelves["B-R01-S02"].Rack, shelves["B-R01-S02"].Bin, 65, 40, "CH-331", "2026-11-29", 1150m, "Stored"),
+            Item("SKU-PRW", "4790123456909", "Fresh Jumbo Prawns 500g", "Meat & Seafood", "Taprobane Seafood", zones["ZONE-B"], shelves["B-R01-S03"], shelves["B-R01-S03"].Rack, shelves["B-R01-S03"].Bin, 40, 20, "PR-205", "2026-12-01", 1950m, "Stored"),
+            Item("SKU-R25", "4790123456796", "Keeri Samba Rice 5kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R04-S02"], shelves["C-R04-S02"].Rack, shelves["C-R04-S02"].Bin, 280, 100, "R-2810", "2027-02-28", 1450m, "Stored"),
+            Item("SKU-SUG", "4790123456864", "White Sugar 1kg Pack", "Grocery & Dry Products", "Lanka Sugar", zones["ZONE-C"], shelves["C-R01-S03"], shelves["C-R01-S03"].Rack, shelves["C-R01-S03"].Bin, 180, 50, "SU-119", "2027-08-15", 280m, "Stored"),
+            Item("SKU-FLR", "4790123456857", "Prima Superior Wheat Flour 1kg", "Grocery & Dry Products", "Prima Ceylon", zones["ZONE-C"], shelves["C-R05-S03"], shelves["C-R05-S03"].Rack, shelves["C-R05-S03"].Bin, 110, 50, "FL-402", "2026-12-10", 230m, "Stored"),
+            Item("SKU-OIL", "4790123456840", "Fortune Cooking Oil 1L Bottle", "Grocery & Dry Products", "Ceylon Foods", zones["ZONE-C"], shelves["C-R02-S03"], shelves["C-R02-S03"].Rack, shelves["C-R02-S03"].Bin, 145, 50, "OL-512", "2027-05-18", 890m, "Stored"),
+            Item("SKU-DHL", "4790123456910", "Red Split Dhal (Mysore) 1kg", "Grocery & Dry Products", "Lanka Foods", zones["ZONE-C"], shelves["C-R06-S01"], shelves["C-R06-S01"].Rack, shelves["C-R06-S01"].Bin, 195, 60, "DH-310", "2027-07-22", 390m, "Stored"),
+            Item("SKU-BCT", "4790123456771", "Maliban Chocolate Cream Biscuit", "Grocery & Dry Products", "Maliban Biscuits", zones["ZONE-C"], shelves["C-R07-S03"], shelves["C-R07-S03"].Rack, shelves["C-R07-S03"].Bin, 0, 40, "MC-771", "2027-04-10", 180m, "Awaiting Putaway"),
+            Item("SKU-M01", "4790123456789", "Rich Life Fresh Milk 1L", "Dairy & Chilled Products", "Lanka Dairy Co.", zones["ZONE-D"], shelves["D-R02-S01"], shelves["D-R02-S01"].Rack, shelves["D-R02-S01"].Bin, 96, 60, "M-2710", "2026-11-28", 390m, "Needs Relocation"),
+            Item("SKU-BTR", "4790123456911", "Highland Salted Butter 200g", "Dairy & Chilled Products", "Milco Lanka", zones["ZONE-D"], shelves["D-R03-S02"], shelves["D-R03-S02"].Rack, shelves["D-R03-S02"].Bin, 75, 30, "BT-412", "2027-01-20", 850m, "Stored"),
+            Item("SKU-YGT", "4790123456912", "Kotmale Set Yoghurt 80ml (8-pack)", "Dairy & Chilled Products", "Kotmale Holdings", zones["ZONE-D"], shelves["D-R03-S03"], shelves["D-R03-S03"].Rack, shelves["D-R03-S03"].Bin, 60, 25, "YG-114", "2026-12-09", 560m, "Stored"),
+            Item("SKU-EGG", "4790123456819", "Fresh Farm Brown Eggs (10-pack)", "Dairy & Chilled Products", "Farm Fresh", zones["ZONE-D"], shelves["D-R04-S03"], shelves["D-R04-S03"].Rack, shelves["D-R04-S03"].Bin, 0, 30, "EG-081", "2026-11-25", 480m, "Awaiting Putaway"),
+            Item("SKU-FSH", "4790123456904", "Ocean Fresh Sailfish Slices 500g", "Frozen Products", "CoolChain Lanka", zones["ZONE-E"], shelves["E-R01-S02"], shelves["E-R01-S02"].Rack, shelves["E-R01-S02"].Bin, 48, 30, "SF-204", "2027-01-14", 1400m, "Stored"),
+            Item("SKU-ICE", "4790123456913", "Elephant House Vanilla Ice Cream 1L", "Frozen Products", "Ceylon Cold Stores", zones["ZONE-E"], shelves["E-R02-S01"], shelves["E-R02-S01"].Rack, shelves["E-R02-S01"].Bin, 64, 25, "IC-801", "2027-06-15", 980m, "Stored"),
+            Item("SKU-BRD", "4790123456905", "Whole Wheat Sandwich Bread 450g", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S01"], shelves["F-R01-S01"].Rack, shelves["F-R01-S01"].Bin, 55, 25, "BK-2811", "2026-12-03", 320m, "Stored"),
+            Item("SKU-CRS", "4790123456914", "Butter Croissant (4-pack)", "Bakery & Prepared Food", "Ceylon Bakery Co.", zones["ZONE-F"], shelves["F-R01-S03"], shelves["F-R01-S03"].Rack, shelves["F-R01-S03"].Bin, 38, 20, "CR-1102", "2026-12-02", 640m, "Stored"),
+            Item("SKU-TEA", "4790123456833", "Zesta Premium BOPF Tea 200g", "Beverages", "Hill Country Tea", zones["ZONE-G"], shelves["G-R03-S01"], shelves["G-R03-S01"].Rack, shelves["G-R03-S01"].Bin, 94, 40, "T-992", "2027-10-12", 460m, "Stored"),
+            Item("SKU-CSD", "4790123456915", "Elephant House Cream Soda 1.5L", "Beverages", "Ceylon Cold Stores", zones["ZONE-G"], shelves["G-R03-S03"], shelves["G-R03-S03"].Rack, shelves["G-R03-S03"].Bin, 140, 45, "CS-502", "2027-05-10", 420m, "Stored"),
+            Item("SKU-TPT", "4790123456916", "Signal Herbal Toothpaste 160g", "Personal Care & Health", "Unilever Lanka", zones["ZONE-H"], shelves["H-R01-S03"], shelves["H-R01-S03"].Rack, shelves["H-R01-S03"].Bin, 150, 50, "TP-712", "2028-02-15", 340m, "Stored"),
+            Item("SKU-SHP", "4790123456906", "Kumarika Herbal Shampoo 200ml", "Personal Care & Health", "Hemas Consumer", zones["ZONE-H"], shelves["H-R02-S02"], shelves["H-R02-S02"].Rack, shelves["H-R02-S02"].Bin, 88, 35, "SH-308", "2028-01-20", 690m, "Stored"),
+            Item("SKU-DET", "4790123456882", "Sunlight Detergent Powder 1kg", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S02"], shelves["I-R04-S02"].Rack, shelves["I-R04-S02"].Bin, 210, 80, "DT-882", "2028-01-01", 420m, "Stored"),
+            Item("SKU-VIM", "4790123456917", "Vim Dishwash Liquid 500ml", "Household Products", "Unilever Lanka", zones["ZONE-I"], shelves["I-R04-S03"], shelves["I-R04-S03"].Rack, shelves["I-R04-S03"].Bin, 130, 50, "VM-204", "2028-03-10", 510m, "Stored"),
+            Item("SKU-CRT", "4790123456907", "Heavy-Duty Storage Crate 20L", "Other Products", "Industrial Packs PLC", zones["ZONE-J"], shelves["J-R01-S01"], shelves["J-R01-S01"].Rack, shelves["J-R01-S01"].Bin, 42, 15, "CR-0509", "2030-12-31", 1200m, "Stored"),
+            Item("SKU-FOL", "4790123456918", "Kitchen Aluminum Foil Roll 15m", "Other Products", "Lanka Packaging", zones["ZONE-J"], shelves["J-R01-S03"], shelves["J-R01-S03"].Rack, shelves["J-R01-S03"].Bin, 90, 30, "AF-418", "2029-12-31", 480m, "Stored"),
         };
 
         var baselineAnchor = new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero);

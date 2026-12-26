@@ -59,9 +59,9 @@ const STANDARD_ZONE_OPTIONS = [
 const DEMO_FALLBACK_SHELVES = [
   { id: 'A-R04-S01', locationCode: 'A-R04-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A · Fruits & Vegetables', rack: '04', bin: 'Bin A04', status: 'Available' },
   { id: 'A-R01-S01', locationCode: 'A-R01-S01', zoneCode: 'ZONE-A', zoneName: 'Zone A · Fruits & Vegetables', rack: '01', bin: 'Bin A01', status: 'Occupied' },
-  { id: 'B-R02-S04', locationCode: 'B-R02-S04', zoneCode: 'ZONE-B', zoneName: 'Zone B · Meat & Seafood', rack: '02', bin: 'Bin B04', status: 'Available' },
-  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B · Meat & Seafood', rack: '01', bin: 'Bin B01', status: 'Occupied' },
-  { id: 'C-R07-S11', locationCode: 'C-R07-S11', zoneCode: 'ZONE-C', zoneName: 'Zone C · Grocery & Dry Products', rack: '07', bin: 'Bin C11', status: 'Available' },
+  { id: 'B-R02-S03', locationCode: 'B-R02-S03', zoneCode: 'ZONE-B', zoneName: 'Zone B · Meat & Seafood', rack: '02', bin: 'Bin B06', status: 'Available' },
+  { id: 'B-R01-S02', locationCode: 'B-R01-S02', zoneCode: 'ZONE-B', zoneName: 'Zone B · Meat & Seafood', rack: '01', bin: 'Bin B02', status: 'Occupied' },
+  { id: 'C-R07-S03', locationCode: 'C-R07-S03', zoneCode: 'ZONE-C', zoneName: 'Zone C · Grocery & Dry Products', rack: '07', bin: 'Bin C21', status: 'Available' },
   { id: 'C-R04-S02', locationCode: 'C-R04-S02', zoneCode: 'ZONE-C', zoneName: 'Zone C · Grocery & Dry Products', rack: '04', bin: 'Bin C02', status: 'Occupied' },
   { id: 'D-R04-S03', locationCode: 'D-R04-S03', zoneCode: 'ZONE-D', zoneName: 'Zone D · Dairy & Chilled Products', rack: '04', bin: 'Bin D03', status: 'Available' },
   { id: 'D-R02-S01', locationCode: 'D-R02-S01', zoneCode: 'ZONE-D', zoneName: 'Zone D · Dairy & Chilled Products', rack: '02', bin: 'Bin D01', status: 'Occupied' },
@@ -189,7 +189,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
     const resolvedZone = availableZones.some((z) => z.code === meta.zoneCode)
       ? meta.zoneCode
       : availableZones[0]?.code ?? 'ZONE-C'
-    const shelfPick = pickAvailableShelfForZone(effectiveShelves, resolvedZone, matched?.bin)
+    const shelfPick = pickAvailableShelfForZone(effectiveShelves, resolvedZone, matched && matched.stock > 0 ? matched.bin : undefined)
 
     setScanExistingProduct(matched ?? null)
     setNewBarcode(meta.barcode)

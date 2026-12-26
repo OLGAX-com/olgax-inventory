@@ -1,66 +1,145 @@
 import { useState, useMemo } from 'react'
 import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
+import { WarehousePaginationBar } from '../components/WarehousePaginationBar'
+import {
+  DEFAULT_LOCATION_ROWS,
+  LOCATION_PAGINATION_ROW_OPTIONS,
+} from '../data/warehouseConstants'
+import {
+  formatWarehouseLocalDateTime,
+  loadDemoProductHistoryEntries,
+} from '../data/expiryRulesAndSpecs'
 import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
+
+function resolveShelfProductName(row: WarehouseShelfRow): string {
+  if (row.productName && row.productName.trim()) return row.productName.trim()
+  if (!row.product || row.product === 'No stock assigned') return 'No stock assigned'
+  const sepIndex = row.product.indexOf('·')
+  return (sepIndex >= 0 ? row.product.slice(0, sepIndex) : row.product).trim()
+}
+
+function resolveShelfQuantity(
+  row: WarehouseShelfRow,
+  products: readonly { sku: string; stock: number }[] = []
+): number {
+  if (typeof row.productQty === 'number' && !Number.isNaN(row.productQty)) return row.productQty
+  const match = row.product?.match(/·\s*(\d+)\s*(?:units?|boxes?|packs?|bags?|bottles?|cartons?|tubs?|loaves?|tubes?|bundles?)/i)
+  if (match) return Number(match[1])
+  const skuKey = (row.productSku || (row.sku && !row.sku.startsWith('0 stock') ? row.sku.split(',')[0].trim() : '')).toUpperCase()
+  if (skuKey) {
+    const matched = products.find((p) => p.sku.toUpperCase() === skuKey)
+    if (matched) return matched.stock
+  }
+  return 0
+}
+
+function resolveShelfZoneOrder(row: WarehouseShelfRow): string {
+  const code = row.zoneCode?.trim() || row.locationCode.split('-')[0] || ''
+  return code.replace(/^ZONE-/i, '').toUpperCase()
+}
 
 /**
  * Warehouse Manager Storage Locations view for inspecting zone utilization, managing bins, and issuing relocations.
  */
 export function LocationsPage() {
-  const { zones, shelfLocations: rows, products, assignableStaff = [], addShelfLocation, updateShelfLocation, createRelocationTask, initializeZones, initializeLocationCatalog, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
+  const { zones, shelfLocations: rows, products, assignableStaff = [], locationStaff = [], createZoneWithLocations, updateShelfLocation, initializeZones, initializeLocationCatalog, isRealMode, realSummary } = useWarehouse()
 
   const [searchId, setSearchId] = useState('')
   const [zoneFilter, setZoneFilter] = useState('All')
   const [rackFilter, setRackFilter] = useState('All')
   const [occupancyFilter, setOccupancyFilter] = useState('All')
   const [staffFilter, setStaffFilter] = useState('All')
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_LOCATION_ROWS)
+
+  const staffAccountOptions = useMemo(() => {
+    const source = locationStaff.length > 0 ? locationStaff : assignableStaff
+    const realNames = source
+      .map((s) => s.displayName.trim() || s.username.trim())
+      .filter(Boolean)
+    return Array.from(
+      new Set(realNames.length > 0 ? realNames : ['Kapila Gamage', 'Gayan Sooriyabandara'])
+    )
+  }, [locationStaff, assignableStaff])
+
+  const allStaffFilterOptions = useMemo(() => {
+    return Array.from(
+      new Set([...staffAccountOptions, ...rows.map((r) => r.staff.trim()).filter(Boolean)])
+    )
+  }, [staffAccountOptions, rows])
+
+  const nextAvailableZoneLetter = useMemo(() => {
+    const used = new Set(
+      zones.map((z) => z.code.trim().toUpperCase().replace(/^ZONE-/, ''))
+    )
+    for (let code = 75; code <= 90; code++) {
+      const letter = String.fromCharCode(code)
+      if (!used.has(letter)) return letter
+    }
+    return 'Z'
+  }, [zones])
 
   const [allZonesOpen, setAllZonesOpen] = useState(false)
   const [selectedRow, setSelectedRow] = useState<WarehouseShelfRow | null>(rows[0] ?? null)
   const [detailDrawerRow, setDetailDrawerRow] = useState<WarehouseShelfRow | null>(null)
+  const [drawerEditStaffOpen, setDrawerEditStaffOpen] = useState(false)
   const [addModalOpen, setAddModalOpen] = useState(false)
-  const [newLocId, setNewLocId] = useState(isRealMode ? '' : 'C-R05-S02')
-  const [newLocZone, setNewLocZone] = useState(isRealMode ? zones[0]?.code ?? '' : 'ZONE-C')
-  const [newLocRack, setNewLocRack] = useState(isRealMode ? '' : '05')
-  const [newLocShelf, setNewLocShelf] = useState(isRealMode ? '' : '02')
-  const [newLocStaff, setNewLocStaff] = useState(isRealMode ? '' : 'Amali Fernando')
+  const [newZoneLetter, setNewZoneLetter] = useState('K')
+  const [newZoneName, setNewZoneName] = useState('')
+  const [newTotalRacks, setNewTotalRacks] = useState('7')
+  const [newShelvesPerRack, setNewShelvesPerRack] = useState('3')
+  const [newZoneTemperature, setNewZoneTemperature] = useState('Ambient 22°C')
+  const [newLocStaff, setNewLocStaff] = useState('Kapila Gamage')
   const [savingLocation, setSavingLocation] = useState(false)
-  const [editingRow, setEditingRow] = useState<WarehouseShelfRow | null>(null)
-  const [editStatus, setEditStatus] = useState<WarehouseShelfRow['status']>('Available')
   const [editStaff, setEditStaff] = useState('')
-  const [relocateOpen, setRelocateOpen] = useState(false)
-  const [relSku, setRelSku] = useState('')
-  const [relDest, setRelDest] = useState('')
-  const [relQty, setRelQty] = useState('1')
-  const [relStaff, setRelStaff] = useState('')
-  const [relTone, setRelTone] = useState<'blue' | 'amber'>('blue')
-  const [savingRelocation, setSavingRelocation] = useState(false)
   const [initializingZones, setInitializingZones] = useState(false)
   const [initializingCatalog, setInitializingCatalog] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [notice, setNotice] = useState<{ title: string; desc: string } | null>(null)
-  const effectiveNewLocZone = newLocZone || zones[0]?.code || ''
+
+  const autoStartLocationId = `${newZoneLetter}-R01-S01`
+  const autoEndLocationId = `${newZoneLetter}-R${String(Number(newTotalRacks) || 1).padStart(2, '0')}-S${String(Number(newShelvesPerRack) || 1).padStart(2, '0')}`
+  const autoTotalGeneratedShelves = (Number(newTotalRacks) || 1) * (Number(newShelvesPerRack) || 1)
 
   const filteredRows = useMemo(() => {
-    return rows.filter((r) => {
-      const mSearch =
-        searchId === '' ||
-        r.id.toLowerCase().includes(searchId.toLowerCase()) ||
-        r.product.toLowerCase().includes(searchId.toLowerCase()) ||
-        r.sku.toLowerCase().includes(searchId.toLowerCase())
-      const mZone =
-        zoneFilter === 'All' ||
-        r.zoneCode === zoneFilter ||
-        r.zoneName.toLowerCase().startsWith(zoneFilter.toLowerCase()) ||
-        (zoneFilter.startsWith('ZONE-') &&
-          r.zoneName.toLowerCase().startsWith(`zone ${zoneFilter.slice(5).toLowerCase()}`))
-      const mRack = rackFilter === 'All' || r.rack === rackFilter
-      const mOcc = occupancyFilter === 'All' || r.status === occupancyFilter
-      const mStaff = staffFilter === 'All' || r.staff === staffFilter
-      return mSearch && mZone && mRack && mOcc && mStaff
-    })
+    return rows
+      .filter((r) => {
+        const mSearch =
+          searchId === '' ||
+          r.id.toLowerCase().includes(searchId.toLowerCase()) ||
+          r.product.toLowerCase().includes(searchId.toLowerCase()) ||
+          r.sku.toLowerCase().includes(searchId.toLowerCase())
+        const mZone =
+          zoneFilter === 'All' ||
+          r.zoneCode === zoneFilter ||
+          r.zoneName.toLowerCase().startsWith(zoneFilter.toLowerCase()) ||
+          (zoneFilter.startsWith('ZONE-') &&
+            r.zoneName.toLowerCase().startsWith(`zone ${zoneFilter.slice(5).toLowerCase()}`))
+        const mRack = rackFilter === 'All' || r.rack === rackFilter
+        const mOcc = occupancyFilter === 'All' || r.status === occupancyFilter
+        const mStaff = staffFilter === 'All' || r.staff === staffFilter
+        return mSearch && mZone && mRack && mOcc && mStaff
+      })
+      .slice()
+      .sort((a, b) => {
+        const zCmp = resolveShelfZoneOrder(a).localeCompare(resolveShelfZoneOrder(b))
+        if (zCmp !== 0) return zCmp
+        const rCmp = a.rack.localeCompare(b.rack, undefined, { numeric: true })
+        if (rCmp !== 0) return rCmp
+        const sCmp = a.shelf.localeCompare(b.shelf, undefined, { numeric: true })
+        if (sCmp !== 0) return sCmp
+        return a.locationCode.localeCompare(b.locationCode)
+      })
   }, [rows, searchId, zoneFilter, rackFilter, occupancyFilter, staffFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / rowsPerPage))
+  const safePage = Math.min(page, totalPages)
+  const paginatedRows = useMemo(() => {
+    const start = (safePage - 1) * rowsPerPage
+    return filteredRows.slice(start, start + rowsPerPage)
+  }, [filteredRows, safePage, rowsPerPage])
 
   const resetFilters = () => {
     setSearchId('')
@@ -68,6 +147,7 @@ export function LocationsPage() {
     setRackFilter('All')
     setOccupancyFilter('All')
     setStaffFilter('All')
+    setPage(1)
   }
 
   const handleInitializeZones = async () => {
@@ -104,92 +184,72 @@ export function LocationsPage() {
 
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!effectiveNewLocZone) {
-      setLocationError('Initialize storage zones first before creating a location.')
+    const trimmedName = newZoneName.trim()
+    const staffName = (newLocStaff || staffAccountOptions[0] || 'Kapila Gamage').trim()
+    const totalRacks = Number(newTotalRacks) || 7
+    const shelvesPerRack = Number(newShelvesPerRack) || 3
+
+    if (!trimmedName) {
+      setLocationError('Please enter a storage zone name.')
       return
     }
+    if (!createZoneWithLocations) {
+      setLocationError('Zone location creation is unavailable.')
+      return
+    }
+
     setLocationError('')
     setSavingLocation(true)
-    const code = newLocId.trim()
     try {
-      await addShelfLocation({
-        locationCode: code,
-        zoneCode: effectiveNewLocZone,
-        rack: newLocRack.trim(),
-        shelf: newLocShelf.trim(),
-        assignedStaff: newLocStaff.trim(),
+      await createZoneWithLocations({
+        zoneLetter: newZoneLetter,
+        zoneName: trimmedName,
+        totalRacks,
+        shelvesPerRack,
+        temperature: newZoneTemperature.trim() || 'Ambient 22°C',
+        assignedStaff: staffName,
       })
       setAddModalOpen(false)
       setNotice({
-        title: 'Storage Location Added',
-        desc: `Created shelf location ${code} in ${effectiveNewLocZone} assigned to ${newLocStaff}.`,
+        title: 'Storage Zone & Locations Created',
+        desc: `Created Zone ${newZoneLetter} · ${trimmedName} with ${totalRacks * shelvesPerRack} shelves (${autoStartLocationId} – ${autoEndLocationId}) assigned to ${staffName}.`,
       })
     } catch (err) {
-      setLocationError(err instanceof Error ? err.message : 'Unable to save storage location.')
+      setLocationError(err instanceof Error ? err.message : 'Unable to create storage zone and locations.')
     } finally {
       setSavingLocation(false)
     }
   }
 
-  const openEditModal = (row: WarehouseShelfRow) => {
-    setLocationError('')
-    setEditingRow(row)
-    setEditStatus(row.status)
-    setEditStaff(row.staff)
-  }
-
-  const handleUpdateShelf = async (e: React.FormEvent) => {
+  const handleSaveDrawerStaff = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!editingRow) return
-    setLocationError('')
-    setSavingLocation(true)
-    try {
-      await updateShelfLocation(editingRow.apiId ?? editingRow.id, {
-        status: editStatus,
-        assignedStaff: editStaff.trim(),
-        version: editingRow.version ?? 1,
-      })
-      setEditingRow(null)
-      setNotice({
-        title: 'Shelf Location Updated',
-        desc: `Updated ${editingRow.id} status to ${editStatus} (${editStaff.trim()}).`,
-      })
-    } catch (err) {
-      setLocationError(err instanceof Error ? err.message : 'Unable to update shelf location.')
-    } finally {
-      setSavingLocation(false)
-    }
-  }
-
-  const handleAssignRelocation = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const sku = relSku || products[0]?.sku || ''
-    const dest = relDest || rows[0]?.locationCode || ''
-    const staffUser = relStaff || (assignableStaff[0] ? `@${assignableStaff[0].username}` : '')
-    const qty = Number(relQty)
-    if (!sku || !dest || !staffUser || !Number.isInteger(qty) || qty < 1) {
-      setLocationError('Select a SKU, destination shelf, valid quantity, and staff account.')
+    const targetRow = detailDrawerRow
+      ? (rows.find((r) => r.id === detailDrawerRow.id) ?? detailDrawerRow)
+      : null
+    if (!targetRow) return
+    const nextStaff = editStaff.trim()
+    if (!nextStaff) {
+      setLocationError('Select a warehouse staff member.')
       return
     }
     setLocationError('')
-    setSavingRelocation(true)
+    setSavingLocation(true)
     try {
-      await createRelocationTask({
-        sku,
-        destLocationCode: dest,
-        qty,
-        assignedStaff: staffUser,
-        priorityTone: relTone,
+      await updateShelfLocation(targetRow.apiId ?? targetRow.id, {
+        status: targetRow.status,
+        assignedStaff: nextStaff,
+        version: targetRow.version ?? 1,
       })
-      setRelocateOpen(false)
+      setDrawerEditStaffOpen(false)
+      setDetailDrawerRow(null)
       setNotice({
-        title: 'Relocation Task Assigned',
-        desc: `Assigned ${staffUser} to move ${qty}x ${sku} to shelf ${dest}.`,
+        title: 'Assigned Staff Updated',
+        desc: `Updated ${targetRow.id} assigned staff to ${nextStaff}.`,
       })
     } catch (err) {
-      setLocationError(err instanceof Error ? err.message : 'Unable to assign relocation task.')
+      setLocationError(err instanceof Error ? err.message : 'Unable to update assigned staff.')
     } finally {
-      setSavingRelocation(false)
+      setSavingLocation(false)
     }
   }
 
@@ -239,35 +299,17 @@ export function LocationsPage() {
           <p>Manage warehouse zones, racks, shelves and product storage assignments.</p>
         </div>
         <div className="wm-page-header-actions">
-          {isRealMode && (
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline"
-              onClick={() => void refreshWarehouse()}
-            >
-              ↻ Refresh
-            </button>
-          )}
-          <button
-            type="button"
-            className="wm-btn wm-btn--outline"
-            disabled={isRealMode && (!products.length || !rows.length || !assignableStaff.length)}
-            onClick={() => {
-              setLocationError('')
-              setRelSku(products.find((p) => p.stock > 0)?.sku || products[0]?.sku || '')
-              setRelDest(rows.find((r) => r.status !== 'Unavailable / Maintenance')?.locationCode || rows[0]?.locationCode || '')
-              setRelStaff(assignableStaff[0] ? `@${assignableStaff[0].username}` : '')
-              setRelQty('1')
-              setRelocateOpen(true)
-            }}
-          >
-            Assign Relocation
-          </button>
           <button
             type="button"
             className="wm-btn wm-btn--primary"
             onClick={() => {
               setLocationError('')
+              setNewZoneLetter(nextAvailableZoneLetter)
+              setNewZoneName('')
+              setNewTotalRacks('7')
+              setNewShelvesPerRack('3')
+              setNewZoneTemperature('Ambient 22°C')
+              setNewLocStaff(staffAccountOptions[0] || 'Kapila Gamage')
               setAddModalOpen(true)
             }}
           >
@@ -376,7 +418,10 @@ export function LocationsPage() {
                 key={z.code}
                 type="button"
                 className={`wm-zone-mini-card wm-zone-tint--${z.code.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-                onClick={() => setZoneFilter(z.code)}
+                onClick={() => {
+                  setZoneFilter(z.code)
+                  setPage(1)
+                }}
               >
                 <span className="wm-zone-mini-title">{z.icon} {z.label}</span>
                 <div>
@@ -418,13 +463,6 @@ export function LocationsPage() {
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Warehouse Location Management</h3>
             <p>Organize storage locations, assigned products and working staff.</p>
           </div>
-          <button
-            type="button"
-            className="wm-btn wm-btn--outline wm-btn--sm"
-            onClick={resetFilters}
-          >
-            View All Locations
-          </button>
         </div>
 
         <div className="wm-filter-grid--5 wm-filter-grid">
@@ -436,14 +474,24 @@ export function LocationsPage() {
                 type="text"
                 placeholder="Search e.g. A-R01-S03"
                 value={searchId}
-                onChange={(e) => setSearchId(e.target.value)}
+                onChange={(e) => {
+                  setSearchId(e.target.value)
+                  setPage(1)
+                }}
               />
             </div>
           </div>
 
           <div className="wm-filter-field">
             <label>Storage Zone</label>
-            <select className="wm-select" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={zoneFilter}
+              onChange={(e) => {
+                setZoneFilter(e.target.value)
+                setPage(1)
+              }}
+            >
               <option value="All">All zones</option>
               {(zones.length > 0
                 ? zones.map((z) => ({ value: z.code, label: z.name }))
@@ -456,7 +504,14 @@ export function LocationsPage() {
 
           <div className="wm-filter-field">
             <label>Rack</label>
-            <select className="wm-select" value={rackFilter} onChange={(e) => setRackFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={rackFilter}
+              onChange={(e) => {
+                setRackFilter(e.target.value)
+                setPage(1)
+              }}
+            >
               <option value="All">All racks</option>
               {Array.from(new Set(rows.map((r) => r.rack))).sort().map((rk) => (
                 <option key={rk} value={rk}>Rack {rk}</option>
@@ -466,7 +521,14 @@ export function LocationsPage() {
 
           <div className="wm-filter-field">
             <label>Occupancy Status</label>
-            <select className="wm-select" value={occupancyFilter} onChange={(e) => setOccupancyFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={occupancyFilter}
+              onChange={(e) => {
+                setOccupancyFilter(e.target.value)
+                setPage(1)
+              }}
+            >
               <option value="All">All statuses</option>
               <option value="Occupied">Occupied</option>
               <option value="Available">Available</option>
@@ -475,9 +537,16 @@ export function LocationsPage() {
 
           <div className="wm-filter-field">
             <label>Assigned Staff</label>
-            <select className="wm-select" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)}>
+            <select
+              className="wm-select"
+              value={staffFilter}
+              onChange={(e) => {
+                setStaffFilter(e.target.value)
+                setPage(1)
+              }}
+            >
               <option value="All">All staff</option>
-              {Array.from(new Set(rows.map((r) => r.staff))).map((st) => (
+              {allStaffFilterOptions.map((st) => (
                 <option key={st} value={st}>{st}</option>
               ))}
             </select>
@@ -492,7 +561,10 @@ export function LocationsPage() {
                 type="button"
                 className={occupancyFilter === st ? 'wm-text-primary' : ''}
                 style={{ fontWeight: occupancyFilter === st ? 700 : 500 }}
-                onClick={() => setOccupancyFilter(st)}
+                onClick={() => {
+                  setOccupancyFilter(st)
+                  setPage(1)
+                }}
               >
                 {st}
               </button>
@@ -512,6 +584,7 @@ export function LocationsPage() {
                 <th>Rack Number</th>
                 <th>Shelf Number</th>
                 <th>Assigned Products</th>
+                <th>Quantity</th>
                 <th>Occupancy Status</th>
                 <th>Assigned Staff</th>
                 <th>Actions</th>
@@ -520,7 +593,7 @@ export function LocationsPage() {
             <tbody>
               {isRealMode && rows.length === 0 && (
                 <tr>
-                  <td className="wm-empty-cell" colSpan={8}>
+                  <td className="wm-empty-cell" colSpan={9}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', padding: '8px 0' }}>
                       <span>No storage locations or products assigned in PostgreSQL yet.</span>
                       <button
@@ -536,9 +609,13 @@ export function LocationsPage() {
                 </tr>
               )}
               {isRealMode && rows.length > 0 && filteredRows.length === 0 && (
-                <tr><td className="wm-empty-cell" colSpan={8}>No storage locations match this view.</td></tr>
+                <tr><td className="wm-empty-cell" colSpan={9}>No storage locations match this view.</td></tr>
               )}
-              {filteredRows.map((row) => (
+              {paginatedRows.map((row) => {
+                const productName = resolveShelfProductName(row)
+                const qty = resolveShelfQuantity(row, products)
+                const hasProduct = productName !== 'No stock assigned' && !(row.status === 'Available' && qty <= 0)
+                return (
                 <tr
                   key={row.id}
                   className={selectedRow?.id === row.id ? 'wm-row--selected' : ''}
@@ -555,8 +632,18 @@ export function LocationsPage() {
                   <td className="wm-td-muted">{row.rack}</td>
                   <td className="wm-td-muted">{row.shelf}</td>
                   <td>
-                    <strong>{row.product}</strong>
-                    <small className="wm-d-block wm-td-muted">{row.sku}</small>
+                    {hasProduct ? (
+                      <strong>{productName}</strong>
+                    ) : (
+                      <span className="wm-td-muted">No stock assigned</span>
+                    )}
+                  </td>
+                  <td>
+                    {hasProduct || qty > 0 ? (
+                      <strong>{qty.toLocaleString()} units</strong>
+                    ) : (
+                      <span className="wm-td-muted">0 units</span>
+                    )}
                   </td>
                   <td>
                     <span
@@ -570,43 +657,47 @@ export function LocationsPage() {
                   </td>
                   <td>{row.staff}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button
-                        type="button"
-                        className="wm-eye-btn"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setDetailDrawerRow(row)
-                        }}
-                        title="View shelf details"
-                      >
-                        <WarehouseIcon name="eye" size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="wm-btn wm-btn--outline wm-btn--xs"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          openEditModal(row)
-                        }}
-                        title="Edit shelf status or assigned staff"
-                      >
-                        Edit
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="wm-eye-btn"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setLocationError('')
+                        setDrawerEditStaffOpen(false)
+                        setDetailDrawerRow(row)
+                      }}
+                      title="Shelf details & staff assignment"
+                      aria-label={`Actions for ${row.id}`}
+                    >
+                      <WarehouseIcon name="details" size={16} />
+                    </button>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
+
+        <WarehousePaginationBar
+          total={filteredRows.length}
+          page={safePage}
+          rowsPerPage={rowsPerPage}
+          label="locations"
+          pageSizeOptions={LOCATION_PAGINATION_ROW_OPTIONS}
+          onPageChange={setPage}
+          onRowsPerPageChange={(next) => {
+            setRowsPerPage(next)
+            setPage(1)
+          }}
+        />
 
         <div className="wm-info-footnote">
           <WarehouseIcon name="alert" size={14} />
           <span>
             {isRealMode
-              ? `Live PostgreSQL storage locations · ${filteredRows.length} of ${totalShelvesDisplay} shelf locations shown.`
-              : `Representative warehouse data · ${filteredRows.length} of ${totalShelvesDisplay} shelf locations shown; totals update dynamically.`}
+              ? `Live PostgreSQL storage locations · ${paginatedRows.length} on page (${filteredRows.length} matched of ${totalShelvesDisplay} shelves).`
+              : `Representative warehouse data · ${paginatedRows.length} on page (${filteredRows.length} matched of ${totalShelvesDisplay} shelves); totals update dynamically.`}
           </span>
         </div>
       </section>
@@ -614,63 +705,195 @@ export function LocationsPage() {
       {allZonesOpen && (
         <AllZonesModal
           onClose={() => setAllZonesOpen(false)}
-          onSelectZone={(z) => setZoneFilter(z.code)}
+          onSelectZone={(z) => {
+            setZoneFilter(z.code)
+            setPage(1)
+          }}
         />
       )}
 
-      {detailDrawerRow && (
+      {detailDrawerRow && (() => {
+        const activeDrawerRow = rows.find((r) => r.id === detailDrawerRow.id) ?? detailDrawerRow
+        const productName = resolveShelfProductName(activeDrawerRow)
+        const primarySku = activeDrawerRow.productSku || (activeDrawerRow.sku && !activeDrawerRow.sku.startsWith('0 stock') ? activeDrawerRow.sku.split(',')[0].trim() : '')
+        const matchedProduct = primarySku ? products.find((p) => p.sku.toUpperCase() === primarySku.toUpperCase()) : undefined
+        const qty = resolveShelfQuantity(activeDrawerRow, products) || matchedProduct?.stock || 0
+        const hasStockedProduct = productName !== 'No stock assigned' && qty > 0 && !(activeDrawerRow.status === 'Available' && qty <= 0)
+        const addedAt = activeDrawerRow.assignedAtUtc || matchedProduct?.addedAt
+        const expiryDate = activeDrawerRow.expiryDate || matchedProduct?.expiry
+        const unitPrice = activeDrawerRow.unitPrice || matchedProduct?.unitPrice
+        const barcode = activeDrawerRow.barcode || matchedProduct?.barcode
+        const supplier = activeDrawerRow.supplier || matchedProduct?.manufacturer
+        const historyEntries = activeDrawerRow.recentEntries && activeDrawerRow.recentEntries.length > 0
+          ? activeDrawerRow.recentEntries
+          : primarySku && !isRealMode
+          ? loadDemoProductHistoryEntries(primarySku, matchedProduct ? {
+              barcode: matchedProduct.barcode,
+              name: matchedProduct.name,
+              stock: matchedProduct.stock,
+              unitPriceLkr: matchedProduct.unitPriceLkr ?? 0,
+              expiry: matchedProduct.expiry,
+              zone: matchedProduct.zone,
+              bin: matchedProduct.bin,
+              addedAt: matchedProduct.addedAt,
+            } : undefined)
+          : []
+
+        return (
         <div
           className="wm-drawer-scrim"
           role="presentation"
-          onMouseDown={(e) => e.target === e.currentTarget && setDetailDrawerRow(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setDrawerEditStaffOpen(false)
+              setDetailDrawerRow(null)
+            }
+          }}
         >
           <aside className="wm-drawer" role="dialog" aria-label="Storage Location Details">
             <div className="wm-drawer-head">
               <div>
-                <h3>Shelf {detailDrawerRow.id}</h3>
-                <small className="wm-td-muted">{detailDrawerRow.zoneName} · {detailDrawerRow.zoneCategory}</small>
+                <h3>Shelf {activeDrawerRow.id}</h3>
+                <small className="wm-td-muted">{activeDrawerRow.zoneName} · {activeDrawerRow.zoneCategory}</small>
               </div>
               <button
                 type="button"
                 className="wm-modal-close"
                 style={{ position: 'static' }}
-                onClick={() => setDetailDrawerRow(null)}
+                onClick={() => {
+                  setDrawerEditStaffOpen(false)
+                  setDetailDrawerRow(null)
+                }}
               >
                 ×
               </button>
             </div>
             <div className="wm-drawer-body">
               <div className="wm-callout-box">
-                <div className="wm-callout-row"><span>Rack / Shelf</span><strong>Rack {detailDrawerRow.rack} · Shelf {detailDrawerRow.shelf}</strong></div>
-                <div className="wm-callout-row"><span>Occupancy</span><strong>{detailDrawerRow.status}</strong></div>
-                <div className="wm-callout-row"><span>Assigned Product</span><strong>{detailDrawerRow.product}</strong></div>
-                <div className="wm-callout-row"><span>SKU / Reference</span><strong>{detailDrawerRow.sku}</strong></div>
-                <div className="wm-callout-row"><span>Assigned Staff</span><strong>{detailDrawerRow.staff}</strong></div>
+                <div className="wm-callout-row"><span>Location ID</span><strong>{activeDrawerRow.locationCode} ({activeDrawerRow.bin || `Bin ${activeDrawerRow.rack}-${activeDrawerRow.shelf}`})</strong></div>
+                <div className="wm-callout-row"><span>Rack / Shelf</span><strong>Rack {activeDrawerRow.rack} · Shelf {activeDrawerRow.shelf}</strong></div>
+                <div className="wm-callout-row"><span>Occupancy Status</span><strong>{activeDrawerRow.status}</strong></div>
+                <div className="wm-callout-row"><span>Assigned Staff</span><strong>{activeDrawerRow.staff}</strong></div>
+                <div className="wm-callout-row"><span>Product</span><strong>{hasStockedProduct ? productName : 'No stock assigned'}</strong></div>
+                {hasStockedProduct && primarySku && (
+                  <div className="wm-callout-row"><span>SKU</span><strong>{primarySku}</strong></div>
+                )}
+                {hasStockedProduct && barcode && (
+                  <div className="wm-callout-row"><span>Barcode</span><strong>{barcode}</strong></div>
+                )}
+                {hasStockedProduct && (
+                  <div className="wm-callout-row"><span>Quantity</span><strong>{qty.toLocaleString()} units</strong></div>
+                )}
+                {hasStockedProduct && addedAt && (
+                  <div className="wm-callout-row"><span>Added Date &amp; Time</span><strong>{formatWarehouseLocalDateTime(addedAt)}</strong></div>
+                )}
+                {hasStockedProduct && expiryDate && (
+                  <div className="wm-callout-row"><span>Expiry Date</span><strong>{expiryDate}</strong></div>
+                )}
+                {hasStockedProduct && unitPrice && (
+                  <div className="wm-callout-row"><span>Unit Price</span><strong>{unitPrice}</strong></div>
+                )}
+                {hasStockedProduct && supplier && (
+                  <div className="wm-callout-row"><span>Supplier</span><strong>{supplier}</strong></div>
+                )}
               </div>
-              <div className="wm-modal-btn-row">
-                <button
-                  type="button"
-                  className="wm-btn wm-btn--outline"
-                  onClick={() => {
-                    const row = detailDrawerRow
-                    setDetailDrawerRow(null)
-                    openEditModal(row)
-                  }}
-                >
-                  Edit Shelf
-                </button>
-                <button
-                  type="button"
-                  className="wm-btn wm-btn--primary"
-                  onClick={() => setDetailDrawerRow(null)}
-                >
-                  Done
-                </button>
-              </div>
+
+              {drawerEditStaffOpen && (
+                <form onSubmit={(e) => { void handleSaveDrawerStaff(e) }} className="wm-form-vertical" style={{ marginTop: '14px' }}>
+                  <div className="wm-field">
+                    <label>Change Assigned Staff</label>
+                    <select
+                      className="wm-select"
+                      value={editStaff}
+                      onChange={(e) => setEditStaff(e.target.value)}
+                      required
+                    >
+                      {Array.from(new Set([...staffAccountOptions, ...(editStaff ? [editStaff] : [])])).map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {locationError && (
+                    <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                      {locationError}
+                    </p>
+                  )}
+                  <div className="wm-modal-btn-row">
+                    <button
+                      type="button"
+                      className="wm-btn wm-btn--outline"
+                      onClick={() => {
+                        setLocationError('')
+                        setDrawerEditStaffOpen(false)
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="wm-btn wm-btn--primary"
+                      disabled={savingLocation}
+                    >
+                      {savingLocation ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {historyEntries.length > 0 && (
+                <div style={{ marginTop: '14px' }}>
+                  <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>Shelf Scan &amp; Stock History</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                    {historyEntries.map((entry) => (
+                      <div key={entry.id} className="wm-callout-box" style={{ padding: '8px 10px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                          <strong>{entry.entryType} · {entry.productName}</strong>
+                          <span className="wm-td-muted">{formatWarehouseLocalDateTime(entry.recordedAtUtc)}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px', marginTop: '4px' }}>
+                          <span>{entry.addedQty >= 0 ? `+${entry.addedQty}` : entry.addedQty} units → Balance {entry.stockAfter} units</span>
+                          <span className="wm-td-muted">Staff: {entry.actor}</span>
+                        </div>
+                        {entry.notes && (
+                          <div className="wm-td-muted" style={{ fontSize: '11px', marginTop: '2px' }}>{entry.notes}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!drawerEditStaffOpen && (
+                <div className="wm-modal-btn-row">
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--outline"
+                    onClick={() => {
+                      setLocationError('')
+                      setDrawerEditStaffOpen(false)
+                      setDetailDrawerRow(null)
+                    }}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    className="wm-btn wm-btn--primary"
+                    onClick={() => {
+                      setLocationError('')
+                      setEditStaff(activeDrawerRow.staff || staffAccountOptions[0] || 'Kapila Gamage')
+                      setDrawerEditStaffOpen(true)
+                    }}
+                  >
+                    Edit Assigned Staff
+                  </button>
+                </div>
+              )}
             </div>
           </aside>
         </div>
-      )}
+        )
+      })()}
 
       {addModalOpen && (
         <div
@@ -684,34 +907,85 @@ export function LocationsPage() {
             <form onSubmit={handleAddLocation} className="wm-form-vertical">
               <div className="wm-form-grid-2">
                 <div className="wm-field">
-                  <label>Location ID</label>
-                  <input className="wm-input" value={newLocId} onChange={(e) => setNewLocId(e.target.value)} required />
+                  <label>Auto Zone Letter</label>
+                  <input
+                    className="wm-input"
+                    value={`Zone ${newZoneLetter} (ZONE-${newZoneLetter})`}
+                    readOnly
+                  />
                 </div>
                 <div className="wm-field">
-                  <label>Storage Zone</label>
-                  <select className="wm-select" value={effectiveNewLocZone} onChange={(e) => setNewLocZone(e.target.value)} disabled={zones.length === 0}>
-                    {zones.length === 0 && <option value="">No zones initialized yet</option>}
-                    {zones.map((z) => (
-                      <option key={z.id} value={z.code}>{z.name} ({z.category})</option>
+                  <label>Location ID Range (Auto)</label>
+                  <input
+                    className="wm-input"
+                    value={`${autoStartLocationId} – ${autoEndLocationId} (${autoTotalGeneratedShelves} shelves)`}
+                    readOnly
+                  />
+                </div>
+              </div>
+              <div className="wm-field">
+                <label>Storage Zone Name</label>
+                <input
+                  className="wm-input"
+                  placeholder={`e.g. Spices & Condiments (creates Zone ${newZoneLetter} · ...)`}
+                  value={newZoneName}
+                  onChange={(e) => setNewZoneName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="wm-form-grid-2">
+                <div className="wm-field">
+                  <label>Total Rack Number</label>
+                  <select
+                    className="wm-select"
+                    value={newTotalRacks}
+                    onChange={(e) => setNewTotalRacks(e.target.value)}
+                  >
+                    {Array.from({ length: 12 }, (_, idx) => String(idx + 1)).map((num) => (
+                      <option key={num} value={num}>
+                        {num} {num === '1' ? 'Rack' : 'Racks'} (R01{num === '1' ? '' : `–R${num.padStart(2, '0')}`})
+                      </option>
                     ))}
                   </select>
                 </div>
                 <div className="wm-field">
-                  <label>Rack Number</label>
-                  <input className="wm-input" value={newLocRack} onChange={(e) => setNewLocRack(e.target.value)} required />
-                </div>
-                <div className="wm-field">
-                  <label>Shelf Number</label>
-                  <input className="wm-input" value={newLocShelf} onChange={(e) => setNewLocShelf(e.target.value)} required />
+                  <label>Shelves per Rack</label>
+                  <select
+                    className="wm-select"
+                    value={newShelvesPerRack}
+                    onChange={(e) => setNewShelvesPerRack(e.target.value)}
+                  >
+                    {Array.from({ length: 6 }, (_, idx) => String(idx + 1)).map((num) => (
+                      <option key={num} value={num}>
+                        {num} {num === '1' ? 'Shelf' : 'Shelves'} (S01{num === '1' ? '' : `–S${num.padStart(2, '0')}`})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-              <div className="wm-field">
-                <label>Assigned Staff</label>
-                <input className="wm-input" value={newLocStaff} onChange={(e) => setNewLocStaff(e.target.value)} required />
+              <div className="wm-form-grid-2">
+                <div className="wm-field">
+                  <label>Temperature</label>
+                  <input
+                    className="wm-input"
+                    placeholder="e.g. Ambient 22°C, 2°C to 6°C, -18°C"
+                    value={newZoneTemperature}
+                    onChange={(e) => setNewZoneTemperature(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="wm-field">
+                  <label>Assigned Staff</label>
+                  <select className="wm-select" value={newLocStaff || staffAccountOptions[0]} onChange={(e) => setNewLocStaff(e.target.value)} required>
+                    {staffAccountOptions.map((st) => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {isRealMode && zones.length === 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                  <span className="wm-td-muted">Initialize storage zones before adding a shelf location.</span>
+                  <span className="wm-td-muted">Initialize standard zones before creating custom zones.</span>
                   <button
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
@@ -729,120 +1003,8 @@ export function LocationsPage() {
               )}
               <div className="wm-modal-btn-row">
                 <button type="button" className="wm-btn wm-btn--outline" onClick={() => setAddModalOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation || zones.length === 0}>
-                  {savingLocation ? 'Saving...' : 'Create Location'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {editingRow && (
-        <div
-          className="wm-modal-scrim"
-          role="presentation"
-          onMouseDown={(e) => e.target === e.currentTarget && setEditingRow(null)}
-        >
-          <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setEditingRow(null)}>×</button>
-            <h2>Edit Shelf {editingRow.id}</h2>
-            <form onSubmit={(e) => { void handleUpdateShelf(e) }} className="wm-form-vertical">
-              <div className="wm-field">
-                <label>Occupancy Status</label>
-                <select
-                  className="wm-select"
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value as WarehouseShelfRow['status'])}
-                >
-                  <option value="Available">Available</option>
-                  <option value="Occupied">Occupied</option>
-                  <option value="Unavailable / Maintenance">Unavailable / Maintenance</option>
-                </select>
-              </div>
-              <div className="wm-field">
-                <label>Assigned Staff</label>
-                <input
-                  className="wm-input"
-                  value={editStaff}
-                  onChange={(e) => setEditStaff(e.target.value)}
-                  required
-                />
-              </div>
-              {locationError && (
-                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
-                  {locationError}
-                </p>
-              )}
-              <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setEditingRow(null)}>Cancel</button>
                 <button type="submit" className="wm-btn wm-btn--primary" disabled={savingLocation}>
-                  {savingLocation ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {relocateOpen && (
-        <div
-          className="wm-modal-scrim"
-          role="presentation"
-          onMouseDown={(e) => e.target === e.currentTarget && setRelocateOpen(false)}
-        >
-          <div className="wm-modal-card">
-            <button type="button" className="wm-modal-close" onClick={() => setRelocateOpen(false)}>×</button>
-            <h2>Assign Stock Relocation</h2>
-            <form onSubmit={(e) => { void handleAssignRelocation(e) }} className="wm-form-vertical">
-              <div className="wm-field">
-                <label>SKU / Product</label>
-                <select className="wm-select" value={relSku} onChange={(e) => setRelSku(e.target.value)} required>
-                  {products.filter((p) => p.stock > 0).map((p) => (
-                    <option key={p.sku} value={p.sku}>{p.sku} · {p.name} ({p.stock} units)</option>
-                  ))}
-                </select>
-              </div>
-              <div className="wm-form-grid-2">
-                <div className="wm-field">
-                  <label>Destination Shelf</label>
-                  <select className="wm-select" value={relDest} onChange={(e) => setRelDest(e.target.value)} required>
-                    {rows.filter((r) => r.status !== 'Unavailable / Maintenance').map((r) => (
-                      <option key={r.id} value={r.locationCode}>{r.locationCode} · {r.zoneName} ({r.status})</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="wm-field">
-                  <label>Quantity</label>
-                  <input className="wm-input" type="number" min="1" value={relQty} onChange={(e) => setRelQty(e.target.value)} required />
-                </div>
-              </div>
-              <div className="wm-form-grid-2">
-                <div className="wm-field">
-                  <label>Assign to Warehouse Staff</label>
-                  <select className="wm-select" value={relStaff} onChange={(e) => setRelStaff(e.target.value)} required>
-                    {assignableStaff.map((s) => (
-                      <option key={s.username} value={`@${s.username}`}>{s.displayName} (@{s.username})</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="wm-field">
-                  <label>Priority</label>
-                  <select className="wm-select" value={relTone} onChange={(e) => setRelTone(e.target.value as 'blue' | 'amber')}>
-                    <option value="blue">Standard</option>
-                    <option value="amber">Urgent</option>
-                  </select>
-                </div>
-              </div>
-              {locationError && (
-                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
-                  {locationError}
-                </p>
-              )}
-              <div className="wm-modal-btn-row">
-                <button type="button" className="wm-btn wm-btn--outline" onClick={() => setRelocateOpen(false)}>Cancel</button>
-                <button type="submit" className="wm-btn wm-btn--primary" disabled={savingRelocation}>
-                  {savingRelocation ? 'Assigning...' : 'Assign Relocation'}
+                  {savingLocation ? 'Creating...' : `Create Zone ${newZoneLetter} & ${autoTotalGeneratedShelves} Shelves`}
                 </button>
               </div>
             </form>
