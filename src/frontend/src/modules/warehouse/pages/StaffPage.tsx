@@ -4,6 +4,9 @@ import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehousePage, type WarehouseStaffMember } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 
+/**
+ * Warehouse Manager Staff Directory and assignment workspace for managing personnel profiles and task creation.
+ */
 export function StaffPage({
   onNavigateToChat,
   onNavigate,
@@ -218,13 +221,12 @@ export function StaffPage({
                   return (
                     <tr
                       key={member.id}
-                      className={isSel ? 'wm-row--selected' : ''}
+                      className={isSel ? 'wm-row--selected wm-cursor-pointer' : 'wm-cursor-pointer'}
                       onClick={() => setSelectedStaff(member)}
-                      style={{ cursor: 'pointer' }}
                     >
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div className="wm-avatar-circle" style={{ width: '32px', height: '32px', fontSize: '11px' }}>
+                        <div className="wm-card-head-actions">
+                          <div className="wm-avatar-circle wm-avatar--sm">
                             {initials}
                           </div>
                           <div>
@@ -260,18 +262,18 @@ export function StaffPage({
         {/* Right: Employee Profile Panel */}
         {activeMember && (
           <section className="wm-card">
-            <div className="wm-card-head" style={{ alignItems: 'center' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Employee Profile</h3>
+            <div className="wm-card-head wm-card-head--center">
+              <h3 className="wm-card-title">Employee Profile</h3>
               <span className="wm-td-muted">Read-only details</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div className="wm-avatar-circle" style={{ width: '48px', height: '48px', fontSize: '15px' }}>
+            <div className="wm-flex-between-wrap">
+              <div className="wm-card-head-actions--wide">
+                <div className="wm-avatar-circle wm-avatar--md">
                   {activeMember.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
                 </div>
                 <div>
-                  <strong style={{ fontSize: '16px' }}>{activeMember.name}</strong>
+                  <strong className="wm-name-lg">{activeMember.name}</strong>
                   <small className="wm-d-block wm-td-muted">{activeMember.id} · {activeMember.role}</small>
                 </div>
               </div>
@@ -281,8 +283,8 @@ export function StaffPage({
               </span>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--wm-border)', paddingTop: '12px' }}>
-              <strong className="wm-d-block" style={{ fontSize: '12.5px', marginBottom: '10px' }}>Personal Information</strong>
+            <div className="wm-border-top-section">
+              <strong className="wm-d-block wm-section-subhead">Personal Information</strong>
               <div className="wm-form-grid-2">
                 <div><small className="wm-td-muted">Full Name</small><strong className="wm-d-block">{activeMember.name}</strong></div>
                 <div><small className="wm-td-muted">Staff ID</small><strong className="wm-d-block">{activeMember.id}</strong></div>
@@ -291,8 +293,8 @@ export function StaffPage({
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--wm-border)', paddingTop: '12px' }}>
-              <strong className="wm-d-block" style={{ fontSize: '12.5px', marginBottom: '10px' }}>Employment Details</strong>
+            <div className="wm-border-top-section">
+              <strong className="wm-d-block wm-section-subhead">Employment Details</strong>
               <div className="wm-form-grid-2">
                 <div><small className="wm-td-muted">Operational Role</small><strong className="wm-d-block">{activeMember.role}</strong></div>
                 <div><small className="wm-td-muted">Shift Schedule</small><strong className="wm-d-block">{activeMember.shift}</strong></div>
@@ -301,7 +303,7 @@ export function StaffPage({
               </div>
             </div>
 
-            <div className="wm-notice-strip wm-notice-strip--blue" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+            <div className="wm-notice-strip wm-notice-strip--blue wm-notice-col-left">
               <strong>📍 Storage Assignment</strong>
               <span>{activeMember.zone} · Central Warehouse WH_001</span>
             </div>

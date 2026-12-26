@@ -5,12 +5,13 @@ import { useWarehouse, type BranchRequest, type WarehouseProduct } from '../data
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { RequestFulfillmentManagement } from '../components/RequestFulfillmentManagement'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
+import { PURCHASING_MANAGER_NAME } from '../data/warehouseConstants'
 import type { InboundPurchaseOrderApi, RegularPurchaseScheduleApi } from '../../../services/api/warehouseService'
 
 const replenishmentRows = [
-  { id: 'RPL-2042', items: 'Araliya Rice 5kg, Kotmale Milk 1L', qty: '150 units', date: '18 Oct 2026', to: 'Sakith Wijesinghe', status: 'Approved' },
-  { id: 'RPL-2041', items: 'Brown Sugar 1kg, Watawala Tea 200g', qty: '120 units · 160 units', date: '17 Oct 2026', to: 'Sakith Wijesinghe', status: 'In Progress' },
-  { id: 'RPL-2040', items: 'Flour 1kg, Eggs 10pk', qty: '180 units', date: '15 Oct 2026', to: 'Sakith Wijesinghe', status: 'Received' },
+  { id: 'RPL-2042', items: 'Araliya Rice 5kg, Kotmale Milk 1L', qty: '150 units', date: '18 Oct 2026', to: PURCHASING_MANAGER_NAME, status: 'Approved' },
+  { id: 'RPL-2041', items: 'Brown Sugar 1kg, Watawala Tea 200g', qty: '120 units · 160 units', date: '17 Oct 2026', to: PURCHASING_MANAGER_NAME, status: 'In Progress' },
+  { id: 'RPL-2040', items: 'Flour 1kg, Eggs 10pk', qty: '180 units', date: '15 Oct 2026', to: PURCHASING_MANAGER_NAME, status: 'Received' },
 ]
 
 const receivedRows = [

@@ -7,6 +7,9 @@ import {
 import { WarehouseConfirmModal, ZoneFilterModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff, type RelocationTask } from '../data/warehouseStaffStore'
 
+/**
+ * Warehouse Staff Storage Locations view for confirming shelf relocations and inspecting zone assignments.
+ */
 export function Locations() {
   const {
     products,

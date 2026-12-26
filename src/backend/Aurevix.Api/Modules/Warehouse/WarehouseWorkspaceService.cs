@@ -6,20 +6,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aurevix.Api.Modules.Warehouse;
 
+/// <summary>Domain validation failure mapped to HTTP 400 Bad Request with field attribution.</summary>
 public sealed class WarehouseValidationException(string field, string message)
     : Exception(message)
 {
     public string Field { get; } = field;
 }
 
+/// <summary>Concurrency or state conflict mapped to HTTP 409 Conflict.</summary>
 public sealed class WarehouseConflictException(string message) : Exception(message);
+
+/// <summary>Missing warehouse resource failure mapped to HTTP 404 Not Found.</summary>
 public sealed class WarehouseNotFoundException(string message) : Exception(message);
 
+/// <summary>
+/// Manages Central Warehouse physical stock, zones, shelf bins, intake history ledger, and audit codes.
+/// </summary>
 public sealed class WarehouseWorkspaceService(
     ApplicationDbContext db,
     IHostEnvironment environment)
 {
-    private const string DefaultWarehouseCode = "WH_001";
+    private const string DefaultWarehouseCode = WarehouseDefaults.DefaultWarehouseCode;
 
     private static readonly string[] AllowedShelfStatuses =
     [
@@ -36,6 +43,7 @@ public sealed class WarehouseWorkspaceService(
         "Quarantined"
     ];
 
+    /// <summary>Loads warehouse zones, shelf locations, inventory items, and recent audit activity.</summary>
     public async Task<WarehouseOverviewDto> GetOverviewAsync(CancellationToken ct, string? activityOwner = null)
     {
         var zones = await db.WarehouseZones
@@ -163,9 +171,11 @@ public sealed class WarehouseWorkspaceService(
         return new WarehouseOverviewDto(summary, zoneDtos, shelfDtos, itemDtos, logDtos);
     }
 
+    /// <summary>Lists all configured storage zones for the active warehouse.</summary>
     public async Task<IReadOnlyList<WarehouseZoneDto>> GetZonesAsync(CancellationToken ct)
         => (await GetOverviewAsync(ct)).Zones;
 
+    /// <summary>Lists shelf locations across zones with optional filtering by zone code.</summary>
     public async Task<IReadOnlyList<WarehouseShelfLocationDto>> GetShelfLocationsAsync(
         string? zoneCode, string? status, string? search, CancellationToken ct)
     {
@@ -198,6 +208,7 @@ public sealed class WarehouseWorkspaceService(
         return query.ToList();
     }
 
+    /// <summary>Creates a new storage shelf/bin location after validating capacity and duplicate codes.</summary>
     public async Task<WarehouseShelfLocationDto> CreateShelfLocationAsync(
         CreateShelfLocationRequest request, string actorUsername, CancellationToken ct)
     {
@@ -269,6 +280,7 @@ public sealed class WarehouseWorkspaceService(
             entity.Version);
     }
 
+    /// <summary>Updates shelf zone assignment, bin status, capacity limits, or product mapping.</summary>
     public async Task<WarehouseShelfLocationDto> UpdateShelfLocationAsync(
         Guid id, UpdateShelfLocationRequest request, string actorUsername, CancellationToken ct)
     {
@@ -325,9 +337,11 @@ public sealed class WarehouseWorkspaceService(
             entity.Version);
     }
 
+    /// <summary>Returns all warehouse inventory items ordered by update recency and stock balance.</summary>
     public async Task<IReadOnlyList<WarehouseStockItemDto>> GetInventoryAsync(CancellationToken ct)
         => (await GetOverviewAsync(ct)).Inventory;
 
+    /// <summary>Adjusts inventory stock quantity, expiry date, or zone allocation from warehouse operations.</summary>
     public async Task<WarehouseStockItemDto> UpdateStockAsync(
         string sku, UpdateWarehouseStockRequest request, string actorUsername, CancellationToken ct, bool staffOperation = false)
     {
@@ -508,6 +522,7 @@ public sealed class WarehouseWorkspaceService(
         return ToStockDto(item, item.Zone);
     }
 
+    /// <summary>Updates the minimum reorder threshold level configured for a warehouse SKU.</summary>
     public async Task<WarehouseStockItemDto> UpdateReorderLevelAsync(
         string sku, UpdateReorderLevelRequest request, string actorUsername, CancellationToken ct)
     {
@@ -546,6 +561,7 @@ public sealed class WarehouseWorkspaceService(
         return ToStockDto(item, item.Zone);
     }
 
+    /// <summary>Returns the chronological ledger of stock additions, corrections, and write-offs for a SKU.</summary>
     public async Task<IReadOnlyList<WarehouseStockEntryDto>> GetStockHistoryAsync(
         string sku, CancellationToken ct)
     {
@@ -791,6 +807,7 @@ public sealed class WarehouseWorkspaceService(
         ];
     }
 
+    /// <summary>Records an incoming scanned/manual product entry into warehouse stock and storage location tables.</summary>
     public async Task<WarehouseStockItemDto> AddScannedProductAsync(
         CreateScannedStockItemRequest request, string actorUsername, CancellationToken ct)
     {

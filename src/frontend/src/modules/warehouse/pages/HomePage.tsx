@@ -8,6 +8,9 @@ import {
   type MovementPeriodKey,
 } from '../data/stockMovementAggregator'
 
+/**
+ * Warehouse Manager Home dashboard summarizing stock KPIs, request-driven movement charts, and live alerts.
+ */
 export function HomePage({ onNavigate }: { onNavigate: (p: WarehousePage) => void }) {
   const {
     products,

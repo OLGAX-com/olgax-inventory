@@ -23,73 +23,65 @@ export function ManualSkuModal({
 
   return (
     <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '530px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Enter SKU / Barcode">
+      <div className="ws-modal-card ws-modal-card--md" role="dialog" aria-modal="true" aria-label="Enter SKU / Barcode">
         <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
           ×
         </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '8px' }}>
-          <div style={{ width: '42px', height: '42px', borderRadius: '11px', background: 'var(--ws-tint)', color: 'var(--ws-primary)', display: 'grid', placeItems: 'center', fontSize: '24px' }}>
+        <div className="ws-popup-head-row">
+          <div className="ws-popup-badge-icon">
             ⌕
           </div>
           <div>
-            <h2 style={{ margin: '0', fontSize: '20px' }}>Enter SKU / Barcode</h2>
-            <p style={{ margin: '0', fontSize: '12px', color: 'var(--ws-muted)' }}>Identify received or stored warehouse stock.</p>
+            <h2 className="ws-popup-title-20">Enter SKU / Barcode</h2>
+            <p className="ws-popup-subtitle">Identify received or stored warehouse stock.</p>
           </div>
         </div>
 
-        <div className="ws-modal-divider" style={{ margin: '16px 0' }} />
+        <div className="ws-modal-divider ws-my-16" />
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>
+        <div className="ws-col-gap-14">
+          <label className="ws-col-gap-4 ws-field-cap">
             SKU / BARCODE *
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-            placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
-              style={{
-                padding: '10px 14px',
-                borderRadius: '8px',
-                border: '1px solid var(--ws-border)',
-                background: 'var(--ws-surface)',
-                color: 'var(--ws-fg)',
-                fontSize: '13px',
-              }}
+              placeholder={isRealMode ? 'Enter a SKU or barcode' : 'e.g. SKU-R25 or 4790123456796'}
+              className="ws-popup-input"
             />
           </label>
 
           {isRealMode && query.trim() && !matched && <p role="status">Enter a unique exact SKU or barcode.</p>}
           {matched && (
             <>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>MATCHED PRODUCT</span>
-                <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'var(--ws-soft)', border: '1px solid var(--ws-border)', fontSize: '13px', fontWeight: 600 }}>
+              <div className="ws-col-gap-4">
+                <span className="ws-field-cap">MATCHED PRODUCT</span>
+                <div className="ws-popup-kv-box ws-fs-13 ws-fw-600">
                   {matched.name}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ws-muted)' }}>CURRENT WAREHOUSE STOCK</span>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '8px', background: 'var(--ws-soft)', border: '1px solid var(--ws-border)' }}>
-                  <strong style={{ fontSize: '14px' }}>{matched.stock}</strong>
-                  <span style={{ color: 'var(--ws-muted)', fontSize: '12px' }}>units</span>
+              <div className="ws-col-gap-4">
+                <span className="ws-field-cap">CURRENT WAREHOUSE STOCK</span>
+                <div className="ws-popup-kv-box ws-popup-kv-box--flex">
+                  <strong className="ws-fs-14">{matched.stock}</strong>
+                  <span className="ws-muted-label ws-fs-12">units</span>
                 </div>
               </div>
 
-              <div style={{ background: 'var(--ws-tint)', borderRadius: '8px', padding: '10px 14px', color: 'var(--ws-primary)', fontSize: '12px', fontWeight: 600 }}>
+              <div className="ws-popup-highlight-box">
                 ✓ &nbsp; {matched.sku} · {matched.name} · {matched.stock} units
               </div>
             </>
           )}
 
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-            <button type="button" className="ws-btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+          <div className="ws-popup-actions-row">
+            <button type="button" className="ws-btn-secondary ws-flex-1" onClick={onClose}>
               Cancel
             </button>
             <button
               disabled={!matched}
               type="button"
-              className="ws-btn-primary"
-              style={{ flex: 1.5 }}
+              className="ws-btn-primary ws-flex-1-5"
               onClick={() => {
                 if (matched) {
                   onIdentified(matched)
@@ -214,48 +206,37 @@ export function ZoneFilterModal({
 
   return (
     <div className="ws-modal-scrim" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ws-modal-card" style={{ maxWidth: '580px', textAlign: 'left' }} role="dialog" aria-modal="true" aria-label="Select Warehouse Zone">
+      <div className="ws-modal-card ws-modal-card--wide" role="dialog" aria-modal="true" aria-label="Select Warehouse Zone">
         <button type="button" className="ws-modal-close-btn" onClick={onClose} aria-label="Close">
           ×
         </button>
 
-        <h2 style={{ fontSize: '20px', margin: '0 0 6px' }}>Select Warehouse Zone</h2>
-        <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--ws-muted)' }}>
+        <h2 className="ws-popup-title-20 ws-mb-6">Select Warehouse Zone</h2>
+        <p className="ws-popup-subtitle--mb">
           Filter products and storage bins by warehouse sector.
         </p>
 
         <div className="ws-modal-divider" />
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div className="ws-col-gap-10">
           {zones.map((z) => {
             const isSelected = selectedZone === z.id
             return (
               <button
                 key={z.id}
                 type="button"
+                className={isSelected ? 'ws-zone-option ws-zone-option--selected' : 'ws-zone-option'}
                 onClick={() => {
                   onSelectZone(z.id)
                   onClose()
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  padding: '14px 16px',
-                  borderRadius: '10px',
-                  border: isSelected ? '2px solid var(--ws-primary)' : '1px solid var(--ws-border)',
-                  background: isSelected ? 'var(--ws-tint)' : 'var(--ws-soft)',
-                  color: 'var(--ws-fg)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
               >
-                <span style={{ fontSize: '24px' }}>{z.emoji}</span>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <strong style={{ fontSize: '13px' }}>{z.name}</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--ws-muted)' }}>{z.desc}</span>
+                <span className="ws-fs-24">{z.emoji}</span>
+                <div className="ws-col-gap-3">
+                  <strong className="ws-fs-13">{z.name}</strong>
+                  <span className="ws-sku-sub">{z.desc}</span>
                 </div>
-                <span className="ws-pill ws-pill--blue" style={{ fontSize: '11px' }}>
+                <span className="ws-pill ws-pill--blue ws-fs-11">
                   {z.bins}
                 </span>
               </button>
@@ -263,7 +244,7 @@ export function ZoneFilterModal({
           })}
         </div>
 
-        <button type="button" className="ws-btn-secondary ws-btn-wide" style={{ marginTop: '16px' }} onClick={onClose}>
+        <button type="button" className="ws-btn-secondary ws-btn-wide ws-mt-16" onClick={onClose}>
           Close
         </button>
       </div>

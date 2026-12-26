@@ -37,6 +37,10 @@ export function WarehouseStaffSidebar({
     onNavigate={setPage} onLogout={onLogout} mobileOpen={mobileOpen} onMobileClose={onMobileClose} />
 }
 
+/**
+ * Warehouse Staff top header handling global SKU/page search, notification auto-dismiss on inspect,
+ * and section-level deep navigation.
+ */
 export function WarehouseStaffHeader({
   username, theme, onThemeChange, onLogout, onNavigate, onProduct, onMenu, mobileOpen,
 }: {

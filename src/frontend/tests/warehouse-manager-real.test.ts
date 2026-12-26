@@ -23,6 +23,18 @@ import {
   parseStructuredExceptionMeta,
 } from '../src/modules/warehouse-staff/data/exceptionCatalog.ts'
 import { parsePageAndSectionTarget } from '../src/modules/shared/navigation/sectionFocus.ts'
+import {
+  BRANCH_DESTINATION_OPTIONS,
+  CHARITY_ORGANIZATIONS,
+  DEFAULT_TABLE_ROWS,
+  DISPOSAL_METHODS,
+  DISPOSAL_REASONS,
+  PAGINATION_ROW_OPTIONS,
+  PURCHASING_MANAGER_NAME,
+  QUICK_DEAL_REASONS,
+  RETURN_REASONS,
+  WAREHOUSE_ZONE_DIRECTORY,
+} from '../src/modules/warehouse/data/warehouseConstants.ts'
 
 test('Warehouse uses the current credential, preserves cancellation and encodes identifiers', async t => {
   const token = randomUUID()
@@ -526,4 +538,17 @@ test('Notification target parser resolves page and exact table section anchors c
     parsePageAndSectionTarget('unknown:ignored', pages, 'home'),
     { page: 'home', section: 'ignored' }
   )
+})
+
+test('Central warehouse configuration constants expose canonical options and 10 zones without duplicates', () => {
+  assert.deepEqual([...PAGINATION_ROW_OPTIONS], [4, 8, 12, 20])
+  assert.equal(DEFAULT_TABLE_ROWS, 4)
+  assert.ok(PURCHASING_MANAGER_NAME.length > 0)
+  assert.ok(BRANCH_DESTINATION_OPTIONS.includes('All Branches'))
+  assert.ok(QUICK_DEAL_REASONS.includes('Other'))
+  assert.ok(RETURN_REASONS.includes('Other'))
+  assert.ok(CHARITY_ORGANIZATIONS.includes('Other'))
+  assert.ok(DISPOSAL_METHODS.includes('Other'))
+  assert.ok(DISPOSAL_REASONS.includes('Other'))
+  assert.equal(Object.keys(WAREHOUSE_ZONE_DIRECTORY).length, 10)
 })

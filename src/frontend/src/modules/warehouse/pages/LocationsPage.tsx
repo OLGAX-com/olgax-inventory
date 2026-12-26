@@ -4,6 +4,9 @@ import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehouseShelfRow } from '../data/warehouseStore'
 import { AllZonesModal, WarehouseConfirmModal } from '../components/WarehousePopups'
 
+/**
+ * Warehouse Manager Storage Locations view for inspecting zone utilization, managing bins, and issuing relocations.
+ */
 export function LocationsPage() {
   const { zones, shelfLocations: rows, products, assignableStaff = [], addShelfLocation, updateShelfLocation, createRelocationTask, initializeZones, initializeLocationCatalog, isRealMode, realSummary, refreshWarehouse } = useWarehouse()
 

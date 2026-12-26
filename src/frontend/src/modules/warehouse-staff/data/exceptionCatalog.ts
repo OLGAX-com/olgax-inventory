@@ -95,6 +95,7 @@ export const EXCEPTION_ZONE_CATALOG: readonly ExceptionZoneSpec[] = [
   },
 ]
 
+/** Returns the zone-specific damage reason options for Damaged exception logging. */
 export function getDamageReasonsForZone(zoneCodeOrLabel: string): readonly string[] {
   const normalized = zoneCodeOrLabel.trim().toUpperCase()
   const match = EXCEPTION_ZONE_CATALOG.find(
@@ -108,6 +109,7 @@ export function getDamageReasonsForZone(zoneCodeOrLabel: string): readonly strin
   return match ? match.damageReasons : EXCEPTION_ZONE_CATALOG[EXCEPTION_ZONE_CATALOG.length - 1].damageReasons
 }
 
+/** Resolves an ExceptionZoneSpec by short zone code (e.g. "ZONE-A") or display label. */
 export function resolveExceptionZoneByCodeOrLabel(zoneCodeOrLabel?: string): ExceptionZoneSpec | undefined {
   if (!zoneCodeOrLabel) return undefined
   const raw = zoneCodeOrLabel.trim()
@@ -137,6 +139,7 @@ export function inferDefaultScaleForProduct(productName: string, netWeight = '')
   return 'units'
 }
 
+/** Formats department, zone, reason, and scale metadata into a structured backend note prefix. */
 export function buildStructuredExceptionNote(params: {
   reason?: string
   unit: string
@@ -153,6 +156,7 @@ export function buildStructuredExceptionNote(params: {
   return `${prefix}${params.userNote.trim()}`.trim()
 }
 
+/** Extracts structured reason, scale, department, and clean user notes from an exception record's note text. */
 export function parseStructuredExceptionMeta(notes?: string): {
   reason?: string
   unit?: string

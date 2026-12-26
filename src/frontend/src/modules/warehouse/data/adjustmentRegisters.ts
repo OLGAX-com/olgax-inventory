@@ -77,6 +77,9 @@ function computeOverdueLabel(expiryDate?: string, referenceDate: Date = new Date
   return `Due in ${diffDays}d`
 }
 
+/**
+ * Builds the unified Damaged Products register from open exception reports and legacy damaged stock adjustments.
+ */
 export function buildDamagedProductsRegister(params: {
   exceptions: WarehouseException[]
   adjustments: StockAdjustment[]
@@ -160,6 +163,9 @@ export function buildDamagedProductsRegister(params: {
   return rows
 }
 
+/**
+ * Builds the Expired Products register combining live expiry monitor items and stored expired exception reports.
+ */
 export function buildExpiredProductsRegister(params: {
   exceptions: WarehouseException[]
   adjustments: StockAdjustment[]

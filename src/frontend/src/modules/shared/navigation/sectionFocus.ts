@@ -1,3 +1,7 @@
+/**
+ * Parses a deep-link navigation token in the form `"page"` or `"page:section"`.
+ * Falls back cleanly to `fallbackPage` when the page portion is unrecognized.
+ */
 export function parsePageAndSectionTarget<T extends string>(
   rawTarget: string,
   validPages: readonly T[],
@@ -11,6 +15,9 @@ export function parsePageAndSectionTarget<T extends string>(
   return { page, section: rawSection || undefined }
 }
 
+/**
+ * Smoothly scrolls to a DOM section element matching `${prefix}${section}` and briefly highlights it via CSS.
+ */
 export function scrollToTargetSection(prefix: 'wm-section-' | 'ws-section-', section?: string) {
   if (!section || typeof document === 'undefined') return
   const fullId = section.startsWith(prefix) ? section : `${prefix}${section}`
@@ -18,13 +25,9 @@ export function scrollToTargetSection(prefix: 'wm-section-' | 'ws-section-', sec
     const el = document.getElementById(fullId)
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      const prevOutline = el.style.outline
-      const prevOffset = el.style.outlineOffset
-      el.style.outline = '2px solid #2563eb'
-      el.style.outlineOffset = '3px'
+      el.classList.add('wm-section-highlight')
       window.setTimeout(() => {
-        el.style.outline = prevOutline
-        el.style.outlineOffset = prevOffset
+        el.classList.remove('wm-section-highlight')
       }, 1800)
       return
     }

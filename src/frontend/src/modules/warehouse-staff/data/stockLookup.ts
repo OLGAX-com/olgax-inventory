@@ -138,6 +138,7 @@ const KNOWN_BARCODE_PRESETS: Record<string, Partial<ScannedProductMetadata>> = {
   },
 }
 
+/** Parses scanned GS1/JSON/delimited barcode payloads into normalized SKU, batch, quantity, and expiry fields. */
 export function parseScannedPayload(raw: string): ParsedScanPayload {
   const trimmed = raw.trim()
   if (!trimmed) return { lookupCode: '', barcode: '' }
@@ -186,6 +187,7 @@ export function identifyProduct(products: WarehouseProduct[], query: string) {
   return matches.length === 1 ? matches[0] : undefined
 }
 
+/** Infers the product country of registration from standard GS1 barcode prefix digits. */
 export function inferCountryFromBarcode(barcode: string): string {
   const digits = barcode.replace(/\D/g, '')
   if (!digits) return 'Sri Lanka'
@@ -202,6 +204,7 @@ export function inferCountryFromBarcode(barcode: string): string {
   return 'Sri Lanka'
 }
 
+/** Auto-classifies a product's likely department and storage zone from its product name and category. */
 export function classifyProductDepartmentAndZone(
   name: string,
   category = ''
@@ -239,6 +242,7 @@ export function classifyProductDepartmentAndZone(
   return { department: 'Dry department', zoneCode: 'ZONE-J', category: category.trim() || 'Other Products' }
 }
 
+/** Picks the first unoccupied shelf bin matching the target storage zone code. */
 export function pickAvailableShelfForZone<
   T extends { locationCode: string; zoneCode: string; bin?: string; status: string }
 >(
@@ -300,6 +304,7 @@ function extractVariant(name: string, category?: string): string {
   return category?.trim() || 'Standard Grade'
 }
 
+/** Resolves full product specifications, unit price, and recommended bin placement for scanned input. */
 export function resolveScannedProductMetadata(
   rawValue: string,
   matchedProduct?: WarehouseProduct

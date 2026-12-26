@@ -5,12 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Aurevix.Api.Modules.Warehouse;
 
+/// <summary>
+/// Exposes Central Warehouse HTTP endpoints for Manager and Staff workflows.
+/// Input models are validated via DataAnnotations and domain exceptions map cleanly via <see cref="WarehouseWorkflowErrorsAttribute"/>.
+/// </summary>
 [ApiController]
 [WarehouseWorkflowErrors]
 [Route("api/warehouse")]
 [Authorize(Roles = "WarehouseManager,WarehouseStaff")]
 public sealed class WarehouseWorkflowsController(WarehouseWorkflowService service) : ControllerBase
 {
+    /// <summary>Returns the full role-scoped warehouse workspace snapshot.</summary>
     [HttpGet("workspace")]
     public async Task<ActionResult<WarehouseFullWorkspaceDto>> GetFullWorkspace(CancellationToken ct)
     {
@@ -191,6 +196,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
 
     // --- Phase 3: Adjustments, Exceptions, Instructions & SOP ---
 
+    /// <summary>Submits a new physical-count stock adjustment request.</summary>
     [HttpPost("adjustments")]
     public async Task<ActionResult<StockAdjustmentDto>> CreateAdjustment(
         [FromBody] CreateStockAdjustmentInput input, CancellationToken ct) =>
@@ -202,16 +208,19 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         [FromBody] CreateSupplyAdjustmentInput input, CancellationToken ct) =>
         Ok(await service.CreateSupplyAdjustmentAsync(input, CurrentUsername(), ct));
 
+    /// <summary>Approves a pending stock adjustment and reconciles inventory balances.</summary>
     [HttpPost("adjustments/{adjustmentCode}/approve")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> ApproveAdjustment(string adjustmentCode, CancellationToken ct) =>
         await RunAction(() => service.ApproveAdjustmentAsync(adjustmentCode, CurrentUsername(), ct));
 
+    /// <summary>Rejects a pending stock adjustment without modifying inventory quantities.</summary>
     [HttpPost("adjustments/{adjustmentCode}/reject")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> RejectAdjustment(string adjustmentCode, CancellationToken ct) =>
         await RunAction(() => service.RejectAdjustmentAsync(adjustmentCode, CurrentUsername(), ct));
 
+    /// <summary>Edits and resubmits a rejected stock correction request back into manager review.</summary>
     [HttpPut("adjustments/{adjustmentCode}/resubmit")]
     public async Task<ActionResult<StockAdjustmentDto>> ResubmitRejectedAdjustment(
         string adjustmentCode,
@@ -220,11 +229,13 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         Ok(await service.ResubmitRejectedAdjustmentAsync(
             adjustmentCode, input, CurrentUsername(), User.IsInRole("WarehouseManager"), ct));
 
+    /// <summary>Deletes a rejected stock correction request after archiving an audit history row.</summary>
     [HttpDelete("adjustments/{adjustmentCode}")]
     public async Task<IActionResult> DeleteRejectedAdjustment(string adjustmentCode, CancellationToken ct) =>
         await RunAction(() => service.DeleteRejectedAdjustmentAsync(
             adjustmentCode, CurrentUsername(), User.IsInRole("WarehouseManager"), ct));
 
+    /// <summary>Logs a damaged or expired exception report from warehouse staff or manager review.</summary>
     [HttpPost("exceptions")]
     public async Task<ActionResult<ExceptionRecordDto>> CreateException(
         [FromBody] CreateWarehouseExceptionInput input, CancellationToken ct) =>
@@ -248,24 +259,28 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         string code, [FromBody] ExceptionDecisionInput? input, CancellationToken ct) =>
         await RunAction(() => service.ApproveExceptionAsync(code, CurrentUsername(), input?.Note, ct));
 
+    /// <summary>Rejects a pending damaged or expired exception report without altering shelf stock.</summary>
     [HttpPost("exceptions/{code}/reject")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<IActionResult> RejectException(
         string code, [FromBody] ExceptionDecisionInput? input, CancellationToken ct) =>
         await RunAction(() => service.RejectExceptionAsync(code, CurrentUsername(), input?.Note, ct));
 
+    /// <summary>Approves or rejects an automated expiry-monitor item, writing to decision history and inventory ledger.</summary>
     [HttpPost("exceptions/writeoff-expired")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<ExceptionRecordDto>> WriteOffExpiredException(
         [FromBody] WriteOffExpiredExceptionInput input, CancellationToken ct) =>
         Ok(await service.WriteOffOrRejectMonitorExpiredAsync(input, CurrentUsername(), ct));
 
+    /// <summary>Creates or updates the per-SKU near-expiry monitoring threshold window.</summary>
     [HttpPut("expiry-rules/{sku}")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<ProductExpiryRuleDto>> UpsertProductExpiryRule(
         string sku, [FromBody] UpsertProductExpiryRuleInput input, CancellationToken ct) =>
         Ok(await service.UpsertProductExpiryRuleAsync(sku, input, CurrentUsername(), ct));
 
+    /// <summary>Records a Quick Deal, Disposal, Purchasing Return, or Charity disposition and routes handled items to history.</summary>
     [HttpPost("exception-dispositions")]
     [Authorize(Roles = "WarehouseManager")]
     public async Task<ActionResult<ExceptionDispositionDto>> CreateExceptionDisposition(
@@ -324,6 +339,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
 
     // --- Phase 4: Notifications, Chat & Profile ---
 
+    /// <summary>Marks all unread warehouse notifications as read for the active role.</summary>
     [HttpPost("notifications/read-all")]
     public async Task<IActionResult> ReadAllNotifications(CancellationToken ct)
     {
@@ -331,6 +347,7 @@ public sealed class WarehouseWorkflowsController(WarehouseWorkflowService servic
         return NoContent();
     }
 
+    /// <summary>Dismisses a single notification so it no longer appears in the role's feed.</summary>
     [HttpDelete("notifications/{id:guid}")]
     public async Task<IActionResult> DismissNotification(Guid id, CancellationToken ct)
     {

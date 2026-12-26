@@ -88,6 +88,7 @@ function writeStorageJson<T>(key: string, value: T): void {
   }
 }
 
+/** Persists scanned product specifications locally for demo fallback display. */
 export function saveScannedProductSpecs(entry: SavedProductSpecs): void {
   const current = readStorageJson<Record<string, SavedProductSpecs>>(PRODUCT_SPECS_KEY, {})
   const skuKey = entry.sku.trim().toUpperCase()
@@ -236,6 +237,7 @@ const SL_OFFSET_MS = 5.5 * 60 * 60 * 1000
  * Formats an ISO timestamp or legacy "25 Dec 2026 06:01 UTC" label into
  * Sri Lanka local date & time with seconds (YYYY-MM-DD · hh:mm:ss AM/PM), without "UTC".
  */
+/** Formats an ISO timestamp or pre-formatted label into Asia/Colombo local date & time (with seconds). */
 export function formatWarehouseLocalDateTime(isoOrLabel?: string): string {
   if (!isoOrLabel || !isoOrLabel.trim()) return 'N/A'
   const raw = isoOrLabel.trim()
@@ -417,6 +419,7 @@ export type ExpiryMonitoringEvaluation = {
   monitoringStatus: ExpiryMonitoringStatus
 }
 
+/** Evaluates a product's expiry date against configured threshold days into Expired / Near Expiry / Valid state. */
 export function evaluateProductExpiryMonitoring(
   product: { sku: string; name: string; expiry: string },
   rules: NearExpiryRuleConfig,
@@ -497,6 +500,7 @@ export type AutoExpiryAlertRecord = {
   isAutoExpiry: true
 }
 
+/** Generates automatic expiry monitor rows from live inventory alongside configured alert thresholds. */
 export function buildAutoExpiryAlerts(
   products: Array<{
     sku: string
@@ -797,6 +801,7 @@ export function convertMeasureAmount(
   return amount
 }
 
+/** Converts user-selected measure amount (kg/g/L/mL/units) into inventory deduction units and display label. */
 export function resolveMeasureToStockAndLabel(
   enteredAmount: number,
   unit: ExceptionMeasureUnit,

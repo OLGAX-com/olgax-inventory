@@ -796,6 +796,10 @@ internal static class WarehouseAuditCodeSchema
             """, ct);
 }
 
+/// <summary>
+/// Permanent audit trail of manager Approve/Reject decisions for damaged and expired product reports.
+/// Preserved independently so disposition archival does not erase initial review history.
+/// </summary>
 public sealed class WarehouseExceptionDecisionHistoryRecord
 {
     public Guid Id { get; set; }

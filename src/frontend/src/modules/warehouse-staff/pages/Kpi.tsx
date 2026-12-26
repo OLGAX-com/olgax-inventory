@@ -72,6 +72,9 @@ function mapAlertToStaffPage(code: KpiCode): { page: WarehouseStaffPage; actionL
   }
 }
 
+/**
+ * Warehouse Staff personal KPI scorecard, shift progress trends, and target revision view.
+ */
 export function Kpi({
   navigate,
   authToken,

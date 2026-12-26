@@ -77,6 +77,10 @@ function getBarcodeDetectorConstructor(): BarcodeDetectorConstructor | undefined
   return (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
 }
 
+/**
+ * Warehouse Staff Product Scan workspace supporting Camera, Manual Barcode, and Product Name lookup
+ * plus Staff Scan Intake History and Stock Correction request/resubmit workflows.
+ */
 export function Scan({ initialSku = '' }: { initialSku?: string }) {
   const { products, activities, exceptions, updateStock, addScannedProduct, addException, shelfLocations = [], zones = [], isRealMode, live } = useWarehouseStaff()
   const initial = products.find(item => item.sku === initialSku)
@@ -555,34 +559,34 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           details: (
             <>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Product / Brand</span>
+                <span className="ws-muted-label">Product / Brand</span>
                 <strong>{name} ({scanBrandName})</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Department</span>
+                <span className="ws-muted-label">Department</span>
                 <strong>{scanDepartment}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Updated Balance</span>
+                <span className="ws-muted-label">Updated Balance</span>
                 <strong>{nextTotalStock} units (+{enteredQty})</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Unit Price / Total Price</span>
+                <span className="ws-muted-label">Unit Price / Total Price</span>
                 <strong>
                   LKR {unitPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })} · Total LKR{' '}
                   {calcTotalPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                 </strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Expiry Date</span>
+                <span className="ws-muted-label">Expiry Date</span>
                 <strong>{expiryDate}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Added Date &amp; Time</span>
+                <span className="ws-muted-label">Added Date &amp; Time</span>
                 <strong>{formatInventoryAddedDateTime(submittedAtIso)}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Storage Zone / Bin</span>
+                <span className="ws-muted-label">Storage Zone / Bin</span>
                 <strong>{newZoneCode} / {newLocationCode || scanExistingProduct.bin}</strong>
               </div>
             </>
@@ -687,34 +691,34 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
           details: (
             <>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Product / Brand</span>
+                <span className="ws-muted-label">Product / Brand</span>
                 <strong>{created.name} ({scanBrandName})</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>SKU / Barcode</span>
+                <span className="ws-muted-label">SKU / Barcode</span>
                 <strong>{created.sku} · {created.barcode}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Department</span>
+                <span className="ws-muted-label">Department</span>
                 <strong>{scanDepartment}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Initial Stock / Expiry</span>
+                <span className="ws-muted-label">Initial Stock / Expiry</span>
                 <strong>{created.stock} units · Exp {expiryDate}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Unit Price / Total Price</span>
+                <span className="ws-muted-label">Unit Price / Total Price</span>
                 <strong>
                   LKR {unitPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })} · Total LKR{' '}
                   {calcTotalPriceLkr.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                 </strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Added Date &amp; Time</span>
+                <span className="ws-muted-label">Added Date &amp; Time</span>
                 <strong>{formatInventoryAddedDateTime(submittedAtIso)}</strong>
               </div>
               <div className="ws-modal-item-row">
-                <span style={{ color: 'var(--ws-muted)' }}>Storage Location</span>
+                <span className="ws-muted-label">Storage Location</span>
                 <strong>{created.zoneEmoji} {created.zone} / {newLocationCode || created.bin}</strong>
               </div>
             </>
@@ -1338,7 +1342,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
             </label>
           </div>
 
-          <div className="ws-info-box" style={{ marginTop: '16px' }}>
+          <div className="ws-info-box ws-mt-16">
             <span>ℹ</span>
             <div>
               <strong>Expiry monitoring</strong>
@@ -1348,8 +1352,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
 
           <button
             type="button"
-            className="ws-btn-primary ws-btn-wide"
-            style={{ marginTop: '16px', minHeight: '44px' }}
+            className="ws-btn-primary ws-btn-wide ws-btn-submit-lg"
             disabled={isRealMode && (activeProduct.status === 'Quarantined' || !quantityInput.trim() || (!destBin && Number(quantityInput) === activeProduct.stock))}
             onClick={handleStockUpdate}
           >
@@ -1372,8 +1375,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               onClick={() => handleReport('Damaged')}
             >
               <div
-                className="ws-action-icon-wrap"
-                style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
+                className="ws-action-icon-wrap ws-action-icon-wrap--red"
               >
                 !
               </div>
@@ -1381,7 +1383,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 <strong>Damaged Product</strong>
                 <small>Broken packaging, leakage or torn sack</small>
               </div>
-              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
+              <span className="ws-btn-secondary ws-btn-xs">
                 Report Damage →
               </span>
             </button>
@@ -1392,8 +1394,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               onClick={() => handleReport('Expired')}
             >
               <div
-                className="ws-action-icon-wrap"
-                style={{ background: 'var(--ws-red-light)', color: 'var(--ws-red)' }}
+                className="ws-action-icon-wrap ws-action-icon-wrap--red"
               >
                 ×
               </div>
@@ -1401,7 +1402,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 <strong>Expired Product</strong>
                 <small>Expired stock must be quarantined immediately</small>
               </div>
-              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
+              <span className="ws-btn-secondary ws-btn-xs">
                 Report Expiry →
               </span>
             </button>
@@ -1412,8 +1413,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               onClick={() => handleReport('Near Expiry')}
             >
               <div
-                className="ws-action-icon-wrap"
-                style={{ background: 'var(--ws-amber-light)', color: 'var(--ws-amber)' }}
+                className="ws-action-icon-wrap ws-action-icon-wrap--amber"
               >
                 ⌛
               </div>
@@ -1421,13 +1421,13 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
                 <strong>Near-Expiry Product</strong>
                 <small>Stock nearing shelf-life warning threshold</small>
               </div>
-              <span className="ws-btn-secondary" style={{ padding: '6px 12px', fontSize: '11px' }}>
+              <span className="ws-btn-secondary ws-btn-xs">
                 Flag for Review →
               </span>
             </button>
           </div>
 
-          <div className="ws-info-box" style={{ marginTop: '16px' }}>
+          <div className="ws-info-box ws-mt-16">
             <span>◈</span>
             <div>
               <strong>Expiry alerts to Warehouse Manager</strong>
@@ -1440,7 +1440,7 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
       </div>}
       {isRealMode && <>
         <AdjustmentPanel key={activeProduct?.sku} item={changed ? undefined : activeProduct} />
-        <div id="ws-section-scan-rejected" style={{ scrollMarginTop: '16px' }}>
+        <div id="ws-section-scan-rejected" className="ws-scroll-anchor">
           <RejectedAdjustmentsPanel />
         </div>
         <AdjustmentHistoryPanel />
@@ -1472,14 +1472,14 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
 
             <div className="ws-scan-alert-head">
               <div className="ws-scan-alert-icon">⎙</div>
-              <div style={{ flex: 1 }}>
-                <span className="ws-pill ws-pill--blue" style={{ marginBottom: '6px' }}>
+              <div className="ws-flex-1">
+                <span className="ws-pill ws-pill--blue ws-mb-6">
                   {scanExistingProduct ? 'BARCODE SCANNED · EXISTING INVENTORY' : 'BARCODE SCANNED · NEW PRODUCT INTAKE'}
                 </span>
-                <h2 style={{ margin: '2px 0 4px', fontSize: '20px' }}>
+                <h2 className="ws-popup-title-20-spaced">
                   {newName || 'Register Scanned Barcode Product'}
                 </h2>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--ws-muted)' }}>
+                <p className="ws-popup-subtitle">
                   Verify product details, enter manual expiry date &amp; quantity, and confirm department, storage zone and available bin.
                 </p>
               </div>
@@ -1681,12 +1681,12 @@ export function Scan({ initialSku = '' }: { initialSku?: string }) {
               )}
 
               {scanAddError && (
-                <p role="alert" className="ws-col-full" style={{ color: 'var(--ws-red)', margin: 0, fontWeight: 600 }}>
+                <p role="alert" className="ws-col-full ws-note-status-err">
                   {scanAddError}
                 </p>
               )}
 
-              <div className="ws-col-full" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+              <div className="ws-col-full ws-row-end-gap-10">
                 <button
                   type="button"
                   className="ws-btn-secondary"

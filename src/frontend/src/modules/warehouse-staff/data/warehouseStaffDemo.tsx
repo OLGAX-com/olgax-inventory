@@ -10,6 +10,7 @@ import {
   type WarehouseZoneApi,
 } from '../../../services/api/warehouseService'
 import { formatWarehouseLocalDateTime } from '../../warehouse/data/expiryRulesAndSpecs'
+import { WAREHOUSE_ZONE_DIRECTORY } from '../../warehouse/data/warehouseConstants'
 
 export type WarehouseStaffPage = 'home' | 'scan' | 'requests' | 'sop' | 'kpi' | 'exceptions' | 'locations' | 'profile' | 'settings' | 'chat'
 
@@ -1216,18 +1217,7 @@ export function WarehouseStaffProvider({ username, children }: { username: strin
         setNotifications((prev) => prev.filter((n) => n.id !== id))
       },
       async addScannedProduct(input) {
-        const zoneLookup: Record<string, { name: string; category: string; emoji: string }> = {
-          'ZONE-A': { name: 'Zone A · Fruits & Vegetables', category: 'Fruits & Vegetables', emoji: '🍎' },
-          'ZONE-B': { name: 'Zone B · Meat & Seafood', category: 'Meat & Seafood', emoji: '🥩' },
-          'ZONE-C': { name: 'Zone C · Grocery & Dry Products', category: 'Grocery & Dry Products', emoji: '🌾' },
-          'ZONE-D': { name: 'Zone D · Dairy & Chilled Products', category: 'Dairy & Chilled Products', emoji: '🥛' },
-          'ZONE-E': { name: 'Zone E · Frozen Products', category: 'Frozen Products', emoji: '🧊' },
-          'ZONE-F': { name: 'Zone F · Bakery & Prepared Food', category: 'Bakery & Prepared Food', emoji: '🥖' },
-          'ZONE-G': { name: 'Zone G · Beverages', category: 'Beverages', emoji: '🧃' },
-          'ZONE-H': { name: 'Zone H · Personal Care & Health', category: 'Personal Care & Health', emoji: '🧼' },
-          'ZONE-I': { name: 'Zone I · Household Products', category: 'Household Products', emoji: '🧹' },
-          'ZONE-J': { name: 'Zone J · Other Products', category: 'Other Products', emoji: '📦' },
-        }
+        const zoneLookup = WAREHOUSE_ZONE_DIRECTORY
         const skuUpper = input.sku.trim().toUpperCase()
         const barcodeTrim = input.barcode.trim()
         if (products.some((p) => p.sku.toUpperCase() === skuUpper)) {

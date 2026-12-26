@@ -2981,7 +2981,7 @@ export function WarehouseProvider({
         )
       },
     }),
-    [profile, products, requests, adjustments, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, regularPurchases, unreadNotificationsCount, username, notificationsEnabled]
+    [profile, products, requests, adjustments, zones, computedZones, shelfLocations, exceptions, sopScorecards, sopDeductions, staff, logs, notifications, conversations, pickingTasks, replenishments, goodsReceipts, inboundPurchaseOrders, kpiRevisionRequests, supplyAdjustments, regularPurchases, unreadNotificationsCount, username, notificationsEnabled]
   )
 
   return <WarehouseContext.Provider value={value}>{children}</WarehouseContext.Provider>

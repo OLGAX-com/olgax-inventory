@@ -5,6 +5,9 @@ import { useWarehouse, type ManagerSopDeduction } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 
+/**
+ * Warehouse Manager SOP Compliance view displaying departmental audit scorecards, findings, and restoration sign-offs.
+ */
 export function SopPage() {
   const { sopScorecards, sopDeductions, submitSopRestorationSignoff, initializeSopAudit, requestSopFollowUp, isRealMode } = useWarehouse()
 
@@ -298,7 +301,7 @@ export function SopPage() {
 
       {activeTab === 'deductions' && (
         <section className="wm-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Audit Deduction Ledger</h3>
+          <h3 className="wm-card-title">Audit Deduction Ledger</h3>
           <div className="wm-table-wrap">
             <table className="wm-table">
               <thead>
@@ -313,7 +316,7 @@ export function SopPage() {
               </thead>
               <tbody>
                 {sopDeductions.map((d) => (
-                  <tr key={d.id} onClick={() => setSelectedDeduction(d)} style={{ cursor: 'pointer' }}>
+                  <tr key={d.id} onClick={() => setSelectedDeduction(d)} className="wm-cursor-pointer">
                     <td><strong>{d.id}</strong></td>
                     <td>{d.criterion}</td>
                     <td>{d.department}</td>
@@ -330,10 +333,10 @@ export function SopPage() {
 
       {activeTab === 'improvements' && (
         <section className="wm-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Verified Improvements (+{totalRestored} pts)</h3>
+          <h3 className="wm-card-title">Verified Improvements (+{totalRestored} pts)</h3>
           <p>Improvements verified by Operations Admin after containment evidence was reviewed.</p>
           <div className="wm-callout-box">
-            {restored.length === 0 && <p className="wm-td-muted" style={{ margin: 0 }}>No verified improvements recorded yet.</p>}
+            {restored.length === 0 && <p className="wm-td-muted wm-m-0">No verified improvements recorded yet.</p>}
             {restored.map((item) => (
               <div className="wm-callout-row" key={item.id}>
                 <span>{item.zone} · {item.criterion}</span>
@@ -348,9 +351,9 @@ export function SopPage() {
 
       {activeTab === 'warnings' && (
         <section className="wm-card">
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Open Compliance Warnings ({openWarningsCount})</h3>
+          <h3 className="wm-card-title">Open Compliance Warnings ({openWarningsCount})</h3>
           <div className="wm-callout-box">
-            {warningFindings.length === 0 && <p className="wm-td-muted" style={{ margin: 0 }}>No open compliance warnings.</p>}
+            {warningFindings.length === 0 && <p className="wm-td-muted wm-m-0">No open compliance warnings.</p>}
             {warningFindings.map((item) => (
               <div className="wm-callout-row" key={item.id}>
                 <span>{item.criterion} ({item.zone})</span>
@@ -366,8 +369,8 @@ export function SopPage() {
       {sopScorecards.length > 0 && (
         <div className="wm-two-col">
           <div className="wm-card">
-            <h4 style={{ fontSize: '14px', fontWeight: 700 }}>How the score is calculated</h4>
-            <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
+            <h4 className="wm-fs-14-bold">How the score is calculated</h4>
+            <p className="wm-td-muted wm-leading-relaxed">
               {totalMaxScore} base marks<br />
               −{totalDeducted} admin-recorded deductions<br />
               +{totalRestored} admin-verified restoration<br />
@@ -375,8 +378,8 @@ export function SopPage() {
             </p>
           </div>
           <div className="wm-card">
-            <h4 style={{ fontSize: '14px', fontWeight: 700 }}>Next audit follow-up</h4>
-            <p className="wm-td-muted" style={{ lineHeight: 1.7 }}>
+            <h4 className="wm-fs-14-bold">Next audit follow-up</h4>
+            <p className="wm-td-muted wm-leading-relaxed">
               Last audit: Admin · 18 Nov 2026<br />
               Follow-up due: 20 Nov 2026<br />
               Pending evidence: Freezer inspection log<br />

@@ -15,8 +15,20 @@ import {
   type QuickDealDiscount,
 } from '../data/expiryRulesAndSpecs'
 
+import {
+  BRANCH_DESTINATION_OPTIONS,
+  CHARITY_ORGANIZATIONS,
+  DISPOSAL_METHODS,
+  DISPOSAL_REASONS,
+  PURCHASING_MANAGER_NAME,
+  QUICK_DEAL_REASONS,
+  RETURN_REASONS,
+} from '../data/warehouseConstants'
+
+/** Supported exception disposition channels in the Central Warehouse workflow. */
 export type ExceptionDispositionMode = 'quick_deal' | 'disposal' | 'return' | 'charity'
 
+/** Input descriptor used to initialize {@link ExceptionDispositionModal} for an exception or damaged item. */
 export type ExceptionDispositionTarget = {
   exceptionId: string
   sku: string
@@ -38,54 +50,10 @@ type Props = {
   onCompleted: (notice: { title: string; desc: string }, demoNextStore?: ExceptionDispositionsStore) => void
 }
 
-const BRANCH_OPTIONS = [
-  'All Branches',
-  'Moratuwa Branch (BR-001)',
-  'Kandy City Branch (BR-002)',
-  'Galle Fort Branch (BR-003)',
-  'Kurunegala Branch (BR-004)',
-  'Negombo Coastal Branch (BR-005)',
-] as const
-
-const QUICK_DEAL_REASONS = [
-  'Lots of nearly expiry',
-  'Fast clearance before expiry',
-  'High batch stock volume',
-  'Minor packaging / cosmetic damage',
-  'Other',
-] as const
-
-const RETURN_REASONS = [
-  'Already expired stock return',
-  'Near-expiry return before cutoff',
-  'Damaged / packaging defect',
-  'Supplier credit replacement claim',
-  'Other',
-] as const
-
-const CHARITY_ORGANIZATIONS = [
-  'Colombo Food Bank',
-  'Lanka Community Kitchen',
-  'Sarvodaya Elder Care',
-  'Other',
-] as const
-
-const DISPOSAL_METHODS = [
-  'Certified Waste Contractor',
-  'Municipal Organic / Composting',
-  'Incineration / On-Site Destruction',
-  'Hazardous / Cold-Chain Quarantine Disposal',
-  'Other',
-] as const
-
-const DISPOSAL_REASONS = [
-  'Passed expiry date — unsafe for sale',
-  'Spoiled / fungal / contaminated batch',
-  'Damaged / unsealed packaging beyond recovery',
-  'Regulatory compliance write-off',
-  'Other',
-] as const
-
+/**
+ * Shared modal dialog allowing Warehouse Managers to dispatch an exception or approved damaged item
+ * through Quick Deal (Branches), Disposal, Return to Purchasing Manager, or Charity Allocation.
+ */
 export function ExceptionDispositionModal({ target, onClose, onCompleted }: Props) {
   const { products, createExceptionDisposition, isRealMode } = useWarehouse()
 
@@ -115,7 +83,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
   const [measureUnit, setMeasureUnit] = useState<ExceptionMeasureUnit>(targetMeasure.defaultUnit)
 
   const [dealDiscount, setDealDiscount] = useState<QuickDealDiscount>(30)
-  const [dealBranch, setDealBranch] = useState<string>(BRANCH_OPTIONS[0])
+  const [dealBranch, setDealBranch] = useState<string>(BRANCH_DESTINATION_OPTIONS[0])
   const [dealReason, setDealReason] = useState<string>(
     isDamagedFlow ? 'Minor packaging / cosmetic damage' : QUICK_DEAL_REASONS[0]
   )
@@ -323,7 +291,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
             qty: qtyNum,
             originalUnitPriceLkr: 0,
             discountPercent: 0,
-            targetOrOrganization: 'Sakith Wijesinghe',
+            targetOrOrganization: PURCHASING_MANAGER_NAME,
             reason: finalReason,
             notes: finalNotes,
             expiryDate: target.expiryDate,
@@ -341,7 +309,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
                 productName: target.productName,
                 qty: qtyNum,
                 measureLabel: finalMeasureLabel,
-                purchasingManager: 'Sakith Wijesinghe',
+                purchasingManager: PURCHASING_MANAGER_NAME,
                 reason: finalReason,
                 notes: finalNotes,
                 expiryDate: target.expiryDate,
@@ -432,23 +400,22 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
   const renderQuantityMeasureField = (labelText: string) => (
     <div className="wm-field">
       <label>{labelText}</label>
-      <div style={{ display: 'flex', gap: '8px' }}>
+      <div className="wm-qty-measure-row">
         <input
           type="number"
           step="any"
           min="0.01"
-          className="wm-input"
+          className="wm-input wm-qty-input-grow"
           value={measureQty}
           onChange={(e) => {
             setMeasureQty(e.target.value)
             setError('')
           }}
           required
-          style={{ flex: 1 }}
         />
         <select
           aria-label="Quantity unit"
-          className="wm-select"
+          className="wm-select wm-qty-unit-select"
           value={measureUnit}
           onChange={(e) => {
             const nextUnit = e.target.value as ExceptionMeasureUnit
@@ -466,7 +433,6 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
             setMeasureUnit(nextUnit)
             setError('')
           }}
-          style={{ width: '92px' }}
         >
           {EXCEPTION_MEASURE_UNITS.map((u) => (
             <option key={u} value={u}>{u}</option>
@@ -474,7 +440,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
         </select>
       </div>
       {resolvedMeasure.measureLabel && !resolvedMeasure.error && (
-        <small className="wm-td-muted" style={{ fontSize: '11px', marginTop: '4px', display: 'block' }}>
+        <small className="wm-td-muted wm-qty-hint">
           {stockAlreadyDeducted
             ? 'Stock Already Deducted on Approval · Allocation: '
             : deductStock
@@ -510,8 +476,8 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
         </button>
 
         <span className="wm-eyebrow">EXCEPTION DISPOSITION ACTION</span>
-        <h2 style={{ marginBottom: '4px' }}>{target.productName}</h2>
-        <p style={{ marginTop: 0, fontSize: '12.5px', color: 'var(--wm-text-muted)' }}>
+        <h2 className="wm-modal-title-tight">{target.productName}</h2>
+        <p className="wm-modal-subtitle">
           {target.sku} · {target.issueLabel} · {target.dueOrDetailText}
           {target.expiryDate && target.expiryDate !== '—' ? ` · Expiry: ${target.expiryDate}` : ''}
           {` · Quantity: ${targetMeasure.primaryDisplay || `${target.qty} units`}${targetMeasure.secondaryDisplay ? ` (${targetMeasure.secondaryDisplay})` : ''}`}
@@ -535,7 +501,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
           ))}
         </div>
 
-        <form onSubmit={(e) => { void handleSubmit(e) }} className="wm-form-vertical" style={{ marginTop: '14px' }}>
+        <form onSubmit={(e) => { void handleSubmit(e) }} className="wm-form-vertical wm-modal-form-spaced">
           {dispositionMode === 'disposal' && (
             <>
               <div className="wm-deal-price-preview">
@@ -664,7 +630,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
                     value={dealBranch}
                     onChange={(e) => setDealBranch(e.target.value)}
                   >
-                    {BRANCH_OPTIONS.map((b) => (
+                    {BRANCH_DESTINATION_OPTIONS.map((b) => (
                       <option key={b} value={b}>{b}</option>
                     ))}
                   </select>
@@ -800,7 +766,7 @@ export function ExceptionDispositionModal({ target, onClose, onCompleted }: Prop
           )}
 
           {error && (
-            <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+            <p className="wm-text-red wm-form-error-msg" role="alert">
               {error}
             </p>
           )}

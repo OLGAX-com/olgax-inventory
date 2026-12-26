@@ -25,6 +25,9 @@ import {
 } from '../data/exceptionCatalog'
 import { formatWarehouseLocalDateTime } from '../../warehouse/data/expiryRulesAndSpecs'
 
+/**
+ * Warehouse Staff Exceptions workspace for logging Damaged/Expired reports and viewing manager instructions.
+ */
 export function Exceptions() {
   const {
     isRealMode,
@@ -212,33 +215,33 @@ export function Exceptions() {
       details: (
         <>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Case Reference</span>
+            <span className="ws-muted-label">Case Reference</span>
             <strong>{caseId}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Product</span>
+            <span className="ws-muted-label">Product</span>
             <strong>{activeProduct.name} · {activeProduct.sku}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Category &amp; Source</span>
+            <span className="ws-muted-label">Category &amp; Source</span>
             <strong>{exceptionType} · {issueSource}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Department / Zone</span>
+            <span className="ws-muted-label">Department / Zone</span>
             <strong>{departmentInput} · {activeZoneSpec.zoneLabel}</strong>
           </div>
           {exceptionType === 'Damaged' && (
             <div className="ws-modal-item-row">
-              <span style={{ color: 'var(--ws-muted)' }}>Damage Reason</span>
+              <span className="ws-muted-label">Damage Reason</span>
               <strong>{damageReason}</strong>
             </div>
           )}
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Affected Quantity</span>
+            <span className="ws-muted-label">Affected Quantity</span>
             <strong>{qty} {unitScale}</strong>
           </div>
           <div className="ws-modal-item-row">
-            <span style={{ color: 'var(--ws-muted)' }}>Reported By &amp; Time</span>
+            <span className="ws-muted-label">Reported By &amp; Time</span>
             <strong>{staffFullName} · {formatWarehouseLocalDateTime(submittedAtIso)}</strong>
           </div>
         </>
@@ -511,15 +514,14 @@ export function Exceptions() {
           </div>
 
           {errorMessage && (
-            <p style={{ color: 'var(--ws-red)', fontSize: '12px', margin: '10px 0 0' }} role="alert">
+            <p className="ws-error-inline" role="alert">
               {errorMessage}
             </p>
           )}
 
           <button
             type="button"
-            className="ws-btn-primary ws-btn-wide"
-            style={{ marginTop: '16px', minHeight: '44px' }}
+            className="ws-btn-primary ws-btn-wide ws-btn-submit-lg"
             onClick={handleSendReport}
           >
             ➤ &nbsp; Submit {exceptionType} Report to Manager
@@ -531,77 +533,45 @@ export function Exceptions() {
           title="Exception handling procedure"
           description="Standard operating protocols for Central Warehouse"
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '8px',
-                background: 'var(--ws-soft)',
-                border: '1px solid var(--ws-border)',
-                borderLeft: '4px solid var(--ws-primary)',
-              }}
-            >
-              <strong style={{ fontSize: '13px', display: 'block', marginBottom: '4px' }}>
+          <div className="ws-col-gap-12">
+            <div className="ws-step-card ws-step-card--primary">
+              <strong className="ws-block-strong">
                 1. Identify & Record
               </strong>
-              <small style={{ color: 'var(--ws-muted)' }}>
+              <small className="ws-muted-label">
                 Record product ID, batch number, affected quantity, supplier and expiry date.
               </small>
             </div>
 
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '8px',
-                background: 'var(--ws-soft)',
-                border: '1px solid var(--ws-border)',
-                borderLeft: '4px solid var(--ws-amber)',
-              }}
-            >
-              <strong style={{ fontSize: '13px', display: 'block', marginBottom: '4px' }}>
+            <div className="ws-step-card ws-step-card--amber">
+              <strong className="ws-block-strong">
                 2. Isolate Affected Items
               </strong>
-              <small style={{ color: 'var(--ws-muted)' }}>
+              <small className="ws-muted-label">
                 Relocate goods away from pickable stock into designated isolation bay.
               </small>
             </div>
 
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '8px',
-                background: 'var(--ws-soft)',
-                border: '1px solid var(--ws-border)',
-                borderLeft: '4px solid var(--ws-blue)',
-              }}
-            >
-              <strong style={{ fontSize: '13px', display: 'block', marginBottom: '4px' }}>
+            <div className="ws-step-card ws-step-card--blue">
+              <strong className="ws-block-strong">
                 3. Notify Warehouse Manager
               </strong>
-              <small style={{ color: 'var(--ws-muted)' }}>
+              <small className="ws-muted-label">
                 Submit the digital exception report. The manager evaluates supplier return vs disposal.
               </small>
             </div>
 
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '8px',
-                background: 'var(--ws-soft)',
-                border: '1px solid var(--ws-border)',
-                borderLeft: '4px solid var(--ws-green)',
-              }}
-            >
-              <strong style={{ fontSize: '13px', display: 'block', marginBottom: '4px' }}>
+            <div className="ws-step-card ws-step-card--green">
+              <strong className="ws-block-strong">
                 4. Follow Approved Action
               </strong>
-              <small style={{ color: 'var(--ws-muted)' }}>
+              <small className="ws-muted-label">
                 Acknowledge manager instruction, print quarantine manifest and confirm action.
               </small>
             </div>
           </div>
 
-          <div className="ws-info-box" style={{ marginTop: '16px' }}>
+          <div className="ws-info-box ws-mt-16">
             <span>ℹ</span>
             <div>
               <strong>REPORT + REVIEW + ACTION</strong>
@@ -647,10 +617,10 @@ export function Exceptions() {
                     <strong>
                       {ex.id} · {ex.product}
                     </strong>
-                    <details style={{ marginTop: '4px' }}>
-                      <summary style={{ cursor: 'pointer', fontSize: '12px', color: 'var(--ws-muted)' }}>Case details</summary>
-                      <p style={{ margin: '4px 0' }}>{cleanDetails}</p>
-                      {ex.actionRequired && <p style={{ margin: '4px 0', fontWeight: 600 }}>{ex.actionRequired}</p>}
+                    <details className="ws-mt-4">
+                      <summary className="ws-details-summary">Case details</summary>
+                      <p className="ws-p-4">{cleanDetails}</p>
+                      {ex.actionRequired && <p className="ws-p-4-bold">{ex.actionRequired}</p>}
                     </details>
                   </td>
                   <td>
@@ -663,16 +633,16 @@ export function Exceptions() {
                     >
                       {ex.type}
                     </span>
-                    <small style={{ display: 'block', marginTop: '4px', color: 'var(--ws-muted)' }}>{ex.source}</small>
+                    <small className="ws-block-muted-mt4">{ex.source}</small>
                   </td>
                   <td>
                     <strong>{reasonLabel}</strong>
-                    <small style={{ display: 'block', color: 'var(--ws-muted)' }}>{ex.location || parsedMeta.zoneLabel || 'Central Warehouse'}</small>
+                    <small className="ws-block-muted">{ex.location || parsedMeta.zoneLabel || 'Central Warehouse'}</small>
                   </td>
                   <td><strong>{ex.qty} {scaleLabel}</strong></td>
                   <td>
                     <strong>{reporterLabel}</strong>
-                    <small style={{ display: 'block', color: 'var(--ws-muted)' }}>{formattedTime}</small>
+                    <small className="ws-block-muted">{formattedTime}</small>
                   </td>
                   <td>
                     <span

@@ -10,6 +10,10 @@ const ALL_WAREHOUSE_PAGES: readonly WarehousePage[] = [
   'sop', 'kpi', 'staff', 'history', 'reports', 'profile', 'settings', 'chat',
 ]
 
+/**
+ * Warehouse Manager top header featuring global search, notification bell with deep-link section
+ * navigation + automatic dismiss, theme switcher, and profile actions.
+ */
 export function WarehouseHeader({
   username, theme, onThemeChange, onLogout, onNavigate, onMenuClick, mobileOpen,
 }: {

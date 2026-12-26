@@ -9,6 +9,9 @@ import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 import { useWarehouseStaff, type WarehouseStaffPage, type WarehouseTask } from '../data/warehouseStaffStore'
 import { PickingPanel } from '../components/StaffOperations'
 
+/**
+ * Warehouse Staff Home dashboard displaying shift KPIs, assigned tasks, and live manager alerts.
+ */
 export function Home({ navigate }: { navigate: (p: WarehouseStaffPage) => void }) {
   const { profile, username, tasks, activities, toggleTask, isRealMode, realSummary, products, exceptions } = useWarehouseStaff()
   const [selectedTask, setSelectedTask] = useState<WarehouseTask | null>(null)

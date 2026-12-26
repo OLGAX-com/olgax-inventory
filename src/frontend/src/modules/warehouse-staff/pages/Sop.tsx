@@ -9,6 +9,9 @@ import {
 } from '../components/WarehouseStaffChrome'
 import { WarehouseConfirmModal } from '../components/WarehouseStaffPopups'
 
+/**
+ * Warehouse Staff SOP Compliance workspace for reviewing audit deductions, acknowledging findings, and logging evidence.
+ */
 export function Sop({ onNavigate }: { onNavigate?: (p: WarehouseStaffPage) => void }) {
   void onNavigate
   const { sopScorecards, sopFindings, sopChecklist, submitSopEvidence, acknowledgeSopFinding, toggleSopChecklist, isRealMode, profile, zones } = useWarehouseStaff()

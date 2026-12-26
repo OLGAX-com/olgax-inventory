@@ -45,6 +45,9 @@ const reportOptions: { value: KpiReportType; label: string }[] = [
   { value: 'warehouse_capacity_utilization', label: 'Warehouse Capacity Utilization' },
 ]
 
+/**
+ * Warehouse Manager KPI & Performance Analytics console for target benchmarking, trend charts, and audits.
+ */
 export function KpiPage({
   onNavigate,
   authToken,

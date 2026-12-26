@@ -13,6 +13,9 @@ function getTaskStatusTone(status: PickingTaskApi['status']) {
   return 'ws-pill--blue'
 }
 
+/**
+ * Warehouse Staff Branch Picking queue showing assigned dispatch lists, packing status, and completion progress.
+ */
 export function BranchRequests() {
   const { live, demoPicking, isRealMode, refreshStaffWarehouse } = useWarehouseStaff()
   const workflow = live ?? demoPicking

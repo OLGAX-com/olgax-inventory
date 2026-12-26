@@ -174,17 +174,17 @@ export function AdjustmentPanel({ item }: { item?: WarehouseProduct }) {
         />
       </label>
       {variance !== null && (
-        <p className="ws-col-full" style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: variance === 0 ? 'var(--ws-muted)' : variance < 0 ? 'var(--ws-red)' : 'var(--ws-primary)' }}>
+        <p className={`ws-col-full ${variance === 0 ? 'ws-text-muted-bold-12' : variance < 0 ? 'ws-text-neg-bold-12' : 'ws-text-pos-bold-12'}`}>
           Difference: {variance > 0 ? `+${variance}` : variance} units ({variance === 0 ? 'matched — no correction needed' : variance < 0 ? `${Math.abs(variance)} units short against supplier receipt` : `${variance} extra units received`})
         </p>
       )}
-      <p className="ws-col-full" style={{ margin: 0, fontSize: '12px', color: 'var(--ws-muted)' }}>
-        Current Local Date &amp; Time (Sri Lanka): <strong style={{ color: 'var(--ws-text)' }}>{formatWarehouseLocalDateTime(nowIso)}</strong>
+      <p className="ws-col-full ws-popup-subtitle">
+        Current Local Date &amp; Time (Sri Lanka): <strong className="ws-fg-text">{formatWarehouseLocalDateTime(nowIso)}</strong>
       </p>
-      {error && <p className="ws-col-full" role="alert" style={{ color: 'var(--ws-red)', margin: 0, fontSize: '12px', fontWeight: 600 }}>{error}</p>}
-      <div className="ws-col-full" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+      {error && <p className="ws-col-full ws-note-status-err" role="alert">{error}</p>}
+      <div className="ws-col-full ws-row-wrap-gap-12">
         <button type="submit" className="ws-btn-primary">Submit correction request</button>
-        {sent && <span role="status" style={{ fontSize: '12px', fontWeight: 600, color: '#15803d' }}>Stock correction request submitted to Warehouse Manager.</span>}
+        {sent && <span role="status" className="ws-note-status-ok">Stock correction request submitted to Warehouse Manager.</span>}
       </div>
     </form> : <p>No inventory products loaded yet.</p>}
     <div className="ws-table-container"><table className="ws-table">
@@ -197,7 +197,7 @@ export function AdjustmentPanel({ item }: { item?: WarehouseProduct }) {
           <td>{formatWarehouseLocalDateTime(a.createdAtUtc || a.date)}</td>
           <td>{a.recordedQty}</td>
           <td>{a.countedQty}</td>
-          <td style={{ color: a.variance < 0 ? 'var(--ws-red)' : a.variance > 0 ? '#15803d' : undefined, fontWeight: 600 }}>
+          <td className={a.variance < 0 ? 'ws-text-neg' : a.variance > 0 ? 'ws-text-pos' : undefined}>
             {a.variance > 0 ? `+${a.variance}` : a.variance}
           </td>
           <td>{a.reason}</td>
@@ -252,20 +252,19 @@ export function RejectedAdjustmentsPanel() {
       extra={<button type="button" className="ws-btn-secondary" onClick={() => void refreshStaffWarehouse()}>Refresh</button>}
     >
       {notice && (
-        <p role="status" style={{ color: '#15803d', fontSize: '12px', fontWeight: 600, margin: '0 0 10px' }}>
+        <p role="status" className="ws-success-banner">
           {notice}
         </p>
       )}
       {error && (
-        <p role="alert" style={{ color: 'var(--ws-red)', fontSize: '12px', fontWeight: 600, margin: '0 0 10px' }}>
+        <p role="alert" className="ws-error-banner ws-mb-14">
           {error}
         </p>
       )}
 
       {editingId && activeTarget && (
         <form
-          className="ws-form-grid"
-          style={{ padding: '14px', borderRadius: '12px', border: '1px solid #cbd5e1', background: '#f8fafc', marginBottom: '14px' }}
+          className="ws-form-grid ws-resubmit-card"
           onSubmit={async (event) => {
             event.preventDefault()
             if (!live.resubmitAdjustment) return
@@ -290,10 +289,10 @@ export function RejectedAdjustmentsPanel() {
             }
           }}
         >
-          <div className="ws-col-full" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <strong style={{ fontSize: '13px', color: '#0f172a' }}>Edit &amp; Resubmit {editingId}</strong>
+          <div className="ws-col-full ws-row-between-gap-8">
+            <strong className="ws-fs-13 ws-fg-text">Edit &amp; Resubmit {editingId}</strong>
             {editVariance !== null && (
-              <span style={{ fontSize: '12px', fontWeight: 700, color: editVariance < 0 ? 'var(--ws-red)' : editVariance > 0 ? '#15803d' : '#64748b' }}>
+              <span className={editVariance < 0 ? 'ws-text-neg-bold-12' : editVariance > 0 ? 'ws-text-pos-bold-12' : 'ws-text-muted-bold-12'}>
                 New Diff: {editVariance > 0 ? `+${editVariance}` : editVariance} units
               </span>
             )}
@@ -369,17 +368,17 @@ export function RejectedAdjustmentsPanel() {
               <tr key={a.id}>
                 <td><strong>{a.id}</strong></td>
                 <td>
-                  <div style={{ fontWeight: 600 }}>{a.product}</div>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>{a.sku}</div>
+                  <div className="ws-fw-600">{a.product}</div>
+                  <div className="ws-sku-sub">{a.sku}</div>
                 </td>
                 <td>{formatWarehouseLocalDateTime(a.createdAtUtc || a.date)}</td>
-                <td style={{ color: a.variance < 0 ? 'var(--ws-red)' : a.variance > 0 ? '#15803d' : undefined, fontWeight: 600 }}>
+                <td className={a.variance < 0 ? 'ws-text-neg' : a.variance > 0 ? 'ws-text-pos' : undefined}>
                   {a.variance > 0 ? `+${a.variance}` : a.variance}
                 </td>
                 <td>{a.reason}</td>
                 <td><span className="ws-pill ws-pill--red">{a.status}</span></td>
                 <td>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <div className="ws-row-wrap-gap-6">
                     <button
                       type="button"
                       className="ws-btn-secondary"
@@ -392,9 +391,8 @@ export function RejectedAdjustmentsPanel() {
                       <>
                         <button
                           type="button"
-                          className="ws-btn-secondary"
+                          className="ws-btn-secondary ws-btn-danger-solid"
                           disabled={busyId === a.id}
-                          style={{ color: '#fff', background: '#dc2626', borderColor: '#dc2626' }}
                           onClick={async () => {
                             if (!live.deleteAdjustment) return
                             setError('')
@@ -424,9 +422,8 @@ export function RejectedAdjustmentsPanel() {
                     ) : (
                       <button
                         type="button"
-                        className="ws-btn-secondary"
+                        className="ws-btn-secondary ws-btn-danger-outline"
                         disabled={busyId === a.id}
-                        style={{ color: '#dc2626', borderColor: '#fca5a5' }}
                         onClick={() => { setConfirmDeleteId(a.id); setNotice(''); setError('') }}
                       >
                         Delete
@@ -464,12 +461,12 @@ function StaffTablePagination({
   const endIdx = Math.min(totalCount, safePage * pageSize)
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '12px', fontSize: '12px', color: 'var(--ws-muted)' }}>
+    <div className="ws-pagination-bar">
       <span>
         Showing {startIdx}–{endIdx} of {totalCount} records
       </span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+      <div className="ws-row-gap-8">
+        <label className="ws-inline-center-6">
           <span>Rows per page</span>
           <select
             aria-label="Rows per page"
@@ -478,7 +475,7 @@ function StaffTablePagination({
               onPageSizeChange(Number(e.target.value))
               onPageChange(1)
             }}
-            style={{ padding: '4px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '12px' }}
+            className="ws-pagination-select"
           >
             {ROWS_PER_PAGE_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>{opt}</option>
@@ -493,7 +490,7 @@ function StaffTablePagination({
         >
           Previous
         </button>
-        <span style={{ fontWeight: 600, color: 'var(--ws-text)' }}>
+        <span className="ws-fw-600 ws-fg-text">
           {safePage} of {totalPages}
         </span>
         <button
@@ -662,15 +659,14 @@ export function ScanIntakeHistoryPanel() {
               {pageRows.map((entry) => (
                 <tr key={entry.id}>
                   <td><strong>{entry.productName}</strong></td>
-                  <td style={{ color: '#15803d', fontWeight: 700 }}>+{entry.addedQty} units</td>
+                  <td className="ws-fw-700-pos">+{entry.addedQty} units</td>
                   <td>{formatWarehouseLocalDateTime(entry.recordedAtUtc)}</td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="ws-text-right">
                     <button
                       type="button"
-                      className="ws-btn-secondary"
+                      className="ws-btn-secondary ws-btn-arrow"
                       aria-label={`View intake details for ${entry.productName}`}
                       onClick={() => setSelectedEntry(entry)}
-                      style={{ padding: '4px 10px', fontSize: '14px', fontWeight: 700 }}
                     >
                       →
                     </button>
@@ -697,11 +693,10 @@ export function ScanIntakeHistoryPanel() {
           onMouseDown={(e) => e.target === e.currentTarget && setSelectedEntry(null)}
         >
           <div
-            className="ws-modal-card"
+            className="ws-modal-card ws-modal-card--wide"
             role="dialog"
             aria-modal="true"
             aria-label={`Intake details for ${selectedEntry.productName}`}
-            style={{ maxWidth: '580px', width: '92%' }}
           >
             <button
               type="button"
@@ -712,17 +707,17 @@ export function ScanIntakeHistoryPanel() {
               ×
             </button>
 
-            <div style={{ marginBottom: '14px' }}>
-              <span className="ws-pill ws-pill--blue" style={{ marginBottom: '6px' }}>
+            <div className="ws-mb-14">
+              <span className="ws-pill ws-pill--blue ws-mb-6">
                 {selectedEntry.entryType === 'Scan Restock' ? 'SCAN RESTOCK INTAKE' : 'NEW PRODUCT SCAN INTAKE'}
               </span>
-              <h2 style={{ margin: '2px 0 4px', fontSize: '19px' }}>{selectedEntry.productName}</h2>
-              <p style={{ margin: 0, fontSize: '12px', color: 'var(--ws-muted)' }}>
+              <h2 className="ws-popup-title-19">{selectedEntry.productName}</h2>
+              <p className="ws-popup-subtitle">
                 {selectedEntry.sku} · {selectedEntry.locationSummary || selectedProduct?.zone || 'Central Warehouse'}
               </p>
             </div>
 
-            <div style={{ display: 'grid', gap: '8px', padding: '14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '13px' }}>
+            <div className="ws-detail-panel">
               {[
                 ['Product Name', selectedEntry.productName],
                 ['SKU / Barcode', `${selectedEntry.sku} · ${selectedEntry.barcode || selectedProduct?.barcode || '—'}`],
@@ -741,14 +736,14 @@ export function ScanIntakeHistoryPanel() {
                 ['Added Date & Time', formatWarehouseLocalDateTime(selectedEntry.recordedAtUtc)],
                 ['Added By (Staff Member)', selectedEntry.actor || 'Warehouse Staff'],
               ].map(([label, val]) => (
-                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', alignItems: 'baseline', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px' }}>
-                  <span style={{ color: 'var(--ws-muted)' }}>{label}</span>
-                  <strong style={{ textAlign: 'right', color: '#0f172a' }}>{val}</strong>
+                <div key={label} className="ws-detail-row">
+                  <span className="ws-muted-label">{label}</span>
+                  <strong className="ws-detail-val">{val}</strong>
                 </div>
               ))}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '14px' }}>
+            <div className="ws-row-gap-10 ws-mt-14">
               <button
                 type="button"
                 className="ws-btn-secondary"

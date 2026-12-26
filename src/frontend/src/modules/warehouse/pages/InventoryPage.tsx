@@ -14,6 +14,9 @@ import {
 } from '../data/expiryRulesAndSpecs'
 import type { WarehouseStockEntryApi } from '../../../services/api/warehouseService'
 
+/**
+ * Warehouse Manager Inventory console for reviewing live shelf balances, expiry specs, reorder levels, and history.
+ */
 export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) => void }) {
   const { products, isRealMode, realSummary, refreshWarehouse, updateReorderLevel, fetchStockHistory, syncLoading, syncError } = useWarehouse()
 
@@ -337,7 +340,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
         </div>
 
         <div className="wm-status-strip">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div className="wm-card-head-actions--wide">
             <span className="wm-strip-note">Stock Status</span>
             <div className="wm-pill-tabs">
               {['All', 'In Stock', 'Low Stock', 'Out of Stock'].map((st) => (
@@ -381,7 +384,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   </td>
                   <td className="wm-td-muted">{p.sku}</td>
                   <td>
-                    <span className="wm-td-muted" style={{ fontSize: '12px' }}>
+                    <span className="wm-td-muted wm-fs-12">
                       {p.zone.split('·')[0].trim()} / {p.rack}
                     </span>
                   </td>
@@ -560,11 +563,10 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                 <h3>{activeSelectedProduct.name}</h3>
                 <small className="wm-td-muted">{activeSelectedProduct.sku} · {activeSelectedProduct.category}</small>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div className="wm-card-head-actions">
                 <button
                   type="button"
-                  className="wm-modal-close"
-                  style={{ position: 'static' }}
+                  className="wm-modal-close wm-btn-icon-static"
                   onClick={() => setSelectedProduct(null)}
                   aria-label="Close details"
                 >
@@ -575,10 +577,10 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
 
             <div className="wm-drawer-body">
               {drawerTab === 'history' ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <div className="wm-flex-col-gap-12">
+                  <div className="wm-flex-between-wrap">
                     <div>
-                      <strong style={{ fontSize: '14px' }}>Stock Entry &amp; Price History</strong>
+                      <strong className="wm-fs-14-bold">Stock Entry &amp; Price History</strong>
                       <small className="wm-d-block wm-td-muted">
                         Staff scan intakes, restocks, damaged, expired &amp; stock corrections for {activeSelectedProduct.sku}
                       </small>
@@ -594,15 +596,15 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   </div>
 
                   {historyError && (
-                    <p className="wm-text-red" style={{ fontSize: '12px', margin: 0 }} role="alert">
+                    <p className="wm-text-red wm-form-error-sm" role="alert">
                       {historyError}
                     </p>
                   )}
 
                   {historyLoading ? (
-                    <p className="wm-td-muted" style={{ fontSize: '12.5px' }}>Loading intake history…</p>
+                    <p className="wm-td-muted wm-td-muted-sm">Loading intake history…</p>
                   ) : historyEntries.length === 0 ? (
-                    <p className="wm-td-muted" style={{ fontSize: '12.5px' }}>No stock intake entries recorded yet.</p>
+                    <p className="wm-td-muted wm-td-muted-sm">No stock intake entries recorded yet.</p>
                   ) : (
                     historyEntries.map((entry) => {
                       const isNegative = entry.addedQty < 0
@@ -611,7 +613,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                       const isDamagedOrExpired = entryLower.includes('damaged') || entryLower.includes('expired')
                       const isReviewAdjustment = isCorrection || isDamagedOrExpired
                       return (
-                      <div key={entry.id} className="wm-callout-box" style={{ gap: '6px' }}>
+                      <div key={entry.id} className="wm-callout-box wm-callout-box--tight">
                         <div className="wm-callout-row">
                           <span
                             className={`wm-status-pill ${
@@ -758,12 +760,11 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                       </button>
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div className="wm-card-head-actions">
                       <strong>{activeSelectedProduct.reorder} units</strong>
                       <button
                         type="button"
-                        className="wm-btn wm-btn--outline wm-btn--sm"
-                        style={{ padding: '2px 8px', fontSize: '11px', height: '24px' }}
+                        className="wm-btn wm-btn--outline wm-btn--sm wm-btn--xs"
                         onClick={() => {
                           setReorderInput(String(activeSelectedProduct.reorder))
                           setReorderError('')
@@ -776,7 +777,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                   )}
                 </div>
                 {reorderError && (
-                  <p className="wm-text-red" style={{ fontSize: '11.5px', margin: 0 }} role="alert">
+                  <p className="wm-text-red wm-form-error-xs" role="alert">
                     {reorderError}
                   </p>
                 )}
@@ -816,7 +817,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div className="wm-modal-btn-row">
                 <button
                   type="button"
                   className="wm-btn wm-btn--outline"
@@ -826,8 +827,7 @@ export function InventoryPage({ onNavigate }: { onNavigate?: (p: WarehousePage) 
                 </button>
                 <button
                   type="button"
-                  className="wm-btn wm-btn--primary"
-                  style={{ flex: 1 }}
+                  className="wm-btn wm-btn--primary wm-btn-grow"
                   onClick={() => void handleOpenHistoryTab(activeSelectedProduct.sku)}
                 >
                   <WarehouseIcon name="history" size={16} />

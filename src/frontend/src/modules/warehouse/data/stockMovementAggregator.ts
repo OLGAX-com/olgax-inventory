@@ -49,6 +49,7 @@ function addDays(d: Date, delta: number): Date {
   return next
 }
 
+/** Formats a local Date instance as an ISO yyyy-mm-dd calendar date string. */
 export function formatIsoDay(d: Date): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -250,6 +251,7 @@ export const DEMO_FALLBACK_RECEIVED_ROWS: GoodsReceiptApi[] = [
   },
 ]
 
+/** Aggregates Received vs. Issued daily unit series over the selected time window from real warehouse requests and PO receipts. */
 export function aggregateRequestBasedStockMovement(params: {
   period: MovementPeriodKey
   customStartDate?: string

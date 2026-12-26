@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { WarehousePaginationBar } from '../components/WarehousePaginationBar'
 import { ExceptionDispositionModal } from '../components/ExceptionDispositionModal'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
@@ -30,6 +31,9 @@ function isAutoExpiryCase(row: UnifiedExceptionRow): row is AutoExpiryAlertRecor
   return 'isAutoExpiry' in row && row.isAutoExpiry === true
 }
 
+/**
+ * Warehouse Manager Exceptions view for managing per-SKU near-expiry alert windows and disposition workflows.
+ */
 export function ExceptionsPage() {
   const {
     exceptions,
@@ -567,7 +571,7 @@ export function ExceptionsPage() {
       {/* Simple Product Near-Expiry Date Rule Section */}
       <section className="wm-card">
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Near-Expiry Alert Threshold by Product</h3>
+          <h3 className="wm-card-title">Near-Expiry Alert Threshold by Product</h3>
           <p>Type or select a product, choose when near-expiry alerts start, and save to update the Exception Register below.</p>
         </div>
 
@@ -650,7 +654,7 @@ export function ExceptionsPage() {
           </div>
 
           {rulePreset === 'custom' && (
-            <div className="wm-field" style={{ maxWidth: '130px' }}>
+            <div className="wm-field wm-field--compact">
               <label>CUSTOM DAYS</label>
               <input
                 type="number"
@@ -664,11 +668,10 @@ export function ExceptionsPage() {
             </div>
           )}
 
-          <div className="wm-field" style={{ alignSelf: 'end' }}>
+          <div className="wm-field wm-field--end">
             <button
               type="button"
-              className="wm-btn wm-btn--primary"
-              style={{ height: '38px' }}
+              className="wm-btn wm-btn--primary wm-btn-h38"
               onClick={() => { void handleSaveProductRule() }}
               disabled={!effectiveRuleSku || savingRule}
             >
@@ -679,9 +682,9 @@ export function ExceptionsPage() {
       </section>
 
       {/* Exception Register & Filters */}
-      <section id="wm-section-exceptions-register" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-exceptions-register" className="wm-card wm-section-anchor">
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Exception Register</h3>
+          <h3 className="wm-card-title">Exception Register</h3>
           <p>Review Near Expiry and Already Expired products, due / overdue countdown, zone, expiry date, and click Action for Quick Deal, Disposal, Return, or Charity.</p>
         </div>
 
@@ -784,14 +787,13 @@ export function ExceptionsPage() {
                     </td>
                     <td>
                       <span
-                        className={
+                        className={`${
                           expiryInfo.isOverdue
                             ? 'wm-text-red'
                             : expiryInfo.isNear
                             ? 'wm-text-amber'
                             : 'wm-td-muted'
-                        }
-                        style={{ fontWeight: 700, fontSize: '12px' }}
+                        } wm-fw-700 wm-fs-12`}
                       >
                         {expiryInfo.dueText}
                       </span>
@@ -823,55 +825,24 @@ export function ExceptionsPage() {
           </table>
         </div>
 
-        <div className="wm-pagination-bar">
-          <span>
-            Showing {filtered.length === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
-            {Math.min(safePage * rowsPerPage, filtered.length)} of {filtered.length} exceptions
-          </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              aria-label="Rows per page for exceptions"
-              value={rowsPerPage}
-              onChange={(e) => {
-                setRowsPerPage(Number(e.target.value))
-                setPageIdx(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage <= 1}
-              onClick={() => setPageIdx((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safePage}</span>
-            <span>of {totalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safePage >= totalPages}
-              onClick={() => setPageIdx((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <WarehousePaginationBar
+          total={filtered.length}
+          page={safePage}
+          rowsPerPage={rowsPerPage}
+          label="exceptions"
+          onPageChange={setPageIdx}
+          onRowsPerPageChange={(next) => {
+            setRowsPerPage(next)
+            setPageIdx(1)
+          }}
+        />
       </section>
 
       {/* Separate Disposition Sections Below: Quick Deal, Return (Purchasing Manager), Charity */}
-      <section id="wm-section-exceptions-quick-deals" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-exceptions-quick-deals" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Quick Deals Sent to Branches</h3>
+            <h3 className="wm-card-title">Quick Deals Sent to Branches</h3>
             <p>Discounted branch clearance deals created from near-expiry or exception stock (0% – 100% price reduction).</p>
           </div>
           <span className="wm-status-pill wm-status-pill--pending">{effectiveDispositions.quickDeals.length} Quick Deals</span>
@@ -928,10 +899,10 @@ export function ExceptionsPage() {
         </div>
       </section>
 
-      <section id="wm-section-exceptions-returns" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-exceptions-returns" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Returns Sent to Purchasing Manager</h3>
+            <h3 className="wm-card-title">Returns Sent to Purchasing Manager</h3>
             <p>Expired, damaged, or rejected exception batches routed back to Purchasing Manager for supplier credit or replacement.</p>
           </div>
           <span className="wm-status-pill wm-status-pill--error">{effectiveDispositions.returns.length} Returns</span>
@@ -985,10 +956,10 @@ export function ExceptionsPage() {
         </div>
       </section>
 
-      <section id="wm-section-exceptions-charity" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-exceptions-charity" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Charity Allocations</h3>
+            <h3 className="wm-card-title">Charity Allocations</h3>
             <p>Usable stock not routed to branch Quick Deals or Purchasing Returns, donated to partner charity organizations.</p>
           </div>
           <span className="wm-status-pill wm-status-pill--blue">{effectiveDispositions.charities.length} Charity Records</span>
@@ -1040,10 +1011,10 @@ export function ExceptionsPage() {
         </div>
       </section>
 
-      <section id="wm-section-exceptions-disposals" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-exceptions-disposals" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Disposed Products</h3>
+            <h3 className="wm-card-title">Disposed Products</h3>
             <p>Already-expired or unsafe batches permanently disposed and deducted from Central Warehouse stock.</p>
           </div>
           <span className="wm-status-pill wm-status-pill--error">{effectiveDispositions.disposals.length} Disposed</span>
@@ -1098,9 +1069,9 @@ export function ExceptionsPage() {
       </section>
 
       {/* Bottom Exception Handling Workflow Bar */}
-      <section className="wm-card" style={{ padding: '16px 20px' }}>
-        <strong style={{ fontSize: '14px' }}>Exception handling workflow</strong>
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', fontSize: '12px', color: 'var(--wm-text-secondary)' }}>
+      <section className="wm-card wm-card--padded">
+        <strong className="wm-fs-14-bold">Exception handling workflow</strong>
+        <div className="wm-flex-between-wrap wm-fs-12 wm-td-muted">
           <span>Detected / Reported &nbsp;→&nbsp; Quick Deal / Disposal / Return / Charity &nbsp;→&nbsp; Removed from Register &amp; Stock Updated</span>
           <span className="wm-td-muted">Keep decisions and notes in the audit history.</span>
         </div>
@@ -1187,7 +1158,7 @@ export function ExceptionsPage() {
                 />
               </div>
               {instructionError && (
-                <p className="wm-text-red" style={{ fontSize: '12.5px', margin: 0 }} role="alert">
+                <p className="wm-text-red wm-form-error-msg" role="alert">
                   {instructionError}
                 </p>
               )}

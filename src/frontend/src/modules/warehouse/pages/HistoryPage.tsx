@@ -3,7 +3,9 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type WarehouseAuditLog } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { WarehousePaginationBar } from '../components/WarehousePaginationBar'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
+import { DEFAULT_TABLE_ROWS } from '../data/warehouseConstants'
 import { formatWarehouseLocalDateTime, loadExceptionDispositions } from '../data/expiryRulesAndSpecs'
 
 type HistoryTab =
@@ -19,18 +21,23 @@ type HistoryTab =
   | 'Storage Locations'
   | 'Exceptions'
 
+/**
+ * Slices an ordered collection cleanly to the active 1-based page window.
+ */
 function paginateRows<T>(items: T[], page: number, rowsPerPage: number): T[] {
   const totalPages = Math.max(1, Math.ceil(items.length / rowsPerPage))
   const safePage = Math.min(page, totalPages)
   return items.slice((safePage - 1) * rowsPerPage, safePage * rowsPerPage)
 }
 
+/** Formats stock correction variance into a signed human-readable delta string. */
 function formatAdjustmentDiff(variance: number): string {
   if (variance < 0) return `${variance} units (${Math.abs(variance)} short)`
   if (variance > 0) return `+${variance} units (+${variance} extra)`
   return '0 units (matched)'
 }
 
+/** Renders a semantic status pill badge for Approved, Rejected, or Pending decisions. */
 function renderDecisionBadge(status: string) {
   const display = status === 'Open' ? 'Pending' : status
   const cls =
@@ -47,65 +54,11 @@ function renderDecisionBadge(status: string) {
   )
 }
 
-function HistoryPaginationBar({
-  total,
-  page,
-  rowsPerPage,
-  label,
-  onPageChange,
-  onRowsPerPageChange,
-}: {
-  total: number
-  page: number
-  rowsPerPage: number
-  label: string
-  onPageChange: (next: number) => void
-  onRowsPerPageChange: (next: number) => void
-}) {
-  const totalPages = Math.max(1, Math.ceil(total / rowsPerPage))
-  const safePage = Math.min(page, totalPages)
-  return (
-    <div className="wm-pagination-bar">
-      <span>
-        Showing {total === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}–
-        {Math.min(safePage * rowsPerPage, total)} of {total} {label}
-      </span>
-      <div className="wm-pagination-controls">
-        <span>Rows per page</span>
-        <select
-          className="wm-select"
-          style={{ width: '64px', height: '30px' }}
-          value={rowsPerPage}
-          onChange={(e) => onRowsPerPageChange(Number(e.target.value))}
-        >
-          <option value={4}>4</option>
-          <option value={8}>8</option>
-          <option value={12}>12</option>
-          <option value={20}>20</option>
-        </select>
-        <button
-          type="button"
-          className="wm-btn wm-btn--outline wm-btn--sm"
-          disabled={safePage <= 1}
-          onClick={() => onPageChange(Math.max(1, safePage - 1))}
-        >
-          Previous
-        </button>
-        <span className="wm-page-num">{safePage}</span>
-        <span>of {totalPages}</span>
-        <button
-          type="button"
-          className="wm-btn wm-btn--outline wm-btn--sm"
-          disabled={safePage >= totalPages}
-          onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
-        >
-          Next
-        </button>
-      </div>
-    </div>
-  )
-}
-
+/**
+ * Displays complete historical ledgers across warehouse movements, stock corrections,
+ * damaged/expired reviews, exception dispositions (Quick Deals, Returns, Charity, Disposals),
+ * storage relocations, and reported exceptions.
+ */
 export function HistoryPage() {
   const {
     logs,
@@ -125,25 +78,25 @@ export function HistoryPage() {
   const [since, setSince] = useState(0)
   const [range, setRange] = useState('All')
 
-  const [activityRowsPerPage, setActivityRowsPerPage] = useState(4)
+  const [activityRowsPerPage, setActivityRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [activityPage, setActivityPage] = useState(1)
-  const [correctionRowsPerPage, setCorrectionRowsPerPage] = useState(4)
+  const [correctionRowsPerPage, setCorrectionRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [correctionPage, setCorrectionPage] = useState(1)
-  const [damagedRowsPerPage, setDamagedRowsPerPage] = useState(4)
+  const [damagedRowsPerPage, setDamagedRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [damagedPage, setDamagedPage] = useState(1)
-  const [expiredRowsPerPage, setExpiredRowsPerPage] = useState(4)
+  const [expiredRowsPerPage, setExpiredRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [expiredPage, setExpiredPage] = useState(1)
-  const [quickDealRowsPerPage, setQuickDealRowsPerPage] = useState(4)
+  const [quickDealRowsPerPage, setQuickDealRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [quickDealPage, setQuickDealPage] = useState(1)
-  const [returnRowsPerPage, setReturnRowsPerPage] = useState(4)
+  const [returnRowsPerPage, setReturnRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [returnPage, setReturnPage] = useState(1)
-  const [charityRowsPerPage, setCharityRowsPerPage] = useState(4)
+  const [charityRowsPerPage, setCharityRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [charityPage, setCharityPage] = useState(1)
-  const [disposalRowsPerPage, setDisposalRowsPerPage] = useState(4)
+  const [disposalRowsPerPage, setDisposalRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [disposalPage, setDisposalPage] = useState(1)
-  const [locationRowsPerPage, setLocationRowsPerPage] = useState(4)
+  const [locationRowsPerPage, setLocationRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [locationPage, setLocationPage] = useState(1)
-  const [exceptionRowsPerPage, setExceptionRowsPerPage] = useState(4)
+  const [exceptionRowsPerPage, setExceptionRowsPerPage] = useState(DEFAULT_TABLE_ROWS)
   const [exceptionPage, setExceptionPage] = useState(1)
   const [downloadModal, setDownloadModal] = useState(false)
 
@@ -648,7 +601,7 @@ export function HistoryPage() {
       {/* Select History Type Filter Card */}
       <section className="wm-card">
         <div>
-          <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '10px' }}>Select History Type</h3>
+          <h3 className="wm-card-title-sm">Select History Type</h3>
           <div className="wm-pill-tabs">
             {(
               [
@@ -715,7 +668,7 @@ export function HistoryPage() {
         <section className="wm-card">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>
+              <h3 className="wm-card-title">
                 {isRealMode && typeTab === 'All' ? 'Recent warehouse activity' : 'Stock Movement History'}
               </h3>
               <p>Incoming deliveries from Purchasing and outgoing stock to branches.</p>
@@ -763,7 +716,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={movementLogs.length}
             page={activityPage}
             rowsPerPage={activityRowsPerPage}
@@ -779,10 +732,10 @@ export function HistoryPage() {
 
       {/* Section 2: Stock Correction History */}
       {(typeTab === 'All' || typeTab === 'Stock Corrections') && (
-        <section id="wm-section-history-corrections" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-corrections" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Correction History</h3>
+              <h3 className="wm-card-title">Stock Correction History</h3>
               <p>Approved and rejected decisions from Stock Adjustments → Stock Correction Requests.</p>
             </div>
           </div>
@@ -834,7 +787,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={correctionHistoryRows.length}
             page={correctionPage}
             rowsPerPage={correctionRowsPerPage}
@@ -850,10 +803,10 @@ export function HistoryPage() {
 
       {/* Section 3: Damaged Product History */}
       {(typeTab === 'All' || typeTab === 'Damaged Products') && (
-        <section id="wm-section-history-damaged" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-damaged" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Damaged Product History</h3>
+              <h3 className="wm-card-title">Damaged Product History</h3>
               <p>Approved and rejected decisions from Stock Adjustments → Damaged Products Details.</p>
             </div>
           </div>
@@ -912,7 +865,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={damagedHistoryRows.length}
             page={damagedPage}
             rowsPerPage={damagedRowsPerPage}
@@ -928,10 +881,10 @@ export function HistoryPage() {
 
       {/* Section 4: Expired Product History */}
       {(typeTab === 'All' || typeTab === 'Expired Products') && (
-        <section id="wm-section-history-expired" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-expired" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Expired Product History</h3>
+              <h3 className="wm-card-title">Expired Product History</h3>
               <p>Approved and rejected decisions from Stock Adjustments → Expired Products Details.</p>
             </div>
           </div>
@@ -990,7 +943,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={expiredHistoryRows.length}
             page={expiredPage}
             rowsPerPage={expiredRowsPerPage}
@@ -1006,10 +959,10 @@ export function HistoryPage() {
 
       {/* Section 5: Quick Deals Sent to Branches */}
       {(typeTab === 'All' || typeTab === 'Quick Deals') && (
-        <section id="wm-section-history-quick-deals" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-quick-deals" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Quick Deals Sent to Branches</h3>
+              <h3 className="wm-card-title">Quick Deals Sent to Branches</h3>
               <p>Clearance price-reduction dispatches sent to branches from Exceptions and Damaged stock reviews.</p>
             </div>
           </div>
@@ -1069,7 +1022,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={quickDealRows.length}
             page={quickDealPage}
             rowsPerPage={quickDealRowsPerPage}
@@ -1085,10 +1038,10 @@ export function HistoryPage() {
 
       {/* Section 6: Returns Sent to Purchasing Manager */}
       {(typeTab === 'All' || typeTab === 'Returns') && (
-        <section id="wm-section-history-returns" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-returns" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Returns Sent to Purchasing Manager</h3>
+              <h3 className="wm-card-title">Returns Sent to Purchasing Manager</h3>
               <p>Supplier return and credit replacement requests sent to Purchasing Manager.</p>
             </div>
           </div>
@@ -1143,7 +1096,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={returnRows.length}
             page={returnPage}
             rowsPerPage={returnRowsPerPage}
@@ -1159,10 +1112,10 @@ export function HistoryPage() {
 
       {/* Section 7: Charity Allocations */}
       {(typeTab === 'All' || typeTab === 'Charity') && (
-        <section id="wm-section-history-charity" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-charity" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Charity Allocations</h3>
+              <h3 className="wm-card-title">Charity Allocations</h3>
               <p>Stock cleared after quality screening for community &amp; charity donation.</p>
             </div>
           </div>
@@ -1214,7 +1167,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={charityRows.length}
             page={charityPage}
             rowsPerPage={charityRowsPerPage}
@@ -1230,10 +1183,10 @@ export function HistoryPage() {
 
       {/* Section 8: Disposed Products */}
       {(typeTab === 'All' || typeTab === 'Disposed Products') && (
-        <section id="wm-section-history-disposals" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+        <section id="wm-section-history-disposals" className="wm-card wm-section-anchor">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Disposed Products</h3>
+              <h3 className="wm-card-title">Disposed Products</h3>
               <p>Expired and unsellable damaged stock logged for certified disposal.</p>
             </div>
           </div>
@@ -1288,7 +1241,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={disposalRows.length}
             page={disposalPage}
             rowsPerPage={disposalRowsPerPage}
@@ -1307,7 +1260,7 @@ export function HistoryPage() {
         <section className="wm-card">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Storage Location Update History</h3>
+              <h3 className="wm-card-title">Storage Location Update History</h3>
               <p>Track product relocations and zone, rack or shelf changes.</p>
             </div>
           </div>
@@ -1347,7 +1300,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={relocationLogs.length}
             page={locationPage}
             rowsPerPage={locationRowsPerPage}
@@ -1366,7 +1319,7 @@ export function HistoryPage() {
         <section className="wm-card">
           <div className="wm-card-head">
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Exceptions History</h3>
+              <h3 className="wm-card-title">Exceptions History</h3>
               <p>Warehouse and branch-reported damages, expiry and transfer issues.</p>
             </div>
           </div>
@@ -1407,7 +1360,7 @@ export function HistoryPage() {
               </tbody>
             </table>
           </div>
-          <HistoryPaginationBar
+          <WarehousePaginationBar
             total={filteredExceptions.length}
             page={exceptionPage}
             rowsPerPage={exceptionRowsPerPage}

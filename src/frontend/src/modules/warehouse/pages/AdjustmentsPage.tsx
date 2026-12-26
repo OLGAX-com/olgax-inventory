@@ -3,6 +3,7 @@ import { WarehouseBanner } from '../components/WarehouseBanner'
 import { WarehouseIcon } from '../components/WarehouseIcons'
 import { useWarehouse, type StockAdjustment } from '../data/warehouseStore'
 import { WarehouseConfirmModal } from '../components/WarehousePopups'
+import { WarehousePaginationBar } from '../components/WarehousePaginationBar'
 import { ExceptionDispositionModal, type ExceptionDispositionTarget } from '../components/ExceptionDispositionModal'
 import { downloadWarehouseCsv } from '../utils/warehouseExport'
 import {
@@ -13,6 +14,9 @@ import {
 } from '../data/adjustmentRegisters'
 import { formatWarehouseLocalDateTime, loadExceptionDispositions } from '../data/expiryRulesAndSpecs'
 
+/**
+ * Classifies an incoming stock adjustment record into Warehouse vs. Inbound Purchasing discrepancy metadata.
+ */
 function classifyAdjustment(adj: StockAdjustment) {
   const reasonLower = adj.reason.toLowerCase()
   const locLower = adj.location.toLowerCase()
@@ -486,13 +490,13 @@ export function AdjustmentsPage() {
       </div>
 
       {/* Card 1: Stock Correction Requests + Inline Review Panel */}
-      <section id="wm-section-adjustments-corrections" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-adjustments-corrections" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Correction Requests</h3>
+            <h3 className="wm-card-title">Stock Correction Requests</h3>
             <p>Review inbound Purchasing delivery differences, staff scan counts, and damage/shortage reasons before approving stock updates.</p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="wm-card-head-actions">
             <button
               type="button"
               className="wm-btn wm-btn--outline wm-btn--sm"
@@ -582,8 +586,7 @@ export function AdjustmentsPage() {
                 return (
                 <tr
                   key={adj.id}
-                  className={reviewModalAdjId === adj.id ? 'wm-row--selected' : ''}
-                  style={{ cursor: 'pointer' }}
+                  className={reviewModalAdjId === adj.id ? 'wm-row--selected wm-cursor-pointer' : 'wm-cursor-pointer'}
                   onClick={() => setReviewModalAdjId(adj.id)}
                 >
                   <td>
@@ -631,54 +634,24 @@ export function AdjustmentsPage() {
           </table>
         </div>
 
-        <div className="wm-pagination-bar">
-          <span>
-            Showing {filteredPending.length === 0 ? 0 : (safeReqPage - 1) * reqRowsPerPage + 1}–
-            {Math.min(safeReqPage * reqRowsPerPage, filteredPending.length)} of {filteredPending.length} requests
-          </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              value={reqRowsPerPage}
-              onChange={(e) => {
-                setReqRowsPerPage(Number(e.target.value))
-                setReqPage(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeReqPage <= 1}
-              onClick={() => setReqPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safeReqPage}</span>
-            <span>of {reqTotalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeReqPage >= reqTotalPages}
-              onClick={() => setReqPage((p) => Math.min(reqTotalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <WarehousePaginationBar
+          total={filteredPending.length}
+          page={safeReqPage}
+          rowsPerPage={reqRowsPerPage}
+          label="requests"
+          onPageChange={setReqPage}
+          onRowsPerPageChange={(next) => {
+            setReqRowsPerPage(next)
+            setReqPage(1)
+          }}
+        />
       </section>
 
       {/* Card 2: Damaged Products Sector */}
-      <section id="wm-section-adjustments-damaged" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-adjustments-damaged" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Damaged Products Details</h3>
+            <h3 className="wm-card-title">Damaged Products Details</h3>
             <p>
               Separate register of damaged goods received from suppliers or damaged inside the warehouse.
             </p>
@@ -778,7 +751,7 @@ export function AdjustmentsPage() {
                   return (
                   <tr
                     key={`${row.sourceKind}-${row.id}`}
-                    style={{ cursor: 'pointer' }}
+                    className="wm-cursor-pointer"
                     onClick={() => {
                       if (row.status === 'Approved') {
                         openDamagedDispositionModal(row)
@@ -853,54 +826,24 @@ export function AdjustmentsPage() {
           </table>
         </div>
 
-        <div className="wm-pagination-bar">
-          <span>
-            Showing {filteredDamaged.length === 0 ? 0 : (safeDamagedPage - 1) * damagedRowsPerPage + 1}–
-            {Math.min(safeDamagedPage * damagedRowsPerPage, filteredDamaged.length)} of {filteredDamaged.length} records
-          </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              value={damagedRowsPerPage}
-              onChange={(e) => {
-                setDamagedRowsPerPage(Number(e.target.value))
-                setDamagedPage(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeDamagedPage <= 1}
-              onClick={() => setDamagedPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safeDamagedPage}</span>
-            <span>of {damagedTotalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeDamagedPage >= damagedTotalPages}
-              onClick={() => setDamagedPage((p) => Math.min(damagedTotalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <WarehousePaginationBar
+          total={filteredDamaged.length}
+          page={safeDamagedPage}
+          rowsPerPage={damagedRowsPerPage}
+          label="records"
+          onPageChange={setDamagedPage}
+          onRowsPerPageChange={(next) => {
+            setDamagedRowsPerPage(next)
+            setDamagedPage(1)
+          }}
+        />
       </section>
 
       {/* Card 3: Expired Products Sector */}
-      <section id="wm-section-adjustments-expired" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-adjustments-expired" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Expired Products Details</h3>
+            <h3 className="wm-card-title">Expired Products Details</h3>
             <p>
               Track items expired at supplier arrival or expired inside Central Warehouse storage.
             </p>
@@ -1000,7 +943,7 @@ export function AdjustmentsPage() {
                   return (
                   <tr
                     key={`${row.sourceKind}-${row.id}`}
-                    style={{ cursor: 'pointer' }}
+                    className="wm-cursor-pointer"
                     onClick={() => setRegisterModal({ kind: 'Expired', row })}
                   >
                     <td>
@@ -1061,54 +1004,24 @@ export function AdjustmentsPage() {
           </table>
         </div>
 
-        <div className="wm-pagination-bar">
-          <span>
-            Showing {filteredExpired.length === 0 ? 0 : (safeExpiredPage - 1) * expiredRowsPerPage + 1}–
-            {Math.min(safeExpiredPage * expiredRowsPerPage, filteredExpired.length)} of {filteredExpired.length} records
-          </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              value={expiredRowsPerPage}
-              onChange={(e) => {
-                setExpiredRowsPerPage(Number(e.target.value))
-                setExpiredPage(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeExpiredPage <= 1}
-              onClick={() => setExpiredPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safeExpiredPage}</span>
-            <span>of {expiredTotalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeExpiredPage >= expiredTotalPages}
-              onClick={() => setExpiredPage((p) => Math.min(expiredTotalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <WarehousePaginationBar
+          total={filteredExpired.length}
+          page={safeExpiredPage}
+          rowsPerPage={expiredRowsPerPage}
+          label="records"
+          onPageChange={setExpiredPage}
+          onRowsPerPageChange={(next) => {
+            setExpiredRowsPerPage(next)
+            setExpiredPage(1)
+          }}
+        />
       </section>
 
       {/* Card 4: Stock Correction History */}
-      <section id="wm-section-adjustments-history" className="wm-card" style={{ scrollMarginTop: '16px' }}>
+      <section id="wm-section-adjustments-history" className="wm-card wm-section-anchor">
         <div className="wm-card-head">
           <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Stock Correction History</h3>
+            <h3 className="wm-card-title">Stock Correction History</h3>
             <p>
               Completed manager decisions (Approved and Rejected stock correction requests). Approved entries update live inventory and appear under Product History.
             </p>
@@ -1205,7 +1118,7 @@ export function AdjustmentsPage() {
                   return (
                     <tr
                       key={adj.id}
-                      style={{ cursor: 'pointer' }}
+                      className="wm-cursor-pointer"
                       onClick={() => setReviewModalAdjId(adj.id)}
                     >
                       <td>
@@ -1258,47 +1171,17 @@ export function AdjustmentsPage() {
           </table>
         </div>
 
-        <div className="wm-pagination-bar">
-          <span>
-            Showing {filteredHistory.length === 0 ? 0 : (safeHistoryPage - 1) * historyRowsPerPage + 1}–
-            {Math.min(safeHistoryPage * historyRowsPerPage, filteredHistory.length)} of {filteredHistory.length} records
-          </span>
-          <div className="wm-pagination-controls">
-            <span>Rows per page</span>
-            <select
-              className="wm-select"
-              style={{ width: '64px', height: '30px' }}
-              value={historyRowsPerPage}
-              onChange={(e) => {
-                setHistoryRowsPerPage(Number(e.target.value))
-                setHistoryPage(1)
-              }}
-            >
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={12}>12</option>
-              <option value={20}>20</option>
-            </select>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeHistoryPage <= 1}
-              onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="wm-page-num">{safeHistoryPage}</span>
-            <span>of {historyTotalPages}</span>
-            <button
-              type="button"
-              className="wm-btn wm-btn--outline wm-btn--sm"
-              disabled={safeHistoryPage >= historyTotalPages}
-              onClick={() => setHistoryPage((p) => Math.min(historyTotalPages, p + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <WarehousePaginationBar
+          total={filteredHistory.length}
+          page={safeHistoryPage}
+          rowsPerPage={historyRowsPerPage}
+          label="records"
+          onPageChange={setHistoryPage}
+          onRowsPerPageChange={(next) => {
+            setHistoryRowsPerPage(next)
+            setHistoryPage(1)
+          }}
+        />
       </section>
 
       {modalAdj && modalInfo && (() => {
@@ -1321,9 +1204,9 @@ export function AdjustmentsPage() {
                 ×
               </button>
 
-              <div className="wm-card-head" style={{ paddingRight: '32px' }}>
+              <div className="wm-card-head wm-card-head--tight-close">
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>Review Adjustment Request</h3>
+                  <h3 className="wm-modal-title-lg">Review Adjustment Request</h3>
                   <small className="wm-td-muted">{modalAdj.id} · {modalAdj.status} · {formattedDate}</small>
                 </div>
                 <span
@@ -1375,7 +1258,7 @@ export function AdjustmentsPage() {
               </div>
 
               {modalAdj.status === 'Pending Review' ? (
-                <div className="wm-two-col" style={{ alignItems: 'end', marginTop: '4px' }}>
+                <div className="wm-two-col wm-two-col--end">
                   <div>
                     <button
                       type="button"
@@ -1387,8 +1270,8 @@ export function AdjustmentsPage() {
                     </button>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }}>
+                  <div className="wm-flex-col-gap-8">
+                    <div className="wm-btn-row-end">
                       <button
                         type="button"
                         className="wm-btn wm-btn--danger wm-btn--sm"
@@ -1415,7 +1298,7 @@ export function AdjustmentsPage() {
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div className="wm-btn-row-end">
                   <button
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
@@ -1464,9 +1347,9 @@ export function AdjustmentsPage() {
                 ×
               </button>
 
-              <div className="wm-card-head" style={{ paddingRight: '32px' }}>
+              <div className="wm-card-head wm-card-head--tight-close">
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0 }}>
+                  <h3 className="wm-modal-title-lg">
                     {isExpired ? 'Review Expired Product Details' : 'Review Damaged Product Details'}
                   </h3>
                   <small className="wm-td-muted">
@@ -1537,7 +1420,7 @@ export function AdjustmentsPage() {
               </div>
 
               {canDecide ? (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="wm-btn-row-end">
                   <button
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
@@ -1562,7 +1445,7 @@ export function AdjustmentsPage() {
                   </button>
                 </div>
               ) : (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="wm-btn-row-end">
                   <button
                     type="button"
                     className="wm-btn wm-btn--outline wm-btn--sm"
