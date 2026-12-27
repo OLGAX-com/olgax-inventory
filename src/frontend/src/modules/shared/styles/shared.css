@@ -256,6 +256,73 @@
   background: var(--bm-panel, #f4f7fb);
   color: var(--bm-muted, #64748b);
 }
+.sp-combobox {
+  position: relative;
+  min-width: 0;
+}
+.sp-combobox-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.sp-combobox-control input {
+  padding-right: 34px;
+}
+.sp-combobox-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 32px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--bm-muted, #64748b);
+  font-size: 13px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.sp-combobox-toggle:hover {
+  background: var(--bm-panel, #f4f7fb);
+  color: var(--bm-ink, #17243a);
+}
+.sp-combobox-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--bm-border, #dce5ef);
+  border-radius: 8px;
+  background: var(--bm-surface, #fff);
+  box-shadow: 0 10px 24px #0f172a1c;
+  display: grid;
+  gap: 2px;
+}
+.sp-combobox-option {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bm-ink, #17243a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.sp-combobox-option:hover,
+.sp-combobox-option.is-selected {
+  background: var(--bm-tint, #eff6ff);
+  color: var(--bm-blue, #2563eb);
+  font-weight: 600;
+}
 .sp-profile-actions {
   display: flex;
   align-items: center;

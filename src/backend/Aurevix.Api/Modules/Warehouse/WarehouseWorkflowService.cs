@@ -1241,6 +1241,7 @@ public sealed partial class WarehouseWorkflowService(
                 completed));
         }
 
+        var staffCodes = await ResolveRoleEmployeeCodesAsync("WarehouseStaff", ct);
         foreach (var user in staffUsers)
         {
             if (coveredUsernames.Contains(user.UserName!))
@@ -1254,7 +1255,7 @@ public sealed partial class WarehouseWorkflowService(
             var fullName = string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName.Trim();
             var employeeCode = prof is not null && !placeholder && !string.IsNullOrWhiteSpace(prof.EmployeeId)
                 ? prof.EmployeeId
-                : user.UserName!;
+                : staffCodes.GetValueOrDefault(user.UserName!, user.UserName!);
             var email = string.IsNullOrWhiteSpace(user.Email) ? "—" : user.Email.Trim();
             var profilePhone = prof is not null && !(placeholder && prof.Phone == "011 555 0198")
                 ? prof.Phone
@@ -2733,22 +2734,36 @@ public sealed partial class WarehouseWorkflowService(
             throw new WarehouseValidationException(nameof(input.Email), "Manage your registered email in Email & Security.");
 
         var name = input.DisplayName.Trim();
+        var ageTrimmed = input.Age.Trim();
+        if (!string.IsNullOrEmpty(ageTrimmed) && (!int.TryParse(ageTrimmed, out var parsedAge) || parsedAge is < 16 or > 100))
+            throw new WarehouseValidationException(nameof(input.Age), "Enter a valid age between 16 and 100.");
+
+        entity.City = input.City.Trim();
+        entity.Province = input.Province.Trim();
+        entity.Age = ageTrimmed;
+        entity.JoinedDate = input.JoinedDate.Trim();
+
         if (role == "WarehouseStaff")
         {
             entity.FirstName = input.FirstName.Trim();
             entity.MiddleName = input.MiddleName.Trim();
             entity.LastName = input.LastName.Trim();
             if (name.Length == 0) name = $"{entity.FirstName} {entity.LastName}".Trim();
-            entity.City = input.City.Trim();
-            entity.Province = input.Province.Trim();
             entity.BirthDate = input.Birth.Trim();
             entity.Nic = input.Nic.Trim();
             entity.Gender = input.Gender.Trim();
             entity.HomeTown = input.HomeTown.Trim();
-            entity.Age = input.Age.Trim();
         }
         if (name.Length is 0 or > 120)
             throw new WarehouseValidationException(nameof(input.DisplayName), "Enter a full name of up to 120 characters.");
+
+        if (string.IsNullOrWhiteSpace(entity.EmployeeId) || entity.EmployeeId is "EMP-WHM-002" or "EMP-WHS-011")
+        {
+            var codes = await ResolveRoleEmployeeCodesAsync(role, ct);
+            if (codes.TryGetValue(username, out var assignedEmployeeId))
+                entity.EmployeeId = assignedEmployeeId;
+        }
+
         user.FullName = entity.DisplayName = name;
         entity.Phone = input.Phone.Trim();
         entity.Address = input.Address.Trim();
@@ -2792,9 +2807,16 @@ public sealed partial class WarehouseWorkflowService(
         // Suppress the exact legacy seed signature without deleting stored data.
         var placeholder = (entity.EmployeeId is "EMP-WHM-002" or "EMP-WHS-011") && entity.JoinedDate == "15 August 2021";
         var display = string.IsNullOrWhiteSpace(user.FullName) ? user.UserName! : user.FullName;
+        var resolvedEmployeeId = staff?.EmployeeCode;
+        if (string.IsNullOrWhiteSpace(resolvedEmployeeId))
+        {
+            resolvedEmployeeId = !placeholder && !string.IsNullOrWhiteSpace(entity.EmployeeId)
+                ? entity.EmployeeId
+                : (await ResolveRoleEmployeeCodesAsync(role, ct)).GetValueOrDefault(user.UserName!, "");
+        }
         return new UserProfileDto(
             user.UserName!, role, entity.FirstName, entity.MiddleName, entity.LastName,
-            display, staff?.EmployeeCode ?? (placeholder ? "" : entity.EmployeeId), site?.Name ?? (placeholder ? "" : entity.Facility),
+            display, resolvedEmployeeId, site?.Name ?? (placeholder ? "" : entity.Facility),
             site?.Code ?? (placeholder ? "" : entity.FacilityCode),
             user.Email ?? "",
             placeholder && entity.Phone == "011 555 0198" ? user.PhoneNumber ?? "" : entity.Phone,
@@ -2804,6 +2826,64 @@ public sealed partial class WarehouseWorkflowService(
             staff?.Shift ?? (placeholder ? "" : entity.ShiftHours), staff?.Zone ?? (placeholder ? "" : entity.AssignedZones),
             placeholder ? "" : entity.JoinedDate, entity.PhotoDataUrl, entity.ThemePreference, entity.NotificationsEnabled)
             { IsActive = user.IsActive };
+    }
+
+    private async Task<Dictionary<string, string>> ResolveRoleEmployeeCodesAsync(string role, CancellationToken ct)
+    {
+        var roleName = role == "WarehouseManager" ? "WarehouseManager" : "WarehouseStaff";
+        var prefix = roleName == "WarehouseManager" ? "WHM" : "WHS";
+
+        var roleUsernames = await db.Users
+            .AsNoTracking()
+            .Where(u => u.UserName != null &&
+                        db.UserRoles.Any(ur => ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == roleName)))
+            .OrderBy(u => u.NormalizedUserName ?? u.UserName)
+            .Select(u => u.UserName!)
+            .ToListAsync(ct);
+
+        var savedProfiles = await db.WarehouseUserProfiles
+            .AsNoTracking()
+            .Where(p => p.EmployeeId != "" && p.EmployeeId != "EMP-WHM-002" && p.EmployeeId != "EMP-WHS-011")
+            .Select(p => new { p.Username, p.EmployeeId })
+            .ToListAsync(ct);
+
+        var staffCodes = await db.WarehouseStaffMembers
+            .AsNoTracking()
+            .Where(m => m.WarehouseCode == DefaultWarehouseCode && m.EmployeeCode != "")
+            .Select(m => new { m.Username, m.EmployeeCode })
+            .ToListAsync(ct);
+
+        var usedCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var s in staffCodes)
+        {
+            usedCodes.Add(s.EmployeeCode.Trim());
+            var key = s.Username.Trim().TrimStart('@');
+            if (!string.IsNullOrEmpty(key) && roleName == "WarehouseStaff")
+                result[key] = s.EmployeeCode.Trim();
+        }
+
+        foreach (var p in savedProfiles)
+        {
+            usedCodes.Add(p.EmployeeId.Trim());
+            if (!result.ContainsKey(p.Username))
+                result[p.Username] = p.EmployeeId.Trim();
+        }
+
+        var seq = 1;
+        foreach (var uname in roleUsernames)
+        {
+            if (result.ContainsKey(uname)) continue;
+            while (usedCodes.Contains($"{prefix}-{seq:000}"))
+                seq++;
+            var nextCode = $"{prefix}-{seq:000}";
+            usedCodes.Add(nextCode);
+            result[uname] = nextCode;
+            seq++;
+        }
+
+        return result;
     }
 
     private Task EnsureFulfillmentHistorySchemaAsync(CancellationToken ct) =>

@@ -772,6 +772,7 @@ public sealed class UpdateUserProfileInput
     [MaxLength(24)] public string Gender { get; set; } = string.Empty;
     [MaxLength(80)] public string HomeTown { get; set; } = string.Empty;
     [MaxLength(16)] public string Age { get; set; } = string.Empty;
+    [MaxLength(64)] public string JoinedDate { get; set; } = string.Empty;
     public string Photo { get; set; } = string.Empty;
 }
 

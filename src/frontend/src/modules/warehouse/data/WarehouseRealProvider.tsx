@@ -305,7 +305,14 @@ export function WarehouseRealProvider({ session, children, onExpired, onLogout, 
       createRelocationTask: input => save(() => api.createRelocationTask(token, input)),
       createManagerInstruction: input => save(() => api.createManagerInstruction(token, input)),
       updateProfile: draft => save(() => api.updateProfile(token, {
-        displayName: draft.displayName.trim(), phone: draft.phone.trim(), address: draft.address.trim(), photo: draft.photo,
+        displayName: draft.displayName.trim(),
+        phone: draft.phone.trim(),
+        address: draft.address.trim(),
+        city: draft.city?.trim() ?? '',
+        province: draft.province?.trim() ?? '',
+        age: draft.age?.trim() ?? '',
+        joinedDate: draft.joinedDate?.trim() ?? '',
+        photo: draft.photo,
       })),
       updatePreferences: prefs => save(async () => {
         const updated = await api.updatePreferences(token, prefs)

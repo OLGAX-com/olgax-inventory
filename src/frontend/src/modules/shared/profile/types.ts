@@ -7,7 +7,9 @@ export type SharedProfileField = {
   type?: 'text' | 'email' | 'tel' | 'date'
   required?: boolean
   readOnly?: boolean
+  placeholder?: string
   options?: string[]
+  suggestions?: readonly string[]
 }
 
 export type SharedProfileSection = {
@@ -24,7 +26,7 @@ export type SharedProfileAdapter = {
   account: { name: string; username?: string; role: string; status?: string; avatar?: string }
   sections: SharedProfileSection[]
   avatarEditable?: boolean
-  onAvatarChange?: (avatar: string) => void
+  onAvatarChange?: (avatar: string) => Promise<void> | void
   onSave?: (values: Record<string, string>) => Promise<void> | void
   onChange?: (values: Record<string, string>) => void
   onCancel?: () => void

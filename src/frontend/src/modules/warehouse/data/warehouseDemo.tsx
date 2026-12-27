@@ -310,6 +310,9 @@ export type WarehouseManagerProfile = {
   email: string
   phone: string
   address: string
+  city?: string
+  province?: string
+  age?: string
   joinedDate: string
   shiftHours: string
   photo: string
@@ -323,13 +326,16 @@ const initialProfile: WarehouseManagerProfile = {
   name: 'Sahiru Sheyan',
   displayName: 'Sahiru Sheyan',
   role: 'Warehouse Manager',
-  employeeId: 'EMP-WHM-002',
+  employeeId: 'WHM-001',
   facility: 'Central Warehouse',
   facilityCode: 'WH_001',
   email: 'sahiru.sheyan@aurevix.com',
   phone: '011 555 0198',
   address: 'No78/2/B, Wellawaththa, Colombo',
-  joinedDate: '15 August 2021',
+  city: 'Colombo',
+  province: 'Western Province',
+  age: '29',
+  joinedDate: '2021-08-15',
   shiftHours: '8:00 AM – 8:00 PM',
   photo: '',
 }
