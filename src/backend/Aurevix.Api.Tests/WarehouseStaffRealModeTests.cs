@@ -259,7 +259,9 @@ public sealed class WarehouseStaffRealModeTests
         Assert.Equal("Warehouse Operator", profile.DisplayName);
         Assert.Equal("WarehouseStaff", profile.Role);
         Assert.Equal("12345", profile.Phone);
-        Assert.Empty(profile.EmployeeId);
+        Assert.Matches(@"^WHS-\d{3}$", profile.EmployeeId);
+        Assert.NotEqual("forged", profile.EmployeeId);
+        Assert.NotEqual(profile.EmployeeId, before.EmployeeId);
         Assert.Empty(profile.AssignedZones);
         Assert.Empty(profile.ShiftHours);
         Assert.Equal("dark", profile.ThemePreference);

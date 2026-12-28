@@ -39,6 +39,18 @@ export function Profile() {
       avatar: profile.photo,
     },
     avatarEditable: true,
+    onAvatarChange: async (nextPhoto) => {
+      const safeName =
+        profile.displayName.trim() ||
+        `${profile.firstName} ${profile.lastName}`.trim() ||
+        username ||
+        'Warehouse Staff'
+      await updateProfile({
+        ...profile,
+        displayName: safeName,
+        photo: nextPhoto,
+      })
+    },
     sections: [
       { id: 'personal', title: 'Personal information', fields: mapFields(personalFields) },
       { id: 'contact', title: 'Contact & address', fields: mapFields(contactFields) },

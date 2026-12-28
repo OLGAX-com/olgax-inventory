@@ -211,7 +211,7 @@ export function WarehouseStaffRealProvider({ session, children, onExpired, onLog
         firstName: draft.firstName, middleName: draft.middleName, lastName: draft.lastName,
         displayName: draft.displayName, phone: draft.mobile, address: draft.address,
         city: draft.city, province: draft.province, birth: draft.birth, nic: draft.nic,
-        gender: draft.gender, homeTown: draft.homeTown, age: draft.age, photo: draft.photo,
+        gender: draft.gender, homeTown: draft.homeTown, age: draft.age, joinedDate: draft.joinedDate, photo: draft.photo,
       })),
       updatePreferences: prefs => save(() => api.updatePreferences(token, prefs)),
       async changePassword(current, next) {

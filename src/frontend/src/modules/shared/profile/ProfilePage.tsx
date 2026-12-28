@@ -1,5 +1,5 @@
 import { errorText } from '../../../utils/errorText'
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { SharedProfileAdapter, SharedProfileField, SharedProfileSection } from './types'
 
 const maxPhotoBytes = 5 * 1024 * 1024
@@ -26,6 +26,7 @@ function ProfileOverview({
   account,
   avatar,
   editable,
+  busy = false,
   photoCard,
   onUpload,
   onRemove,
@@ -33,6 +34,7 @@ function ProfileOverview({
   account: SharedProfileAdapter['account']
   avatar: string
   editable: boolean
+  busy?: boolean
   photoCard?: PhotoCard
   onUpload: (file?: File) => void
   onRemove: () => void
@@ -50,6 +52,7 @@ function ProfileOverview({
         type="file"
         accept="image/png,image/jpeg"
         hidden
+        disabled={busy}
         onChange={(event) => {
           onUpload(event.target.files?.[0])
           event.currentTarget.value = ''
@@ -58,14 +61,15 @@ function ProfileOverview({
       <button
         type="button"
         className={photoCard ? 'sp-button-primary' : 'sp-button-secondary'}
+        disabled={busy}
         onClick={() => file.current?.click()}
       >
-        Upload photo
+        {busy ? 'Saving…' : 'Upload photo'}
       </button>
       <button
         type="button"
         className={photoCard ? 'sp-button-secondary' : 'sp-button-quiet'}
-        disabled={!avatar}
+        disabled={!avatar || busy}
         onClick={onRemove}
       >
         {photoCard ? 'Remove photo' : 'Remove'}
@@ -103,6 +107,92 @@ function ProfileOverview({
   )
 }
 
+function SuggestionCombobox({
+  field,
+  value,
+  readOnly,
+  onChange,
+}: {
+  field: SharedProfileField
+  value: string
+  readOnly: boolean
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const options = field.suggestions ?? []
+  const query = value.trim().toLowerCase()
+  const visible =
+    query && !options.some((opt) => opt.toLowerCase() === query)
+      ? options.filter((opt) => opt.toLowerCase().includes(query))
+      : options
+  const listItems = visible.length > 0 ? visible : options
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
+
+  return (
+    <div className="sp-combobox" ref={containerRef}>
+      <div className="sp-combobox-control">
+        <input
+          type="text"
+          value={value}
+          readOnly={readOnly}
+          required={field.required}
+          placeholder={field.placeholder}
+          aria-autocomplete="list"
+          aria-expanded={open}
+          onFocus={() => !readOnly && setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false)
+          }}
+          onChange={(event) => {
+            onChange(event.target.value)
+            if (!readOnly) setOpen(true)
+          }}
+        />
+        {!readOnly && (
+          <button
+            type="button"
+            className="sp-combobox-toggle"
+            aria-label={`Toggle ${field.label} list`}
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+          >
+            ▾
+          </button>
+        )}
+      </div>
+      {open && !readOnly && listItems.length > 0 && (
+        <div className="sp-combobox-menu" role="listbox" aria-label={field.label}>
+          {listItems.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              role="option"
+              aria-selected={opt.toLowerCase() === query}
+              className={`sp-combobox-option ${opt.toLowerCase() === query ? 'is-selected' : ''}`}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                onChange(opt)
+                setOpen(false)
+              }}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ProfileSection({
   section,
   values,
@@ -137,12 +227,20 @@ function ProfileSection({
                   <option key={option}>{option}</option>
                 ))}
               </select>
+            ) : field.suggestions ? (
+              <SuggestionCombobox
+                field={field}
+                value={values[field.key] ?? ''}
+                readOnly={Boolean(field.readOnly || !canEdit)}
+                onChange={(nextValue) => onChange(field, nextValue)}
+              />
             ) : (
               <input
                 type={field.type}
                 value={values[field.key] ?? ''}
                 readOnly={field.readOnly || !canEdit}
                 required={field.required}
+                placeholder={field.placeholder}
                 onChange={(event) => onChange(field, event.target.value)}
               />
             )}
@@ -182,10 +280,9 @@ export function ProfilePage({
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [saving, setSaving] = useState(false)
-  const signature = JSON.stringify([
-    adapter.account.avatar ?? '',
+  const signature = JSON.stringify(
     adapter.sections.map((section) => section.fields.map((field) => [field.key, field.value])),
-  ])
+  )
   const [previousSignature, setPreviousSignature] = useState(signature)
   if (previousSignature !== signature) {
     setPreviousSignature(signature)
@@ -231,13 +328,30 @@ export function ProfilePage({
     setFeedback('')
   }
 
-  const changeAvatar = (next: string) => {
+  const changeAvatar = async (next: string) => {
+    const rollback = avatar
+    setError('')
+    setFeedback('')
     setAvatar(next)
-    adapter.onAvatarChange?.(next)
+    const result = adapter.onAvatarChange?.(next)
+    if (result && typeof (result as Promise<unknown>).then === 'function') {
+      setSaving(true)
+      try {
+        await result
+        setFeedback(next ? 'Profile photo updated.' : 'Profile photo removed.')
+      } catch (reason) {
+        setAvatar(rollback)
+        setError(errorText(reason, 'Profile photo could not be saved.'))
+      } finally {
+        setSaving(false)
+      }
+    }
   }
 
   const upload = (fileValue?: File) => {
     if (!fileValue) return
+    setError('')
+    setFeedback('')
     if (!photoTypes.includes(fileValue.type) || fileValue.size > maxPhotoBytes) {
       setError('Choose a JPG or PNG image no larger than 5 MB.')
       return
@@ -245,7 +359,7 @@ export function ProfilePage({
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        changeAvatar(reader.result)
+        void changeAvatar(reader.result)
       }
     }
     reader.onerror = () => setError('This image could not be read. Choose another JPG or PNG.')
@@ -290,9 +404,10 @@ export function ProfilePage({
             account={adapter.account}
             avatar={avatar}
             editable={canEditAvatar}
+            busy={saving}
             photoCard={photoCard}
             onUpload={upload}
-            onRemove={() => changeAvatar('')}
+            onRemove={() => void changeAvatar('')}
           />
           {adapter.sections
             .filter((section) => section.fields.length > 0)

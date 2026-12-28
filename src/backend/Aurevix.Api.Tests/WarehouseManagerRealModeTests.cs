@@ -60,8 +60,9 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal("Warehouse owner", empty.Profile.DisplayName);
         Assert.Equal("warehouse@example.test", empty.Profile.Email);
         Assert.True(empty.Profile.IsActive);
-        Assert.All(new[] { empty.Profile.JoinedDate, empty.Profile.EmployeeId, empty.Profile.ShiftHours,
+        Assert.All(new[] { empty.Profile.JoinedDate, empty.Profile.ShiftHours,
             empty.Profile.FacilityCode, empty.Profile.Address, empty.Profile.Phone }, value => Assert.Empty(value));
+        Assert.Matches(@"^WHM-\d{3}$", empty.Profile.EmployeeId);
 
         var report = await manager.GetFromJsonAsync<WarehouseReportsDto>(Root + "reports?period=Last%2030%20days");
         Assert.Equal(30, report!.MovementSeries.Count);
@@ -77,12 +78,16 @@ public sealed class WarehouseManagerRealModeTests
 
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(Root + "profile",
             new { displayName = "Invalid", email = "other@example.test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(Root + "profile",
+            new { displayName = "Updated owner", age = "invalid" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(Root + "preferences",
             new { themePreference = "invalid" })).StatusCode);
+        const string samplePng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
         (await manager.PutAsJsonAsync(Root + "profile", new
         {
             username = other.UserName, displayName = "Updated owner", employeeId = "invalid",
-            phone = "01234", address = "Office", role = "Admin",
+            phone = "01234", address = "Office", city = "Colombo", province = "Western Province",
+            age = "31", joinedDate = "2024-02-01", role = "Admin", photo = samplePng,
         })).EnsureSuccessStatusCode();
         (await manager.PutAsJsonAsync(Root + "preferences", new { themePreference = "dark" })).EnsureSuccessStatusCode();
         (await manager.PutAsJsonAsync(Root + "preferences", new { notificationsEnabled = false })).EnsureSuccessStatusCode();
@@ -91,13 +96,28 @@ public sealed class WarehouseManagerRealModeTests
         Assert.Equal("Updated owner", saved.DisplayName);
         Assert.Equal("WarehouseManager", saved.Role);
         Assert.Equal("warehouse@example.test", saved.Email);
-        Assert.Empty(saved.EmployeeId);
+        Assert.Equal(empty.Profile.EmployeeId, saved.EmployeeId);
+        Assert.NotEqual("invalid", saved.EmployeeId);
         Assert.Equal("01234", saved.Phone);
         Assert.Equal("Office", saved.Address);
+        Assert.Equal("Colombo", saved.City);
+        Assert.Equal("Western Province", saved.Province);
+        Assert.Equal("31", saved.Age);
+        Assert.Equal("2024-02-01", saved.JoinedDate);
+        Assert.Equal(samplePng, saved.Photo);
         Assert.Equal("dark", saved.ThemePreference);
         Assert.False(saved.NotificationsEnabled);
+
+        (await again.PutAsJsonAsync(Root + "profile", new
+        {
+            displayName = "Updated owner", phone = "01234", address = "Office", city = "Colombo",
+            province = "Western Province", age = "31", joinedDate = "2024-02-01", photo = "",
+        })).EnsureSuccessStatusCode();
+        Assert.Empty((await Load(again)).Profile.Photo);
         using var colleague = await Login(factory, other);
         var independent = (await Load(colleague)).Profile;
+        Assert.Matches(@"^WHM-\d{3}$", independent.EmployeeId);
+        Assert.NotEqual(saved.EmployeeId, independent.EmployeeId);
         Assert.Empty(independent.Email);
         Assert.Empty(independent.Phone);
         Assert.Equal("light", independent.ThemePreference);
