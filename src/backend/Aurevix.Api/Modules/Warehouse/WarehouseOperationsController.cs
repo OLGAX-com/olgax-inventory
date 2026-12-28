@@ -197,10 +197,12 @@ public sealed class WarehouseOperationsController(WarehouseWorkspaceService serv
 
     [HttpPost("bootstrap-baseline")]
     [Authorize(Roles = "WarehouseManager")]
-    public async Task<IActionResult> BootstrapBaseline(CancellationToken ct)
+    public async Task<IActionResult> BootstrapBaseline(
+        [FromServices] WarehouseWorkflowService workflow, CancellationToken ct)
     {
         if (!service.CanBootstrapLocally()) return Forbid();
         await service.EnsureBaselineSeededAsync(ct);
+        await workflow.EnsureFulfillmentSamplesAsync(CurrentActorName(), "WarehouseManager", ct);
         return NoContent();
     }
 

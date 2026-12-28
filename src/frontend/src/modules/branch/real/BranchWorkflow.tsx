@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { StockCountForm } from '../components/inventory/StockCountForm'
 import { InventoryPage } from '../pages/InventoryPage'
-import type { SaveBranchRecord, Workspace } from './branchApi'
+import type { LoadProducts, SaveBranchRecord, Workspace } from './branchApi'
 import { RealBranchSettings } from './RealBranchSettings'
 import { RealManagerExceptions } from './RealManagerExceptions'
 import { RealManagerHistory } from './RealManagerHistory'
@@ -19,6 +19,8 @@ type Props = {
   /** User id of the signed-in member. */
   actor: string
   save: SaveBranchRecord
+  loadProducts: LoadProducts
+  error?: string
   passwordPanel?: ReactNode
 }
 
@@ -37,7 +39,7 @@ export function BranchWorkflow(props: Props) {
   return props.manager ? <ManagerPage {...props} /> : <StaffPage {...props} />
 }
 
-function ManagerPage({ page, data, actor, save }: Props) {
+function ManagerPage({ page, data, actor, save, error, loadProducts }: Props) {
   if (page === 'inventory')
     return (
       <>
@@ -45,7 +47,8 @@ function ManagerPage({ page, data, actor, save }: Props) {
         <StockCountForm data={data} save={save} />
       </>
     )
-  if (page === 'requests') return <RealManagerRequests data={data} save={save} />
+  if (page === 'requests')
+    return <RealManagerRequests loadProducts={loadProducts} data={data} save={save} error={error} />
   if (page === 'history') return <RealManagerHistory data={data} save={save} />
   if (page === 'exceptions') return <RealManagerExceptions data={data} save={save} />
   if (page === 'reports') return <RealManagerReports data={data} save={save} />

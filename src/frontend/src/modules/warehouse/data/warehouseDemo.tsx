@@ -78,20 +78,7 @@ export type WarehouseProduct = {
   version?: number
 }
 
-export type BranchRequest = {
-  id: string
-  branchName: string
-  branchCode: string
-  requestedDate: string
-  approvedAt?: string
-  approvedAtUtc?: string
-  items: { sku: string; name: string; qty: number }[]
-  totalUnits: number
-  priority: 'Urgent' | 'Standard' | 'Low'
-  status: 'Pending' | 'Approved' | 'Dispatched' | 'Rejected'
-  destinationBay: string
-  remarks?: string
-}
+export type BranchRequest = import('../types/warehouseTypes').BranchRequest
 
 export type PickingTask = {
   id: string

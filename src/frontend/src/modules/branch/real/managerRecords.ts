@@ -1,36 +1,19 @@
+import { requestRows } from '../services/requests.ts'
 import { memberName, productById } from '../services/branchViews.ts'
 import type { Entry, Workspace } from './branchApi'
 
-/** One warehouse request is stored as one entry for each product. This joins them again. */
 export function warehouseRequests(data: Workspace, entries = data.entries) {
-  const groups = new Map<string, Entry[]>()
-  for (const entry of entries) {
-    if (entry.kind !== 'Warehouse request') continue
-    const key = entry.requestGroupId ?? entry.id
-    const lines = groups.get(key)
-    if (lines) lines.push(entry)
-    else groups.set(key, [entry])
-  }
-  return Array.from(groups, ([id, lines]) => {
-    const first = lines[0]
-    return {
-      id,
-      date: new Date(first.createdUtc).toLocaleString(),
-      actor: memberName(data, first.actorId),
-      destination:
-        data.warehouses.find((warehouse) => warehouse.id === first.destinationId)?.name ??
-        'Warehouse unavailable',
-      status: first.status,
-      items: lines.map((line) => {
-        const product = productById(data, line.productSkuId)
-        return {
-          sku: product?.sku ?? line.id,
-          name: product?.name ?? 'Unavailable item',
-          quantity: line.quantity,
-        }
-      }),
-    }
-  })
+  return requestRows(
+    data,
+    entries.filter((entry) => entry.kind === 'Warehouse request'),
+  ).map((row) => ({
+    id: row.id,
+    date: new Date(row.created).toLocaleString(),
+    actor: row.owner,
+    destination: row.destination,
+    status: row.status,
+    items: row.lines.map(({ sku, name, quantity }) => ({ sku, name, quantity })),
+  }))
 }
 
 export function pendingRequests(data: Workspace) {

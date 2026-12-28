@@ -47,9 +47,22 @@ export type BranchRequest = {
   requestedDate: string
   approvedAt?: string
   approvedAtUtc?: string
-  items: { sku: string; name: string; qty: number }[]
+  groupId?: string | null
+  title?: string | null
+  requestedBy?: string | null
+  requiredOn?: string | null
+  reason?: string | null
+  additionalNotes?: string | null
+  items: {
+    sku: string
+    name: string
+    qty: number
+    requestedQty?: number | null
+    availableQty?: number
+    fulfilledQty?: number
+  }[]
   totalUnits: number
-  priority: 'Urgent' | 'Standard' | 'Low'
+  priority: 'Urgent' | 'Standard' | 'High' | 'Medium' | 'Low'
   status: 'Pending' | 'Approved' | 'Dispatched' | 'Rejected'
   destinationBay: string
   remarks?: string

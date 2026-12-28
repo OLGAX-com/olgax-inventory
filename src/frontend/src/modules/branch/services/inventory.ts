@@ -33,7 +33,7 @@ export function filterInventory(
   )
 }
 
-export function inventoryPage(items: InventoryItem[], page: number, size: number) {
+export function inventoryPage<T>(items: T[], page: number, size: number) {
   const pages = Math.max(1, Math.ceil(items.length / size))
   const current = Math.max(1, Math.min(page, pages))
   const offset = (current - 1) * size

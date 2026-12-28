@@ -21,6 +21,18 @@ export function SentRequests({ requests, empty }: { requests: StaffRequest[]; em
               <td>{request.date}</td>
               <td>
                 <StaffPill status={request.status} />
+                {request.review && (
+                  <>
+                    <p>
+                      {request.review.actor} · {request.review.date}
+                    </p>
+                    {request.review.comment && (
+                      <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                        {request.review.comment}
+                      </p>
+                    )}
+                  </>
+                )}
               </td>
             </tr>
           ))}

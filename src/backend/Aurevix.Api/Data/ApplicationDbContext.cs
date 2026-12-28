@@ -35,6 +35,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<PasswordResetTicket> PasswordResetTickets => Set<PasswordResetTicket>();
     public DbSet<BranchMember> BranchMembers => Set<BranchMember>();
     public DbSet<BranchStock> BranchStocks => Set<BranchStock>();
+    public DbSet<BranchRequestEvent> BranchRequestEvents => Set<BranchRequestEvent>();
     public DbSet<BranchEntry> BranchEntries => Set<BranchEntry>();
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<LocationCodeCounter> LocationCodeCounters => Set<LocationCodeCounter>();

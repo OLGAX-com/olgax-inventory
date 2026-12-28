@@ -44,11 +44,8 @@ export function BranchWorkspace({
   const manager = user.roles.includes('BranchManager')
   const [page, setPage] = useState('home')
   const [menuOpen, setMenuOpen] = useState(false)
-  const { data, error, notice, busy, refresh, save, clearMessages } = useBranchWorkspace(
-    session,
-    onThemeChange,
-    onExpired,
-  )
+  const { data, error, notice, busy, refresh, save, loadProducts, clearMessages } =
+    useBranchWorkspace(session, onThemeChange, onExpired, page === 'requests')
 
   const navigate = (nextPage: string) => {
     if (manager) setMenuOpen(false)
@@ -104,6 +101,8 @@ export function BranchWorkspace({
           page={page}
           manager={manager}
           actor={user.id}
+          loadProducts={loadProducts}
+          error={error}
           save={save}
           passwordPanel={
             <PasswordSettings
@@ -132,7 +131,7 @@ export function BranchWorkspace({
         {!data && !error && <p role="status">Loading branch workspace…</p>}
         {data && (
           <>
-            {manager && page !== 'inventory' && Preview && (
+            {manager && page !== 'inventory' && page !== 'requests' && Preview && (
               <span className="bm-preview-indicator">
                 Development preview · sample panels are labelled
               </span>
@@ -145,7 +144,7 @@ export function BranchWorkspace({
             <fieldset className="branch-content" disabled={busy}>
               {openPage()}
             </fieldset>
-            {manager && page !== 'inventory' && Preview && (
+            {manager && page !== 'inventory' && page !== 'requests' && Preview && (
               <Suspense fallback={<p role="status">Loading preview…</p>}>
                 <Preview key={page} page={page} />
               </Suspense>

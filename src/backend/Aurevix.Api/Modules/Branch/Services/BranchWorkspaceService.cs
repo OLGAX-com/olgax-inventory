@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aurevix.Api.Modules.Branch;
 
 /// <summary>Finds the branch of the signed-in user and loads everything the branch screens show.</summary>
-public sealed class BranchWorkspaceService(ApplicationDbContext db)
+public sealed class BranchWorkspaceService(ApplicationDbContext db, Warehouse.WarehouseReplenishment supply)
 {
     /// <summary>A disabled account or an inactive branch has no membership, so every request is refused.</summary>
     public IQueryable<BranchMember> Membership(string actorId) =>
@@ -63,6 +63,9 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             where
                 product.Status == "Active"
                 || db.BranchStocks.Any(s => s.LocationId == location && s.ProductSkuId == sku.Id)
+                || db.BranchEntries.Any(e => e.LocationId == location && e.ProductSkuId == sku.Id
+                    && (manager || e.ActorId == actorId)
+                    && (e.Kind == BranchEntryRules.Request || e.Kind == BranchEntryRules.WarehouseRequest))
             orderby product.Name, sku.Sku
             select new
             {
@@ -98,60 +101,22 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             )
             .OrderByDescending(x => x.CreatedUtc)
             .ToListAsync(ct);
-        var warehouses = manager
-            ? await db
-                .Locations.Where(x => x.Type == "Warehouse" && x.Status == "Active")
-                .OrderBy(x => x.Name)
-                .Select(x => new { x.Id, x.Name, x.Code })
+        // Scope the journal to the same visibility rules as the parent records, including staff ownership.
+        var requestIds = entries
+            .Where(e => e.Kind is BranchEntryRules.Request or BranchEntryRules.WarehouseRequest)
+            .Select(e => e.Id).ToArray();
+        var requestEvents = await db.BranchRequestEvents.AsNoTracking()
+            .Where(e => requestIds.Contains(e.EntryId))
+            .OrderBy(e => e.OccurredUtc).ThenBy(e => e.Id)
+            .ToListAsync(ct);
+        var warehouseLinks = manager
+            ? await db.WarehouseBranchRequests.AsNoTracking()
+                .Where(r => r.BranchLocationId == location && r.BranchEntryGroupId != null)
+                .Select(r => new { groupId = r.BranchEntryGroupId, r.RequestCode })
                 .ToListAsync(ct)
             : [];
-        var warehouseCatalog = new List<object>();
-        if (manager && warehouses.Count > 0)
-        {
-            var warehouseCodes = warehouses.Select(w => w.Code).ToArray();
-            var stockItems = await db
-                .WarehouseStockItems.AsNoTracking()
-                .Where(s => warehouseCodes.Contains(s.WarehouseCode) && !s.IsQuarantined)
-                .OrderBy(s => s.Name)
-                .ThenBy(s => s.Sku)
-                .ToListAsync(ct);
-            var activeProductSkus = await (
-                from sku in db.ProductSkus.AsNoTracking()
-                join product in db.Products.AsNoTracking() on sku.ProductId equals product.Id
-                where product.Status == "Active"
-                select new { sku.Id, sku.NormalizedSku }
-            ).ToListAsync(ct);
-            var skuByNormalized = activeProductSkus
-                .GroupBy(s => s.NormalizedSku, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
-
-            foreach (var wh in warehouses)
-            {
-                foreach (var stock in stockItems.Where(s => s.WarehouseCode == wh.Code))
-                {
-                    Guid? matchedSkuId = stock.MasterProductSkuId;
-                    if (
-                        matchedSkuId is null
-                        && !string.IsNullOrWhiteSpace(stock.NormalizedSku)
-                        && skuByNormalized.TryGetValue(stock.NormalizedSku, out var foundSkuId)
-                    )
-                        matchedSkuId = foundSkuId;
-
-                    warehouseCatalog.Add(
-                        new
-                        {
-                            warehouseId = wh.Id,
-                            skuId = matchedSkuId,
-                            sku = stock.Sku,
-                            name = stock.Name,
-                            category = stock.Category,
-                            stockQty = stock.StockQty,
-                            status = "Active",
-                        }
-                    );
-                }
-            }
-        }
+        var destination = manager ? await supply.DestinationAsync(location, actorId, ct) : null;
+        var warehouseCatalog = destination == null ? [] : await supply.CatalogAsync(destination.Id, ct);
         return new
         {
             member,
@@ -159,7 +124,9 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             catalog,
             members,
             entries,
-            warehouses = warehouses.Select(w => new { w.Id, w.Name }),
+            requestEvents,
+            warehouseLinks,
+            warehouses = destination == null ? [] : new[] { new { destination.Id, destination.Name, central = true } },
             warehouseCatalog,
         };
     }

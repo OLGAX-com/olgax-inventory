@@ -103,6 +103,8 @@ try {
         if (path === '/api/chat/conversations') return route.fulfill({ json: [] })
         if (path === '/api/chat/contacts')
           return route.fulfill({ json: { items: [], hasMore: false } })
+        if (path === '/api/branch/warehouse-products')
+          return route.fulfill({ json: { warehouse: { id: 'central', name: 'Central Warehouse' }, products: [] } })
         if (path === '/api/branch/workspace')
           return unavailable
             ? route.fulfill({ status: 503 })
@@ -170,7 +172,7 @@ try {
           assert.equal(await email.isEditable(), false)
           await main.locator('.sp-email-badge.is-verified').waitFor()
         }
-        if (preview && !['Chat', 'Profile', 'Settings', 'Inventory'].includes(label))
+        if (preview && !['Chat', 'Profile', 'Settings', 'Inventory', 'Requests'].includes(label))
           await main.getByText('Preview data', { exact: true }).waitFor()
         else assert.equal(await main.getByText('Preview data', { exact: true }).count(), 0)
         assert.equal(await main.getByText('Moratuwa Branch', { exact: true }).count(), 0)
@@ -178,6 +180,16 @@ try {
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
           'Overflow at ' + width + ' on ' + label,
         )
+        if (label === 'Requests') {
+          assert.deepEqual(await main.locator('.bmi-metric strong').allTextContents(), Array(5).fill('0'))
+          await main.getByText('No requests have been submitted for this branch yet.').waitFor()
+          await main.getByRole('button', { name: /New stock request/ }).click()
+          const editor = main.getByRole('dialog', { name: 'New warehouse stock request' })
+          await editor.getByText(/No eligible central warehouse products/).waitFor()
+          assert.ok(await editor.getByRole('button', { name: 'Review request' }).isDisabled())
+          assert.ok(await editor.evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
+          await editor.getByRole('button', { name: 'Close' }).click()
+        }
         if (label === 'Inventory') {
           assert.deepEqual(await main.locator('.bmi-metric strong').allTextContents(), [
             '12',
