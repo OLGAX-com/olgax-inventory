@@ -35,7 +35,22 @@ export type WarehouseCatalogItem = {
   stockQty: number
   status: string
 }
+export type RequestEvent = {
+  id: number
+  entryId: string
+  occurredUtc: string
+  actor: string
+  stage: string
+  quantity: number
+  comment: string | null
+  title: string | null
+  requiredOn: string | null
+  additionalNotes: string | null
+  warehouseSku: string | null
+}
 export type Workspace = {
+  requestEvents?: RequestEvent[]
+  warehouseLinks?: { groupId: string; requestCode: string }[]
   member: {
     locationId: string
     name: string
@@ -45,7 +60,7 @@ export type Workspace = {
     notificationsReadUtc: string | null
     theme: 'light' | 'dark'
   }
-  warehouses: { id: string; name: string }[]
+  warehouses: { id: string; name: string; central?: boolean }[]
   warehouseCatalog?: WarehouseCatalogItem[]
   stocks: Stock[]
   catalog: CatalogItem[]
@@ -53,16 +68,23 @@ export type Workspace = {
   members: { id: string; name: string; username: string; roles: string[] }[]
 }
 
+export class BranchAccessDenied extends Error {}
 export class SessionExpired extends Error {}
 
 /** Sends one save request. The result is false when it failed; the page shows the reason. */
-export type SaveBranchRecord = (path: string, method: string, body: unknown) => Promise<boolean>
+export type SaveBranchRecord = (
+  path: string,
+  method: string,
+  body: unknown,
+  onReceipt?: (id: string) => void,
+) => Promise<boolean>
 
 export async function branchApi(
   session: RealSession,
   path: string,
   method = 'GET',
   body?: unknown,
+  onReceipt?: (id: string) => void,
 ) {
   let response: Response
   try {
@@ -80,10 +102,14 @@ export async function branchApi(
   }
   if (response.status === 401) throw new SessionExpired()
   if (response.status === 403)
-    throw new Error('Access denied. Check your active branch assignment and role.')
+    throw new BranchAccessDenied('Access denied. Check your active branch assignment and role.')
   if (!response.ok) {
     const { message } = readApiError(response.status, await readErrorBody(response), 'Branch')
     throw new Error(message)
+  }
+  if (onReceipt) {
+    const reference = response.headers.get('X-Request-Id')
+    if (reference) onReceipt(reference)
   }
   return response.status === 204 ? undefined : ((await response.json()) as Workspace)
 }

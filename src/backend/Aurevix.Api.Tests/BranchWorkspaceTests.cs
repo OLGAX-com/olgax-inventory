@@ -6,6 +6,7 @@ using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
 using Aurevix.Api.Modules.Admin.MasterData;
 using Aurevix.Api.Modules.Branch;
+using Aurevix.Api.Modules.Warehouse.Domain;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -523,8 +524,8 @@ public sealed class BranchWorkspaceTests
         (await staff.PutAsJsonAsync(root + "notifications/read", new { })).EnsureSuccessStatusCode();
         var warehouse = new Location
         {
-            Code = "WH-X",
-            NormalizedCode = "WH-X",
+            Code = "WH_001",
+            NormalizedCode = "WH_001",
             Name = "Warehouse",
             NormalizedName = "WAREHOUSE",
             Type = "Warehouse",
@@ -534,10 +535,16 @@ public sealed class BranchWorkspaceTests
             async (db, _) =>
             {
                 db.Locations.Add(warehouse);
+                db.WarehouseStockItems.Add(new WarehouseStockItem
+                {
+                    Zone = new WarehouseZone { Code = "Z1", NormalizedCode = "Z1" },
+                    Sku = "SKU-A", NormalizedSku = "SKU-A", MasterProductSkuId = sku,
+                });
                 await db.SaveChangesAsync();
             }
         );
-        var order = new WarehouseRequest(warehouse.Id, [new(sku, 4)]);
+        var order = new WarehouseRequest(warehouse.Id, [new(sku, 4)], "Replenish",
+            "High", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)), "Low stock");
         Assert.Equal(
             HttpStatusCode.Forbidden,
             (await staff.PostAsJsonAsync(root + "warehouse-requests", order)).StatusCode

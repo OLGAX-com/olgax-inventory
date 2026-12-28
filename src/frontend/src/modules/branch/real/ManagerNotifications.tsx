@@ -4,7 +4,7 @@ import {
   type PortalNotification,
 } from '../../shared/navigation/SharedNotifications'
 import { isException, isLowStock } from '../services/branchRules'
-import { productById } from '../services/branchViews'
+import { productById, latestRequestEvents } from '../services/branchViews'
 import type { Workspace } from './branchApi'
 import { unreadActivity } from './managerRecords'
 
@@ -28,12 +28,13 @@ export function ManagerNotifications({
 }) {
   const activity = data ? unreadActivity(data, userId, manager) : []
   const lowStock = data ? data.stocks.filter(isLowStock) : []
+  const events = data && latestRequestEvents(data)
   const items: PortalNotification[] = [
     ...activity.map((entry): PortalNotification => ({
       id: 'activity-' + entry.id,
       icon: isException(entry) ? 'exceptions' : 'requests',
-      title: entry.kind,
-      detail: entry.note,
+      title: events?.has(entry.id) ? entry.kind + ' · ' + events.get(entry.id)?.stage : entry.kind,
+      detail: events?.get(entry.id)?.comment || entry.note,
       time: new Date(entry.reviewedUtc ?? entry.createdUtc).toLocaleString(),
     })),
     ...lowStock.map((stock): PortalNotification => {

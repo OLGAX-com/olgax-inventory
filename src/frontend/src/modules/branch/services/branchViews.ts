@@ -106,18 +106,31 @@ export const staffExceptions = (data: Workspace): StaffException[] =>
     note: entry.note,
   }))
 
-export const staffRequests = (data: Workspace): StaffRequest[] =>
-  data.entries
+// Events are returned chronologically by the branch service.
+export const latestRequestEvents = (data: Workspace) =>
+  new Map(data.requestEvents?.map((event) => [event.entryId, event]))
+
+export const staffRequests = (data: Workspace): StaffRequest[] => {
+  const events = latestRequestEvents(data)
+  return data.entries
     .filter((entry) => entry.kind === 'Request')
-    .map((entry) => ({
-      id: entry.id,
-      ...productFields(data, entry),
-      qty: entry.quantity,
-      priority: entry.priority ?? '',
-      date: localTime(entry.createdUtc),
-      status: entry.status,
-      note: entry.note,
-    }))
+    .map((entry) => {
+      const event = events.get(entry.id)
+      return {
+        review:
+          event && event.stage !== 'Pending'
+            ? { actor: event.actor, date: localTime(event.occurredUtc), comment: event.comment }
+            : undefined,
+        id: entry.id,
+        ...productFields(data, entry),
+        qty: entry.quantity,
+        priority: entry.priority ?? '',
+        date: localTime(entry.createdUtc),
+        status: entry.status,
+        note: entry.note,
+      }
+    })
+}
 
 export const activeProducts = (data: Workspace) =>
   data.catalog.filter((product) => product.status === 'Active')

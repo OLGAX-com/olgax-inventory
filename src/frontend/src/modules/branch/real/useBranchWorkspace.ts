@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RealSession } from '../../../services/auth'
-import { branchApi, SessionExpired, type SaveBranchRecord, type Workspace } from './branchApi'
+import {
+  branchApi,
+  BranchAccessDenied,
+  SessionExpired,
+  type SaveBranchRecord,
+  type Workspace,
+} from './branchApi'
 
 /** Loads the branch data, saves changes and keeps the messages that the page shows. */
 export function useBranchWorkspace(
   session: RealSession,
   onThemeChange: (theme: 'light' | 'dark') => void,
   onExpired: () => void,
+  watchRequests = false,
 ) {
   const [data, setData] = useState<Workspace>()
   const [error, setError] = useState('')
@@ -28,21 +35,25 @@ export function useBranchWorkspace(
     else setError(reason instanceof Error ? reason.message : 'Connection failed.')
   }, [])
 
-  const refresh = useCallback(async () => {
-    const request = ++requestNumber.current
-    try {
-      const workspace = await branchApi(session, 'workspace')
-      if (request !== requestNumber.current) return
-      if (!workspace) throw new Error('Branch data unavailable.')
-      setData(workspace)
-      setError('')
-      onThemeChange(workspace.member.theme)
-    } catch (reason) {
-      if (request !== requestNumber.current) return
-      setData(undefined)
-      report(reason)
-    }
-  }, [session, onThemeChange, report])
+  const refresh = useCallback(
+    async (background = false) => {
+      const request = ++requestNumber.current
+      try {
+        const workspace = await branchApi(session, 'workspace')
+        if (request !== requestNumber.current) return
+        if (!workspace) throw new Error('Branch data unavailable.')
+        setData(workspace)
+        setError('')
+        onThemeChange(workspace.member.theme)
+      } catch (reason) {
+        if (request !== requestNumber.current) return
+        if (!background || reason instanceof BranchAccessDenied || reason instanceof SessionExpired)
+          setData(undefined)
+        report(reason)
+      }
+    },
+    [session, onThemeChange, report],
+  )
 
   useEffect(() => {
     let active = true
@@ -55,19 +66,43 @@ export function useBranchWorkspace(
     }
   }, [refresh, ignoreOpenRequests])
 
-  const save: SaveBranchRecord = async (path, method, body) => {
+  // Keep staff decisions and warehouse progress current while this page is visible.
+  useEffect(() => {
+    if (!watchRequests) return
+    let updating = false
+    const sync = async () => {
+      if (document.hidden || saving.current || updating) return
+      updating = true
+      try {
+        await refresh(true)
+      } finally {
+        updating = false
+      }
+    }
+    void sync()
+    const timer = window.setInterval(sync, 30000)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [watchRequests, refresh])
+
+  const save: SaveBranchRecord = async (path, method, body, onReceipt) => {
     // A state value would be too late to stop a fast double click.
     if (saving.current) return false
     saving.current = true
+    ignoreOpenRequests()
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await branchApi(session, path, method, body)
+      await branchApi(session, path, method, body, onReceipt)
       setNotice('Saved.')
-      await refresh()
+      await refresh(watchRequests)
       return true
     } catch (reason) {
+      if (reason instanceof BranchAccessDenied) setData(undefined)
       report(reason)
       return false
     } finally {

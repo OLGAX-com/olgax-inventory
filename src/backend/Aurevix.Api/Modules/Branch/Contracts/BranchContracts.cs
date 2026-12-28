@@ -20,13 +20,22 @@ public record EntryInput(
     string? Priority = null
 );
 
-public record ReviewInput(string Status, Guid? ExpectedVersion = null);
+public record ReviewInput(
+    string Status,
+    Guid? ExpectedVersion = null,
+    [MaxLength(BranchLimits.NoteLength)] string? Comment = null
+);
 
 public record RequestLine(Guid? SkuId, [Range(1, int.MaxValue)] int Quantity, [MaxLength(64)] string? Sku = null);
 
 public record WarehouseRequest(
     Guid DestinationId,
-    [Required, MinLength(1), MaxLength(BranchLimits.WarehouseRequestLines), NoEmptyItems] RequestLine[] Lines
+    [Required, MinLength(1), MaxLength(BranchLimits.WarehouseRequestLines), NoEmptyItems] RequestLine[] Lines,
+    [Required, MaxLength(120)] string Title,
+    [Required] string Priority,
+    DateOnly RequiredOn,
+    [Required, MaxLength(BranchLimits.NoteLength)] string Reason,
+    [MaxLength(BranchLimits.NoteLength)] string? AdditionalNotes = null
 );
 
 public record ExportInput(string Report, string Format);

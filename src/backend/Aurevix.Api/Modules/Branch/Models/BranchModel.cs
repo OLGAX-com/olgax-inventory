@@ -29,6 +29,24 @@ public sealed class BranchStock
     public Guid Version { get; set; }
 }
 
+/// <summary>Append-only changes to one existing request line. Actor is the signed-in username at the time.</summary>
+public sealed class BranchRequestEvent
+{
+    public long Id { get; set; }
+    public Guid EntryId { get; set; }
+    public DateTime OccurredUtc { get; set; } = DateTime.UtcNow;
+    public required string Actor { get; set; }
+    public required string Stage { get; set; }
+    public int Quantity { get; set; }
+    public string? Comment { get; set; }
+
+    // The submission snapshot is independent of subsequent supply adjustments.
+    public string? Title { get; set; }
+    public DateOnly? RequiredOn { get; set; }
+    public string? AdditionalNotes { get; set; }
+    public string? WarehouseSku { get; set; }
+}
+
 public sealed class BranchEntry
 {
     public Guid Id { get; set; }
@@ -85,6 +103,9 @@ internal static class BranchModel
         stock.ToTable("BranchStocks", t =>
             t.HasCheckConstraint("CK_BranchStock_Quantity", "\"Quantity\" >= 0 AND \"Threshold\" >= 0")
         );
+        var history = model.Entity<BranchRequestEvent>();
+        history.HasOne<BranchEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
+        history.HasIndex(x => new { x.EntryId, x.OccurredUtc });
         var entry = model.Entity<BranchEntry>();
         entry.HasOne<Location>().WithMany().HasForeignKey(x => x.DestinationId).OnDelete(DeleteBehavior.Restrict);
         entry.HasIndex(x => new { x.LocationId, x.CreatedUtc });

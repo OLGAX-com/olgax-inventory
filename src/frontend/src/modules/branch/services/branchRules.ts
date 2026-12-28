@@ -48,6 +48,8 @@ export function warehouseRequestError(lines: StockLine[]) {
     return `A request can have up to ${warehouseRequestLineLimit} items.`
   if (lines.some((line) => !line.sku || !Number.isInteger(line.quantity) || line.quantity < 1))
     return 'Please choose a valid item and a positive whole-number quantity for every row.'
+  if (lines.reduce((sum, line) => sum + line.quantity, 0) > largestQuantity)
+    return 'The total number of units is too large.'
   if (new Set(lines.map((line) => line.sku)).size !== lines.length)
     return 'Use each item only once in a request. Change its quantity instead.'
   return ''

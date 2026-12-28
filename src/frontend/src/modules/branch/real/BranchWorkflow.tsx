@@ -19,6 +19,7 @@ type Props = {
   /** User id of the signed-in member. */
   actor: string
   save: SaveBranchRecord
+  error?: string
   passwordPanel?: ReactNode
 }
 
@@ -37,7 +38,7 @@ export function BranchWorkflow(props: Props) {
   return props.manager ? <ManagerPage {...props} /> : <StaffPage {...props} />
 }
 
-function ManagerPage({ page, data, actor, save }: Props) {
+function ManagerPage({ page, data, actor, save, error }: Props) {
   if (page === 'inventory')
     return (
       <>
@@ -45,7 +46,7 @@ function ManagerPage({ page, data, actor, save }: Props) {
         <StockCountForm data={data} save={save} />
       </>
     )
-  if (page === 'requests') return <RealManagerRequests data={data} save={save} />
+  if (page === 'requests') return <RealManagerRequests data={data} save={save} error={error} />
   if (page === 'history') return <RealManagerHistory data={data} save={save} />
   if (page === 'exceptions') return <RealManagerExceptions data={data} save={save} />
   if (page === 'reports') return <RealManagerReports data={data} save={save} />

@@ -63,6 +63,9 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             where
                 product.Status == "Active"
                 || db.BranchStocks.Any(s => s.LocationId == location && s.ProductSkuId == sku.Id)
+                || db.BranchEntries.Any(e => e.LocationId == location && e.ProductSkuId == sku.Id
+                    && (manager || e.ActorId == actorId)
+                    && (e.Kind == BranchEntryRules.Request || e.Kind == BranchEntryRules.WarehouseRequest))
             orderby product.Name, sku.Sku
             select new
             {
@@ -98,6 +101,20 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             )
             .OrderByDescending(x => x.CreatedUtc)
             .ToListAsync(ct);
+        // Scope the journal to the same visibility rules as the parent records, including staff ownership.
+        var requestIds = entries
+            .Where(e => e.Kind is BranchEntryRules.Request or BranchEntryRules.WarehouseRequest)
+            .Select(e => e.Id).ToArray();
+        var requestEvents = await db.BranchRequestEvents.AsNoTracking()
+            .Where(e => requestIds.Contains(e.EntryId))
+            .OrderBy(e => e.OccurredUtc).ThenBy(e => e.Id)
+            .ToListAsync(ct);
+        var warehouseLinks = manager
+            ? await db.WarehouseBranchRequests.AsNoTracking()
+                .Where(r => r.BranchLocationId == location && r.BranchEntryGroupId != null)
+                .Select(r => new { groupId = r.BranchEntryGroupId, r.RequestCode })
+                .ToListAsync(ct)
+            : [];
         var warehouses = manager
             ? await db
                 .Locations.Where(x => x.Type == "Warehouse" && x.Status == "Active")
@@ -108,20 +125,20 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
         var warehouseCatalog = new List<object>();
         if (manager && warehouses.Count > 0)
         {
-            var warehouseCodes = warehouses.Select(w => w.Code).ToArray();
             var stockItems = await db
                 .WarehouseStockItems.AsNoTracking()
-                .Where(s => warehouseCodes.Contains(s.WarehouseCode) && !s.IsQuarantined)
+                .Where(s => s.WarehouseCode == Warehouse.Domain.WarehouseDefaults.DefaultWarehouseCode
+                    && !s.IsQuarantined)
                 .OrderBy(s => s.Name)
                 .ThenBy(s => s.Sku)
                 .ToListAsync(ct);
-            var activeProductSkus = await (
+            var productSkus = await (
                 from sku in db.ProductSkus.AsNoTracking()
                 join product in db.Products.AsNoTracking() on sku.ProductId equals product.Id
-                where product.Status == "Active"
-                select new { sku.Id, sku.NormalizedSku }
+                select new { sku.Id, sku.NormalizedSku, product.Status }
             ).ToListAsync(ct);
-            var skuByNormalized = activeProductSkus
+            var activeIds = productSkus.Where(s => s.Status == "Active").Select(s => s.Id).ToHashSet();
+            var skuByNormalized = productSkus
                 .GroupBy(s => s.NormalizedSku, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
 
@@ -137,6 +154,7 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
                     )
                         matchedSkuId = foundSkuId;
 
+                    if (matchedSkuId.HasValue && !activeIds.Contains(matchedSkuId.Value)) continue;
                     warehouseCatalog.Add(
                         new
                         {
@@ -159,7 +177,13 @@ public sealed class BranchWorkspaceService(ApplicationDbContext db)
             catalog,
             members,
             entries,
-            warehouses = warehouses.Select(w => new { w.Id, w.Name }),
+            requestEvents,
+            warehouseLinks,
+            warehouses = warehouses.Select(w => new
+            {
+                w.Id, w.Name,
+                central = w.Code == Warehouse.Domain.WarehouseDefaults.DefaultWarehouseCode,
+            }),
             warehouseCatalog,
         };
     }

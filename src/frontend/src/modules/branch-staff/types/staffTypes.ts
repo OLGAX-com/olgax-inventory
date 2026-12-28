@@ -12,6 +12,7 @@ export type StaffProduct = {
   price: string
 }
 export type StaffRequest = {
+  review?: { actor: string; date: string; comment: string | null }
   id: string
   sku: string
   product: string

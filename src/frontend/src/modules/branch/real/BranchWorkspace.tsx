@@ -48,6 +48,7 @@ export function BranchWorkspace({
     session,
     onThemeChange,
     onExpired,
+    page === 'requests',
   )
 
   const navigate = (nextPage: string) => {
@@ -104,6 +105,7 @@ export function BranchWorkspace({
           page={page}
           manager={manager}
           actor={user.id}
+          error={error}
           save={save}
           passwordPanel={
             <PasswordSettings
@@ -132,7 +134,7 @@ export function BranchWorkspace({
         {!data && !error && <p role="status">Loading branch workspace…</p>}
         {data && (
           <>
-            {manager && page !== 'inventory' && Preview && (
+            {manager && page !== 'inventory' && page !== 'requests' && Preview && (
               <span className="bm-preview-indicator">
                 Development preview · sample panels are labelled
               </span>
@@ -145,7 +147,7 @@ export function BranchWorkspace({
             <fieldset className="branch-content" disabled={busy}>
               {openPage()}
             </fieldset>
-            {manager && page !== 'inventory' && Preview && (
+            {manager && page !== 'inventory' && page !== 'requests' && Preview && (
               <Suspense fallback={<p role="status">Loading preview…</p>}>
                 <Preview key={page} page={page} />
               </Suspense>

@@ -864,6 +864,53 @@ namespace Aurevix.Api.Data.Migrations
                     b.ToTable("BranchMembers");
                 });
 
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchRequestEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AdditionalNotes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("RequiredOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("text");
+
+                    b.Property<string>("WarehouseSku")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EntryId", "OccurredUtc");
+
+                    b.ToTable("BranchRequestEvents");
+                });
+
             modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchStock", b =>
                 {
                     b.Property<Guid>("LocationId")
@@ -4964,6 +5011,15 @@ namespace Aurevix.Api.Data.Migrations
                     b.Navigation("Location");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchRequestEvent", b =>
+                {
+                    b.HasOne("Aurevix.Api.Modules.Branch.BranchEntry", null)
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aurevix.Api.Modules.Branch.BranchStock", b =>

@@ -11,6 +11,7 @@ namespace Aurevix.Api.Modules.Branch;
 public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceService workspaces) : ControllerBase
 {
     private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private string ActorName => User.FindFirstValue(ClaimTypes.Name) ?? Actor;
     private bool Manager => User.IsInRole(SystemRoles.BranchManager);
     private IQueryable<BranchMember> Membership => workspaces.Membership(Actor);
 
@@ -65,6 +66,8 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
         var kind = input.Kind;
         if (!BranchEntryRules.UserKinds.Contains(kind))
             return BadRequest("Unknown operation.");
+        if (kind == BranchEntryRules.Request && string.IsNullOrWhiteSpace(input.Note))
+            return BadRequest("Describe the reason for this request.");
         if (kind == BranchEntryRules.Request && Manager)
             return BadRequest("Use a warehouse request for manager replenishment.");
         if (kind == BranchEntryRules.Task && !Manager)
@@ -91,6 +94,8 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
         entry.Priority = input.Priority;
         entry.RecipientId = input.RecipientId;
         db.BranchEntries.Add(entry);
+        if (kind == BranchEntryRules.Request)
+            RecordSubmission(entry);
         return await Save(ct);
     }
 
@@ -138,10 +143,14 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
         var isTask = entry.Kind == BranchEntryRules.Task;
         if (isTask ? entry.RecipientId != Actor : !Manager)
             return Forbid();
+        if (entry.Kind == BranchEntryRules.Request && entry.ActorId == Actor)
+            return Forbid();
         if (!BranchEntryRules.IsDecisionAllowed(entry.Kind, input.Status))
             return BadRequest("Invalid decision for this record.");
         if (!BranchEntryRules.CanStillDecide(entry.Kind, entry.Status, input.Status))
             return Conflict("This item has already been reviewed.");
+        if (entry.Kind == BranchEntryRules.Request && input.Status == "Rejected" && string.IsNullOrWhiteSpace(input.Comment))
+            return BadRequest("Provide a reason for rejecting the request.");
         if (input.Status == BranchEntryRules.Removed)
         {
             var stock = await db.BranchStocks.FindAsync([entry.LocationId, entry.ProductSkuId], ct);
@@ -165,6 +174,16 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
         entry.Status = input.Status;
         entry.ReviewedById = Actor;
         entry.ReviewedUtc = DateTime.UtcNow;
+        if (entry.Kind == BranchEntryRules.Request)
+            db.BranchRequestEvents.Add(new BranchRequestEvent
+            {
+                EntryId = entry.Id,
+                Actor = ActorName,
+                OccurredUtc = entry.ReviewedUtc.Value,
+                Stage = input.Status,
+                Quantity = entry.Quantity,
+                Comment = input.Comment?.Trim(),
+            });
         return await Save(ct);
     }
 
@@ -178,13 +197,24 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
             x => x.Id == input.DestinationId && x.Type == "Warehouse" && x.Status == "Active",
             ct
         );
-        if (warehouse == null)
-            return BadRequest("Select an active warehouse.");
+        if (warehouse == null || warehouse.Code != Warehouse.Domain.WarehouseDefaults.DefaultWarehouseCode)
+            return BadRequest("Select the active central warehouse.");
+        if (!BranchEntryRules.Priorities.Contains(input.Priority))
+            return BadRequest("Select a valid request priority.");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(330)); // Sri Lanka business date
+        if (input.RequiredOn < today)
+            return BadRequest("Required delivery date cannot be in the past.");
+        if (input.Lines.Sum(line => (long)line.Quantity) > int.MaxValue)
+            return BadRequest("The total number of units is too large.");
+        var suppliedCodes = input.Lines.Where(line => !string.IsNullOrWhiteSpace(line.Sku))
+            .Select(line => line.Sku!.Trim()).ToArray();
+        if (suppliedCodes.Distinct(StringComparer.OrdinalIgnoreCase).Count() != suppliedCodes.Length)
+            return BadRequest("Select distinct active SKUs.");
 
         var warehouseItems = await db
             .WarehouseStockItems.Where(s => s.WarehouseCode == warehouse.Code)
             .ToListAsync(ct);
-        var hasWarehouseStock = warehouseItems.Count > 0;
+        var warehouseSkus = new List<string>(input.Lines.Length);
 
         var resolvedSkuIds = new List<Guid>(input.Lines.Length);
         var quantities = new List<int>(input.Lines.Length);
@@ -204,17 +234,14 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
                 if (skuEntity == null)
                     return BadRequest("Select distinct active SKUs.");
 
-                if (hasWarehouseStock)
-                {
-                    var stocked = warehouseItems.Any(w =>
-                        w.MasterProductSkuId == skuEntity.Id
-                        || string.Equals(w.NormalizedSku, skuEntity.NormalizedSku, StringComparison.OrdinalIgnoreCase)
-                    );
-                    if (!stocked)
-                        return BadRequest(
-                            $"SKU {skuEntity.Sku} is not stocked in {warehouse.Name}. Choose a product from the warehouse catalog."
-                        );
-                }
+                var stocked = warehouseItems.FirstOrDefault(w =>
+                    !w.IsQuarantined &&
+                    (w.MasterProductSkuId == skuEntity.Id ||
+                        (w.MasterProductSkuId == null && string.Equals(w.NormalizedSku, skuEntity.NormalizedSku, StringComparison.OrdinalIgnoreCase))) &&
+                    (string.IsNullOrWhiteSpace(line.Sku) || string.Equals(w.Sku, line.Sku.Trim(), StringComparison.OrdinalIgnoreCase)));
+                if (stocked == null)
+                    return BadRequest("Choose a matching non-quarantined product from the warehouse catalog.");
+                warehouseSkus.Add(stocked.Sku);
                 resolvedSkuIds.Add(skuEntity.Id);
             }
             else if (!string.IsNullOrWhiteSpace(line.Sku))
@@ -224,20 +251,25 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
                     string.Equals(w.NormalizedSku, normalizedSku, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(w.Sku, line.Sku.Trim(), StringComparison.OrdinalIgnoreCase)
                 );
-                if (stockItem == null)
+                if (stockItem == null || stockItem.IsQuarantined)
                     return BadRequest($"SKU {line.Sku.Trim()} was not found in {warehouse.Name}.");
 
                 var existingSku = stockItem.MasterProductSkuId.HasValue
                     ? await db.ProductSkus.SingleOrDefaultAsync(s => s.Id == stockItem.MasterProductSkuId.Value, ct)
                     : await db.ProductSkus.FirstOrDefaultAsync(s => s.NormalizedSku == normalizedSku, ct);
 
+                warehouseSkus.Add(stockItem.Sku);
+                if (existingSku != null && !await ActiveSku(existingSku.Id, ct))
+                    return BadRequest("Choose an active product.");
                 if (existingSku == null)
                 {
                     var categoryName = string.IsNullOrWhiteSpace(stockItem.Category)
                         ? "Warehouse Stock"
                         : stockItem.Category.Trim();
+                    if (categoryName.Length > 80) categoryName = categoryName[..80];
                     var categoryNorm = categoryName.ToUpperInvariant();
-                    var category = await db.Categories.FirstOrDefaultAsync(
+                    var category = db.Categories.Local.FirstOrDefault(c => c.NormalizedName == categoryNorm)
+                        ?? await db.Categories.FirstOrDefaultAsync(
                         c => c.NormalizedName == categoryNorm,
                         ct
                     );
@@ -256,7 +288,8 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
                         db.Categories.Add(category);
                     }
 
-                    var unit = await db.Units.FirstOrDefaultAsync(u => u.NormalizedName == "UNIT", ct);
+                    var unit = db.Units.Local.FirstOrDefault(u => u.NormalizedName == "UNIT")
+                        ?? await db.Units.FirstOrDefaultAsync(u => u.NormalizedName == "UNIT", ct);
                     if (unit == null)
                     {
                         unit = new Modules.Admin.MasterData.Unit
@@ -305,21 +338,27 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
             return BadRequest("Select distinct active SKUs.");
 
         var group = Guid.NewGuid();
+        var submitted = DateTime.UtcNow;
         for (int i = 0; i < resolvedSkuIds.Count; i++)
         {
             var entry = NewEntry(
                 location.Value,
                 BranchEntryRules.WarehouseRequest,
                 BranchEntryRules.Pending,
-                "",
+                input.Reason.Trim(),
                 resolvedSkuIds[i],
                 quantities[i]
             );
             entry.RequestGroupId = group;
             entry.DestinationId = input.DestinationId;
+            entry.Priority = input.Priority;
+            entry.CreatedUtc = submitted;
             db.BranchEntries.Add(entry);
+            RecordSubmission(entry, input, warehouseSkus[i]);
         }
-        return await Save(ct);
+        await db.SaveChangesAsync(ct);
+        Response.Headers["X-Request-Id"] = group.ToString();
+        return NoContent();
     }
 
     [HttpPost("report-exports"), Authorize(Roles = SystemRoles.BranchManager)]
@@ -373,6 +412,21 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
             x => x.Id == id && db.Products.Any(p => p.Id == x.ProductId && p.Status == "Active"),
             ct
         );
+
+    private void RecordSubmission(BranchEntry entry, WarehouseRequest? request = null, string? sku = null) =>
+        db.BranchRequestEvents.Add(new BranchRequestEvent
+        {
+            EntryId = entry.Id,
+            Stage = BranchEntryRules.Pending,
+            OccurredUtc = entry.CreatedUtc,
+            Actor = ActorName,
+            Quantity = entry.Quantity,
+            Comment = entry.Note,
+            Title = request?.Title.Trim(),
+            RequiredOn = request?.RequiredOn,
+            AdditionalNotes = request?.AdditionalNotes?.Trim(),
+            WarehouseSku = sku,
+        });
 
     private BranchEntry NewEntry(Guid location, string kind, string status, string note, Guid? sku, int quantity) =>
         new()
