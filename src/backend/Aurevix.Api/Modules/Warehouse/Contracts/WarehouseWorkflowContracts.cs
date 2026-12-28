@@ -2,7 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Aurevix.Api.Modules.Warehouse.Contracts;
 
-public sealed record BranchRequestItemDto(string Sku, string Name, int Qty);
+public sealed record BranchRequestItemDto(string Sku, string Name, int Qty,
+    int AvailableQty = 0, int? RequestedQty = null, int FulfilledQty = 0);
 
 public sealed record BranchRequestDto(
     string Id,
@@ -16,7 +17,13 @@ public sealed record BranchRequestDto(
     string DestinationBay,
     string? Remarks,
     string? ApprovedAt = null,
-    DateTimeOffset? ApprovedAtUtc = null);
+    DateTimeOffset? ApprovedAtUtc = null,
+    Guid? GroupId = null,
+    string? Title = null,
+    string? RequestedBy = null,
+    DateOnly? RequiredOn = null,
+    string? Reason = null,
+    string? AdditionalNotes = null);
 
 public sealed record PickingTaskDto(
     string Id,

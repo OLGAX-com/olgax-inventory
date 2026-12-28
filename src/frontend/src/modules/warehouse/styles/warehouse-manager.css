@@ -2531,6 +2531,14 @@
   gap: 12px;
 }
 .wm-callout-row span { color: var(--wm-text-muted); }
+.wm-branch-review { overflow-wrap: anywhere; }
+.wm-branch-review .wm-modal-btn-row { flex-wrap: wrap; }
+.wm-branch-review .wm-select { min-width: 0; max-width: 100%; }
+.wm-branch-review .wm-label { min-width: 0; }
+.wm-branch-order { overflow-wrap: anywhere; }
+.wm-branch-order .wm-callout-row { flex-wrap: wrap; }
+.wm-branch-order p { margin: 0; white-space: pre-wrap; font-size: 13px; }
+.wm-branch-order .wm-callout-row + .wm-callout-row { border-top: 1px solid var(--wm-border); padding-top: 8px; }
 
 .wm-form-vertical { display: flex; flex-direction: column; gap: 14px; }
 .wm-form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

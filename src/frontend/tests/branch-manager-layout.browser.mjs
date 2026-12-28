@@ -103,6 +103,8 @@ try {
         if (path === '/api/chat/conversations') return route.fulfill({ json: [] })
         if (path === '/api/chat/contacts')
           return route.fulfill({ json: { items: [], hasMore: false } })
+        if (path === '/api/branch/warehouse-products')
+          return route.fulfill({ json: { warehouse: { id: 'central', name: 'Central Warehouse' }, products: [] } })
         if (path === '/api/branch/workspace')
           return unavailable
             ? route.fulfill({ status: 503 })

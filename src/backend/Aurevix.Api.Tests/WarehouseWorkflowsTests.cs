@@ -61,7 +61,7 @@ public sealed class WarehouseWorkflowsTests
         Assert.NotEmpty(mgrWs.Staff);
         Assert.NotEmpty(mgrWs.Exceptions);
 
-        // 2. Phase 2: Manager approves BREQ-1048 -> deducts stock & generates picking tasks
+        // 2. Phase 2: Manager approves BREQ-1048 -> reserves stock & generates picking tasks
         var beforeRice = mgrWs.Overview.Inventory.Single(i => i.Sku == "SKU-R25").StockQty;
         var approveResp = await managerClient.PostAsync("/api/warehouse/requests/BREQ-1048/approve", null);
         Assert.Equal(HttpStatusCode.NoContent, approveResp.StatusCode);
@@ -149,7 +149,7 @@ public sealed class WarehouseWorkflowsTests
 
         var staffWs = await staffClient.GetFromJsonAsync<WarehouseFullWorkspaceDto>("/api/warehouse/workspace");
         Assert.NotNull(staffWs);
-        Assert.Equal(beforeRice - 40, staffWs.Overview.Inventory.Single(i => i.Sku == "SKU-R25").StockQty);
+        Assert.Equal(beforeRice, staffWs.Overview.Inventory.Single(i => i.Sku == "SKU-R25").StockQty);
         Assert.Equal("Picked", staffWs.PickingTasks.Single(p => p.Id == rice.Id).Status);
         Assert.Equal("Completed", staffWs.RelocationTasks.Single(r => r.Id == "REL-201").Status);
         Assert.Equal("Resolved", staffWs.Exceptions.Single(e => e.Id == createdExc.Id).StaffStatus);

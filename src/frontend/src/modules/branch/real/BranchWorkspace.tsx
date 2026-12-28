@@ -44,12 +44,8 @@ export function BranchWorkspace({
   const manager = user.roles.includes('BranchManager')
   const [page, setPage] = useState('home')
   const [menuOpen, setMenuOpen] = useState(false)
-  const { data, error, notice, busy, refresh, save, clearMessages } = useBranchWorkspace(
-    session,
-    onThemeChange,
-    onExpired,
-    page === 'requests',
-  )
+  const { data, error, notice, busy, refresh, save, loadProducts, clearMessages } =
+    useBranchWorkspace(session, onThemeChange, onExpired, page === 'requests')
 
   const navigate = (nextPage: string) => {
     if (manager) setMenuOpen(false)
@@ -105,6 +101,7 @@ export function BranchWorkspace({
           page={page}
           manager={manager}
           actor={user.id}
+          loadProducts={loadProducts}
           error={error}
           save={save}
           passwordPanel={

@@ -26,7 +26,8 @@ public record ReviewInput(
     [MaxLength(BranchLimits.NoteLength)] string? Comment = null
 );
 
-public record RequestLine(Guid? SkuId, [Range(1, int.MaxValue)] int Quantity, [MaxLength(64)] string? Sku = null);
+public record RequestLine(Guid? SkuId, [Range(1, int.MaxValue)] int Quantity, [MaxLength(64)] string? Sku = null,
+    Guid? StockItemId = null);
 
 public record WarehouseRequest(
     Guid DestinationId,
@@ -35,7 +36,8 @@ public record WarehouseRequest(
     [Required] string Priority,
     DateOnly RequiredOn,
     [Required, MaxLength(BranchLimits.NoteLength)] string Reason,
-    [MaxLength(BranchLimits.NoteLength)] string? AdditionalNotes = null
+    [MaxLength(BranchLimits.NoteLength)] string? AdditionalNotes = null,
+    Guid? SubmissionId = null
 );
 
 public record ExportInput(string Report, string Format);

@@ -64,7 +64,7 @@ public sealed class WarehouseShelfTests : IAsyncLifetime
     [Theory]
     [InlineData(3, "Occupied")]
     [InlineData(5, "Available")]
-    public async Task Approved_branch_request_checks_every_product_on_the_shelf(int firstQuantity, string expected)
+    public async Task Dispatch_checks_every_product_on_the_shelf_after_approval_reserves_stock(int firstQuantity, string expected)
     {
         await SaveAsync(Shelf("Occupied", ("SKU-1", 5), ("SKU-2", 5)));
         await SaveAsync(
@@ -96,6 +96,19 @@ public sealed class WarehouseShelfTests : IAsyncLifetime
         var reply = await client.PostAsync("/api/warehouse/requests/BREQ-1/approve", null);
 
         Assert.True(reply.IsSuccessStatusCode, await reply.Content.ReadAsStringAsync());
+        Assert.Equal("Occupied", await ShelfStatusAsync());
+        await using var db = new ApplicationDbContext(factory.DatabaseOptions);
+        var tasks = await db.WarehousePickingTasks.Where(t => t.RequestCode == "BREQ-1").ToListAsync();
+        Assert.Equal(2, tasks.Count);
+        foreach (var task in tasks)
+        {
+            Assert.Equal("Occupied", await ShelfStatusAsync());
+            var path = "/api/warehouse/picking-tasks/" + task.TaskCode;
+            (await client.PostAsync(path + "/start", null)).EnsureSuccessStatusCode();
+            (await client.PostAsJsonAsync(path + "/confirm-qty", new { pickedQty = task.ApprovedQty })).EnsureSuccessStatusCode();
+            foreach (var action in new[] { "verify", "start-packing", "complete-packing", "ready-dispatch", "complete" })
+                (await client.PostAsync(path + "/" + action, null)).EnsureSuccessStatusCode();
+        }
         Assert.Equal(expected, await ShelfStatusAsync());
     }
 

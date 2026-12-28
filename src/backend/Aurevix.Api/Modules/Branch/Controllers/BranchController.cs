@@ -1,3 +1,4 @@
+using Aurevix.Api.Modules.Warehouse;
 using System.Security.Claims;
 using Aurevix.Api.Auth;
 using Aurevix.Api.Data;
@@ -8,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Aurevix.Api.Modules.Branch;
 
 [ApiController, BranchConflicts, Route("api/branch"), Authorize(Roles = SystemRoles.BranchUsers)]
-public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceService workspaces) : ControllerBase
+public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceService workspaces,
+    WarehouseReplenishment supply, WarehouseWorkflowService workflow) : ControllerBase
 {
     private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private string ActorName => User.FindFirstValue(ClaimTypes.Name) ?? Actor;
@@ -187,18 +189,65 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
         return await Save(ct);
     }
 
+    [HttpGet("warehouse-products"), Authorize(Roles = SystemRoles.BranchManager)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> WarehouseProducts([FromQuery] string? q, CancellationToken ct)
+    {
+        var location = await BranchIdAsync(ct);
+        if (location == null) return Forbid();
+        var destination = await supply.DestinationAsync(location.Value, Actor, ct);
+        if (destination == null)
+            return Conflict("No active central warehouse is mapped to this branch. Ask an administrator to check the warehouse assignment and central location code.");
+        var products = await supply.CatalogAsync(destination.Id, ct);
+        var search = q?.Trim() ?? "";
+        return Ok(new
+        {
+            warehouse = new { destination.Id, destination.Name },
+            products = products.Where(item => search.Length == 0 || item.Matches(search)),
+        });
+    }
+
     [HttpPost("warehouse-requests"), Authorize(Roles = SystemRoles.BranchManager)]
     public async Task<IActionResult> RequestWarehouse(WarehouseRequest input, CancellationToken ct)
     {
         var location = await BranchIdAsync(ct);
         if (location == null)
             return Forbid();
-        var warehouse = await db.Locations.AsNoTracking().SingleOrDefaultAsync(
-            x => x.Id == input.DestinationId && x.Type == "Warehouse" && x.Status == "Active",
-            ct
-        );
-        if (warehouse == null || warehouse.Code != Warehouse.Domain.WarehouseDefaults.DefaultWarehouseCode)
-            return BadRequest("Select the active central warehouse.");
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await supply.LockAsync(ct);
+        var warehouse = await supply.DestinationAsync(location.Value, Actor, ct);
+        if (warehouse == null || warehouse.Id != input.DestinationId)
+            return BadRequest("Select the active central warehouse assigned to this branch.");
+        if (input.SubmissionId == Guid.Empty) return BadRequest("Invalid submission ID.");
+        var groupId = input.SubmissionId ?? Guid.NewGuid();
+        if (input.SubmissionId.HasValue && await db.BranchEntries.AnyAsync(e => e.RequestGroupId == groupId || e.Id == groupId, ct))
+        {
+            var prior = await (from e in db.BranchEntries
+                join evt in db.BranchRequestEvents on e.Id equals evt.EntryId
+                where e.RequestGroupId == groupId && e.ActorId == Actor && e.LocationId == location.Value &&
+                    e.DestinationId == warehouse.Id && e.Kind == BranchEntryRules.WarehouseRequest &&
+                    evt.Stage == BranchEntryRules.Pending
+                select new { e.Priority, e.ProductSkuId, evt }).ToListAsync(ct);
+            var idsToVerify = input.Lines.Where(l => l.StockItemId.HasValue).Select(l => l.StockItemId!.Value).ToArray();
+            var stockSkus = await db.WarehouseStockItems.Where(s =>
+                s.WarehouseCode == Warehouse.Domain.WarehouseDefaults.DefaultWarehouseCode && idsToVerify.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => s.Sku, ct);
+            if (prior.Count != input.Lines.Length || prior.Any(row =>
+                row.Priority != input.Priority || row.evt.Title != input.Title.Trim() ||
+                row.evt.RequiredOn != input.RequiredOn || row.evt.Comment != input.Reason.Trim() ||
+                row.evt.AdditionalNotes != input.AdditionalNotes?.Trim() ||
+                input.Lines.Count(l => l.Quantity == row.evt.Quantity &&
+                    (l.SkuId == null || row.ProductSkuId == l.SkuId) &&
+                    (l.StockItemId == null || stockSkus.GetValueOrDefault(l.StockItemId.Value) == row.evt.WarehouseSku) &&
+                    (l.Sku == null ? l.SkuId != null || l.StockItemId != null :
+                        string.Equals(l.Sku.Trim(), row.evt.WarehouseSku, StringComparison.OrdinalIgnoreCase))) != 1))
+                return Conflict("The submission ID is already in use. Check the request list.");
+            var reference = await db.WarehouseBranchRequests.Where(r => r.BranchEntryGroupId == groupId &&
+                r.BranchLocationId == location.Value).Select(r => r.RequestCode).SingleOrDefaultAsync(ct);
+            if (reference != null) Response.Headers["X-Warehouse-Request"] = reference;
+            Response.Headers["X-Request-Id"] = groupId.ToString();
+            return NoContent();
+        }
         if (!BranchEntryRules.Priorities.Contains(input.Priority))
             return BadRequest("Select a valid request priority.");
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(330)); // Sri Lanka business date
@@ -206,158 +255,50 @@ public sealed class BranchController(ApplicationDbContext db, BranchWorkspaceSer
             return BadRequest("Required delivery date cannot be in the past.");
         if (input.Lines.Sum(line => (long)line.Quantity) > int.MaxValue)
             return BadRequest("The total number of units is too large.");
-        var suppliedCodes = input.Lines.Where(line => !string.IsNullOrWhiteSpace(line.Sku))
-            .Select(line => line.Sku!.Trim()).ToArray();
-        if (suppliedCodes.Distinct(StringComparer.OrdinalIgnoreCase).Count() != suppliedCodes.Length)
-            return BadRequest("Select distinct active SKUs.");
-
-        var warehouseItems = await db
-            .WarehouseStockItems.Where(s => s.WarehouseCode == warehouse.Code)
-            .ToListAsync(ct);
-        var warehouseSkus = new List<string>(input.Lines.Length);
-
-        var resolvedSkuIds = new List<Guid>(input.Lines.Length);
-        var quantities = new List<int>(input.Lines.Length);
-
+        var ids = input.Lines.All(l => l.StockItemId.HasValue)
+            ? input.Lines.Select(l => l.StockItemId!.Value).ToArray() : null;
+        var products = await supply.CatalogAsync(warehouse.Id, ct, ids);
+        var selected = new List<ReplenishmentProduct>();
         foreach (var line in input.Lines)
         {
-            if (line.Quantity <= 0)
-                return BadRequest("Enter a positive quantity for every line.");
-
-            Guid? skuId = line.SkuId;
-            if (skuId.HasValue)
-            {
-                var skuEntity = await db.ProductSkus.AsNoTracking().SingleOrDefaultAsync(
-                    s => s.Id == skuId.Value && db.Products.Any(p => p.Id == s.ProductId && p.Status == "Active"),
-                    ct
-                );
-                if (skuEntity == null)
-                    return BadRequest("Select distinct active SKUs.");
-
-                var stocked = warehouseItems.FirstOrDefault(w =>
-                    !w.IsQuarantined &&
-                    (w.MasterProductSkuId == skuEntity.Id ||
-                        (w.MasterProductSkuId == null && string.Equals(w.NormalizedSku, skuEntity.NormalizedSku, StringComparison.OrdinalIgnoreCase))) &&
-                    (string.IsNullOrWhiteSpace(line.Sku) || string.Equals(w.Sku, line.Sku.Trim(), StringComparison.OrdinalIgnoreCase)));
-                if (stocked == null)
-                    return BadRequest("Choose a matching non-quarantined product from the warehouse catalog.");
-                warehouseSkus.Add(stocked.Sku);
-                resolvedSkuIds.Add(skuEntity.Id);
-            }
-            else if (!string.IsNullOrWhiteSpace(line.Sku))
-            {
-                var normalizedSku = line.Sku.Trim().ToUpperInvariant();
-                var stockItem = warehouseItems.FirstOrDefault(w =>
-                    string.Equals(w.NormalizedSku, normalizedSku, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(w.Sku, line.Sku.Trim(), StringComparison.OrdinalIgnoreCase)
-                );
-                if (stockItem == null || stockItem.IsQuarantined)
-                    return BadRequest($"SKU {line.Sku.Trim()} was not found in {warehouse.Name}.");
-
-                var existingSku = stockItem.MasterProductSkuId.HasValue
-                    ? await db.ProductSkus.SingleOrDefaultAsync(s => s.Id == stockItem.MasterProductSkuId.Value, ct)
-                    : await db.ProductSkus.FirstOrDefaultAsync(s => s.NormalizedSku == normalizedSku, ct);
-
-                warehouseSkus.Add(stockItem.Sku);
-                if (existingSku != null && !await ActiveSku(existingSku.Id, ct))
-                    return BadRequest("Choose an active product.");
-                if (existingSku == null)
-                {
-                    var categoryName = string.IsNullOrWhiteSpace(stockItem.Category)
-                        ? "Warehouse Stock"
-                        : stockItem.Category.Trim();
-                    if (categoryName.Length > 80) categoryName = categoryName[..80];
-                    var categoryNorm = categoryName.ToUpperInvariant();
-                    var category = db.Categories.Local.FirstOrDefault(c => c.NormalizedName == categoryNorm)
-                        ?? await db.Categories.FirstOrDefaultAsync(
-                        c => c.NormalizedName == categoryNorm,
-                        ct
-                    );
-                    if (category == null)
-                    {
-                        var catCode = "WH-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-                        category = new Modules.Admin.MasterData.Category
-                        {
-                            Id = Guid.NewGuid(),
-                            Code = catCode,
-                            NormalizedCode = catCode,
-                            Name = categoryName.Length > 80 ? categoryName[..80] : categoryName,
-                            NormalizedName = categoryNorm.Length > 80 ? categoryNorm[..80] : categoryNorm,
-                            Status = "Active",
-                        };
-                        db.Categories.Add(category);
-                    }
-
-                    var unit = db.Units.Local.FirstOrDefault(u => u.NormalizedName == "UNIT")
-                        ?? await db.Units.FirstOrDefaultAsync(u => u.NormalizedName == "UNIT", ct);
-                    if (unit == null)
-                    {
-                        unit = new Modules.Admin.MasterData.Unit
-                        {
-                            Id = Guid.NewGuid(),
-                            Code = "UNIT",
-                            NormalizedCode = "UNIT",
-                            Name = "Unit",
-                            NormalizedName = "UNIT",
-                            Status = "Active",
-                        };
-                        db.Units.Add(unit);
-                    }
-
-                    var product = new Modules.Admin.MasterData.Product
-                    {
-                        Id = Guid.NewGuid(),
-                        Name = stockItem.Name.Length > 120 ? stockItem.Name[..120] : stockItem.Name,
-                        CategoryId = category.Id,
-                        BaseUnitId = unit.Id,
-                        Status = "Active",
-                    };
-                    existingSku = new Modules.Admin.MasterData.ProductSku
-                    {
-                        Id = Guid.NewGuid(),
-                        ProductId = product.Id,
-                        Sku = stockItem.Sku,
-                        NormalizedSku = normalizedSku,
-                    };
-                    db.Products.Add(product);
-                    db.ProductSkus.Add(existingSku);
-                }
-
-                stockItem.MasterProductSkuId ??= existingSku.Id;
-                resolvedSkuIds.Add(existingSku.Id);
-            }
-            else
-            {
-                return BadRequest("Select a valid warehouse SKU.");
-            }
-
-            quantities.Add(line.Quantity);
+            if (line.StockItemId == null && line.SkuId == null && string.IsNullOrWhiteSpace(line.Sku))
+                return BadRequest("Select a product from warehouse inventory.");
+            // Retain compatibility with clients that send only a registered SKU ID or warehouse SKU.
+            var matches = products.Where(p =>
+                (!line.StockItemId.HasValue || p.StockItemId == line.StockItemId) &&
+                (!line.SkuId.HasValue || p.SkuId == line.SkuId) &&
+                (line.Sku == null || string.Equals(p.Sku, line.Sku.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (matches.Count != 1 || matches[0].Status != "Active")
+                return BadRequest("A selected warehouse product is unavailable. Reload products and check the selection.");
+            var item = matches[0];
+            if (line.Quantity <= 0 || line.Quantity > item.StockQty)
+                return BadRequest($"Request between 1 and {item.StockQty} units of {item.Sku}. Reload products for current availability.");
+            if (selected.Any(p => p.StockItemId == item.StockItemId || (p.SkuId != null && p.SkuId == item.SkuId)))
+                return BadRequest("Select distinct active SKUs.");
+            selected.Add(item);
         }
 
-        if (resolvedSkuIds.Distinct().Count() != resolvedSkuIds.Count)
-            return BadRequest("Select distinct active SKUs.");
-
-        var group = Guid.NewGuid();
         var submitted = DateTime.UtcNow;
-        for (int i = 0; i < resolvedSkuIds.Count; i++)
+        for (int i = 0; i < selected.Count; i++)
         {
-            var entry = NewEntry(
-                location.Value,
-                BranchEntryRules.WarehouseRequest,
-                BranchEntryRules.Pending,
-                input.Reason.Trim(),
-                resolvedSkuIds[i],
-                quantities[i]
-            );
-            entry.RequestGroupId = group;
+            var entry = NewEntry(location.Value, BranchEntryRules.WarehouseRequest, BranchEntryRules.Pending,
+                input.Reason.Trim(), await supply.RegistryIdAsync(selected[i], ct), input.Lines[i].Quantity);
+            if (i == 0) entry.Id = groupId;
+            entry.RequestGroupId = groupId;
             entry.DestinationId = input.DestinationId;
             entry.Priority = input.Priority;
             entry.CreatedUtc = submitted;
             db.BranchEntries.Add(entry);
-            RecordSubmission(entry, input, warehouseSkus[i]);
+            RecordSubmission(entry, input, selected[i].Sku);
         }
         await db.SaveChangesAsync(ct);
-        Response.Headers["X-Request-Id"] = group.ToString();
+        await workflow.SyncBranchEntriesAsync(ct, groupId);
+        var code = await db.WarehouseBranchRequests.Where(r => r.BranchEntryGroupId == groupId &&
+            r.BranchLocationId == location.Value).Select(r => r.RequestCode).SingleAsync(ct);
+        await transaction.CommitAsync(ct);
+        Response.Headers["X-Warehouse-Request"] = code;
+        Response.Headers["X-Request-Id"] = groupId.ToString();
         return NoContent();
     }
 

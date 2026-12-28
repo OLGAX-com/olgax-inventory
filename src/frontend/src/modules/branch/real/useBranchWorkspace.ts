@@ -4,6 +4,8 @@ import {
   branchApi,
   BranchAccessDenied,
   SessionExpired,
+  type LoadProducts,
+  type WarehouseProducts,
   type SaveBranchRecord,
   type Workspace,
 } from './branchApi'
@@ -116,5 +118,25 @@ export function useBranchWorkspace(
     setNotice('')
   }
 
-  return { data, error, notice, busy, refresh, save, clearMessages }
+  const loadProducts: LoadProducts = async (signal) => {
+    try {
+      const result = await branchApi<WarehouseProducts>(
+        session,
+        'warehouse-products',
+        'GET',
+        undefined,
+        undefined,
+        signal,
+      )
+      if (!result || !Array.isArray(result.products) || !result.warehouse?.id)
+        throw new Error('Warehouse inventory unavailable.')
+      return result
+    } catch (reason) {
+      if (!signal.aborted && reason instanceof SessionExpired) expired.current()
+      if (!signal.aborted && reason instanceof BranchAccessDenied) report(reason)
+      throw reason
+    }
+  }
+
+  return { data, error, notice, busy, refresh, save, loadProducts, clearMessages }
 }

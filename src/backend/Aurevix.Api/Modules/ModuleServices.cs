@@ -64,6 +64,7 @@ public static class ModuleServices
         // One shared instance: it keeps the KPI definitions in memory.
         services.AddSingleton<WarehouseKpiCalculationService>();
         services.AddScoped<WarehouseWorkspaceService>();
+        services.AddScoped<WarehouseReplenishment>();
         services.AddScoped<WarehouseWorkflowService>();
         services.AddScoped<WarehouseLiveKpiService>();
     }

@@ -538,7 +538,7 @@ public sealed class BranchWorkspaceTests
                 db.WarehouseStockItems.Add(new WarehouseStockItem
                 {
                     Zone = new WarehouseZone { Code = "Z1", NormalizedCode = "Z1" },
-                    Sku = "SKU-A", NormalizedSku = "SKU-A", MasterProductSkuId = sku,
+                    Sku = "SKU-A", NormalizedSku = "SKU-A", MasterProductSkuId = sku, Name = "SKU A", StockQty = 4,
                 });
                 await db.SaveChangesAsync();
             }

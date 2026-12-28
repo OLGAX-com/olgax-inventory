@@ -35,6 +35,17 @@ export type WarehouseCatalogItem = {
   stockQty: number
   status: string
 }
+export type WarehouseProduct = WarehouseCatalogItem & {
+  stockItemId: string
+  productCode: string
+  barcode: string
+  unit: string
+}
+export type WarehouseProducts = {
+  warehouse: { id: string; name: string }
+  products: WarehouseProduct[]
+}
+export type LoadProducts = (signal: AbortSignal) => Promise<WarehouseProducts>
 export type RequestEvent = {
   id: number
   entryId: string
@@ -79,17 +90,19 @@ export type SaveBranchRecord = (
   onReceipt?: (id: string) => void,
 ) => Promise<boolean>
 
-export async function branchApi(
+export async function branchApi<T = Workspace>(
   session: RealSession,
   path: string,
   method = 'GET',
   body?: unknown,
   onReceipt?: (id: string) => void,
+  signal?: AbortSignal,
 ) {
   let response: Response
   try {
     response = await fetch('/api/branch/' + path, {
       method,
+      signal,
       headers: {
         Authorization: 'Bearer ' + session.accessToken,
         'Content-Type': 'application/json',
@@ -108,8 +121,9 @@ export async function branchApi(
     throw new Error(message)
   }
   if (onReceipt) {
-    const reference = response.headers.get('X-Request-Id')
+    const reference =
+      response.headers.get('X-Warehouse-Request') ?? response.headers.get('X-Request-Id')
     if (reference) onReceipt(reference)
   }
-  return response.status === 204 ? undefined : ((await response.json()) as Workspace)
+  return response.status === 204 ? undefined : ((await response.json()) as T)
 }

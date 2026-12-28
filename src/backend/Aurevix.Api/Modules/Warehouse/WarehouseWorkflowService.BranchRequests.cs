@@ -16,6 +16,9 @@ public sealed partial class WarehouseWorkflowService
         WarehouseBranchRequest request, CancellationToken ct)
     {
         if (request.BranchEntryGroupId is not Guid groupId) return [];
+        var destination = await supply.CentralAsync(ct);
+        RequireState(destination != null && request.WarehouseCode == DefaultWarehouseCode,
+            "The central warehouse assignment is unavailable.");
         var rows = await (
             from entry in db.BranchEntries
             join sku in db.ProductSkus on entry.ProductSkuId equals sku.Id
@@ -23,7 +26,7 @@ public sealed partial class WarehouseWorkflowService
             where entry.Kind == BranchEntryRules.WarehouseRequest
                 && entry.LocationId == request.BranchLocationId
                 && (entry.RequestGroupId ?? entry.Id) == groupId
-                && location.Code == request.WarehouseCode && location.Type == "Warehouse"
+                && location.Id == destination!.Id && location.Type == "Warehouse"
             select new
             {
                 Entry = entry,
@@ -126,6 +129,23 @@ public sealed partial class WarehouseWorkflowService
             RecordStep(sibling, actor, sibling.Status, dispatched ? previous.PickedQty : 0,
                 $"Reconciled prior warehouse task {previous.TaskCode} ({previous.Status}).");
         }
+    }
+
+    private async Task DebitDispatchAsync(WarehousePickingTask task, CancellationToken ct)
+    {
+        if (!await supply.DeferredRequests.ContainsAsync(task.RequestCode, ct)) return;
+        RequireState(task.PickedQty > 0 && task.PickedQty == task.ApprovedQty,
+            "Verify all approved units before dispatch.");
+        var stock = await db.WarehouseStockItems.Include(s => s.ShelfLocation)
+            .SingleOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.Sku == task.Sku, ct)
+            ?? throw new WarehouseValidationException("sku", "The warehouse product is no longer available.");
+        var available = await supply.CatalogAsync(Guid.Empty, ct, [stock.Id], task.RequestCode);
+        RequireState(available.Count == 1 && available[0].StockQty >= task.PickedQty,
+            $"Insufficient eligible stock for {task.Sku}. Review inventory before dispatch.");
+        stock.StockQty -= task.PickedQty;
+        stock.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        stock.Version++;
+        await RefreshShelfOccupancyAsync(stock, ct);
     }
 
     private async Task CreditLineAsync(BranchEntry line, int units, CancellationToken ct)

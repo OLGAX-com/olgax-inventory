@@ -14,6 +14,7 @@ namespace Aurevix.Api.Modules.Warehouse;
 public sealed partial class WarehouseWorkflowService(
     ApplicationDbContext db,
     WarehouseWorkspaceService workspaceService,
+    WarehouseReplenishment supply,
     Kpi.WarehouseKpiCalculationService kpis)
 {
     private const string DefaultWarehouseCode = WarehouseDefaults.DefaultWarehouseCode;
@@ -26,7 +27,6 @@ public sealed partial class WarehouseWorkflowService(
     {
         if (currentRole == "WarehouseManager") await SyncBranchEntriesAsync(ct);
         await WarehouseShortCodeUtility.NormalizeLegacyCodesAsync(db, DefaultWarehouseCode, ct);
-        await EnsureFulfillmentSamplesAsync(currentUsername, currentRole, ct);
         await EnsureAdjustmentHistorySchemaAsync(ct);
         await EnsureFulfillmentHistorySchemaAsync(ct);
         await workspaceService.EnsureStockEntrySchemaAsync(ct);
@@ -92,6 +92,19 @@ public sealed partial class WarehouseWorkflowService(
             .GroupBy(t => t.RequestCode, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Min(t => t.UpdatedAtUtc), StringComparer.OrdinalIgnoreCase);
 
+        var submissions = manager ? await (
+            from request in db.WarehouseBranchRequests.AsNoTracking()
+            join entry in db.BranchEntries on request.BranchEntryGroupId equals entry.RequestGroupId
+            join evt in db.BranchRequestEvents on entry.Id equals evt.EntryId
+            where request.WarehouseCode == DefaultWarehouseCode && request.BranchEntryGroupId != null &&
+                entry.LocationId == request.BranchLocationId && entry.Kind == BranchEntryRules.WarehouseRequest &&
+                evt.Stage == BranchEntryRules.Pending
+            select new { request.RequestCode, Event = evt }
+        ).ToListAsync(ct) : [];
+        var originals = submissions.ToLookup(x => x.RequestCode, x => x.Event);
+        var available = manager ? (await supply.CatalogAsync(Guid.Empty, ct))
+            .ToDictionary(p => p.Sku, p => p.StockQty, StringComparer.OrdinalIgnoreCase) : [];
+        var completed = pickingRaw.Where(t => t.Status == "Completed").ToLookup(t => t.RequestCode);
         var requests = (await db.WarehouseBranchRequests
             .AsNoTracking()
             .Include(r => r.Items)
@@ -118,6 +131,7 @@ public sealed partial class WarehouseWorkflowService(
                     }
                 }
 
+                var header = originals[r.RequestCode].FirstOrDefault();
                 return new BranchRequestDto(
                     r.RequestCode,
                     r.BranchName,
@@ -126,7 +140,11 @@ public sealed partial class WarehouseWorkflowService(
                     r.Items.Select(i =>
                     {
                         var resolved = DisplayItem(i);
-                        return new BranchRequestItemDto(resolved.Sku, resolved.Name, i.Quantity);
+                        var original = originals[r.RequestCode].FirstOrDefault(e =>
+                            e.WarehouseSku != null && SameSku(resolved.Sku, e.WarehouseSku));
+                        return new BranchRequestItemDto(resolved.Sku, resolved.Name, i.Quantity,
+                            available.GetValueOrDefault(resolved.Sku), original?.Quantity,
+                            completed[r.RequestCode].Where(t => SameSku(resolved.Sku, t.Sku)).Sum(t => t.PickedQty));
                     }).ToList(),
                     r.TotalUnits,
                     r.Priority,
@@ -134,7 +152,8 @@ public sealed partial class WarehouseWorkflowService(
                     r.DestinationBay,
                     r.Remarks,
                     approvedAtUtc.HasValue ? FormatSriLankaDateTime(approvedAtUtc.Value) : null,
-                    approvedAtUtc);
+                    approvedAtUtc, r.BranchEntryGroupId, header?.Title, header?.Actor,
+                    header?.RequiredOn, header?.Comment, header?.AdditionalNotes);
             })
             .ToList();
 
@@ -879,6 +898,8 @@ public sealed partial class WarehouseWorkflowService(
 
     public async Task ApproveBranchRequestAsync(string requestCode, string actor, CancellationToken ct, string? assignedStaff = null)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await supply.LockAsync(ct);
         var req = await db.WarehouseBranchRequests
             .Include(r => r.Items)
             .SingleOrDefaultAsync(r => r.WarehouseCode == DefaultWarehouseCode && r.RequestCode == requestCode, ct)
@@ -895,13 +916,14 @@ public sealed partial class WarehouseWorkflowService(
 
         var stockItems = await db.WarehouseStockItems
             .Include(s => s.Zone)
-            .Include(s => s.ShelfLocation)
             .Where(s => s.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct);
 
-        var existingPicking = await db.WarehousePickingTasks
-            .Where(p => p.WarehouseCode == DefaultWarehouseCode && p.RequestCode == requestCode)
-            .ToListAsync(ct);
+        var available = (await supply.CatalogAsync(Guid.Empty, ct))
+            .ToDictionary(p => p.StockItemId, p => p.StockQty);
+        RequireState(!await db.WarehousePickingTasks.AnyAsync(
+            p => p.WarehouseCode == DefaultWarehouseCode && p.RequestCode == requestCode, ct),
+            "Picking tasks already exist for this request.");
 
         int idx = 0;
         foreach (var line in req.Items)
@@ -914,17 +936,13 @@ public sealed partial class WarehouseWorkflowService(
                 line.Sku = stock.Sku;
                 line.ProductName = stock.Name;
             }
-            RequireState(!stock.IsQuarantined && stock.StockQty >= line.Quantity,
+            RequireState(available.Remove(stock.Id, out var free) && free >= line.Quantity,
                 $"Insufficient available stock for {line.Sku}. Review inventory before approving.");
-            stock.StockQty -= line.Quantity;
-            stock.UpdatedAtUtc = DateTimeOffset.UtcNow;
-            stock.Version++;
-            await RefreshShelfOccupancyAsync(stock, ct);
-
-            if (existingPicking.Count == 0)
-                AddPickingTask(req, line, stock, idx, resolvedAssignee);
+            AddPickingTask(req, line, stock, idx, resolvedAssignee);
         }
 
+        AddAudit(WarehouseReplenishment.Reservation, requestCode,
+            $"Reserved {req.TotalUnits} units until dispatch.", actor, req.DestinationBay);
         await ReviewLinkedEntriesAsync(req, actor, null, ct);
         AddAudit("Dispatch", requestCode, $"Approved dispatch of {req.TotalUnits} units to {req.BranchName}.", actor, req.DestinationBay);
         AddNotification("All", $"Branch Request {requestCode} Approved", $"{req.TotalUnits} units queued for picking to {req.BranchName}.", "blue", "◈", "#2563eb", "requests:dispatch");
@@ -952,6 +970,7 @@ public sealed partial class WarehouseWorkflowService(
                 RecordedAtUtc = approvedAtUtc,
             },
             ct);
+        await transaction.CommitAsync(ct);
     }
 
     public async Task RejectBranchRequestAsync(string requestCode, string reason, string actor, CancellationToken ct)
@@ -961,6 +980,7 @@ public sealed partial class WarehouseWorkflowService(
             ?? throw new WarehouseNotFoundException($"Branch request '{requestCode}' was not found.");
 
         RequireState(req.Status == "Pending", "Only pending requests can be rejected.");
+        RequireState(!string.IsNullOrWhiteSpace(reason), "Provide a rejection reason.");
         req.Status = "Rejected";
         req.Remarks = reason.Trim();
         req.Version++;
@@ -1056,6 +1076,9 @@ public sealed partial class WarehouseWorkflowService(
             var line = req.Items.SingleOrDefault(i => SameSku(i.Sku, sku));
             RequireState(line != null && entry.Status == "Pending", "The linked request has changed.");
             if (line!.Quantity == entry.Quantity) continue;
+            var original = await db.BranchRequestEvents.Where(e => e.EntryId == entry.Id &&
+                e.Stage == BranchEntryRules.Pending).Select(e => (int?)e.Quantity).FirstOrDefaultAsync(ct);
+            RequireState(line.Quantity <= (original ?? entry.Quantity), "Supply cannot exceed the requested quantity.");
             var previous = entry.Quantity;
             entry.Quantity = line.Quantity;
             RecordStep(entry, actor, "Quantity adjusted", line.Quantity, $"{previous} → {line.Quantity}. {reasonText}");
@@ -1347,6 +1370,9 @@ public sealed partial class WarehouseWorkflowService(
     public async Task UpdatePickingTaskAsync(
         string taskCode, string action, string? staffName, int? pickedQty, string? note, string actor, CancellationToken ct, string role, string? barcode = null)
     {
+        await using var transaction = action is "complete" or "reject_dispatch"
+            ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (transaction != null) await supply.LockAsync(ct);
         var task = await db.WarehousePickingTasks
             .SingleOrDefaultAsync(t => t.WarehouseCode == DefaultWarehouseCode && t.TaskCode == taskCode, ct)
             ?? throw new WarehouseNotFoundException($"Picking task '{taskCode}' was not found.");
@@ -1447,7 +1473,8 @@ public sealed partial class WarehouseWorkflowService(
                 var restoreStock = await db.WarehouseStockItems
                     .Include(s => s.ShelfLocation)
                     .FirstOrDefaultAsync(s => s.WarehouseCode == DefaultWarehouseCode && s.Sku == task.Sku, ct);
-                if (restoreStock is not null && task.ApprovedQty > 0)
+                if (restoreStock is not null && task.ApprovedQty > 0 &&
+                    !await supply.DeferredRequests.ContainsAsync(task.RequestCode, ct))
                 {
                     restoreStock.StockQty += task.ApprovedQty;
                     restoreStock.UpdatedAtUtc = DateTimeOffset.UtcNow;
@@ -1461,6 +1488,7 @@ public sealed partial class WarehouseWorkflowService(
                     "amber", "⚠", "#dc2626", "requests:dispatch");
                 break;
             case "complete":
+                await DebitDispatchAsync(task, ct);
                 task.Status = "Completed";
                 await FinishLineAsync(task, actor, null, ct);
                 var completedAtUtc = DateTimeOffset.UtcNow;
@@ -1499,6 +1527,7 @@ public sealed partial class WarehouseWorkflowService(
             await EnsureFulfillmentHistorySchemaAsync(ct);
             await WarehouseFulfillmentHistorySchema.InsertCompletedDispatchAsync(db, pendingCompletedHistory, ct);
         }
+        if (transaction != null) await transaction.CommitAsync(ct);
     }
 
     public async Task ConfirmRelocationAsync(string taskCode, string actor, CancellationToken ct, string role)
@@ -1870,7 +1899,7 @@ public sealed partial class WarehouseWorkflowService(
         return WarehouseShortCodeUtility.NextSequentialCode(prefix, existing, startNumber, padDigits);
     }
 
-    private async Task EnsureFulfillmentSamplesAsync(string currentUsername, string currentRole, CancellationToken ct)
+    internal async Task EnsureFulfillmentSamplesAsync(string currentUsername, string currentRole, CancellationToken ct)
     {
         var hasCatalogStock = await db.WarehouseStockItems
             .AnyAsync(i => i.WarehouseCode == DefaultWarehouseCode && i.Sku == "SKU-YGT", ct);
@@ -2439,36 +2468,31 @@ public sealed partial class WarehouseWorkflowService(
             snapshots.Where(item => normalizedType == "All report types" || item.Type == normalizedType).ToList());
     }
 
-    private async Task SyncBranchEntriesAsync(CancellationToken ct)
+    internal async Task SyncBranchEntriesAsync(CancellationToken ct, Guid? groupId = null)
     {
-        var pendingBranchRequests = await db.BranchEntries
-            .AsNoTracking()
-            .Where(e => e.Kind == BranchEntryRules.WarehouseRequest && e.ProductSkuId != null
-                && db.Locations.Any(w => w.Id == e.DestinationId && w.Type == "Warehouse"
-                    && w.Status == "Active" && w.Code == DefaultWarehouseCode))
-            .ToListAsync(ct);
-        if (pendingBranchRequests.Count == 0) return;
-
-        var existingGroupIds = (await db.WarehouseBranchRequests
-            .AsNoTracking()
-            .Where(r => r.BranchEntryGroupId != null)
-            .Select(r => r.BranchEntryGroupId!.Value)
-            .ToListAsync(ct))
-            .ToHashSet();
-
-        var groups = pendingBranchRequests
-            .GroupBy(e => e.RequestGroupId ?? e.Id)
-            .Where(g => !existingGroupIds.Contains(g.Key))
-            .ToList();
+        var destination = await supply.CentralAsync(ct);
+        if (destination == null) return;
+        var candidates = db.BranchEntries.AsNoTracking()
+            .Where(e => e.Kind == BranchEntryRules.WarehouseRequest && e.ProductSkuId != null &&
+                e.DestinationId == destination.Id && (groupId == null || e.RequestGroupId == groupId) &&
+                !db.WarehouseBranchRequests.Any(r => r.BranchEntryGroupId == (e.RequestGroupId ?? e.Id)));
+        if (!await candidates.AnyAsync(ct)) return;
+        await using var transaction = db.Database.CurrentTransaction == null
+            ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (transaction != null) await supply.LockAsync(ct);
+        var groups = (await candidates.ToListAsync(ct)).GroupBy(e => e.RequestGroupId ?? e.Id).ToList();
         if (groups.Count == 0) return;
         var lineIds = groups.SelectMany(g => g).Select(e => e.Id).ToArray();
         var submissions = await db.BranchRequestEvents.AsNoTracking()
             .Where(e => lineIds.Contains(e.EntryId) && e.Stage == BranchEntryRules.Pending)
             .ToDictionaryAsync(e => e.EntryId, ct);
 
-        var locations = await db.Locations.AsNoTracking().ToDictionaryAsync(l => l.Id, ct);
-        var skus = await db.ProductSkus.AsNoTracking().ToDictionaryAsync(s => s.Id, ct);
-        var products = await db.Products.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        var branchIds = groups.Select(g => g.First().LocationId).ToArray();
+        var skuIds = groups.SelectMany(g => g).Select(e => e.ProductSkuId!.Value).ToArray();
+        var locations = await db.Locations.AsNoTracking().Where(l => branchIds.Contains(l.Id) && l.Type == "Branch")
+            .ToDictionaryAsync(l => l.Id, ct);
+        var skus = await db.ProductSkus.AsNoTracking().Where(s => skuIds.Contains(s.Id))
+            .Select(s => new { s.Id, s.Sku, s.Product.Name }).ToDictionaryAsync(s => s.Id, ct);
         var warehouseStockItems = await db.WarehouseStockItems.AsNoTracking()
             .Where(s => s.WarehouseCode == DefaultWarehouseCode)
             .ToListAsync(ct);
@@ -2492,8 +2516,7 @@ public sealed partial class WarehouseWorkflowService(
                 var requestedSku = submissions.GetValueOrDefault(line.Id)?.WarehouseSku ?? sku.Sku;
                 var matchedStock = ResolveWarehouseStockForRequestLine(warehouseStockItems, requestedSku);
                 var itemSku = matchedStock?.Sku ?? requestedSku;
-                var productName = matchedStock?.Name
-                    ?? (products.TryGetValue(sku.ProductId, out var prod) ? prod.Name : sku.Sku);
+                var productName = matchedStock?.Name ?? sku.Name;
                 items.Add(new WarehouseBranchRequestItem
                 {
                     Id = Guid.NewGuid(),
@@ -2502,7 +2525,7 @@ public sealed partial class WarehouseWorkflowService(
                     Quantity = line.Quantity,
                 });
             }
-            if (items.Count == 0) continue;
+            if (items.Count != group.Count() || group.Any(e => e.LocationId != first.LocationId)) continue;
 
             var status = first.Status switch
             {
@@ -2518,7 +2541,7 @@ public sealed partial class WarehouseWorkflowService(
                 RequestCode = requestCode,
                 BranchName = branchLoc.Name,
                 BranchCode = branchLoc.Code,
-                RequestedDateLabel = first.CreatedUtc.ToLocalTime().ToString("dd MMM · HH:mm"),
+                RequestedDateLabel = first.CreatedUtc.AddHours(WarehouseDefaults.SriLankaUtcOffsetHours).ToString("dd MMM yyyy · HH:mm"),
                 TotalUnits = items.Sum(i => i.Quantity),
                 Priority = string.IsNullOrWhiteSpace(first.Priority) ? "Standard" : first.Priority!,
                 Status = status,
@@ -2531,10 +2554,12 @@ public sealed partial class WarehouseWorkflowService(
                 CreatedAtUtc = new DateTimeOffset(DateTime.SpecifyKind(first.CreatedUtc, DateTimeKind.Utc)),
                 Items = items,
             });
-            AddNotification("All", $"Branch Request {requestCode}", $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests:incoming");
+            AddNotification("WarehouseManager", $"Branch Request {requestCode}",
+                $"{branchLoc.Name} requested {items.Sum(i => i.Quantity)} units.", "blue", "◈", "#2563eb", "requests:incoming");
         }
 
         await db.SaveChangesAsync(ct);
+        if (transaction != null) await transaction.CommitAsync(ct);
     }
 
     // This schema is a shared, role-targeted inbox. Preferences are per account.

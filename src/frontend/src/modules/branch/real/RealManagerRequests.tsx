@@ -13,7 +13,7 @@ import {
   requestTotals,
   requestTypes,
 } from '../services/requests'
-import type { SaveBranchRecord, Workspace } from './branchApi'
+import type { LoadProducts, SaveBranchRecord, Workspace } from './branchApi'
 import { WarehouseRequest } from './WarehouseRequest'
 import '../styles/inventory.css'
 import '../styles/requests.css'
@@ -34,11 +34,13 @@ const selects = [
 
 export function RealManagerRequests({
   data,
+  loadProducts,
   save,
   error,
 }: {
   data: Workspace
   save: SaveBranchRecord
+  loadProducts: LoadProducts
   error?: string
 }) {
   const [selected, setSelected] = useState('')
@@ -84,7 +86,7 @@ export function RealManagerRequests({
             <h2>Branch requests</h2>
             <p>Staff stock requests and warehouse replenishments for {data.member.name}.</p>
           </div>
-          <WarehouseRequest data={data} save={save} error={error} />
+          <WarehouseRequest loadProducts={loadProducts} data={data} save={save} error={error} />
         </div>
         <div className="bmi-fields">
           <label>

@@ -211,7 +211,8 @@ export function RequestsPage() {
   const [dspPage, setDspPage] = useState(1)
   const [dspRowsPerPage, setDspRowsPerPage] = useState(4)
 
-  const [selectedRequest, setSelectedRequest] = useState<BranchRequest | null>(null)
+  const [openedRequest, setSelectedRequest] = useState<BranchRequest | null>(null)
+  const selectedRequest = openedRequest && requests.find(r => r.id === openedRequest.id)
   const [approveAssignee, setApproveAssignee] = useState('')
   const [rejectingRequest, setRejectingRequest] = useState<BranchRequest | null>(null)
   const [rejectReason, setRejectReason] = useState(isRealMode ? '' : 'Stock balance insufficient in central staging.')
@@ -528,6 +529,9 @@ export function RequestsPage() {
         r.id.toLowerCase().includes(q) ||
         r.branchName.toLowerCase().includes(q) ||
         r.branchCode.toLowerCase().includes(q) ||
+        r.title?.toLowerCase().includes(q) ||
+        r.requestedBy?.toLowerCase().includes(q) ||
+        r.groupId?.toLowerCase().includes(q) ||
         r.items.some((item) => {
           const resolved = resolveRequestItemDisplay(item, products)
           return (
@@ -604,7 +608,8 @@ export function RequestsPage() {
   const validAdjustInput = Boolean(
     adjustingRequest &&
     adjustItemsPayload.length > 0 &&
-    adjustItemsPayload.every((line) => Number.isSafeInteger(line.quantity) && line.quantity >= 1) &&
+    adjustItemsPayload.every((line, i) => Number.isSafeInteger(line.quantity) && line.quantity >= 1 &&
+      line.quantity <= (adjustingRequest.items[i].requestedQty ?? Number.MAX_SAFE_INTEGER)) &&
     adjustReason.trim() !== '' &&
     (adjustReason !== 'Other' || adjustNote.trim() !== '')
   )
@@ -777,14 +782,14 @@ export function RequestsPage() {
                 type="text"
                 placeholder="Search request ID, branch or item…"
                 value={incomingSearch}
-                onChange={(e) => setIncomingSearch(e.target.value)}
+                onChange={(e) => { setIncomingSearch(e.target.value); setIncomingPage(1) }}
               />
             </div>
           </div>
 
           <div className="wm-filter-field">
             <label>Branch</label>
-            <select className="wm-select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+            <select className="wm-select" value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setIncomingPage(1) }}>
               <option value="All">All branches</option>
               {Array.from(new Set(requests.map((r) => r.branchName))).map((b) => (
                 <option key={b} value={b}>{b}</option>
@@ -836,10 +841,13 @@ export function RequestsPage() {
               {isRealMode && filteredRequests.length === 0 && <tr><td className="wm-empty-cell" colSpan={6}>No branch requests match this view.</td></tr>}
               {pagedRequests.map((req) => (
                 <tr key={req.id}>
-                  <td><strong>{req.id}</strong></td>
+                  <td>
+                    <strong>{req.id}</strong>
+                    {req.title && <small className="wm-d-block wm-td-muted">{req.title}</small>}
+                  </td>
                   <td>
                     <strong>{req.branchCode} / {req.branchName}</strong>
-                    <small className="wm-d-block wm-td-muted">{req.destinationBay}</small>
+                    <small className="wm-d-block wm-td-muted">{req.requestedBy ?? req.destinationBay}</small>
                   </td>
                   <td>
                     <strong>
@@ -850,9 +858,17 @@ export function RequestsPage() {
                         })
                         .join(', ')}
                     </strong>
-                    <small className="wm-d-block wm-td-muted">{req.totalUnits} units total</small>
+                    <small className="wm-d-block wm-td-muted">
+                      {req.groupId
+                        ? req.items.reduce((total, line) => total + (line.fulfilledQty ?? 0), 0) + ' of ' +
+                          req.items.reduce((total, line) => total + (line.requestedQty ?? line.qty), 0) + ' units dispatched'
+                        : req.totalUnits + ' units total'}
+                    </small>
                   </td>
-                  <td className="wm-td-muted">{req.requestedDate}</td>
+                  <td className="wm-td-muted">
+                    {req.requestedDate}
+                    {req.requiredOn && <small className="wm-d-block">{req.priority} · Due {req.requiredOn}</small>}
+                  </td>
                   <td>
                     <span
                       className={`wm-status-pill ${
@@ -1360,7 +1376,7 @@ export function RequestsPage() {
           role="presentation"
           onMouseDown={(e) => e.target === e.currentTarget && setSelectedRequest(null)}
         >
-          <div className="wm-modal-card" role="dialog" aria-label="Branch Request Details">
+          <div className="wm-modal-card wm-branch-review" role="dialog" aria-label="Branch Request Details">
             <button
               type="button"
               className="wm-modal-close"
@@ -1375,29 +1391,54 @@ export function RequestsPage() {
               <div>
                 <h2>{selectedRequest.id} · {selectedRequest.branchName}</h2>
                 <p className="wm-modal-sub">
-                  {selectedRequest.branchCode} · {selectedRequest.destinationBay} · {selectedRequest.requestedDate}
+                  {[selectedRequest.branchCode, selectedRequest.destinationBay, selectedRequest.requestedDate].filter(Boolean).join(' · ')}
                 </p>
               </div>
             </div>
 
-            <div className="wm-callout-box">
+            {selectedRequest.title && (
+              <div className="wm-callout-box wm-branch-order">
+                <strong>{selectedRequest.title}</strong>
+                <div className="wm-callout-row">
+                  <span>Requested by {selectedRequest.requestedBy}</span>
+                  <strong>{selectedRequest.priority} · Due {selectedRequest.requiredOn}</strong>
+                </div>
+                <p>{selectedRequest.reason}</p>
+                {selectedRequest.additionalNotes && <p>{selectedRequest.additionalNotes}</p>}
+              </div>
+            )}
+            <div className="wm-callout-box wm-branch-order">
               {selectedRequest.items.map((item) => {
                 const resolved = resolveRequestItemDisplay(item, products)
                 return (
                   <div key={item.sku} className="wm-callout-row">
-                    <span>{resolved.name} ({resolved.sku})</span>
-                    <strong>{item.qty} units</strong>
+                    <div>
+                      <strong>{resolved.name} ({resolved.sku})</strong>
+                      {item.availableQty != null && <span className="wm-d-block">{item.availableQty} available · {item.fulfilledQty} dispatched</span>}
+                    </div>
+                    <div>
+                      <strong>{item.requestedQty ?? item.qty} requested</strong>
+                      {item.requestedQty != null && item.requestedQty !== item.qty &&
+                        <span className="wm-d-block">{item.qty} for supply</span>}
+                    </div>
                   </div>
                 )
               })}
             </div>
 
-            {selectedRequest.remarks && (
+            {selectedRequest.remarks && (!selectedRequest.title || !selectedRequest.remarks.startsWith(selectedRequest.title + ' · Required ')) && (
               <div className="wm-request-remark-note">
                 <strong>Note:</strong> {selectedRequest.remarks}
               </div>
             )}
 
+            {selectedRequest.status === 'Pending' && selectedRequest.items.some(
+              item => item.availableQty != null && item.qty > item.availableQty
+            ) && (
+              <p className="wm-request-remark-note" role="alert">
+                Available stock is below the supply quantity. Adjust quantities or review stock before approval.
+              </p>
+            )}
             {selectedRequest.status === 'Pending' && (
               <label className="wm-label">
                 ASSIGN PICKING &amp; PACKING STAFF
@@ -1534,12 +1575,13 @@ export function RequestsPage() {
                   <div key={item.sku} className="wm-adjust-qty-row">
                     <div className="wm-adjust-qty-info">
                       <strong>{resolved.name} ({resolved.sku})</strong>
-                      <small>Branch requested: {item.qty} units</small>
+                      <small>Branch requested: {item.requestedQty ?? item.qty} units{item.availableQty != null && ' · ' + item.availableQty + ' available'}</small>
                     </div>
                     <input
                       type="number"
                       min={1}
                       step={1}
+                      max={item.requestedQty ?? undefined}
                       className="wm-input"
                       aria-label={`Supply quantity for ${resolved.name}`}
                       value={adjustQtys[item.sku] ?? String(item.qty)}
